@@ -42,6 +42,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Inicio aligns its menu beside a single workspace tab row instead of placing the menu beneath the tabs.
+
 - Map client panels, dialogs and dropdowns receive clicks instead of passing them to the map underneath; map interaction resumes when popups close.
 
 - Chat keeps a single workspace tab row beside its menu, including after layout changes during hot reload.

@@ -4,6 +4,8 @@ import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/presentation/screens/home/dashboard_preview/dashboard_preview_screen.dart';
 import 'package:hexora/presentation/shared/widgets/sidebar_item.dart';
+import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
+import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_content.dart';
 import 'package:hexora/services/auth/auth_service.dart';
 import 'package:hexora/services/auth/repositories/auth_repository.dart';
 import 'package:hexora/services/groups/domain/group_domain.dart';
@@ -40,9 +42,18 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: DashboardPreviewScreen(
-              embedded: true,
-              onAskHexora: (_, __) {},
+            body: WorkspaceTabChromeScope(
+              active: true,
+              tabBarBuilder: (_) =>
+                  const SizedBox(key: ValueKey('home-test-tabs'), height: 56),
+              child: SidebarHeaderScope(
+                builder: (_, __) =>
+                    const SizedBox(key: ValueKey('home-test-menu'), height: 56),
+                child: DashboardPreviewScreen(
+                  embedded: true,
+                  onAskHexora: (_, __) {},
+                ),
+              ),
             ),
           ),
         ),
@@ -50,6 +61,12 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+
+    final tabs = find.byKey(const ValueKey('home-test-tabs'));
+    final menu = find.byKey(const ValueKey('home-test-menu'));
+    expect(tabs, findsOneWidget);
+    expect(tester.getTopLeft(tabs).dy, tester.getTopLeft(menu).dy);
+    expect(tester.getTopLeft(tabs).dx, greaterThan(tester.getTopLeft(menu).dx));
 
     for (final key in [
       'summary',

@@ -161,6 +161,7 @@ class WideLayout extends StatelessWidget {
   }
 
   bool _usesContextualSidebar(String section, double viewportWidth) {
+    if (section == Sections.home && viewportWidth < 980) return false;
     // These modules switch to an inline/sidebar layout at their own wider
     // breakpoints. Until then, retain the primary rail so module navigation is
     // never lost in unified mode.
@@ -210,16 +211,14 @@ class WideLayout extends StatelessWidget {
     final showQuickNotesInline = section == Sections.quickNotes;
 
     if (section == Sections.home) {
-      return WorkspaceMainContent(
-        child: DashboardPreviewScreen(
-          embedded: true,
-          onOpenSection: state.openSection,
-          onOpenBillingProfile: () =>
-              state.openInvoicesWorkspace(initialMenu: 'billing_profile'),
-          onAskHexora: state.canSeeAdmin ? state.askHexoraFromHome : null,
-          onOpenAssistant:
-              state.canSeeAdmin ? () => state.openSection(Sections.chat) : null,
-        ),
+      return DashboardPreviewScreen(
+        embedded: true,
+        onOpenSection: state.openSection,
+        onOpenBillingProfile: () =>
+            state.openInvoicesWorkspace(initialMenu: 'billing_profile'),
+        onAskHexora: state.canSeeAdmin ? state.askHexoraFromHome : null,
+        onOpenAssistant:
+            state.canSeeAdmin ? () => state.openSection(Sections.chat) : null,
       );
     }
 

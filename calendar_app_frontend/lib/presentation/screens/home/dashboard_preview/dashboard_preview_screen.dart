@@ -11,6 +11,7 @@ import 'package:hexora/services/groups/event/domain/event_domain.dart';
 import 'package:hexora/services/invoicing/invoice_api.dart';
 import 'package:hexora/services/weather/weather_service.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/navigation/dashboard_sections.dart';
+import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_content.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/overview/widgets/home_banking_charts.dart';
 import 'package:hexora/presentation/routes/app_routes.dart';
 import 'package:hexora/presentation/screens/announcements/announcements_screen.dart';
@@ -507,7 +508,8 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
                 documentsKey: _documentsKey,
                 newsKey: _newsKey,
               );
-              if (!showSidebar) return dashboard;
+              final content = WorkspaceMainContent(child: dashboard);
+              if (!showSidebar) return content;
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -517,7 +519,7 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
                     showAssistant: widget.onAskHexora != null,
                     onSelected: _selectDashboardSection,
                   ),
-                  Expanded(child: dashboard),
+                  Expanded(child: content),
                 ],
               );
             });
