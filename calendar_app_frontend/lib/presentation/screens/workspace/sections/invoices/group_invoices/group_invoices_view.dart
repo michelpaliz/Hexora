@@ -181,8 +181,51 @@ class _GroupInvoicesView extends StatelessWidget {
               : activeMenu == 'client_invoice_stats'
                   ? const []
                   : null;
-      final folderActions =
-          classificationActions ?? expenseListActions ?? clientsActions;
+      final recurringActions =
+          activeMenu == 'recurring' ? state._recurringInvoiceActions : null;
+      final recurringReceiptActions = activeMenu == 'recurring_receipts'
+          ? state._recurringReceiptActions
+          : null;
+      final recurringRefresh =
+          recurringActions?.onRefresh ?? recurringReceiptActions?.onRefresh;
+      final recurringCreate =
+          recurringActions?.onCreate ?? recurringReceiptActions?.onCreate;
+      final recurringCanManage = recurringActions?.canManage ??
+          recurringReceiptActions?.canManage ??
+          false;
+      final List<Widget>? recurringFolderActions =
+          activeMenu == 'recurring' || activeMenu == 'recurring_receipts'
+              ? recurringRefresh == null
+                  ? const []
+                  : [
+                      IconButton(
+                        key: const ValueKey('recurring-folder-refresh'),
+                        tooltip: l.refreshAction,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: recurringRefresh,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                      ),
+                      FilledButton.icon(
+                        key: const ValueKey('recurring-folder-create'),
+                        onPressed: recurringCanManage ? recurringCreate : null,
+                        icon: const Icon(Icons.add_rounded, size: 17),
+                        label: Text(activeMenu == 'recurring_receipts'
+                            ? (isEs
+                                ? 'Crear recibo recurrente'
+                                : 'Create recurring receipt')
+                            : l.recurringInvoicesCreateCta),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 30),
+                          padding: const EdgeInsets.symmetric(horizontal: 11),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ]
+              : null;
+      final folderActions = recurringFolderActions ??
+          classificationActions ??
+          expenseListActions ??
+          clientsActions;
       final invoiceToolbarTabs = showInvoiceActions
           ? _InvoiceToolbarTabs(
               draftsCount: state._drafts.length,

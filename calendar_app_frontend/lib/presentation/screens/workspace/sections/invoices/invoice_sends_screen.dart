@@ -5,8 +5,12 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/models/clients/client.dart';
 import 'package:hexora/models/invoice/invoice.dart';
+import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/sections/invoice_editor_pdf.dart';
+import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/pdf_preview/pdf_preview_launcher.dart'
+    as pdf_launcher;
 import 'package:hexora/services/auth/token/authenticated_http_client.dart';
 import 'package:hexora/services/config/api_constants.dart';
+import 'package:hexora/services/invoicing/invoice_api.dart';
 import 'package:hexora/services/mail/domain/mail_domain.dart';
 import 'package:hexora/services/mail/models/mail_requests.dart';
 import 'package:hexora/presentation/shared/widgets/hexora_list_row.dart';
@@ -35,6 +39,9 @@ class InvoiceSendsScreen extends StatefulWidget {
 }
 
 class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
+  static final Map<String, ValueNotifier<_InvoiceSendBatchProgress?>>
+      _progressByGroup = {};
+
   List<Map<String, dynamic>> _templates = const [];
   Map<String, dynamic>? _mailAccount;
   final Set<String> _selectedClientIds = <String>{};
@@ -54,6 +61,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   static const int _pageSize = 20;
   int _templateLoadGeneration = 0;
   int _accountLoadGeneration = 0;
+  _InvoiceSendBatchProgress? _sendProgress;
+  late ValueNotifier<_InvoiceSendBatchProgress?> _progressNotifier;
 
   bool get _isSpanish => Localizations.localeOf(context)
       .languageCode
@@ -113,19 +122,42 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   @override
   void initState() {
     super.initState();
+    _progressNotifier = _progressByGroup.putIfAbsent(
+      widget.groupId,
+      () => ValueNotifier<_InvoiceSendBatchProgress?>(null),
+    );
+    _progressNotifier.addListener(_onSendProgressChanged);
+    _sendProgress = _progressNotifier.value;
+    _sending = _sendProgress?.isActive ?? false;
     context.read<MailDomain>().setGroupScope(widget.groupId);
     _loadTemplates();
     _loadMailAccount();
   }
 
   @override
+  void dispose() {
+    _progressNotifier.removeListener(_onSendProgressChanged);
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(covariant InvoiceSendsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.groupId == widget.groupId) {
-      if (_invoiceListChanged(oldWidget.invoices, widget.invoices)) _loadTemplates();
+      if (_invoiceListChanged(oldWidget.invoices, widget.invoices)) {
+        _loadTemplates();
+      }
       return;
     }
     context.read<MailDomain>().setGroupScope(widget.groupId);
+    _progressNotifier.removeListener(_onSendProgressChanged);
+    _progressNotifier = _progressByGroup.putIfAbsent(
+      widget.groupId,
+      () => ValueNotifier<_InvoiceSendBatchProgress?>(null),
+    );
+    _progressNotifier.addListener(_onSendProgressChanged);
+    _sendProgress = _progressNotifier.value;
+    _sending = _sendProgress?.isActive ?? false;
     _selectedClientIds.clear();
     _localFailedClientIds.clear();
     _templates = const [];
@@ -138,6 +170,40 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     _loadMailAccount();
   }
 
+  void _publishSendProgress(
+    _InvoiceSendBatchProgress progress, [
+    ValueNotifier<_InvoiceSendBatchProgress?>? notifier,
+  ]) {
+    (notifier ?? _progressNotifier).value = progress;
+  }
+
+  void _onSendProgressChanged() {
+    _sendProgress = _progressNotifier.value;
+    _sending = _sendProgress?.isActive ?? false;
+    if (mounted) setState(() {});
+  }
+
+  _InvoiceSendBatchProgress _terminalProgress(
+    _InvoiceSendBatchProgress progress,
+    String clientId, {
+    required bool success,
+    String? error,
+  }) {
+    return progress.copyWith(
+      processedEmails: progress.processedEmails + 1,
+      successfulEmails: progress.successfulEmails + (success ? 1 : 0),
+      failedEmails: progress.failedEmails + (success ? 0 : 1),
+      jobStatuses: {
+        ...progress.jobStatuses,
+        clientId:
+            success ? _InvoiceSendJobStatus.sent : _InvoiceSendJobStatus.failed,
+      },
+      errors: error == null
+          ? progress.errors
+          : {...progress.errors, clientId: error},
+    );
+  }
+
   bool _invoiceListChanged(List<Invoice> before, List<Invoice> after) {
     if (before.length != after.length) return true;
     for (var index = 0; index < before.length; index++) {
@@ -145,7 +211,9 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
           before[index].status != after[index].status ||
           before[index].deliveryStatus != after[index].deliveryStatus ||
           before[index].documentLanguage != after[index].documentLanguage ||
-          before[index].issueDate != after[index].issueDate) return true;
+          before[index].issueDate != after[index].issueDate) {
+        return true;
+      }
     }
     return false;
   }
@@ -253,11 +321,11 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                 .whereType<Map>()
                 .where((row) => row['template'] is Map)
                 .map((row) {
-                  final template = Map<String, dynamic>.from(row['template'] as Map);
-                  template['recommendationKey'] = row['key'];
-                  return template;
-                })
-                .toList(growable: false)
+                final template =
+                    Map<String, dynamic>.from(row['template'] as Map);
+                template['recommendationKey'] = row['key'];
+                return template;
+              }).toList(growable: false)
             : const [];
       });
     } catch (error) {
@@ -302,9 +370,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
       (invoices.map((invoice) => invoice.id).toList()..sort()).join(',');
 
   Set<String> _documentLocales(List<Invoice> invoices) => invoices
-      .map((invoice) => invoice.documentLanguage?.trim().toLowerCase() == 'en'
-          ? 'en'
-          : 'es')
+      .map((invoice) =>
+          invoice.documentLanguage?.trim().toLowerCase() == 'en' ? 'en' : 'es')
       .toSet();
 
   String _documentLocale(List<Invoice> invoices) {
@@ -335,13 +402,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
       value.replaceAllMapped(RegExp(r'{{\s*([A-Za-z0-9_]+)\s*}}'),
           (match) => vars[match.group(1)] ?? match.group(0)!);
 
-  ({
-    String name,
-    String subject,
-    String? text,
-    String? html,
-    String? templateId
-  }) _messageFor(GroupClient client, List<Invoice> invoices) {
+  _InvoiceSendMessage _messageFor(GroupClient client, List<Invoice> invoices) {
     final template = _matchingTemplate(invoices);
     final vars = _templateVars(client, invoices);
     final plural = invoices.length != 1;
@@ -356,7 +417,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final rawText = (template?['text'] ?? '').toString().trim();
     final rawHtml = (template?['html'] ?? '').toString().trim();
     final templateName = (template?['name'] ?? '').toString().trim();
-    return (
+    return _InvoiceSendMessage(
       name: templateName.isEmpty
           ? (_isSpanish
               ? 'Mensaje estándar de factura'
@@ -390,6 +451,14 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
         status == 'confirmed_delivered';
   }
 
+  bool _isInProgress(Invoice invoice) {
+    final status = (invoice.deliveryStatus ?? '').toLowerCase();
+    return status == 'sending' ||
+        status == 'queued' ||
+        status == 'in_progress' ||
+        status == 'processing';
+  }
+
   bool _hasDeliveryError(Invoice invoice) {
     final status = (invoice.deliveryStatus ?? '').toLowerCase();
     return (invoice.deliveryError ?? '').trim().isNotEmpty ||
@@ -398,7 +467,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   }
 
   List<Invoice> _sendableInvoices(List<Invoice> invoices) => invoices
-      .where((invoice) => !_isDelivered(invoice))
+      .where((invoice) => !_isDelivered(invoice) && !_isInProgress(invoice))
       .toList(growable: false);
 
   String _formatAmount(List<Invoice> invoices) {
@@ -419,6 +488,53 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
         symbol: symbol,
       ).format(entry.value);
     }).join(' + ');
+  }
+
+  Uri get _footerPreviewUri {
+    final base = ApiConstants.baseUrl.endsWith('/api')
+        ? ApiConstants.baseUrl
+        : '${ApiConstants.baseUrl}/api';
+    return Uri.parse('$base/mail/footers/preview');
+  }
+
+  Future<String?> _loadDefaultFooterPreview() async {
+    try {
+      final response = await AuthenticatedHttpClient.post(
+        _footerPreviewUri,
+        body: jsonEncode({
+          'groupId': widget.groupId,
+          'useSystemDefault': true,
+        }),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) return null;
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map) return null;
+      final html =
+          (decoded['previewHtml'] ?? decoded['html'] ?? '').toString().trim();
+      return html.isEmpty ? null : html;
+    } catch (_) {
+      // Footer preview is supplementary; sending still uses the backend's
+      // configured default footer through applyDefaultFooter.
+      return null;
+    }
+  }
+
+  Future<void> _previewInvoicePdf(Invoice invoice) async {
+    try {
+      final response = await InvoicesApi().previewPdf(invoice.id);
+      final bytes = InvoiceEditorPdf.validatePdf(response);
+      await pdf_launcher.launchPdfPreview(
+        bytes,
+        fileName: 'invoice-${invoice.invoiceNumber.replaceAll('/', '-')}.pdf',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
   }
 
   Future<void> _sendSelected() async {
@@ -448,16 +564,15 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
           : 'Messages could not be loaded. Refresh before sending.');
       return;
     }
-    final prepared = selected.map((entry) {
+    var prepared = selected.map((entry) {
       final client = clientsById[entry.key]!;
       final invoices = entry.value;
       final message = _messageFor(client, invoices);
-      return (
+      return _PreparedInvoiceSend(
         clientId: entry.key,
         clientName: client.name,
         email: _clientEmail(client),
-        invoiceNumbers:
-            invoices.map((invoice) => invoice.invoiceNumber).join(', '),
+        invoices: invoices,
         message: message,
         request: MailSendRequest(
           groupId: widget.groupId,
@@ -473,113 +588,142 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
         ),
       );
     }).toList(growable: false);
-    final confirmation = await showDialog<bool>(
+    final footerHtml = await _loadDefaultFooterPreview();
+    if (!mounted) return;
+    final includedClientIds = await showDialog<Set<String>>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(_isSpanish ? 'Revisar envíos' : 'Review sending'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_isSpanish
-                    ? 'Se enviará un correo por cliente. Revisa los destinatarios y las facturas adjuntas:'
-                    : 'One email will be sent per customer. Review the recipients and attached invoices:'),
-                const SizedBox(height: 6),
-                SelectableText('${_isSpanish ? 'Remitente' : 'From'}: $sender'),
-                const SizedBox(height: 6),
-                Text(
-                  '${_isSpanish ? 'Periodo de emisión' : 'Issue date range'}: $_selectedDateRangeLabel',
-                  style: Theme.of(dialogContext).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 12),
-                ...prepared.map((item) {
-                  final message = item.message;
-                  return Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(item.clientName,
-                              style: Theme.of(dialogContext)
-                                  .textTheme
-                                  .titleMedium),
-                          SelectableText(
-                              '${_isSpanish ? 'Para' : 'To'}: ${item.email}'),
-                          Text(
-                              '${_isSpanish ? 'Facturas adjuntas' : 'Attached invoices'}: '
-                              '${item.invoiceNumbers} · PDF'),
-                          const SizedBox(height: 8),
-                          Text(
-                              '${_isSpanish ? 'Mensaje' : 'Message'}: ${message.name}'),
-                          SelectableText(
-                              '${_isSpanish ? 'Asunto' : 'Subject'}: ${message.subject}'),
-                          const SizedBox(height: 8),
-                          if (message.html != null)
-                            HtmlWidget(message.html!)
-                          else
-                            SelectableText(message.text ?? ''),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-                const SizedBox(height: 8),
-                Text(_isSpanish
-                    ? 'Si existe, el pie de correo predeterminado del negocio se añadirá al enviar.'
-                    : 'The business default email footer will be added when configured.'),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(_isSpanish ? 'Cancelar' : 'Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(_isSpanish ? 'Confirmar envío' : 'Confirm send'),
-          ),
-        ],
+      barrierDismissible: false,
+      builder: (dialogContext) => _InvoiceSendReviewDialog(
+        items: prepared,
+        sender: sender,
+        footerHtml: footerHtml,
+        isSpanish: _isSpanish,
+        onPreviewInvoice: _previewInvoicePdf,
       ),
     );
-    if (confirmation != true || !mounted) return;
+    if (includedClientIds == null || !mounted) return;
+    prepared = prepared
+        .where((item) => includedClientIds.contains(item.clientId))
+        .toList(growable: false);
+    if (prepared.isEmpty) return;
 
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
+    // Revalidate the local snapshot immediately before handing each request
+    // to the server. The send endpoint remains the final authority.
+    prepared = prepared.where((item) {
+      if (!_isValidEmail(item.email) || item.invoices.isEmpty) return false;
+      if (item.invoices.length > 25) return false;
+      return item.invoices.every(
+        (invoice) => !_isDelivered(invoice) && !_isInProgress(invoice),
+      );
+    }).toList(growable: false);
+    if (prepared.isEmpty) {
+      setState(() {
+        _error = _isSpanish
+            ? 'Los envíos seleccionados ya no están disponibles. Actualiza la lista e inténtalo de nuevo.'
+            : 'The selected emails are no longer available. Refresh the list and try again.';
+      });
+      return;
+    }
+
+    final operationProgressNotifier = _progressNotifier;
+    var progress = _InvoiceSendBatchProgress(
+      stage: _InvoiceSendStage.preparing,
+      totalEmails: prepared.length,
+      totalInvoices: prepared.fold(
+        0,
+        (sum, item) => sum + item.invoices.length,
+      ),
+      jobStatuses: {
+        for (final item in prepared)
+          item.clientId: _InvoiceSendJobStatus.queued,
+      },
+    );
+    _publishSendProgress(progress, operationProgressNotifier);
+    if (mounted) setState(() => _error = null);
+    progress = progress.copyWith(stage: _InvoiceSendStage.validating);
+    _publishSendProgress(progress, operationProgressNotifier);
+    progress = progress.copyWith(stage: _InvoiceSendStage.attachments);
+    _publishSendProgress(progress, operationProgressNotifier);
+    progress = progress.copyWith(stage: _InvoiceSendStage.sending);
+    _publishSendProgress(progress, operationProgressNotifier);
+
     var sentCount = 0;
     final failures = <String>[];
     final failedClientIds = <String>{};
     final successfulClientIds = <String>{};
     final mailDomain = context.read<MailDomain>();
     for (final item in prepared) {
+      progress = progress.copyWith(
+        jobStatuses: {
+          ...progress.jobStatuses,
+          item.clientId: _InvoiceSendJobStatus.preparing,
+        },
+      );
+      _publishSendProgress(progress, operationProgressNotifier);
       if (!_isValidEmail(item.email)) {
-        failures.add(
-            '${item.clientName}: ${_isSpanish ? 'correo no válido' : 'invalid email'}');
+        final error = _isSpanish ? 'correo no válido' : 'invalid email';
+        failures.add('${item.clientName}: $error');
         failedClientIds.add(item.clientId);
+        progress = _terminalProgress(
+          progress,
+          item.clientId,
+          success: false,
+          error: error,
+        );
+        _publishSendProgress(progress, operationProgressNotifier);
         continue;
       }
       if (item.request.invoiceIds.length > 25) {
-        failures.add(
-            '${item.clientName}: ${_isSpanish ? 'demasiadas facturas' : 'too many invoices'}');
+        final error = _isSpanish ? 'demasiadas facturas' : 'too many invoices';
+        failures.add('${item.clientName}: $error');
         failedClientIds.add(item.clientId);
+        progress = _terminalProgress(
+          progress,
+          item.clientId,
+          success: false,
+          error: error,
+        );
+        _publishSendProgress(progress, operationProgressNotifier);
         continue;
       }
+      progress = progress.copyWith(
+        jobStatuses: {
+          ...progress.jobStatuses,
+          item.clientId: _InvoiceSendJobStatus.sending,
+        },
+      );
+      _publishSendProgress(progress, operationProgressNotifier);
       try {
         await mailDomain.sendMessage(item.request);
         sentCount++;
         successfulClientIds.add(item.clientId);
+        progress = _terminalProgress(
+          progress,
+          item.clientId,
+          success: true,
+        );
+        _publishSendProgress(progress, operationProgressNotifier);
       } catch (error) {
         failures.add('${item.clientName}: $error');
         failedClientIds.add(item.clientId);
+        progress = _terminalProgress(
+          progress,
+          item.clientId,
+          success: false,
+          error: error.toString(),
+        );
+        _publishSendProgress(progress, operationProgressNotifier);
       }
     }
+
+    progress = progress.copyWith(
+      stage: failures.isEmpty
+          ? _InvoiceSendStage.completed
+          : sentCount > 0
+              ? _InvoiceSendStage.completedWithIssues
+              : _InvoiceSendStage.failed,
+    );
+    _publishSendProgress(progress, operationProgressNotifier);
 
     String? refreshError;
     try {
@@ -589,7 +733,6 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     }
     if (!mounted) return;
     setState(() {
-      _sending = false;
       _selectedClientIds.clear();
       _localFailedClientIds
         ..removeAll(successfulClientIds)
@@ -1205,7 +1348,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                           final confirmed = invoices.every((invoice) =>
                               (invoice.deliveryStatus ?? '').toLowerCase() ==
                               'confirmed_delivered');
-                          final statusLabel = _tab == 1
+                          var statusLabel = _tab == 1
                               ? (confirmed
                                   ? (_isSpanish
                                       ? 'Entrega confirmada'
@@ -1228,7 +1371,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                               : (_isSpanish
                                                   ? 'Preparado'
                                                   : 'Ready');
-                          final statusColor = _tab == 1
+                          var statusColor = _tab == 1
                               ? (confirmed
                                   ? Colors.green.shade700
                                   : cs.onSurfaceVariant)
@@ -1239,7 +1382,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                       : inProgress
                                           ? cs.onSurfaceVariant
                                           : Colors.green.shade700;
-                          final statusIcon = _tab == 1
+                          var statusIcon = _tab == 1
                               ? (confirmed
                                   ? Icons.verified_outlined
                                   : Icons.outbox_outlined)
@@ -1248,9 +1391,41 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                   : failed
                                       ? Icons.error_outline
                                       : Icons.check_circle_outline;
-                          final template = _tab == 1
-                              ? null
-                              : _matchingTemplate(invoices);
+                          final batchStatus =
+                              _sendProgress?.jobStatuses[clientId];
+                          final rowIsActive =
+                              batchStatus == _InvoiceSendJobStatus.preparing ||
+                                  batchStatus == _InvoiceSendJobStatus.sending;
+                          if (batchStatus != null && _tab != 1) {
+                            switch (batchStatus) {
+                              case _InvoiceSendJobStatus.queued:
+                                statusLabel = _isSpanish ? 'En cola' : 'Queued';
+                                statusColor = cs.onSurfaceVariant;
+                                statusIcon = Icons.schedule_rounded;
+                              case _InvoiceSendJobStatus.preparing:
+                                statusLabel =
+                                    _isSpanish ? 'Preparando' : 'Preparing';
+                                statusColor = cs.primary;
+                                statusIcon = Icons.attach_file_rounded;
+                              case _InvoiceSendJobStatus.sending:
+                                statusLabel =
+                                    _isSpanish ? 'Enviando' : 'Sending';
+                                statusColor = cs.primary;
+                                statusIcon = Icons.outgoing_mail;
+                              case _InvoiceSendJobStatus.sent:
+                                statusLabel = _isSpanish ? 'Enviado' : 'Sent';
+                                statusColor = Colors.green.shade700;
+                                statusIcon = Icons.check_circle_outline;
+                              case _InvoiceSendJobStatus.failed:
+                                statusLabel = _isSpanish
+                                    ? 'Error de envío'
+                                    : 'Sending error';
+                                statusColor = cs.error;
+                                statusIcon = Icons.error_outline;
+                            }
+                          }
+                          final template =
+                              _tab == 1 ? null : _matchingTemplate(invoices);
 
                           return LayoutBuilder(
                             builder: (context, constraints) {
@@ -1321,6 +1496,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                               ),
                                               if (!wide)
                                                 Text(
+                                                  key: ValueKey(
+                                                      'invoice-send-status-$clientId'),
                                                   '${invoices.length} · ${_formatAmount(invoices)} · $statusLabel',
                                                   maxLines: 1,
                                                   overflow:
@@ -1355,7 +1532,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                             width: 150,
                                             child: Row(
                                               children: [
-                                                if (inProgress)
+                                                if (inProgress || rowIsActive)
                                                   SizedBox(
                                                     width: 14,
                                                     height: 14,
@@ -1374,6 +1551,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                                 const SizedBox(width: 5),
                                                 Expanded(
                                                   child: Text(
+                                                    key: ValueKey(
+                                                        'invoice-send-status-$clientId'),
                                                     statusLabel,
                                                     maxLines: 1,
                                                     overflow:
@@ -1427,59 +1606,65 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.stretch,
                                         children: [
-                                          if (_tab != 1) Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  template == null
-                                                      ? (_isSpanish
-                                                          ? 'Mensaje estándar de Hexora · ${invoices.length == 1 ? 'una factura' : 'varias facturas'}'
-                                                          : 'Standard Hexora message · ${invoices.length == 1 ? 'single invoice' : 'multiple invoices'}')
-                                                      : '${template['name'] ?? ''} · ${template['category'] ?? ''}',
-                                                  style: t.caption.copyWith(
-                                                    color: cs.onSurfaceVariant,
-                                                    fontWeight: FontWeight.w600,
+                                          if (_tab != 1)
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    template == null
+                                                        ? (_isSpanish
+                                                            ? 'Mensaje estándar de Hexora · ${invoices.length == 1 ? 'una factura' : 'varias facturas'}'
+                                                            : 'Standard Hexora message · ${invoices.length == 1 ? 'single invoice' : 'multiple invoices'}')
+                                                        : '${template['name'] ?? ''} · ${template['category'] ?? ''}',
+                                                    style: t.caption.copyWith(
+                                                      color:
+                                                          cs.onSurfaceVariant,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
                                                   ),
                                                 ),
-                                              ),
-                                              if (client != null)
-                                                TextButton.icon(
-                                                  onPressed: () =>
-                                                      _showEmailPreview(
-                                                          client, invoices),
-                                                  icon: const Icon(
-                                                      Icons.visibility_outlined,
-                                                      size: 15),
-                                                  label: Text(_isSpanish
-                                                      ? 'Vista previa'
-                                                      : 'Preview'),
-                                                  style: TextButton.styleFrom(
-                                                    visualDensity:
-                                                        VisualDensity.compact,
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                        horizontal: 8),
+                                                if (client != null)
+                                                  TextButton.icon(
+                                                    onPressed: () =>
+                                                        _showEmailPreview(
+                                                            client, invoices),
+                                                    icon: const Icon(
+                                                        Icons
+                                                            .visibility_outlined,
+                                                        size: 15),
+                                                    label: Text(_isSpanish
+                                                        ? 'Vista previa'
+                                                        : 'Preview'),
+                                                    style: TextButton.styleFrom(
+                                                      visualDensity:
+                                                          VisualDensity.compact,
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 8),
+                                                    ),
                                                   ),
-                                                ),
-                                              if (!emailValid && client != null)
-                                                TextButton.icon(
-                                                  onPressed: _sending
-                                                      ? null
-                                                      : () => widget
-                                                          .onEditClient(client),
-                                                  icon: const Icon(
-                                                      Icons.edit_outlined,
-                                                      size: 15),
-                                                  label: Text(_isSpanish
-                                                      ? 'Corregir correo'
-                                                      : 'Correct email'),
-                                                  style: TextButton.styleFrom(
-                                                    visualDensity:
-                                                        VisualDensity.compact,
+                                                if (!emailValid &&
+                                                    client != null)
+                                                  TextButton.icon(
+                                                    onPressed: _sending
+                                                        ? null
+                                                        : () =>
+                                                            widget.onEditClient(
+                                                                client),
+                                                    icon: const Icon(
+                                                        Icons.edit_outlined,
+                                                        size: 15),
+                                                    label: Text(_isSpanish
+                                                        ? 'Corregir correo'
+                                                        : 'Correct email'),
+                                                    style: TextButton.styleFrom(
+                                                      visualDensity:
+                                                          VisualDensity.compact,
+                                                    ),
                                                   ),
-                                                ),
-                                            ],
-                                          ),
+                                              ],
+                                            ),
                                           for (final invoice in invoices)
                                             Container(
                                               constraints: const BoxConstraints(
@@ -1631,67 +1816,314 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
         if (_tab != 1)
           SafeArea(
             top: false,
-            child: Container(
-              height: 50,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: cs.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: cs.outlineVariant.withValues(alpha: .45),
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      selectedCount == 0
-                          ? (_isSpanish
-                              ? 'Selecciona clientes para continuar'
-                              : 'Select customers to continue')
-                          : (_isSpanish
-                              ? '$selectedCount clientes · $invoiceCount facturas'
-                              : '$selectedCount customers · $invoiceCount invoices'),
-                      style: t.bodySmall,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: _sendProgress != null
+                  ? _InvoiceSendProgressPanel(
+                      key: const ValueKey('invoice-send-progress-panel'),
+                      progress: _sendProgress!,
+                      isSpanish: _isSpanish,
+                      onViewHistory: () {
+                        _progressNotifier.value = null;
+                        setState(() {
+                          _tab = 1;
+                          _page = 0;
+                        });
+                      },
+                      onReviewErrors: () {
+                        _progressNotifier.value = null;
+                        setState(() {
+                          _tab = 2;
+                          _page = 0;
+                        });
+                      },
+                    )
+                  : Container(
+                      key: const ValueKey('invoice-send-selection-bar'),
+                      height: 50,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: cs.surface,
+                        border: Border(
+                          top: BorderSide(
+                            color: cs.outlineVariant.withValues(alpha: .45),
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              selectedCount == 0
+                                  ? (_isSpanish
+                                      ? 'Selecciona clientes para continuar'
+                                      : 'Select customers to continue')
+                                  : (_isSpanish
+                                      ? '$selectedCount clientes · $invoiceCount facturas'
+                                      : '$selectedCount customers · $invoiceCount invoices'),
+                              style: t.bodySmall,
+                            ),
+                          ),
+                          FilledButton.icon(
+                            onPressed: _sending ||
+                                    selectedCount == 0 ||
+                                    _loadingAccount ||
+                                    _senderAddress == null ||
+                                    _loadingTemplates ||
+                                    _templateLoadFailed
+                                ? null
+                                : _sendSelected,
+                            icon: const Icon(Icons.send_outlined, size: 17),
+                            label: Text(
+                              _tab == 2
+                                  ? (_isSpanish
+                                      ? 'Revisar reintento'
+                                      : 'Review retry')
+                                  : (_isSpanish
+                                      ? 'Revisar envío'
+                                      : 'Review sending'),
+                            ),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 34),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: _sending ||
-                            selectedCount == 0 ||
-                            _loadingAccount ||
-                            _senderAddress == null ||
-                            _loadingTemplates ||
-                            _templateLoadFailed
-                        ? null
-                        : _sendSelected,
-                    icon: _sending
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.send_outlined, size: 17),
-                    label: Text(
-                      _sending
-                          ? (_isSpanish ? 'Enviando…' : 'Sending…')
-                          : _tab == 2
-                              ? (_isSpanish
-                                  ? 'Revisar reintento'
-                                  : 'Review retry')
-                              : (_isSpanish
-                                  ? 'Revisar envío'
-                                  : 'Review sending'),
-                    ),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 34),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+class _InvoiceSendProgressPanel extends StatelessWidget {
+  const _InvoiceSendProgressPanel({
+    super.key,
+    required this.progress,
+    required this.isSpanish,
+    required this.onViewHistory,
+    required this.onReviewErrors,
+  });
+
+  final _InvoiceSendBatchProgress progress;
+  final bool isSpanish;
+  final VoidCallback onViewHistory;
+  final VoidCallback onReviewErrors;
+
+  String get _title => switch (progress.stage) {
+        _InvoiceSendStage.preparing =>
+          isSpanish ? 'Preparando envíos' : 'Preparing emails',
+        _InvoiceSendStage.validating =>
+          isSpanish ? 'Validando destinatarios' : 'Validating recipients',
+        _InvoiceSendStage.attachments => isSpanish
+            ? 'Preparando documentos adjuntos'
+            : 'Preparing attachments',
+        _InvoiceSendStage.sending =>
+          isSpanish ? 'Enviando facturas…' : 'Sending invoices…',
+        _InvoiceSendStage.completed =>
+          isSpanish ? 'Envío completado' : 'Sending completed',
+        _InvoiceSendStage.completedWithIssues =>
+          isSpanish ? 'Completado con incidencias' : 'Completed with issues',
+        _InvoiceSendStage.failed =>
+          isSpanish ? 'Error de envío' : 'Sending failed',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = AppTypography.of(context);
+    final completed = !progress.isActive;
+    final hasErrors = progress.failedEmails > 0;
+    final color = completed
+        ? hasErrors
+            ? Colors.orange.shade800
+            : Colors.green.shade700
+        : cs.primary;
+    final percent = (progress.fraction * 100).round();
+    final processedLabel = isSpanish
+        ? '${progress.processedEmails} de ${progress.totalEmails} '
+            '${progress.totalEmails == 1 ? 'correo procesado' : 'correos procesados'}'
+        : '${progress.processedEmails} of ${progress.totalEmails} '
+            '${progress.totalEmails == 1 ? 'email processed' : 'emails processed'}';
+    final invoicesLabel = isSpanish
+        ? '${progress.totalInvoices} ${progress.totalInvoices == 1 ? 'factura' : 'facturas'}'
+        : '${progress.totalInvoices} ${progress.totalInvoices == 1 ? 'invoice' : 'invoices'}';
+
+    return Container(
+      width: double.infinity,
+      constraints: BoxConstraints(minHeight: completed ? 66 : 100),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 9),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(
+          top: BorderSide(color: cs.outlineVariant.withValues(alpha: .55)),
+        ),
+      ),
+      child: completed
+          ? Row(
+              children: [
+                Icon(
+                  hasErrors
+                      ? Icons.warning_amber_rounded
+                      : Icons.check_circle_rounded,
+                  color: color,
+                  size: 24,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _title,
+                        style: t.bodyMedium.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: color,
+                        ),
+                      ),
+                      Text(
+                        hasErrors
+                            ? (isSpanish
+                                ? '${progress.successfulEmails} ${progress.successfulEmails == 1 ? 'correo enviado' : 'correos enviados'} · ${progress.failedEmails} ${progress.failedEmails == 1 ? 'error' : 'errores'}'
+                                : '${progress.successfulEmails} ${progress.successfulEmails == 1 ? 'email sent' : 'emails sent'} · ${progress.failedEmails} ${progress.failedEmails == 1 ? 'error' : 'errors'}')
+                            : (isSpanish
+                                ? '${progress.successfulEmails} ${progress.successfulEmails == 1 ? 'correo enviado' : 'correos enviados'} · ${progress.totalInvoices} ${progress.totalInvoices == 1 ? 'factura adjunta' : 'facturas adjuntas'}'
+                                : '${progress.successfulEmails} ${progress.successfulEmails == 1 ? 'email sent' : 'emails sent'} · ${progress.totalInvoices} ${progress.totalInvoices == 1 ? 'invoice attached' : 'invoices attached'}'),
+                        style: t.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: hasErrors ? onReviewErrors : onViewHistory,
+                  icon: Icon(
+                    hasErrors
+                        ? Icons.error_outline_rounded
+                        : Icons.history_rounded,
+                    size: 17,
+                  ),
+                  label: Text(hasErrors
+                      ? (isSpanish ? 'Revisar errores' : 'Review errors')
+                      : (isSpanish ? 'Ver historial' : 'View history')),
+                ),
+              ],
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: .86, end: 1),
+                      duration: const Duration(milliseconds: 320),
+                      curve: Curves.easeOutBack,
+                      builder: (context, scale, child) =>
+                          Transform.scale(scale: scale, child: child),
+                      child: Icon(Icons.outgoing_mail, color: color, size: 22),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _title,
+                            style: t.bodyMedium.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            '$processedLabel · $invoicesLabel',
+                            style: t.caption.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (progress.stage == _InvoiceSendStage.sending)
+                      Text(
+                        '$percent%',
+                        style: t.bodyMedium.copyWith(
+                          color: color,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: progress.fraction),
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, value, _) => LinearProgressIndicator(
+                    minHeight: 5,
+                    value: progress.stage == _InvoiceSendStage.sending
+                        ? value
+                        : null,
+                    color: color,
+                    backgroundColor: cs.primary.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    _ProgressMetric(
+                      color: Colors.green.shade700,
+                      label: isSpanish ? 'enviados' : 'sent',
+                      value: progress.successfulEmails,
+                    ),
+                    const SizedBox(width: 14),
+                    _ProgressMetric(
+                      color: cs.onSurfaceVariant,
+                      label: isSpanish ? 'pendientes' : 'pending',
+                      value: progress.pendingEmails,
+                    ),
+                    const SizedBox(width: 14),
+                    _ProgressMetric(
+                      color: cs.error,
+                      label: isSpanish ? 'errores' : 'errors',
+                      value: progress.failedEmails,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _ProgressMetric extends StatelessWidget {
+  const _ProgressMetric({
+    required this.color,
+    required this.label,
+    required this.value,
+  });
+
+  final Color color;
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTypography.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          '$value $label',
+          style: t.caption.copyWith(color: color, fontWeight: FontWeight.w600),
+        ),
       ],
     );
   }
@@ -1732,6 +2164,776 @@ class _SummaryCard extends StatelessWidget {
             ),
           ]),
         ),
+      ),
+    );
+  }
+}
+
+enum _InvoiceSendStage {
+  preparing,
+  validating,
+  attachments,
+  sending,
+  completed,
+  completedWithIssues,
+  failed,
+}
+
+enum _InvoiceSendJobStatus { queued, preparing, sending, sent, failed }
+
+class _InvoiceSendBatchProgress {
+  const _InvoiceSendBatchProgress({
+    required this.stage,
+    required this.totalEmails,
+    required this.totalInvoices,
+    this.processedEmails = 0,
+    this.successfulEmails = 0,
+    this.failedEmails = 0,
+    this.jobStatuses = const {},
+    this.errors = const {},
+  });
+
+  final _InvoiceSendStage stage;
+  final int totalEmails;
+  final int totalInvoices;
+  final int processedEmails;
+  final int successfulEmails;
+  final int failedEmails;
+  final Map<String, _InvoiceSendJobStatus> jobStatuses;
+  final Map<String, String> errors;
+
+  int get pendingEmails =>
+      totalEmails > processedEmails ? totalEmails - processedEmails : 0;
+  double get fraction => totalEmails == 0 ? 0 : processedEmails / totalEmails;
+  bool get isActive => switch (stage) {
+        _InvoiceSendStage.preparing ||
+        _InvoiceSendStage.validating ||
+        _InvoiceSendStage.attachments ||
+        _InvoiceSendStage.sending =>
+          true,
+        _ => false,
+      };
+
+  _InvoiceSendBatchProgress copyWith({
+    _InvoiceSendStage? stage,
+    int? processedEmails,
+    int? successfulEmails,
+    int? failedEmails,
+    Map<String, _InvoiceSendJobStatus>? jobStatuses,
+    Map<String, String>? errors,
+  }) =>
+      _InvoiceSendBatchProgress(
+        stage: stage ?? this.stage,
+        totalEmails: totalEmails,
+        totalInvoices: totalInvoices,
+        processedEmails: processedEmails ?? this.processedEmails,
+        successfulEmails: successfulEmails ?? this.successfulEmails,
+        failedEmails: failedEmails ?? this.failedEmails,
+        jobStatuses: jobStatuses ?? this.jobStatuses,
+        errors: errors ?? this.errors,
+      );
+}
+
+class _InvoiceSendMessage {
+  const _InvoiceSendMessage({
+    required this.name,
+    required this.subject,
+    required this.text,
+    required this.html,
+    required this.templateId,
+  });
+
+  final String name;
+  final String subject;
+  final String? text;
+  final String? html;
+  final String? templateId;
+}
+
+class _PreparedInvoiceSend {
+  const _PreparedInvoiceSend({
+    required this.clientId,
+    required this.clientName,
+    required this.email,
+    required this.invoices,
+    required this.message,
+    required this.request,
+  });
+
+  final String clientId;
+  final String clientName;
+  final String email;
+  final List<Invoice> invoices;
+  final _InvoiceSendMessage message;
+  final MailSendRequest request;
+}
+
+enum _ReviewFilter { all, single, multiple, attention }
+
+class _InvoiceSendReviewDialog extends StatefulWidget {
+  const _InvoiceSendReviewDialog({
+    required this.items,
+    required this.sender,
+    required this.footerHtml,
+    required this.isSpanish,
+    required this.onPreviewInvoice,
+  });
+
+  final List<_PreparedInvoiceSend> items;
+  final String sender;
+  final String? footerHtml;
+  final bool isSpanish;
+  final Future<void> Function(Invoice invoice) onPreviewInvoice;
+
+  @override
+  State<_InvoiceSendReviewDialog> createState() =>
+      _InvoiceSendReviewDialogState();
+}
+
+class _InvoiceSendReviewDialogState extends State<_InvoiceSendReviewDialog> {
+  late final Set<String> _includedIds;
+  String? _selectedId;
+  String _search = '';
+  _ReviewFilter _filter = _ReviewFilter.all;
+  bool _mobilePreview = false;
+  bool _signatureExpanded = false;
+  final ScrollController _previewScrollController = ScrollController();
+
+  bool get _isSpanish => widget.isSpanish;
+
+  @override
+  void initState() {
+    super.initState();
+    _includedIds = widget.items
+        .where((item) => _blockingReason(item) == null)
+        .map((item) => item.clientId)
+        .toSet();
+    _selectedId = widget.items.firstOrNull?.clientId;
+  }
+
+  @override
+  void dispose() {
+    _previewScrollController.dispose();
+    super.dispose();
+  }
+
+  void _selectPreview(String clientId) {
+    setState(() {
+      _selectedId = clientId;
+      if (MediaQuery.sizeOf(context).width < 820) _mobilePreview = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_previewScrollController.hasClients) {
+        _previewScrollController.jumpTo(0);
+      }
+    });
+  }
+
+  bool _isValidEmail(String value) =>
+      RegExp(r'^[^\s@,]+@[^\s@,]+\.[^\s@,]+$').hasMatch(value.trim());
+
+  String? _blockingReason(_PreparedInvoiceSend item) {
+    if (!_isValidEmail(item.email)) {
+      return _isSpanish ? 'Correo no válido' : 'Invalid email';
+    }
+    if (item.invoices.isEmpty) {
+      return _isSpanish ? 'Sin archivos adjuntos' : 'No attachments';
+    }
+    if (item.invoices.length > 25) {
+      return _isSpanish ? 'Requiere dividir el envío' : 'Sending must be split';
+    }
+    if (item.message.templateId == null) {
+      return null; // The standard-message fallback is valid.
+    }
+    return null;
+  }
+
+  bool _matchesFilter(_PreparedInvoiceSend item) => switch (_filter) {
+        _ReviewFilter.all => true,
+        _ReviewFilter.single => item.invoices.length == 1,
+        _ReviewFilter.multiple => item.invoices.length > 1,
+        _ReviewFilter.attention => _blockingReason(item) != null,
+      };
+
+  List<_PreparedInvoiceSend> get _visibleItems {
+    final query = _search.trim().toLowerCase();
+    return widget.items.where((item) {
+      if (!_matchesFilter(item)) return false;
+      if (query.isEmpty) return true;
+      final searchable = <String>[
+        item.clientName,
+        item.email,
+        ...item.invoices.map((invoice) => invoice.invoiceNumber),
+      ].join(' ').toLowerCase();
+      return searchable.contains(query);
+    }).toList(growable: false);
+  }
+
+  _PreparedInvoiceSend? get _selectedItem {
+    for (final item in widget.items) {
+      if (item.clientId == _selectedId) return item;
+    }
+    return widget.items.firstOrNull;
+  }
+
+  int get _includedInvoiceCount => widget.items
+      .where((item) => _includedIds.contains(item.clientId))
+      .fold(0, (sum, item) => sum + item.invoices.length);
+
+  int get _attentionCount =>
+      widget.items.where((item) => _blockingReason(item) != null).length;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = AppTypography.of(context);
+    final media = MediaQuery.sizeOf(context);
+    final width = media.width * .88;
+    final height = media.height * .88;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Column(
+          children: [
+            Container(
+              height: 52,
+              padding: const EdgeInsets.fromLTRB(18, 4, 8, 4),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                border: Border(
+                  bottom: BorderSide(color: cs.outlineVariant),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _isSpanish ? 'Revisar envíos' : 'Review sending',
+                      style: t.titleLarge.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonLabel,
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            _summaryBar(context),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= 820;
+                  if (!wide) {
+                    return _mobilePreview
+                        ? _previewPanel(context, showBack: true)
+                        : _customerPanel(context);
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(flex: 10, child: _customerPanel(context)),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: cs.outlineVariant,
+                      ),
+                      Expanded(flex: 21, child: _previewPanel(context)),
+                    ],
+                  );
+                },
+              ),
+            ),
+            _footer(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _summaryBar(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = AppTypography.of(context);
+    final values = <(IconData, String)>[
+      (
+        Icons.mail_outline_rounded,
+        _isSpanish
+            ? _includedIds.length == 1
+                ? '1 correo preparado'
+                : '${_includedIds.length} correos preparados'
+            : _includedIds.length == 1
+                ? '1 email prepared'
+                : '${_includedIds.length} emails prepared'
+      ),
+      (
+        Icons.picture_as_pdf_outlined,
+        _isSpanish
+            ? _includedInvoiceCount == 1
+                ? '1 factura adjunta'
+                : '$_includedInvoiceCount facturas adjuntas'
+            : _includedInvoiceCount == 1
+                ? '1 invoice attached'
+                : '$_includedInvoiceCount invoices attached'
+      ),
+      if (_attentionCount > 0)
+        (
+          Icons.warning_amber_rounded,
+          _isSpanish
+              ? '$_attentionCount requieren atención'
+              : '$_attentionCount need attention'
+        ),
+    ];
+    return Container(
+      width: double.infinity,
+      color: cs.primary.withValues(alpha: .055),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+      child: Wrap(
+        spacing: 22,
+        runSpacing: 6,
+        children: values
+            .map((value) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(value.$1, size: 16, color: cs.primary),
+                    const SizedBox(width: 6),
+                    Text(value.$2, style: t.bodySmall),
+                  ],
+                ))
+            .toList(growable: false),
+      ),
+    );
+  }
+
+  Widget _filterBar(BuildContext context) {
+    final t = AppTypography.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 38,
+              child: TextField(
+                key: const ValueKey('invoice-send-review-search'),
+                onChanged: (value) => setState(() => _search = value),
+                style: t.bodySmall,
+                decoration: InputDecoration(
+                  hintText: _isSpanish
+                      ? 'Buscar cliente, correo o factura'
+                      : 'Search customer, email or invoice',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                  isDense: true,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          PopupMenuButton<_ReviewFilter>(
+            key: const ValueKey('invoice-send-review-filter'),
+            tooltip: _isSpanish ? 'Filtrar envíos' : 'Filter emails',
+            icon: Icon(Icons.filter_list_rounded,
+                color: _filter == _ReviewFilter.all
+                    ? null
+                    : Theme.of(context).colorScheme.primary),
+            onSelected: (value) => setState(() => _filter = value),
+            itemBuilder: (_) => _ReviewFilter.values
+                .map((value) => CheckedPopupMenuItem(
+                    value: value,
+                    checked: value == _filter,
+                    child: Text(_filterLabel(value), style: t.bodySmall)))
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _filterLabel(_ReviewFilter filter) => switch (filter) {
+        _ReviewFilter.all => _isSpanish ? 'Todos los envíos' : 'All emails',
+        _ReviewFilter.single => _isSpanish ? 'Factura única' : 'Single invoice',
+        _ReviewFilter.multiple =>
+          _isSpanish ? 'Facturas múltiples' : 'Multiple invoices',
+        _ReviewFilter.attention =>
+          _isSpanish ? 'Requieren atención' : 'Need attention',
+      };
+
+  Widget _customerPanel(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = AppTypography.of(context);
+    final visible = _visibleItems;
+    return ColoredBox(
+      color: cs.primary.withValues(alpha: .025),
+      child: Column(
+        children: [
+          _filterBar(context),
+          Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.centerLeft,
+            color: cs.primary.withValues(alpha: .04),
+            child: Text(
+              _isSpanish ? 'Cliente / Destinatario' : 'Customer / Recipient',
+              style: t.caption.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          Expanded(
+            child: visible.isEmpty
+                ? Center(
+                    child: Text(
+                      _isSpanish
+                          ? 'No hay envíos que coincidan.'
+                          : 'No emails match these filters.',
+                      style: t.bodySmall.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: visible.length,
+                    separatorBuilder: (_, __) => Divider(
+                      height: 1,
+                      color: cs.outlineVariant.withValues(alpha: .55),
+                    ),
+                    itemBuilder: (context, index) {
+                      final item = visible[index];
+                      final selected = item.clientId == _selectedId;
+                      final included = _includedIds.contains(item.clientId);
+                      final warning = _blockingReason(item);
+                      return InkWell(
+                        key: ValueKey('invoice-send-review-${item.clientId}'),
+                        onTap: () => _selectPreview(item.clientId),
+                        child: Container(
+                          height: 52,
+                          color: selected
+                              ? cs.primary.withValues(alpha: .09)
+                              : Colors.transparent,
+                          padding: const EdgeInsets.only(right: 10),
+                          child: Row(
+                            children: [
+                              Checkbox(
+                                key: ValueKey(
+                                    'invoice-send-include-${item.clientId}'),
+                                value: included,
+                                onChanged: warning != null
+                                    ? null
+                                    : (value) => setState(() {
+                                          if (value == true) {
+                                            _includedIds.add(item.clientId);
+                                          } else {
+                                            _includedIds.remove(item.clientId);
+                                          }
+                                        }),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.clientName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: t.bodySmall.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Text(
+                                      item.email,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: t.caption.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${item.invoices.length} PDF',
+                                style: t.caption,
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                warning == null
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.warning_amber_rounded,
+                                size: 17,
+                                color: warning == null
+                                    ? Colors.green.shade700
+                                    : cs.error,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _previewPanel(BuildContext context, {bool showBack = false}) {
+    final item = _selectedItem;
+    final cs = Theme.of(context).colorScheme;
+    final t = AppTypography.of(context);
+    if (item == null) return const SizedBox.shrink();
+    final footer = widget.footerHtml?.trim();
+    final showFooter = footer != null &&
+        footer.isNotEmpty &&
+        !(item.message.html?.contains(footer) ?? false);
+
+    Widget field(String label, Widget content) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label.toUpperCase(),
+                style: t.caption.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .4,
+                ),
+              ),
+              const SizedBox(height: 4),
+              content,
+            ],
+          ),
+        );
+
+    return ColoredBox(
+      color: cs.surface,
+      child: Column(
+        children: [
+          if (showBack)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _mobilePreview = false),
+                icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                label:
+                    Text(_isSpanish ? 'Volver a los envíos' : 'Back to emails'),
+              ),
+            ),
+          if (!showBack)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Builder(builder: (context) {
+                final index = widget.items.indexOf(item);
+                return Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                      tooltip: _isSpanish ? 'Anterior' : 'Previous',
+                      onPressed: index > 0
+                          ? () =>
+                              _selectPreview(widget.items[index - 1].clientId)
+                          : null,
+                      icon: const Icon(Icons.chevron_left_rounded)),
+                  Text('${index + 1} / ${widget.items.length}',
+                      style: t.caption),
+                  IconButton(
+                      tooltip: _isSpanish ? 'Siguiente' : 'Next',
+                      onPressed: index < widget.items.length - 1
+                          ? () =>
+                              _selectPreview(widget.items[index + 1].clientId)
+                          : null,
+                      icon: const Icon(Icons.chevron_right_rounded)),
+                ]);
+              }),
+            ),
+          Expanded(
+            child: SingleChildScrollView(
+              key: ValueKey('invoice-send-preview-${item.clientId}'),
+              controller: _previewScrollController,
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  field(
+                    _isSpanish ? 'Asunto' : 'Subject',
+                    SelectableText(item.message.subject,
+                        style:
+                            t.bodyMedium.copyWith(fontWeight: FontWeight.w700)),
+                  ),
+                  field(
+                    _isSpanish ? 'Estado de envío' : 'Sending readiness',
+                    Row(children: [
+                      Icon(
+                          _blockingReason(item) == null
+                              ? Icons.check_circle_outline_rounded
+                              : Icons.warning_amber_rounded,
+                          size: 16,
+                          color: _blockingReason(item) == null
+                              ? Colors.green.shade700
+                              : cs.error),
+                      const SizedBox(width: 6),
+                      Text(_blockingReason(item) ??
+                          (_isSpanish ? 'Listo para enviar' : 'Ready to send')),
+                    ]),
+                  ),
+                  field(_isSpanish ? 'Remitente' : 'Sender',
+                      SelectableText(widget.sender)),
+                  field(
+                    _isSpanish ? 'Destinatario' : 'Recipient',
+                    SelectableText('${item.clientName} <${item.email}>'),
+                  ),
+                  field(
+                    _isSpanish ? 'Plantilla seleccionada' : 'Selected template',
+                    Row(
+                      children: [
+                        Icon(Icons.auto_awesome_outlined,
+                            size: 16, color: cs.primary),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text(item.message.name)),
+                      ],
+                    ),
+                  ),
+                  const Divider(),
+                  field(
+                    _isSpanish ? 'Facturas adjuntas' : 'Attached invoices',
+                    Column(
+                      children: item.invoices
+                          .map((invoice) => Container(
+                                height: 38,
+                                margin: const EdgeInsets.only(bottom: 5),
+                                padding: const EdgeInsets.only(left: 9),
+                                decoration: BoxDecoration(
+                                  color: cs.surfaceContainerLowest,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: cs.outlineVariant),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.picture_as_pdf_outlined,
+                                        size: 17, color: cs.primary),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Text(
+                                        invoice.invoiceNumber,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: t.bodySmall,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: _isSpanish
+                                          ? 'Vista previa del PDF'
+                                          : 'Preview PDF',
+                                      onPressed: () =>
+                                          widget.onPreviewInvoice(invoice),
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(
+                                          Icons.open_in_new_rounded,
+                                          size: 16),
+                                    ),
+                                  ],
+                                ),
+                              ))
+                          .toList(growable: false),
+                    ),
+                  ),
+                  const Divider(),
+                  field(
+                      _isSpanish ? 'Mensaje' : 'Message',
+                      item.message.html != null
+                          ? HtmlWidget(item.message.html!,
+                              customStylesBuilder: (element) =>
+                                  element.localName == 'img'
+                                      ? {'max-width': '100%', 'height': 'auto'}
+                                      : null)
+                          : SelectableText(item.message.text ?? '')),
+                  if (showFooter)
+                    ExpansionTile(
+                      key: const ValueKey('invoice-send-business-signature'),
+                      initiallyExpanded: _signatureExpanded,
+                      onExpansionChanged: (value) =>
+                          setState(() => _signatureExpanded = value),
+                      leading: const Icon(Icons.draw_outlined),
+                      title: Text(
+                          _isSpanish
+                              ? 'Firma del negocio'
+                              : 'Business signature',
+                          style: t.bodySmall),
+                      subtitle: Text(
+                          _isSpanish
+                              ? 'Se incluirá automáticamente'
+                              : 'Included automatically',
+                          style: t.caption),
+                      children: [
+                        Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: HtmlWidget(footer,
+                                customStylesBuilder: (element) =>
+                                    element.localName == 'img'
+                                        ? {
+                                            'max-width': '100%',
+                                            'height': 'auto'
+                                          }
+                                        : null))
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _footer(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = AppTypography.of(context);
+    final count = _includedIds.length;
+    final sendLabel = _isSpanish
+        ? count == 1
+            ? 'Enviar 1 correo'
+            : 'Enviar $count correos'
+        : count == 1
+            ? 'Send 1 email'
+            : 'Send $count emails';
+    final totalsLabel = _isSpanish
+        ? '${count == 1 ? '1 correo' : '$count correos'} · '
+            '${_includedInvoiceCount == 1 ? '1 factura' : '$_includedInvoiceCount facturas'}'
+        : '${count == 1 ? '1 email' : '$count emails'} · '
+            '${_includedInvoiceCount == 1 ? '1 invoice' : '$_includedInvoiceCount invoices'}';
+    return Container(
+      height: 58,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(top: BorderSide(color: cs.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              totalsLabel,
+              style: t.bodySmall.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(_isSpanish ? 'Cancelar' : 'Cancel'),
+          ),
+          const SizedBox(width: 6),
+          FilledButton.icon(
+            key: const ValueKey('invoice-send-review-confirm'),
+            onPressed: count == 0
+                ? null
+                : () => Navigator.pop(context, Set<String>.from(_includedIds)),
+            icon: const Icon(Icons.send_rounded, size: 17),
+            label: Text(sendLabel),
+          ),
+        ],
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/models/clients/client.dart';
 import 'package:hexora/models/groups/group.dart';
@@ -279,7 +280,10 @@ class _RecurringInvoicesScreenState extends State<RecurringInvoicesScreen> {
         clients: _clients,
         canManage: canManage,
         api: _api,
-        showHeader: !widget.embedded,
+        // Web embeds this view in a FolderPanel and exposes actions through
+        // [onActionsReady]. Other platforms need the local toolbar because
+        // there is no parent FolderPanel action area.
+        showHeader: !widget.embedded || !kIsWeb,
         statusFilter: _statusFilter,
         clientFilter: _clientFilter,
         dueSoonOnly: _dueSoonOnly,

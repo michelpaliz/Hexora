@@ -16,8 +16,11 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Expanded main navigation now uses the available safe viewport height, keeps compact section spacing, and only scrolls when all destinations cannot fit at once.
 - Invoice sending now uses the server's recommended predefined message for the number and language of each customer's invoices, including a suitable category message when no default was selected. (`invoice-sending-center`)
 - Invoice sending now lets customers with valid email addresses be selected independently, shows the business sender, and previews the chosen predefined or standard message before confirmation. (`invoice-sending-center`)
+- The sending confirmation now uses a responsive outbox-style customer list and email preview, with review search, filters, per-customer exclusion, live totals, business signatures, and individual PDF preview actions. (`invoice-sending-center`)
+- Bulk invoice sending now shows determinate per-email progress, live queued/sending/sent/error customer states, success and failure totals, and a completion summary that remains available after in-app navigation. (`invoice-sending-center`)
 
 - Invoice sending now uses a compact responsive table with horizontal statistics, unified search and date filters, page-aware bulk selection, expandable email details, clearer status colors, and an anchored review bar. (`invoice-sending-center`)
 
@@ -53,6 +56,9 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Closing the client search in Invoices no longer causes the app to fail during the dialog transition.
+- Receipt creation now lists every active client, including clients beyond the first 80.
+- Recurring invoices and receipts can now be created from every supported layout, and the recurring invoice wizard opens without a client-picker layout error. (`recurring-creation-reliability`)
 - Invoice sending keeps the reviewed recipient, message, and invoice attachments fixed through confirmation, prevents sending when predefined messages fail to load, and lets Select available clear the selection. (`invoice-sending-center`)
 - Date filtered invoice sending now groups invoices under their customers, keeps unlinked invoices visible, and highlights customers without a usable email in red so blocked sends are easy to spot. (`invoice-sending-center`)
 - The invoice sending center now shows every issued, unsent invoice in Pending, with customer and invoice details visible even when email or template setup still needs attention. (`invoice-sending-center`)

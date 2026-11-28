@@ -471,6 +471,13 @@ class _GroupedModuleMenu extends StatefulWidget {
 
 class _GroupedModuleMenuState extends State<_GroupedModuleMenu> {
   final MenuController _controller = MenuController();
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -485,23 +492,24 @@ class _GroupedModuleMenuState extends State<_GroupedModuleMenu> {
             destinations: _destinationsForGroup(group, widget.destinations),
           ),
     ];
-    final destinationCount = groups.fold<int>(
-      0,
-      (total, entry) => total + entry.destinations.length,
+    final mediaQuery = MediaQuery.of(context);
+    final safeViewportHeight = math.max(
+      0.0,
+      mediaQuery.size.height -
+          mediaQuery.padding.vertical -
+          mediaQuery.viewInsets.vertical,
     );
-    final estimatedHeight = 12.0 +
-        destinationCount * 38.0 +
-        groups.length * 24.0 +
-        math.max(0, groups.length - 1) * 7.0;
-    final availableHeight = math.max(
-      220.0,
-      math.min(620.0, MediaQuery.sizeOf(context).height - 96.0),
+    // Let the panel take almost the entire usable viewport when necessary.
+    // Its content remains intrinsically sized when every destination fits.
+    final maximumMenuHeight = math.max(
+      0.0,
+      math.min(safeViewportHeight * .95, safeViewportHeight - 20),
     );
-    final menuHeight = math.min(estimatedHeight, availableHeight);
 
     return MenuAnchor(
       controller: _controller,
       alignmentOffset: const Offset(0, 6),
+      reservedPadding: const EdgeInsets.all(10),
       style: const MenuStyle(
         backgroundColor: WidgetStatePropertyAll(Colors.transparent),
         surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
@@ -511,10 +519,13 @@ class _GroupedModuleMenuState extends State<_GroupedModuleMenu> {
       menuChildren: [
         _DropdownEntranceTransition(
           width: 276,
-          height: menuHeight,
+          maxHeight: maximumMenuHeight,
           child: Scrollbar(
+            controller: _scrollController,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              key: const ValueKey('expanded-main-navigation-scroll-view'),
+              controller: _scrollController,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -523,7 +534,7 @@ class _GroupedModuleMenuState extends State<_GroupedModuleMenu> {
                       groupIndex++) ...[
                     if (groupIndex > 0)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
+                        padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
                         child: Divider(
                           height: 1,
                           thickness: 1,
@@ -531,7 +542,7 @@ class _GroupedModuleMenuState extends State<_GroupedModuleMenu> {
                         ),
                       ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 5, 10, 3),
+                      padding: const EdgeInsets.fromLTRB(10, 3, 10, 2),
                       child: Text(
                         groups[groupIndex].group.label(widget.isSpanish),
                         style: NavigationTokens.section(context).copyWith(
@@ -576,12 +587,12 @@ class _GroupedModuleMenuState extends State<_GroupedModuleMenu> {
 class _DropdownEntranceTransition extends StatefulWidget {
   const _DropdownEntranceTransition({
     required this.width,
-    required this.height,
+    required this.maxHeight,
     required this.child,
   });
 
   final double width;
-  final double height;
+  final double maxHeight;
   final Widget child;
 
   @override
@@ -627,9 +638,13 @@ class _DropdownEntranceTransitionState
     final cs = Theme.of(context).colorScheme;
     return AnimatedBuilder(
       animation: _animation,
-      child: SizedBox(
-        width: widget.width,
-        height: widget.height,
+      child: ConstrainedBox(
+        key: const ValueKey('expanded-main-navigation-panel'),
+        constraints: BoxConstraints(
+          minWidth: widget.width,
+          maxWidth: widget.width,
+          maxHeight: widget.maxHeight,
+        ),
         child: widget.child,
       ),
       builder: (context, child) => Opacity(
@@ -672,9 +687,9 @@ class _GroupedModuleMenuItem extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final navigationColors = NavigationColors(cs);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 1),
       child: SizedBox(
-        height: 36,
+        height: 41,
         child: MenuItemButton(
           onPressed: onPressed,
           leadingIcon: Icon(
@@ -693,7 +708,7 @@ class _GroupedModuleMenuItem extends StatelessWidget {
             padding: const WidgetStatePropertyAll(
               EdgeInsets.symmetric(horizontal: 10),
             ),
-            minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+            minimumSize: const WidgetStatePropertyAll(Size(0, 41)),
             maximumSize: const WidgetStatePropertyAll(Size.infinite),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.compact,

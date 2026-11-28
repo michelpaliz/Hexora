@@ -183,6 +183,22 @@ void main() {
     );
   });
 
+  testWidgets('client search dialog keeps its controller through dismissal',
+      (tester) async {
+    await _size(tester, const Size(1200, 800));
+    await tester.pumpWidget(_app(_split(selected: null)));
+
+    await tester.tap(find.byTooltip('Buscar clientes'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Villa');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, 'Cerrar'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   group('workspace header', () {
     Widget detail(GroupClient client) => ClientDetailPanel(
           groupId: 'group-1',

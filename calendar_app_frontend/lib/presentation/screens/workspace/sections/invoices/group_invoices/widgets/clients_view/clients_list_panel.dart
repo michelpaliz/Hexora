@@ -197,47 +197,17 @@ class _ClientsListPanelState extends State<ClientsListPanel> {
   }
 
   Future<void> _openClientSearch(BuildContext context) async {
-    final controller =
-        TextEditingController(text: widget.searchController.text);
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(Localizations.localeOf(context).languageCode == 'es'
-            ? 'Buscar clientes'
-            : 'Search clients'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          onChanged: (value) {
-            widget.searchController.text = value;
-            widget.onSearchChanged();
-          },
-          decoration: InputDecoration(
-            hintText: Localizations.localeOf(context).languageCode == 'es'
-                ? 'Nombre, tipo o inmueble'
-                : 'Name, type or property',
-            prefixIcon: const Icon(LucideIcons.search),
-            suffixIcon: controller.text.isEmpty
-                ? null
-                : IconButton(
-                    onPressed: () {
-                      controller.clear();
-                      widget.searchController.clear();
-                      widget.onSearchChanged();
-                    },
-                    icon: const Icon(LucideIcons.x),
-                  ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(MaterialLocalizations.of(context).closeButtonLabel),
-          ),
-        ],
+      builder: (_) => _ClientSearchDialog(
+        initialQuery: widget.searchController.text,
+        onQueryChanged: (value) {
+          if (!mounted) return;
+          widget.searchController.text = value;
+          widget.onSearchChanged();
+        },
       ),
     );
-    controller.dispose();
   }
 
   @override
@@ -905,6 +875,74 @@ class _ClientsListPanelState extends State<ClientsListPanel> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Owns its controller for the complete lifetime of the dialog route.
+///
+/// Disposing a controller immediately after [showDialog] completes is too
+/// early: the route can still be animating its [TextField] out of the tree.
+class _ClientSearchDialog extends StatefulWidget {
+  const _ClientSearchDialog({
+    required this.initialQuery,
+    required this.onQueryChanged,
+  });
+
+  final String initialQuery;
+  final ValueChanged<String> onQueryChanged;
+
+  @override
+  State<_ClientSearchDialog> createState() => _ClientSearchDialogState();
+}
+
+class _ClientSearchDialogState extends State<_ClientSearchDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialQuery);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _setQuery(String value) {
+    widget.onQueryChanged(value);
+    setState(() {});
+  }
+
+  void _clear() {
+    _controller.clear();
+    _setQuery('');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isSpanish = Localizations.localeOf(context).languageCode == 'es';
+    return AlertDialog(
+      title: Text(isSpanish ? 'Buscar clientes' : 'Search clients'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        onChanged: _setQuery,
+        decoration: InputDecoration(
+          hintText:
+              isSpanish ? 'Nombre, tipo o inmueble' : 'Name, type or property',
+          prefixIcon: const Icon(LucideIcons.search),
+          suffixIcon: _controller.text.isEmpty
+              ? null
+              : IconButton(
+                  onPressed: _clear,
+                  icon: const Icon(LucideIcons.x),
+                ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+        ),
+      ],
     );
   }
 }

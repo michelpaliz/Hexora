@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/models/clients/client.dart';
 import 'package:hexora/models/groups/group.dart';
@@ -281,7 +282,7 @@ class _RecurringReceiptsScreenState extends State<RecurringReceiptsScreen> {
         totalSeriesCount: _series.length,
         clients: _clients,
         canManage: canManage,
-        showHeader: !widget.embedded,
+        showHeader: !widget.embedded || !kIsWeb,
         statusFilter: _statusFilter,
         clientFilter: _clientFilter,
         dueSoonOnly: _dueSoonOnly,

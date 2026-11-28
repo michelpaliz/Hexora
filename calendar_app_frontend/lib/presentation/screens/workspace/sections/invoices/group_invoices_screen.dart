@@ -208,6 +208,8 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
   Invoice? _selectedInvoice;
   Receipt? _selectedReceipt;
   String? _recurringSeriesToOpen;
+  RecurringInvoicesActions? _recurringInvoiceActions;
+  RecurringReceiptsActions? _recurringReceiptActions;
   String _menuBeforeInvoiceEditor = 'clients';
   String _menuBeforeReceiptEditor = 'receipts';
   String? _invoiceEditorClientId;

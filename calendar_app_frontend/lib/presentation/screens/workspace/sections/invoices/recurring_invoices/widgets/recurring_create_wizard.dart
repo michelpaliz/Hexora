@@ -1364,7 +1364,10 @@ class _RecurringCreateWizardState extends State<RecurringCreateWizard> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
-                            child: _step == 2
+                            // The client picker owns an Expanded result list,
+                            // so it needs the wizard's bounded height rather
+                            // than a scroll view with unbounded constraints.
+                            child: _step == 0 || _step == 2
                                 ? steps[_step].content
                                 : SingleChildScrollView(
                                     child: steps[_step].content,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,11 +25,13 @@ class _Tokens implements TokenStore {
 
 class _Mail extends ChangeNotifier implements MailDomain {
   int sends = 0;
+  Completer<void>? pendingSend;
   @override
   void setGroupScope(String? groupId) {}
   @override
   Future<void> sendMessage(MailSendRequest request) async {
     sends++;
+    await pendingSend?.future;
   }
 
   @override
@@ -106,9 +109,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.descendant(
-              of: find.byType(AlertDialog),
-              matching: find.text('Review sending')),
+              of: find.byType(Dialog), matching: find.text('Review sending')),
           findsOneWidget);
+      expect(find.text('Customer <customer@example.com>'), findsOneWidget);
+      expect(find.text('Invoice message'), findsOneWidget);
+      expect(find.byKey(const ValueKey('invoice-send-business-signature')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('invoice-send-review-filter')),
+          findsOneWidget);
+      expect(find.text('1 email · 1 invoice'), findsOneWidget);
+      expect(find.text('Send 1 email'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('invoice-send-review-search')),
+        'no review match',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No emails match these filters.'), findsOneWidget);
+      expect(find.text('1 email · 1 invoice'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('invoice-send-review-search')),
+        '',
+      );
+      await tester.pumpAndSettle();
+      final include = find.byKey(const ValueKey('invoice-send-include-client'));
+      await tester.tap(include);
+      await tester.pumpAndSettle();
+      expect(find.text('0 emails · 0 invoices'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const ValueKey('invoice-send-review-confirm')),
+            )
+            .onPressed,
+        isNull,
+      );
       expect(mail.sends, 0);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -120,6 +154,54 @@ void main() {
       await tester.tap(find.byTooltip('View invoices'));
       await tester.pumpAndSettle();
       expect(find.text('INV-1'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.send_outlined));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('Review sending'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Customer <customer@example.com>'), findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('invoice-send-review-client')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Customer <customer@example.com>'), findsOneWidget);
+      expect(find.text('Back to emails'), findsOneWidget);
+      await tester.tap(find.text('Back to emails'));
+      await tester.pumpAndSettle();
+      expect(find.text('Customer <customer@example.com>'), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(mail.sends, 0);
+      mail.pendingSend = Completer<void>();
+      await tester.tap(find.byIcon(Icons.send_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('invoice-send-review-confirm')),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('invoice-send-progress-panel')),
+        findsOneWidget,
+      );
+      expect(find.text('Sending invoices…'), findsOneWidget);
+      expect(find.text('0 of 1 email processed · 1 invoice'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey('invoice-send-status-client')),
+            )
+            .data,
+        contains('Sending'),
+      );
+      mail.pendingSend!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Sending completed'), findsOneWidget);
+      expect(find.text('View history'), findsOneWidget);
+      expect(mail.sends, 1);
       expect(tester.takeException(), isNull);
     },
         () => MockClient((request) async {
@@ -132,16 +214,25 @@ void main() {
                     }),
                     200);
               }
+              if (request.url.path.endsWith('/mail/footers/preview')) {
+                return http.Response(
+                  jsonEncode({'previewHtml': '<p>Billing signature</p>'}),
+                  200,
+                );
+              }
               return http.Response(
                   jsonEncode({
                     'items': [
                       {
-                        'id': 'template',
-                        'category': 'invoice_single',
-                        'locale': 'en',
-                        'isDefault': true,
-                        'name': 'Invoice message',
-                        'subject': 'Invoice'
+                        'key': 'invoice',
+                        'template': {
+                          'id': 'template',
+                          'category': 'invoice_single',
+                          'locale': 'en',
+                          'isDefault': true,
+                          'name': 'Invoice message',
+                          'subject': 'Invoice'
+                        }
                       }
                     ]
                   }),

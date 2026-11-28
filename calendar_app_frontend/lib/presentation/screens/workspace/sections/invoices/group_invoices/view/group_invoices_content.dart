@@ -417,6 +417,9 @@ class _GroupInvoicesContent extends StatelessWidget {
         initialSeriesId: state._recurringSeriesToOpen,
         onSeriesOpened: () =>
             state._updateView(() => state._recurringSeriesToOpen = null),
+        onActionsReady: (actions) => state._updateView(
+          () => state._recurringInvoiceActions = actions,
+        ),
       );
     }
 
@@ -427,6 +430,9 @@ class _GroupInvoicesContent extends StatelessWidget {
         initialSeriesId: state._recurringSeriesToOpen,
         onSeriesOpened: () =>
             state._updateView(() => state._recurringSeriesToOpen = null),
+        onActionsReady: (actions) => state._updateView(
+          () => state._recurringReceiptActions = actions,
+        ),
       );
     }
 

@@ -950,20 +950,17 @@ class _ClientSelectionDialogState extends State<_ClientSelectionDialog> {
 
   List<GroupClient> get _matches {
     final query = _searchController.text.trim().toLowerCase();
-    return widget.clients
-        .where((client) {
-          if (client.isActive == false) return false;
-          final searchable = [
-            client.name,
-            client.email ?? '',
-            client.billing?.email ?? '',
-            client.billing?.legalName ?? '',
-            client.billing?.taxId ?? '',
-          ].join(' ').toLowerCase();
-          return query.isEmpty || searchable.contains(query);
-        })
-        .take(80)
-        .toList();
+    return widget.clients.where((client) {
+      if (client.isActive == false) return false;
+      final searchable = [
+        client.name,
+        client.email ?? '',
+        client.billing?.email ?? '',
+        client.billing?.legalName ?? '',
+        client.billing?.taxId ?? '',
+      ].join(' ').toLowerCase();
+      return query.isEmpty || searchable.contains(query);
+    }).toList();
   }
 
   @override

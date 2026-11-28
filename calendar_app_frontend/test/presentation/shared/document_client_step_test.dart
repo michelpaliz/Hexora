@@ -278,6 +278,47 @@ void main() {
     expect(find.text('HISTORY-client-2'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('search-driven mode lists clients beyond the first 80',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final manyClients = List.generate(
+      81,
+      (index) => GroupClient(
+        id: 'client-$index',
+        name: 'Cliente ${index + 1}',
+      ),
+    );
+    await tester.pumpWidget(app(DocumentClientStep(
+      clients: manyClients,
+      selectedClientId: null,
+      onClientChanged: (_) {},
+      mode: DocumentClientMode.existing,
+      onModeChanged: (_) {},
+      selectedDetails: null,
+      allowManual: false,
+      showSelectionHeading: false,
+      showClientCount: false,
+      searchDriven: true,
+      flat: true,
+    )));
+
+    await tester.tap(find.text('Buscar cliente...'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Cliente 81'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+
+    expect(find.text('Cliente 81'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _ClientStepHarness extends StatefulWidget {
