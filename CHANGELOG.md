@@ -44,6 +44,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Invoice sending keeps the reviewed recipient, message, and invoice attachments fixed through confirmation, prevents sending when predefined messages fail to load, and lets Select available clear the selection. (`invoice-sending-center`)
 - Date filtered invoice sending now groups invoices under their customers, keeps unlinked invoices visible, and highlights customers without a usable email in red so blocked sends are easy to spot. (`invoice-sending-center`)
 - The invoice sending center now shows every issued, unsent invoice in Pending, with customer and invoice details visible even when email or template setup still needs attention. (`invoice-sending-center`)
 - Invoice sending keeps in-progress messages out of the sent count and recovers the screen if the list cannot refresh after sending. (`invoice-sending-center`)

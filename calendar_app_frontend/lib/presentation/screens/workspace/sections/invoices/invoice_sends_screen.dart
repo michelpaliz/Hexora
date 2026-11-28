@@ -39,6 +39,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   final Set<String> _selectedClientIds = <String>{};
   final Set<String> _localFailedClientIds = <String>{};
   bool _loadingTemplates = true;
+  bool _templateLoadFailed = false;
   bool _loadingAccount = true;
   bool _sending = false;
   String? _error;
@@ -195,6 +196,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final generation = ++_templateLoadGeneration;
     setState(() {
       _loadingTemplates = true;
+      _templateLoadFailed = false;
       _error = null;
     });
     try {
@@ -217,7 +219,11 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
       });
     } catch (error) {
       if (mounted && generation == _templateLoadGeneration) {
-        setState(() => _error = error.toString());
+        setState(() {
+          _templates = const [];
+          _templateLoadFailed = true;
+          _error = error.toString();
+        });
       }
     } finally {
       if (mounted && generation == _templateLoadGeneration) {
@@ -409,6 +415,36 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
           : 'Configure the business email account before sending invoices.');
       return;
     }
+    if (_loadingTemplates || _templateLoadFailed) {
+      setState(() => _error = _isSpanish
+          ? 'No se pudieron cargar los mensajes. Actualiza antes de enviar.'
+          : 'Messages could not be loaded. Refresh before sending.');
+      return;
+    }
+    final prepared = selected.map((entry) {
+      final client = clientsById[entry.key]!;
+      final invoices = entry.value;
+      final message = _messageFor(client, invoices);
+      return (
+        clientId: entry.key,
+        clientName: client.name,
+        email: _clientEmail(client),
+        invoiceNumbers: invoices.map((invoice) => invoice.invoiceNumber).join(', '),
+        message: message,
+        request: MailSendRequest(
+          groupId: widget.groupId,
+          to: [_clientEmail(client)],
+          subject: message.subject,
+          textBody: message.text,
+          htmlBody: message.html,
+          templateId: message.templateId,
+          invoiceIds: invoices.map((invoice) => invoice.id).toList(),
+          attachInvoicePdf: true,
+          applyDefaultFooter: true,
+          locale: _documentLocale(invoices),
+        ),
+      );
+    }).toList(growable: false);
     final confirmation = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -431,20 +467,19 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                 style: Theme.of(dialogContext).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
-              ...selected.map((entry) {
-                final client = clientsById[entry.key]!;
-                final message = _messageFor(client, entry.value);
+              ...prepared.map((item) {
+                final message = item.message;
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(client.name,
+                        Text(item.clientName,
                             style: Theme.of(dialogContext).textTheme.titleMedium),
-                        SelectableText('${_isSpanish ? 'Para' : 'To'}: ${_clientEmail(client)}'),
+                        SelectableText('${_isSpanish ? 'Para' : 'To'}: ${item.email}'),
                         Text('${_isSpanish ? 'Facturas adjuntas' : 'Attached invoices'}: '
-                            '${entry.value.map((invoice) => invoice.invoiceNumber).join(', ')} · PDF'),
+                            '${item.invoiceNumbers} · PDF'),
                         const SizedBox(height: 8),
                         Text('${_isSpanish ? 'Mensaje' : 'Message'}: ${message.name}'),
                         SelectableText('${_isSpanish ? 'Asunto' : 'Subject'}: ${message.subject}'),
@@ -489,39 +524,24 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final failedClientIds = <String>{};
     final successfulClientIds = <String>{};
     final mailDomain = context.read<MailDomain>();
-    for (final entry in selected) {
-      final client = clientsById[entry.key];
-      if (client == null) continue;
-      final email = _clientEmail(client);
-      final message = _messageFor(client, entry.value);
-      if (!_isValidEmail(email)) {
-        failures.add('${client.name}: ${_isSpanish ? 'correo no válido' : 'invalid email'}');
-        failedClientIds.add(entry.key);
+    for (final item in prepared) {
+      if (!_isValidEmail(item.email)) {
+        failures.add('${item.clientName}: ${_isSpanish ? 'correo no válido' : 'invalid email'}');
+        failedClientIds.add(item.clientId);
         continue;
       }
-      if (entry.value.length > 25) {
-        failures.add('${client.name}: ${_isSpanish ? 'demasiadas facturas' : 'too many invoices'}');
-        failedClientIds.add(entry.key);
+      if (item.request.invoiceIds.length > 25) {
+        failures.add('${item.clientName}: ${_isSpanish ? 'demasiadas facturas' : 'too many invoices'}');
+        failedClientIds.add(item.clientId);
         continue;
       }
       try {
-        await mailDomain.sendMessage(MailSendRequest(
-          groupId: widget.groupId,
-          to: [email],
-          subject: message.subject,
-          textBody: message.text,
-          htmlBody: message.html,
-          templateId: message.templateId,
-          invoiceIds: entry.value.map((invoice) => invoice.id).toList(),
-          attachInvoicePdf: true,
-          applyDefaultFooter: true,
-          locale: _documentLocale(entry.value),
-        ));
+        await mailDomain.sendMessage(item.request);
         sentCount++;
-        successfulClientIds.add(entry.key);
+        successfulClientIds.add(item.clientId);
       } catch (error) {
-        failures.add('${client.name}: $error');
-        failedClientIds.add(entry.key);
+        failures.add('${item.clientName}: $error');
+        failedClientIds.add(item.clientId);
       }
     }
 
@@ -732,9 +752,10 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
             if (_tab != 1) TextButton.icon(
               onPressed: eligibleIds.isEmpty ? null : () => setState(() {
                 final available = eligibleIds;
+                final clearSelection = _selectedClientIds.containsAll(available);
                 _selectedClientIds
                   ..clear()
-                  ..addAll(_selectedClientIds.containsAll(available) ? <String>{} : available);
+                  ..addAll(clearSelection ? <String>{} : available);
               }),
               icon: const Icon(Icons.select_all),
               label: Text(_isSpanish ? 'Seleccionar disponibles' : 'Select available'),
@@ -957,7 +978,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                     : '$selectedCount emails · $invoiceCount invoices selected'),
                 FilledButton.icon(
                   onPressed: _sending || selectedCount == 0 ||
-                          _loadingAccount || _senderAddress == null
+                          _loadingAccount || _senderAddress == null ||
+                          _loadingTemplates || _templateLoadFailed
                       ? null
                       : _sendSelected,
                   icon: _sending ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_outlined),
