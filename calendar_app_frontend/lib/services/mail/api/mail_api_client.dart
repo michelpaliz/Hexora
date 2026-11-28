@@ -258,8 +258,9 @@ class MailApiClient implements IMailApiClient {
     );
     final data = _decode(r);
     if (data is Map<String, dynamic>) return MailThreadDetail.fromJson(data);
-    if (data is Map)
+    if (data is Map) {
       return MailThreadDetail.fromJson(data.cast<String, dynamic>());
+    }
     throw HttpFailure(r.statusCode, 'Unexpected thread payload');
   }
 
@@ -381,7 +382,8 @@ class MailApiClient implements IMailApiClient {
     final result = _decode(r);
     if (r.statusCode == 202 ||
         (result is Map && result['inProgress'] == true)) {
-      throw HttpFailure(202, 'This email is still being processed. Refresh its status before retrying.');
+      throw HttpFailure(202,
+          'This email is still being processed. Refresh its status before retrying.');
     }
   }
 

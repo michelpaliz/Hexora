@@ -60,6 +60,38 @@ class _InvoicesTabList extends StatefulWidget {
 }
 
 class _InvoicesTabListState extends State<_InvoicesTabList> {
+  final Set<String> _selectedDraftIds = {};
+  String? _draftSelectionAnchor;
+
+  // Returns true when the click only changes the batch selection.
+  bool _selectDraft(Invoice invoice, List<Invoice> visible) {
+    if (widget.onIssueAll == null || !invoice.isDraft) return false;
+    if (widget.issueAllLoading == true) return true;
+    final keyboard = HardwareKeyboard.instance;
+    final toggle = keyboard.isControlPressed || keyboard.isMetaPressed;
+    final range = keyboard.isShiftPressed;
+    final drafts = visible.where((item) => item.isDraft).toList();
+    final anchor =
+        drafts.indexWhere((item) => item.id == _draftSelectionAnchor);
+    final target = drafts.indexWhere((item) => item.id == invoice.id);
+    setState(() {
+      if (range && anchor >= 0 && target >= 0) {
+        if (!toggle) _selectedDraftIds.clear();
+        final start = anchor < target ? anchor : target;
+        final end = anchor > target ? anchor : target;
+        _selectedDraftIds
+            .addAll(drafts.sublist(start, end + 1).map((item) => item.id));
+      } else {
+        if (!toggle) _selectedDraftIds.clear();
+        if (!_selectedDraftIds.add(invoice.id)) {
+          _selectedDraftIds.remove(invoice.id);
+        }
+        _draftSelectionAnchor = invoice.id;
+      }
+    });
+    return toggle || range;
+  }
+
   final InvoicesApi _invoicesApi = InvoicesApi();
   final RecurringInvoicesApi _recurringApi = RecurringInvoicesApi();
   // ignore: unused_field
@@ -164,6 +196,10 @@ class _InvoicesTabListState extends State<_InvoicesTabList> {
   @override
   void didUpdateWidget(covariant _InvoicesTabList oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.groupId != widget.groupId) {
+      _selectedDraftIds.clear();
+      _draftSelectionAnchor = null;
+    }
     if (oldWidget.showSummaryTotals != widget.showSummaryTotals ||
         oldWidget.invoices != widget.invoices) {
       _scheduleSummaryLoad();

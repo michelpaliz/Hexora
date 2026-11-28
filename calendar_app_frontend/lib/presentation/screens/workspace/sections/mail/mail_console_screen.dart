@@ -174,10 +174,43 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
   String? _templateDocumentType;
   String? _templateDocumentMode;
   String? _templateLocale;
+  final TextEditingController _templateSearchCtrl = TextEditingController();
+  String? _templateCategoryFilter;
+  bool _templatePreviewing = false;
+  bool _templateHtmlExpanded = false;
+  bool _creatingTemplate = false;
+  String _templateBaseline = '';
+
+  bool get _templateHasUnsavedChanges =>
+      _templateFingerprint() != _templateBaseline;
+
+  String _templateFingerprint() => jsonEncode(<String, Object?>{
+        'name': _templateNameCtrl.text,
+        'subject': _templateSubjectCtrl.text,
+        'text': _templateTextCtrl.text,
+        'html': _templateHtmlCtrl.text,
+        'default': _templateDefault,
+        'type': _templateDocumentType,
+        'mode': _templateDocumentMode,
+        'locale': _templateLocale,
+      });
+
+  void _captureTemplateBaseline() {
+    _templateBaseline = _templateFingerprint();
+  }
+
+  void _onTemplateFieldChanged() {
+    if (mounted && _showTemplateManager) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
+    _templateNameCtrl.addListener(_onTemplateFieldChanged);
+    _templateSubjectCtrl.addListener(_onTemplateFieldChanged);
+    _templateTextCtrl.addListener(_onTemplateFieldChanged);
+    _templateHtmlCtrl.addListener(_onTemplateFieldChanged);
+    _templateSearchCtrl.addListener(_onTemplateFieldChanged);
     _folder = widget.initialFolder;
     _selectedThreadKey = widget.initialThreadKey;
     _threadScroll.addListener(_onThreadScroll);
@@ -227,6 +260,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
     _templateSubjectCtrl.dispose();
     _templateTextCtrl.dispose();
     _templateHtmlCtrl.dispose();
+    _templateSearchCtrl.dispose();
     // Clear mail bar actions from parent dashboard AppBar (mobile embedded only)
     if (widget.embedded) {
       try {
@@ -688,13 +722,6 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
     return uri.replace(queryParameters: query);
   }
 
-  Uri _setDefaultTemplateUri(String templateId) {
-    final base = ApiConstants.baseUrl.endsWith('/api')
-        ? ApiConstants.baseUrl
-        : '${ApiConstants.baseUrl}/api';
-    return Uri.parse('$base/mail/templates/$templateId/default');
-  }
-
   Uri _footersPreviewUri() {
     final base = ApiConstants.baseUrl.endsWith('/api')
         ? ApiConstants.baseUrl
@@ -898,17 +925,44 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
       // Guard against transient web controller state during hot reload/rebuild.
     }
     _templateDefault = template?['isDefault'] == true;
-    _templateDocumentType = documentType?.isNotEmpty == true
-        ? documentType
-        : null;
-    _templateDocumentMode = documentMode?.isNotEmpty == true
-        ? documentMode
-        : null;
     _templateLocale = locale?.isNotEmpty == true ? locale : null;
+    _templateDocumentType =
+        documentType?.isNotEmpty == true ? documentType : null;
+    _templateDocumentMode =
+        documentMode?.isNotEmpty == true ? documentMode : null;
+    _creatingTemplate = false;
+    _captureTemplateBaseline();
   }
 
-  void _selectTemplate(String templateId) {
+  Future<bool> _confirmDiscardTemplateChanges() async {
+    if (!_templateHasUnsavedChanges) return true;
+    final isSpanish = Localizations.localeOf(context).languageCode == 'es';
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isSpanish ? 'Cambios sin guardar' : 'Unsaved changes'),
+        content: Text(isSpanish
+            ? 'Tienes cambios sin guardar. ¿Quieres descartarlos?'
+            : 'You have unsaved changes. Do you want to discard them?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(isSpanish ? 'Seguir editando' : 'Keep editing'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(isSpanish ? 'Descartar' : 'Discard'),
+          ),
+        ],
+      ),
+    );
+    return discard == true;
+  }
+
+  Future<void> _selectTemplate(String templateId) async {
     if (!_showTemplateManager) return;
+    if (templateId == _selectedTemplateId) return;
+    if (!await _confirmDiscardTemplateChanges()) return;
     setState(() {
       _selectedTemplateId = templateId;
       _loadTemplateIntoForm(templateId);
@@ -934,6 +988,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
   void _newTemplate() {
     setState(() {
       _selectedTemplateId = null;
+      _creatingTemplate = true;
       _templateNameCtrl.clear();
       _templateSubjectCtrl.clear();
       _templateTextCtrl.clear();
@@ -943,7 +998,14 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
       _templateDocumentMode = null;
       _templateLocale = null;
       _templateError = null;
+      _templateHtmlExpanded = false;
+      _captureTemplateBaseline();
     });
+  }
+
+  Future<void> _startNewTemplate() async {
+    if (!await _confirmDiscardTemplateChanges()) return;
+    _newTemplate();
   }
 
   void _applyHexoraTemplatePreset() {
@@ -990,8 +1052,8 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
         'subject': _templateSubjectCtrl.text.trim(),
         'text': _templateTextCtrl.text.trim(),
         'html': _templateHtmlCtrl.text.trim(),
-        'category': '${_templateDocumentType}_${_templateDocumentMode}',
         'locale': _templateLocale,
+        'category': '${_templateDocumentType}_$_templateDocumentMode',
         'isDefault': _templateDefault,
       });
       http.Response response;
@@ -1013,6 +1075,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
             response.body.isNotEmpty ? response.body : response.reasonPhrase);
       }
       await _loadTemplates();
+      _captureTemplateBaseline();
       _toast(l.saveDraft);
     } catch (e) {
       setState(() => _templateError = e.toString());
@@ -1024,12 +1087,36 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
 
   Future<void> _deleteTemplate() async {
     final l = AppLocalizations.of(context)!;
+    if (_templateDeleting) return;
     if (_selectedTemplateId == null || _selectedTemplateId!.isEmpty) return;
     final groupId = _currentGroupId();
     if (groupId == null || groupId.isEmpty) {
       _toast(l.notAuthenticatedOrUserMissing);
       return;
     }
+    final isSpanish = Localizations.localeOf(context).languageCode == 'es';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isSpanish ? 'Eliminar plantilla' : 'Delete template'),
+        content: Text(isSpanish
+            ? 'Esta acción no se puede deshacer.'
+            : 'This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(isSpanish ? 'Cancelar' : 'Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(isSpanish ? 'Eliminar' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     setState(() {
       _templateDeleting = true;
       _templateError = null;
@@ -1050,34 +1137,6 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
       _toast(e.toString());
     } finally {
       if (mounted) setState(() => _templateDeleting = false);
-    }
-  }
-
-  Future<void> _setDefaultTemplate() async {
-    final l = AppLocalizations.of(context)!;
-    if (_selectedTemplateId == null || _selectedTemplateId!.isEmpty) return;
-    final groupId = _currentGroupId();
-    if (groupId == null || groupId.isEmpty) {
-      _toast(l.notAuthenticatedOrUserMissing);
-      return;
-    }
-    setState(() => _templateSaving = true);
-    try {
-      final resp = await AuthenticatedHttpClient.post(
-        _setDefaultTemplateUri(_selectedTemplateId!),
-        client: _http(),
-        body: jsonEncode({'groupId': groupId}),
-      );
-      if (resp.statusCode < 200 || resp.statusCode >= 300) {
-        throw Exception(resp.body.isNotEmpty ? resp.body : resp.reasonPhrase);
-      }
-      await _loadTemplates();
-      _toast(l.mailFooterDefaultBadge);
-    } catch (e) {
-      setState(() => _templateError = e.toString());
-      _toast(e.toString());
-    } finally {
-      if (mounted) setState(() => _templateSaving = false);
     }
   }
 

@@ -7,6 +7,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 ### Feature
 
 - Added a bilingual invoice sending center under Invoices, grouping issued invoices by customer with issue-date filtering, customer selection, pending, history, and needs-attention views for failed sends, missing emails, template readiness, safe retries, and manually confirmed PDF email sending. (`invoice-sending-center`)
+- Select draft invoices with Shift-click or Ctrl/Cmd-click and issue only the selected drafts with a counted confirmation. (`selected-draft-invoice-issuance`)
+
 - Added categorized predefined messages for individual or multiple invoices, receipts, and budgets, including category-specific defaults and filtering while composing email. (`purpose-specific-message-templates`)
 - Added compact News & Updates panels to authentication and Home, plus a complete bilingual news history with category filters and pagination. (`hexora-news-updates`)
 - Added a protected platform administrator interface for preparing, previewing, publishing, and archiving announcements. (`hexora-news-updates`)
@@ -15,6 +17,12 @@ Development changes are recorded here. Customer facing copy is prepared separate
 ### Improvement
 
 - Invoice sending now lets customers with valid email addresses be selected independently, shows the business sender, and previews the chosen predefined or standard message before confirmation. (`invoice-sending-center`)
+
+- Invoice sending now uses a compact responsive table with horizontal statistics, unified search and date filters, page-aware bulk selection, expandable email details, clearer status colors, and an anchored review bar. (`invoice-sending-center`)
+
+- Message language remains available in the redesigned template editor, with unsaved-change tracking for language changes. (`invoice-sending-center`)
+
+- Email template management is now a compact, searchable workspace with document filters, an email preview, clearer default settings, and safeguards for unsaved changes. (`purpose-specific-message-templates`)
 - Ask mode offers editable Spanish and English question suggestions for income, expenses, unpaid invoices and income by client. Structured answer tables and summaries format monetary values using the interface language and currency. (`insights-question-suggestions`)
 
 - Manual expense creation now shows expandable progress steps, explains unavailable steps, and reuses save validation before review while preserving the draft and document preview. (`expense-creation-stepper`)

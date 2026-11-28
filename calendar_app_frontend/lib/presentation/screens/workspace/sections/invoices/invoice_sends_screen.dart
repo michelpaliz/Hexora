@@ -9,6 +9,7 @@ import 'package:hexora/services/auth/token/authenticated_http_client.dart';
 import 'package:hexora/services/config/api_constants.dart';
 import 'package:hexora/services/mail/domain/mail_domain.dart';
 import 'package:hexora/services/mail/models/mail_requests.dart';
+import 'package:hexora/presentation/shared/widgets/hexora_list_row.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -42,6 +43,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   bool _templateLoadFailed = false;
   bool _loadingAccount = true;
   bool _sending = false;
+  String _search = '';
+  final Set<String> _expandedClients = {};
   String? _error;
   String? _accountError;
   DateTime? _startDate;
@@ -81,7 +84,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     );
     if (!mounted || range == null) return;
     setState(() {
-      _startDate = DateTime(range.start.year, range.start.month, range.start.day);
+      _startDate =
+          DateTime(range.start.year, range.start.month, range.start.day);
       _endDate = DateTime(range.end.year, range.end.month, range.end.day);
       _page = 0;
       _selectedClientIds.clear();
@@ -147,9 +151,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     try {
       final response = await AuthenticatedHttpClient.get(_accountUri);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(response.body.isNotEmpty
-            ? response.body
-            : response.reasonPhrase);
+        throw Exception(
+            response.body.isNotEmpty ? response.body : response.reasonPhrase);
       }
       final decoded = jsonDecode(response.body);
       if (decoded is! Map) throw const FormatException('Invalid email account');
@@ -202,9 +205,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     try {
       final response = await AuthenticatedHttpClient.get(_templatesUri);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(response.body.isNotEmpty
-            ? response.body
-            : response.reasonPhrase);
+        throw Exception(
+            response.body.isNotEmpty ? response.body : response.reasonPhrase);
       }
       final decoded = jsonDecode(response.body);
       final rows = decoded is Map ? decoded['items'] : decoded;
@@ -259,10 +261,10 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
       'invoice_${count == 1 ? 'single' : 'multiple'}';
 
   Set<String> _documentLocales(List<Invoice> invoices) => invoices
-        .map((invoice) => invoice.documentLanguage?.trim().toLowerCase())
-        .where((language) => language == 'en' || language == 'es')
-        .cast<String>()
-        .toSet();
+      .map((invoice) => invoice.documentLanguage?.trim().toLowerCase())
+      .where((language) => language == 'en' || language == 'es')
+      .cast<String>()
+      .toSet();
 
   String _documentLocale(List<Invoice> invoices) {
     final languages = _documentLocales(invoices);
@@ -285,25 +287,34 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     for (final template in _templates) {
       final templateLocale = template['locale']?.toString().trim() ?? '';
       if (template['category']?.toString() == category &&
-          templateLocale.isEmpty && template['isDefault'] == true) {
+          templateLocale.isEmpty &&
+          template['isDefault'] == true) {
         return template;
       }
     }
     return null;
   }
 
-  Map<String, String> _templateVars(GroupClient client, List<Invoice> invoices) => {
+  Map<String, String> _templateVars(
+          GroupClient client, List<Invoice> invoices) =>
+      {
         'clientName': client.name,
-        'invoiceNumbers': invoices.map((invoice) => invoice.invoiceNumber).join(', '),
+        'invoiceNumbers':
+            invoices.map((invoice) => invoice.invoiceNumber).join(', '),
         'invoiceCount': invoices.length.toString(),
       };
 
   String _renderMessage(String value, Map<String, String> vars) =>
-      value.replaceAllMapped(RegExp(r'{{\s*([A-Za-z0-9_]+)\s*}}'), (match) =>
-          vars[match.group(1)] ?? match.group(0)!);
+      value.replaceAllMapped(RegExp(r'{{\s*([A-Za-z0-9_]+)\s*}}'),
+          (match) => vars[match.group(1)] ?? match.group(0)!);
 
-  ({String name, String subject, String? text, String? html, String? templateId})
-      _messageFor(GroupClient client, List<Invoice> invoices) {
+  ({
+    String name,
+    String subject,
+    String? text,
+    String? html,
+    String? templateId
+  }) _messageFor(GroupClient client, List<Invoice> invoices) {
     final template = _matchingTemplate(invoices);
     final vars = _templateVars(client, invoices);
     final plural = invoices.length != 1;
@@ -320,9 +331,12 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final templateName = (template?['name'] ?? '').toString().trim();
     return (
       name: templateName.isEmpty
-          ? (_isSpanish ? 'Mensaje estándar de factura' : 'Standard invoice message')
+          ? (_isSpanish
+              ? 'Mensaje estándar de factura'
+              : 'Standard invoice message')
           : templateName,
-      subject: _renderMessage(rawSubject.isEmpty ? fallbackSubject : rawSubject, vars),
+      subject: _renderMessage(
+          rawSubject.isEmpty ? fallbackSubject : rawSubject, vars),
       text: rawText.isEmpty && rawHtml.isNotEmpty
           ? null
           : _renderMessage(rawText.isEmpty ? fallbackText : rawText, vars),
@@ -339,37 +353,21 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     return billingEmail.isNotEmpty ? billingEmail : contactEmail;
   }
 
-  String _emailStatus(GroupClient? client, String email, {required bool history}) {
-    if (client == null) {
-      return _isSpanish
-          ? (history ? 'Cliente no vinculado' : 'No se puede enviar: cliente no vinculado')
-          : (history ? 'Customer not linked' : 'Cannot send: customer is not linked');
-    }
-    if (email.isEmpty) {
-      return _isSpanish
-          ? (history ? 'Correo electrónico no configurado' : 'No se puede enviar: falta el correo electrónico')
-          : (history ? 'Email not configured' : 'Cannot send: email address missing');
-    }
-    if (!_isValidEmail(email)) {
-      return _isSpanish
-          ? (history ? 'Correo electrónico no válido: $email' : 'No se puede enviar: correo no válido ($email)')
-          : (history ? 'Invalid email address: $email' : 'Cannot send: invalid email address ($email)');
-    }
-    return email;
-  }
-
   bool _isValidEmail(String value) =>
       RegExp(r'^[^\s@,]+@[^\s@,]+\.[^\s@,]+$').hasMatch(value.trim());
 
   bool _isDelivered(Invoice invoice) {
     final status = (invoice.deliveryStatus ?? '').toLowerCase();
-    return status == 'sent' || status == 'delivered' || status == 'confirmed_delivered';
+    return status == 'sent' ||
+        status == 'delivered' ||
+        status == 'confirmed_delivered';
   }
 
   bool _hasDeliveryError(Invoice invoice) {
     final status = (invoice.deliveryStatus ?? '').toLowerCase();
     return (invoice.deliveryError ?? '').trim().isNotEmpty ||
-        status == 'failed' || status == 'error';
+        status == 'failed' ||
+        status == 'error';
   }
 
   List<Invoice> _sendableInvoices(List<Invoice> invoices) => invoices
@@ -398,7 +396,9 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
 
   Future<void> _sendSelected() async {
     final groups = _groupedInvoices;
-    final clientsById = {for (final client in widget.clients) client.id: client};
+    final clientsById = {
+      for (final client in widget.clients) client.id: client
+    };
     final selected = _selectedClientIds
         .map((id) => MapEntry(
               id,
@@ -429,7 +429,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
         clientId: entry.key,
         clientName: client.name,
         email: _clientEmail(client),
-        invoiceNumbers: invoices.map((invoice) => invoice.invoiceNumber).join(', '),
+        invoiceNumbers:
+            invoices.map((invoice) => invoice.invoiceNumber).join(', '),
         message: message,
         request: MailSendRequest(
           groupId: widget.groupId,
@@ -453,51 +454,57 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
           constraints: const BoxConstraints(maxWidth: 600),
           child: SingleChildScrollView(
             child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_isSpanish
-                  ? 'Se enviará un correo por cliente. Revisa los destinatarios y las facturas adjuntas:'
-                  : 'One email will be sent per customer. Review the recipients and attached invoices:'),
-              const SizedBox(height: 6),
-              SelectableText('${_isSpanish ? 'Remitente' : 'From'}: $sender'),
-              const SizedBox(height: 6),
-              Text(
-                '${_isSpanish ? 'Periodo de emisión' : 'Issue date range'}: $_selectedDateRangeLabel',
-                style: Theme.of(dialogContext).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              ...prepared.map((item) {
-                final message = item.message;
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(item.clientName,
-                            style: Theme.of(dialogContext).textTheme.titleMedium),
-                        SelectableText('${_isSpanish ? 'Para' : 'To'}: ${item.email}'),
-                        Text('${_isSpanish ? 'Facturas adjuntas' : 'Attached invoices'}: '
-                            '${item.invoiceNumbers} · PDF'),
-                        const SizedBox(height: 8),
-                        Text('${_isSpanish ? 'Mensaje' : 'Message'}: ${message.name}'),
-                        SelectableText('${_isSpanish ? 'Asunto' : 'Subject'}: ${message.subject}'),
-                        const SizedBox(height: 8),
-                        if (message.html != null)
-                          HtmlWidget(message.html!)
-                        else
-                          SelectableText(message.text ?? ''),
-                      ],
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_isSpanish
+                    ? 'Se enviará un correo por cliente. Revisa los destinatarios y las facturas adjuntas:'
+                    : 'One email will be sent per customer. Review the recipients and attached invoices:'),
+                const SizedBox(height: 6),
+                SelectableText('${_isSpanish ? 'Remitente' : 'From'}: $sender'),
+                const SizedBox(height: 6),
+                Text(
+                  '${_isSpanish ? 'Periodo de emisión' : 'Issue date range'}: $_selectedDateRangeLabel',
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                ...prepared.map((item) {
+                  final message = item.message;
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(item.clientName,
+                              style: Theme.of(dialogContext)
+                                  .textTheme
+                                  .titleMedium),
+                          SelectableText(
+                              '${_isSpanish ? 'Para' : 'To'}: ${item.email}'),
+                          Text(
+                              '${_isSpanish ? 'Facturas adjuntas' : 'Attached invoices'}: '
+                              '${item.invoiceNumbers} · PDF'),
+                          const SizedBox(height: 8),
+                          Text(
+                              '${_isSpanish ? 'Mensaje' : 'Message'}: ${message.name}'),
+                          SelectableText(
+                              '${_isSpanish ? 'Asunto' : 'Subject'}: ${message.subject}'),
+                          const SizedBox(height: 8),
+                          if (message.html != null)
+                            HtmlWidget(message.html!)
+                          else
+                            SelectableText(message.text ?? ''),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }),
-              const SizedBox(height: 8),
-              Text(_isSpanish
-                  ? 'Si existe, el pie de correo predeterminado del negocio se añadirá al enviar.'
-                  : 'The business default email footer will be added when configured.'),
-            ],
+                  );
+                }),
+                const SizedBox(height: 8),
+                Text(_isSpanish
+                    ? 'Si existe, el pie de correo predeterminado del negocio se añadirá al enviar.'
+                    : 'The business default email footer will be added when configured.'),
+              ],
             ),
           ),
         ),
@@ -526,12 +533,14 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final mailDomain = context.read<MailDomain>();
     for (final item in prepared) {
       if (!_isValidEmail(item.email)) {
-        failures.add('${item.clientName}: ${_isSpanish ? 'correo no válido' : 'invalid email'}');
+        failures.add(
+            '${item.clientName}: ${_isSpanish ? 'correo no válido' : 'invalid email'}');
         failedClientIds.add(item.clientId);
         continue;
       }
       if (item.request.invoiceIds.length > 25) {
-        failures.add('${item.clientName}: ${_isSpanish ? 'demasiadas facturas' : 'too many invoices'}');
+        failures.add(
+            '${item.clientName}: ${_isSpanish ? 'demasiadas facturas' : 'too many invoices'}');
         failedClientIds.add(item.clientId);
         continue;
       }
@@ -575,16 +584,82 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     ));
   }
 
+  Future<void> _showSenderDetails() async {
+    final sender = _senderLabel;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_isSpanish ? 'Correo remitente' : 'Sender email'),
+        content: sender == null
+            ? Text(_accountError != null
+                ? (_isSpanish
+                    ? 'No se pudo cargar la configuración del remitente.'
+                    : 'The sender configuration could not be loaded.')
+                : (_isSpanish
+                    ? 'El correo del negocio no está configurado correctamente.'
+                    : 'The business email is not configured correctly.'))
+            : SelectableText(sender),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_isSpanish ? 'Cerrar' : 'Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showEmailPreview(
+      GroupClient client, List<Invoice> invoices) async {
+    final message = _messageFor(client, invoices);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_isSpanish ? 'Vista previa del correo' : 'Email preview'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(
+                    '${_isSpanish ? 'Para' : 'To'}: ${_clientEmail(client)}'),
+                const SizedBox(height: 4),
+                SelectableText(
+                    '${_isSpanish ? 'Asunto' : 'Subject'}: ${message.subject}'),
+                const Divider(height: 24),
+                if (message.html != null)
+                  HtmlWidget(message.html!)
+                else
+                  SelectableText(message.text ?? ''),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_isSpanish ? 'Cerrar' : 'Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final t = AppTypography.of(context);
     final cs = Theme.of(context).colorScheme;
     final groups = _groupedInvoices;
-    final clientsById = {for (final client in widget.clients) client.id: client};
-    final pendingIds = groups.keys.toSet();
-    final pendingClientIds = groups.keys.where((id) =>
-        groups[id]!.any((invoice) => !_isDelivered(invoice))).toSet();
+    final clientsById = {
+      for (final client in widget.clients) client.id: client,
+    };
+    final pendingClientIds = groups.keys
+        .where((id) => groups[id]!.any((invoice) => !_isDelivered(invoice)))
+        .toSet();
+
     bool needsAttention(String id) {
       final invoices = groups[id]!
           .where((invoice) => !_isDelivered(invoice))
@@ -597,399 +672,992 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
           !_isValidEmail(email) ||
           invoices.length > 25;
     }
+
     final attentionClientIds = groups.keys.where(needsAttention).toSet();
-    final eligibleIds = pendingIds.where((id) {
+    final eligibleIds = groups.keys.where((id) {
       final client = clientsById[id];
       final pending = _sendableInvoices(groups[id]!).length;
-      final canUseCurrentTab =
+      final visibleInTab =
           _tab == 0 || (_tab == 2 && attentionClientIds.contains(id));
-      return pending > 0 && pending <= 25 && client != null &&
-          canUseCurrentTab &&
+      return visibleInTab &&
+          pending > 0 &&
+          pending <= 25 &&
+          client != null &&
           _isValidEmail(_clientEmail(client));
     }).toSet();
-    final selectedCount = _selectedClientIds
-        .where(eligibleIds.contains)
-        .length;
-    final invoiceCount = _selectedClientIds
-        .where(eligibleIds.contains)
-        .fold<int>(0, (sum, id) => sum +
-            _sendableInvoices(groups[id] ?? const <Invoice>[]).length);
     final visibleIds = groups.keys.where((id) {
       final invoices = groups[id]!;
+      final client = clientsById[id];
+      final searchable =
+          '${client?.name ?? ''} ${client == null ? '' : _clientEmail(client)} ${invoices.map((invoice) => invoice.invoiceNumber).join(' ')}'
+              .toLowerCase();
+      if (!searchable.contains(_search.trim().toLowerCase())) return false;
       return switch (_tab) {
         0 => invoices.any((invoice) => !_isDelivered(invoice)),
         1 => invoices.any(_isDelivered),
         _ => attentionClientIds.contains(id),
       };
     }).toList(growable: false);
-    final pageCount = visibleIds.isEmpty
-        ? 1
-        : (visibleIds.length / _pageSize).ceil();
+    final pageCount =
+        visibleIds.isEmpty ? 1 : (visibleIds.length / _pageSize).ceil();
     final currentPage = _page.clamp(0, pageCount - 1).toInt();
     final pagedIds = visibleIds
         .skip(currentPage * _pageSize)
         .take(_pageSize)
         .toList(growable: false);
+    final pageEligibleIds = pagedIds.where(eligibleIds.contains).toSet();
+    final allVisibleEligibleIds =
+        visibleIds.where(eligibleIds.contains).toSet();
+    final selectedPageCount =
+        pageEligibleIds.where(_selectedClientIds.contains).length;
+    final allPageSelected = pageEligibleIds.isNotEmpty &&
+        selectedPageCount == pageEligibleIds.length;
+    final somePageSelected = selectedPageCount > 0 && !allPageSelected;
+    final selectedCount = _selectedClientIds.where(eligibleIds.contains).length;
+    final invoiceCount = _selectedClientIds
+        .where(eligibleIds.contains)
+        .fold<int>(
+          0,
+          (sum, id) =>
+              sum + _sendableInvoices(groups[id] ?? const <Invoice>[]).length,
+        );
     final pendingInvoices = groups.values
         .expand((items) => items)
         .where((invoice) => !_isDelivered(invoice))
         .length;
-    final clientsWithEmail = pendingClientIds.where((id) =>
-        _isValidEmail(_clientEmail(clientsById[id] ??
-            GroupClient(id: id, name: '', isActive: false)))).length;
+
+    void selectPage(bool selected) {
+      setState(() {
+        if (selected) {
+          _selectedClientIds.addAll(pageEligibleIds);
+        } else {
+          _selectedClientIds.removeAll(pageEligibleIds);
+        }
+      });
+    }
+
+    Widget tabButton(int value, String label) {
+      final selected = _tab == value;
+      return InkWell(
+        onTap: _sending ? null : () => _selectTab(value),
+        borderRadius: BorderRadius.circular(4),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: selected ? cs.primary : Colors.transparent,
+                width: 2,
+              ),
+            ),
+          ),
+          child: Text(
+            label,
+            style: t.bodySmall.copyWith(
+              color: selected ? cs.primary : cs.onSurfaceVariant,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SizedBox(
+          height: 46,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 8, 2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _isSpanish ? 'Envíos de facturas' : 'Invoice sending',
+                    style: t.titleLarge.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                IconButton(
+                  tooltip: l.refreshAction,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _sending
+                      ? null
+                      : () async {
+                          await widget.onRefresh();
+                          await Future.wait([
+                            _loadTemplates(),
+                            _loadMailAccount(),
+                          ]);
+                        },
+                  icon: const Icon(Icons.refresh, size: 19),
+                ),
+                IconButton(
+                  tooltip: _isSpanish
+                      ? 'Configuración del remitente'
+                      : 'Sender settings',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _showSenderDetails,
+                  icon: const Icon(Icons.settings_outlined, size: 19),
+                ),
+              ],
+            ),
+          ),
+        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = (constraints.maxWidth - 16) / 3;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  SizedBox(
+                    width: width,
+                    child: _SummaryCard(
+                      label: _isSpanish
+                          ? 'Facturas pendientes'
+                          : 'Pending invoices',
+                      value: '$pendingInvoices',
+                      icon: Icons.description_outlined,
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: _SummaryCard(
+                      label: _isSpanish
+                          ? 'Clientes pendientes'
+                          : 'Pending customers',
+                      value: '${pendingClientIds.length}',
+                      icon: Icons.people_outline,
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: _SummaryCard(
+                      label:
+                          _isSpanish ? 'Requieren atención' : 'Needs attention',
+                      value: '${attentionClientIds.length}',
+                      icon: Icons.warning_amber_rounded,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_isSpanish ? 'Envíos de facturas' : 'Invoice sending',
-                        style: t.titleLarge.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text(_isSpanish
-                    ? '$pendingInvoices facturas pendientes · $clientsWithEmail clientes con correo'
-                        : '$pendingInvoices pending invoices · $clientsWithEmail customers with email'),
-                  ],
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      tabButton(
+                        0,
+                        _isSpanish
+                            ? 'Pendientes ($pendingInvoices)'
+                            : 'Pending ($pendingInvoices)',
+                      ),
+                      tabButton(1, _isSpanish ? 'Historial' : 'History'),
+                      tabButton(
+                        2,
+                        _isSpanish
+                            ? 'Requieren atención (${attentionClientIds.length})'
+                            : 'Needs attention (${attentionClientIds.length})',
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              IconButton(
-                tooltip: l.refreshAction,
-                onPressed: _sending ? null : () async {
-                  await widget.onRefresh();
-                  await Future.wait([_loadTemplates(), _loadMailAccount()]);
-                },
-                icon: const Icon(Icons.refresh),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: _showSenderDetails,
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _senderLabel == null
+                            ? Icons.warning_amber_rounded
+                            : Icons.mail_outline,
+                        size: 16,
+                        color: _senderLabel == null
+                            ? cs.error
+                            : cs.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        _loadingAccount
+                            ? (_isSpanish ? 'Remitente…' : 'Sender…')
+                            : _senderLabel == null
+                                ? (_isSpanish
+                                    ? 'Remitente sin configurar'
+                                    : 'Sender not configured')
+                                : (_isSpanish ? 'Remitente' : 'Sender'),
+                        style: t.bodySmall.copyWith(
+                          color: _senderLabel == null
+                              ? cs.error
+                              : cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: LayoutBuilder(builder: (context, constraints) {
-            final cardWidth = constraints.maxWidth < 680
-                ? constraints.maxWidth
-                : (constraints.maxWidth - 20) / 3;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          child: SizedBox(
+            height: 38,
+            child: Row(
               children: [
-                SizedBox(width: cardWidth, child: _SummaryCard(label: _isSpanish ? 'Facturas pendientes' : 'Pending invoices', value: '$pendingInvoices', icon: Icons.description_outlined)),
-                SizedBox(width: cardWidth, child: _SummaryCard(label: _isSpanish ? 'Clientes pendientes' : 'Pending customers', value: '${pendingClientIds.length}', icon: Icons.people_outline)),
-                SizedBox(width: cardWidth, child: _SummaryCard(label: _isSpanish ? 'Envío manual' : 'Manual review', value: _isSpanish ? 'Activo' : 'On', icon: Icons.fact_check_outlined)),
-              ],
-            );
-          }),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              _loadingAccount
-                  ? (_isSpanish ? 'Cargando correo remitente…' : 'Loading sender email…')
-                  : _accountError != null
-                      ? (_isSpanish
-                          ? 'No se pudo cargar el remitente: $_accountError'
-                          : 'Could not load sender: $_accountError')
-                      : _senderLabel == null
-                      ? (_isSpanish ? 'Remitente: correo del negocio no configurado' : 'Sender: business email not configured')
-                      : '${_isSpanish ? 'Remitente' : 'Sender'}: $_senderLabel',
-              style: t.bodyMedium.copyWith(
-                color: _senderLabel == null ? cs.error : cs.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _sending ? null : _selectDateRange,
-                icon: const Icon(Icons.calendar_month_outlined),
-                label: Text(_selectedDateRangeLabel),
-              ),
-              if (_startDate != null || _endDate != null)
-                TextButton.icon(
-                  onPressed: _sending
-                      ? null
-                      : () => setState(() {
-                            _startDate = null;
-                            _endDate = null;
-                            _page = 0;
-                            _selectedClientIds.clear();
-                          }),
-                  icon: const Icon(Icons.clear),
-                  label: Text(_isSpanish ? 'Quitar fecha' : 'Clear dates'),
+                Expanded(
+                  child: TextField(
+                    enabled: !_sending,
+                    onChanged: (value) => setState(() {
+                      _search = value;
+                      _page = 0;
+                    }),
+                    style: t.bodySmall,
+                    decoration: InputDecoration(
+                      hintText: _isSpanish
+                          ? 'Buscar cliente, correo o factura'
+                          : 'Search customer, email or invoice',
+                      prefixIcon: const Icon(Icons.search, size: 18),
+                      isDense: true,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                  ),
                 ),
-            ],
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _sending ? null : _selectDateRange,
+                  icon: const Icon(Icons.calendar_month_outlined, size: 17),
+                  label: Text(_selectedDateRangeLabel),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                if (_startDate != null || _endDate != null)
+                  IconButton(
+                    tooltip: _isSpanish ? 'Quitar fecha' : 'Clear dates',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _sending
+                        ? null
+                        : () => setState(() {
+                              _startDate = null;
+                              _endDate = null;
+                              _page = 0;
+                              _selectedClientIds.clear();
+                            }),
+                    icon: const Icon(Icons.close, size: 17),
+                  ),
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
-          child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(
-              _isSpanish ? 'Selecciona los clientes:' : 'Select customers:',
-              style: t.bodyMedium.copyWith(fontWeight: FontWeight.w600),
-            ),
-            ChoiceChip(label: Text(_isSpanish ? 'Pendientes ($pendingInvoices)' : 'Pending ($pendingInvoices)'), selected: _tab == 0, onSelected: (_) => _selectTab(0)),
-            ChoiceChip(label: Text(_isSpanish ? 'Historial' : 'History'), selected: _tab == 1, onSelected: (_) => _selectTab(1)),
-            ChoiceChip(
-              label: Text(_isSpanish
-                  ? 'Requieren atención (${attentionClientIds.length})'
-                  : 'Needs attention (${attentionClientIds.length})'),
-              selected: _tab == 2,
-              onSelected: (_) => _selectTab(2),
-            ),
-            if (_tab != 1) TextButton.icon(
-              onPressed: eligibleIds.isEmpty ? null : () => setState(() {
-                final available = eligibleIds;
-                final clearSelection = _selectedClientIds.containsAll(available);
-                _selectedClientIds
-                  ..clear()
-                  ..addAll(clearSelection ? <String>{} : available);
-              }),
-              icon: const Icon(Icons.select_all),
-              label: Text(_isSpanish ? 'Seleccionar disponibles' : 'Select available'),
-            ),
-          ]),
         ),
         if (_error != null)
           Container(
-            width: double.infinity,
-            margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: cs.errorContainer, borderRadius: BorderRadius.circular(8)),
-            child: Text(_error!, style: TextStyle(color: cs.onErrorContainer)),
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 5),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            color: cs.errorContainer,
+            child: Text(
+              _error!,
+              style: t.bodySmall.copyWith(color: cs.onErrorContainer),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         if (_tab == 2)
           Container(
-            width: double.infinity,
-            margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: cs.secondaryContainer,
-              borderRadius: BorderRadius.circular(8),
-            ),
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 5),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            color: cs.primary.withValues(alpha: .05),
             child: Text(
               _isSpanish
-                  ? 'Aquí aparecen los envíos fallidos y los clientes que necesitan un correo válido o dividir el envío. Corrige los datos y vuelve a intentarlo.'
-                  : 'Failed sends and customers requiring a valid email or a smaller batch appear here. Correct the data and try again.',
-              style: TextStyle(color: cs.onSecondaryContainer),
+                  ? 'Corrige los avisos bloqueantes antes de seleccionar un cliente.'
+                  : 'Resolve blocking warnings before selecting a customer.',
+              style: t.caption.copyWith(color: cs.onSurfaceVariant),
             ),
           ),
-        Expanded(
-          child: _loadingTemplates
-              ? const Center(child: CircularProgressIndicator())
-              : visibleIds.isEmpty
-                  ? Center(child: Text(_tab == 0
-                      ? (_isSpanish ? 'No hay facturas pendientes en este periodo.' : 'No pending invoices in this date range.')
-                      : (_isSpanish ? 'No hay envíos en esta sección.' : 'No emails in this section.')))
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
-                      itemCount: pagedIds.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final clientId = pagedIds[index];
-                        final invoices = groups[clientId]!
-                            .where((invoice) => switch (_tab) {
-                                  0 => !_isDelivered(invoice),
-                                  1 => _isDelivered(invoice),
-                                  _ => !_isDelivered(invoice),
-                                })
-                            .toList(growable: false);
-                        final client = clientsById[clientId];
-                        final name = client?.name ?? invoices.first.clientName ?? (_isSpanish ? 'Cliente' : 'Customer');
-                        final email = client == null ? '' : _clientEmail(client);
-                        final emailValid = _isValidEmail(email);
-                        final emailBlocked = _tab != 1 && !emailValid;
-                        final message = client == null
-                            ? null
-                            : _messageFor(client, invoices);
-                        final selectable = eligibleIds.contains(clientId);
-                        return Card(
-                          margin: EdgeInsets.zero,
-                          color: emailBlocked
-                              ? cs.errorContainer.withValues(alpha: 0.35)
-                              : null,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(
-                              color: emailBlocked ? cs.error : cs.outlineVariant,
-                              width: emailBlocked ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Row(children: [
-                                if (_tab != 1)
-                                  Checkbox(value: _selectedClientIds.contains(clientId), onChanged: selectable ? (value) => setState(() { value == true ? _selectedClientIds.add(clientId) : _selectedClientIds.remove(clientId); }) : null),
-                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text(name, style: t.titleMedium.copyWith(fontWeight: FontWeight.w800)),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _emailStatus(client, email, history: _tab == 1),
-                                    style: TextStyle(
-                                      color: emailBlocked ? cs.error : cs.onSurfaceVariant,
-                                      fontWeight: emailBlocked ? FontWeight.w700 : null,
-                                    ),
-                                  ),
-                                  if (!emailValid && client != null)
-                                    Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: TextButton.icon(
-                                        onPressed: _sending
-                                            ? null
-                                            : () => widget.onEditClient(client),
-                                        icon: const Icon(Icons.edit_outlined, size: 16),
-                                        label: Text(_isSpanish
-                                            ? 'Añadir o corregir correo'
-                                            : 'Add or correct email'),
-                                      ),
-                                    ),
-                                ])),
-                                Text(_formatAmount(invoices), style: t.titleMedium.copyWith(fontWeight: FontWeight.w800)),
-                              ]),
-                              Padding(
-                                padding: EdgeInsets.only(left: _tab != 1 ? 48 : 0, top: 8),
-                                child: Row(children: [
-                                  Icon(Icons.description_outlined, size: 17, color: cs.onSurfaceVariant),
-                                  const SizedBox(width: 6),
-                                  Text('${invoices.length} ${_isSpanish ? (invoices.length == 1 ? 'factura' : 'facturas') : (invoices.length == 1 ? 'invoice' : 'invoices')}'),
-                                  const SizedBox(width: 14),
-                                  Icon(Icons.mail_outline, size: 16, color: cs.secondary),
-                                  const SizedBox(width: 5),
-                                  Expanded(child: Text(message == null
-                                      ? (_isSpanish ? 'Vincula un cliente para preparar el mensaje' : 'Link a customer to prepare the message')
-                                      : '${message.name} · ${_isSpanish ? 'Asunto' : 'Subject'}: ${message.subject}',
-                                    style: TextStyle(color: message == null ? cs.error : cs.secondary),
-                                    overflow: TextOverflow.ellipsis,
-                                  )),
-                                ]),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 820;
+              return Container(
+                height: HexoraTableTokens.headingHeight,
+                color: cs.primary.withValues(alpha: .045),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    if (_tab != 1)
+                      SizedBox(
+                        width: 88,
+                        child: Row(
+                          children: [
+                            Tooltip(
+                              message: _isSpanish
+                                  ? 'Seleccionar clientes disponibles de esta página'
+                                  : 'Select available customers on this page',
+                              child: Checkbox(
+                                key: const Key('invoice-sends-select-page'),
+                                tristate: true,
+                                value: allPageSelected
+                                    ? true
+                                    : somePageSelected
+                                        ? null
+                                        : false,
+                                onChanged: pageEligibleIds.isEmpty
+                                    ? null
+                                    : (value) => selectPage(value == true),
+                                visualDensity: VisualDensity.compact,
                               ),
-                              if (invoices.length > 25)
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 48, top: 6),
-                                  child: Text(
-                                    _isSpanish
-                                        ? 'Selecciona un máximo de 25 facturas por envío.'
-                                        : 'A maximum of 25 invoices can be sent at once.',
-                                    style: TextStyle(color: cs.error),
-                                  ),
+                            ),
+                            PopupMenuButton<String>(
+                              tooltip: _isSpanish
+                                  ? 'Opciones de selección'
+                                  : 'Selection options',
+                              padding: EdgeInsets.zero,
+                              iconSize: 16,
+                              constraints: const BoxConstraints(
+                                minWidth: 32,
+                                minHeight: 32,
+                              ),
+                              onSelected: (value) => setState(() {
+                                if (value == 'page') {
+                                  _selectedClientIds.addAll(pageEligibleIds);
+                                } else if (value == 'all') {
+                                  _selectedClientIds
+                                      .addAll(allVisibleEligibleIds);
+                                } else {
+                                  _selectedClientIds
+                                      .removeAll(allVisibleEligibleIds);
+                                }
+                              }),
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                  value: 'page',
+                                  child: Text(_isSpanish
+                                      ? 'Seleccionar esta página'
+                                      : 'Select this page'),
                                 ),
-                              if (_localFailedClientIds.contains(clientId))
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 48, top: 6),
-                                  child: Text(
-                                    _isSpanish
-                                        ? 'El último intento no se completó. Revisa los datos y vuelve a intentarlo.'
-                                        : 'The last attempt did not complete. Review the details and try again.',
-                                    style: TextStyle(color: cs.error),
-                                  ),
+                                PopupMenuItem(
+                                  value: 'all',
+                                  child: Text(_isSpanish
+                                      ? 'Seleccionar todas las páginas'
+                                      : 'Select all pages'),
                                 ),
-                              if (invoices.isNotEmpty) ...[
-                                const Divider(height: 18),
-                                ...invoices.map((invoice) => Padding(
-                                  padding: const EdgeInsets.only(left: 48, bottom: 5),
-                                  child: Column(children: [
-                                    Row(children: [
-                                      Expanded(child: Text('${_isSpanish ? 'Factura' : 'Invoice'} ${invoice.invoiceNumber}')),
-                                      Text(NumberFormat.currency(locale: _isSpanish ? 'es_ES' : 'en_US', symbol: invoice.currency ?? '€').format(invoice.total ?? 0)),
-                                      const SizedBox(width: 10),
-                                      const Icon(Icons.picture_as_pdf_outlined, size: 16),
-                                      const SizedBox(width: 4),
-                                      const Text('PDF'),
-                                    ]),
-                                    if (_hasDeliveryError(invoice))
-                                      Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: Text(
-                                          invoice.deliveryError?.trim().isNotEmpty == true
-                                              ? invoice.deliveryError!.trim()
-                                              : (_isSpanish ? 'Error de envío' : 'Sending error'),
-                                          style: TextStyle(color: cs.error),
-                                        ),
-                                      ),
-                                    if (_tab == 1 && invoice.sentAt != null)
-                                      Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: Text(
-                                          '${_isSpanish ? 'Enviada' : 'Sent'} ${DateFormat.yMMMd(_isSpanish ? 'es_ES' : 'en_US').add_Hm().format(invoice.sentAt!.toLocal())}'
-                                          '${(invoice.deliveryChannel ?? '').trim().isEmpty ? '' : ' · ${invoice.deliveryChannel}'}',
-                                          style: TextStyle(color: cs.onSurfaceVariant),
-                                        ),
-                                      ),
-                                  ]),
-                                )),
+                                PopupMenuItem(
+                                  value: 'clear',
+                                  child: Text(_isSpanish
+                                      ? 'Limpiar selección'
+                                      : 'Clear selection'),
+                                ),
                               ],
-                            ]),
-                          ),
-                        );
-                      },
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      const SizedBox(width: 40),
+                    Expanded(
+                      flex: 5,
+                      child: Text(
+                        _isSpanish
+                            ? 'Cliente / Destinatario'
+                            : 'Customer / Recipient',
+                        style: t.caption.copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ),
+                    if (wide) ...[
+                      SizedBox(
+                        width: 90,
+                        child: Text(
+                          _isSpanish ? 'Facturas' : 'Invoices',
+                          style:
+                              t.caption.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 130,
+                        child: Text(
+                          _isSpanish ? 'Total' : 'Total',
+                          textAlign: TextAlign.end,
+                          style:
+                              t.caption.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(width: 20),
+                      SizedBox(
+                        width: 150,
+                        child: Text(
+                          _isSpanish ? 'Estado' : 'Status',
+                          style:
+                              t.caption.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 40),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
-        if (visibleIds.length > _pageSize)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
+        Expanded(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            color: cs.primary.withValues(alpha: .025),
+            child: _loadingTemplates
+                ? const Center(child: CircularProgressIndicator())
+                : visibleIds.isEmpty
+                    ? Center(
+                        child: Text(
+                          _tab == 0
+                              ? (_isSpanish
+                                  ? 'No hay facturas pendientes en este periodo.'
+                                  : 'No pending invoices in this date range.')
+                              : (_isSpanish
+                                  ? 'No hay envíos en esta sección.'
+                                  : 'No emails in this section.'),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: EdgeInsets.zero,
+                        itemCount: pagedIds.length,
+                        itemBuilder: (context, index) {
+                          final clientId = pagedIds[index];
+                          final invoices = groups[clientId]!
+                              .where((invoice) => switch (_tab) {
+                                    0 => !_isDelivered(invoice),
+                                    1 => _isDelivered(invoice),
+                                    _ => !_isDelivered(invoice),
+                                  })
+                              .toList(growable: false);
+                          final client = clientsById[clientId];
+                          final name = client?.name ??
+                              invoices.first.clientName ??
+                              (_isSpanish ? 'Cliente' : 'Customer');
+                          final email =
+                              client == null ? '' : _clientEmail(client);
+                          final emailValid = _isValidEmail(email);
+                          final selectable =
+                              eligibleIds.contains(clientId) && _tab != 1;
+                          final selected = selectable &&
+                              _selectedClientIds.contains(clientId);
+                          final expanded = _expandedClients.contains(clientId);
+                          final failed =
+                              _localFailedClientIds.contains(clientId) ||
+                                  invoices.any(_hasDeliveryError);
+                          final inProgress = invoices.any((invoice) {
+                            final status =
+                                (invoice.deliveryStatus ?? '').toLowerCase();
+                            return status == 'sending' ||
+                                status == 'queued' ||
+                                status == 'in_progress' ||
+                                status == 'processing';
+                          });
+                          final confirmed = invoices.every((invoice) =>
+                              (invoice.deliveryStatus ?? '').toLowerCase() ==
+                              'confirmed_delivered');
+                          final statusLabel = _tab == 1
+                              ? (confirmed
+                                  ? (_isSpanish
+                                      ? 'Entrega confirmada'
+                                      : 'Delivery confirmed')
+                                  : (_isSpanish ? 'Enviado' : 'Sent'))
+                              : !emailValid
+                                  ? (_isSpanish ? 'Sin correo' : 'No email')
+                                  : invoices.length > 25
+                                      ? (_isSpanish
+                                          ? 'Dividir envío'
+                                          : 'Split sending')
+                                      : inProgress
+                                          ? (_isSpanish
+                                              ? 'En proceso'
+                                              : 'In progress')
+                                          : failed
+                                              ? (_isSpanish
+                                                  ? 'Error de envío'
+                                                  : 'Sending error')
+                                              : (_isSpanish
+                                                  ? 'Preparado'
+                                                  : 'Ready');
+                          final statusColor = _tab == 1
+                              ? (confirmed
+                                  ? Colors.green.shade700
+                                  : cs.onSurfaceVariant)
+                              : !emailValid || invoices.length > 25
+                                  ? Colors.orange.shade800
+                                  : failed
+                                      ? cs.error
+                                      : inProgress
+                                          ? cs.onSurfaceVariant
+                                          : Colors.green.shade700;
+                          final statusIcon = _tab == 1
+                              ? (confirmed
+                                  ? Icons.verified_outlined
+                                  : Icons.outbox_outlined)
+                              : !emailValid || invoices.length > 25
+                                  ? Icons.warning_amber_rounded
+                                  : failed
+                                      ? Icons.error_outline
+                                      : Icons.check_circle_outline;
+                          final template = _matchingTemplate(invoices);
+
+                          return LayoutBuilder(
+                            builder: (context, constraints) {
+                              final wide = constraints.maxWidth >= 820;
+                              return Column(
+                                children: [
+                                  HexoraListRow(
+                                    selected: selected,
+                                    minHeight: 54,
+                                    verticalPadding: 2,
+                                    onTap: () => setState(() {
+                                      expanded
+                                          ? _expandedClients.remove(clientId)
+                                          : _expandedClients.add(clientId);
+                                    }),
+                                    child: Row(
+                                      children: [
+                                        if (_tab != 1)
+                                          SizedBox(
+                                            width: 88,
+                                            child: Checkbox(
+                                              value: selected,
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              onChanged: selectable && !_sending
+                                                  ? (value) => setState(() {
+                                                        value == true
+                                                            ? _selectedClientIds
+                                                                .add(clientId)
+                                                            : _selectedClientIds
+                                                                .remove(
+                                                                    clientId);
+                                                      })
+                                                  : null,
+                                            ),
+                                          )
+                                        else
+                                          const SizedBox(width: 40),
+                                        Expanded(
+                                          flex: 5,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: t.bodyMedium.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 1),
+                                              Text(
+                                                email.isEmpty
+                                                    ? (_isSpanish
+                                                        ? 'Sin correo electrónico'
+                                                        : 'No email address')
+                                                    : email,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: t.caption.copyWith(
+                                                  color: emailValid || _tab == 1
+                                                      ? cs.onSurfaceVariant
+                                                      : Colors.orange.shade800,
+                                                ),
+                                              ),
+                                              if (!wide)
+                                                Text(
+                                                  '${invoices.length} · ${_formatAmount(invoices)} · $statusLabel',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: t.caption.copyWith(
+                                                    color: statusColor,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (wide) ...[
+                                          SizedBox(
+                                            width: 90,
+                                            child: Text(
+                                              '${invoices.length}',
+                                              style: t.bodySmall,
+                                            ),
+                                          ),
+                                          SizedBox(
+                                            width: 130,
+                                            child: Text(
+                                              _formatAmount(invoices),
+                                              textAlign: TextAlign.end,
+                                              style: t.bodySmall.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 20),
+                                          SizedBox(
+                                            width: 150,
+                                            child: Row(
+                                              children: [
+                                                if (inProgress)
+                                                  SizedBox(
+                                                    width: 14,
+                                                    height: 14,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: statusColor,
+                                                    ),
+                                                  )
+                                                else
+                                                  Icon(
+                                                    statusIcon,
+                                                    size: 15,
+                                                    color: statusColor,
+                                                  ),
+                                                const SizedBox(width: 5),
+                                                Expanded(
+                                                  child: Text(
+                                                    statusLabel,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: t.caption.copyWith(
+                                                      color: statusColor,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                        IconButton(
+                                          tooltip: expanded
+                                              ? (_isSpanish
+                                                  ? 'Ocultar facturas'
+                                                  : 'Hide invoices')
+                                              : (_isSpanish
+                                                  ? 'Ver facturas'
+                                                  : 'View invoices'),
+                                          visualDensity: VisualDensity.compact,
+                                          onPressed: () => setState(() {
+                                            expanded
+                                                ? _expandedClients
+                                                    .remove(clientId)
+                                                : _expandedClients
+                                                    .add(clientId);
+                                          }),
+                                          icon: Icon(
+                                            expanded
+                                                ? Icons.expand_less
+                                                : Icons.expand_more,
+                                            size: 19,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (expanded)
+                                    Container(
+                                      color: selected
+                                          ? cs.primaryContainer
+                                              .withValues(alpha: .16)
+                                          : cs.surface.withValues(alpha: .72),
+                                      padding: const EdgeInsets.fromLTRB(
+                                          74, 7, 12, 9),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  template == null
+                                                      ? (_isSpanish
+                                                          ? 'Mensaje estándar de Hexora · ${invoices.length == 1 ? 'una factura' : 'varias facturas'}'
+                                                          : 'Standard Hexora message · ${invoices.length == 1 ? 'single invoice' : 'multiple invoices'}')
+                                                      : '${template['name'] ?? ''} · ${template['category'] ?? ''}',
+                                                  style: t.caption.copyWith(
+                                                    color: cs.onSurfaceVariant,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (client != null)
+                                                TextButton.icon(
+                                                  onPressed: () =>
+                                                      _showEmailPreview(
+                                                          client, invoices),
+                                                  icon: const Icon(
+                                                      Icons.visibility_outlined,
+                                                      size: 15),
+                                                  label: Text(_isSpanish
+                                                      ? 'Vista previa'
+                                                      : 'Preview'),
+                                                  style: TextButton.styleFrom(
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 8),
+                                                  ),
+                                                ),
+                                              if (!emailValid && client != null)
+                                                TextButton.icon(
+                                                  onPressed: _sending
+                                                      ? null
+                                                      : () => widget
+                                                          .onEditClient(client),
+                                                  icon: const Icon(
+                                                      Icons.edit_outlined,
+                                                      size: 15),
+                                                  label: Text(_isSpanish
+                                                      ? 'Corregir correo'
+                                                      : 'Correct email'),
+                                                  style: TextButton.styleFrom(
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          for (final invoice in invoices)
+                                            Container(
+                                              constraints: const BoxConstraints(
+                                                  minHeight: 30),
+                                              decoration: BoxDecoration(
+                                                border: Border(
+                                                  top: BorderSide(
+                                                    color: cs.outlineVariant
+                                                        .withValues(alpha: .18),
+                                                    width: .5,
+                                                  ),
+                                                ),
+                                              ),
+                                              child: LayoutBuilder(
+                                                builder: (context, details) {
+                                                  final date = DateFormat.yMd(
+                                                          _isSpanish
+                                                              ? 'es_ES'
+                                                              : 'en_US')
+                                                      .format((invoice.issueDate ??
+                                                              invoice
+                                                                  .issuedAtResolved ??
+                                                              DateTime.now())
+                                                          .toLocal());
+                                                  return Row(
+                                                    children: [
+                                                      const Icon(
+                                                        Icons
+                                                            .description_outlined,
+                                                        size: 15,
+                                                      ),
+                                                      const SizedBox(width: 7),
+                                                      Expanded(
+                                                        child:
+                                                            details.maxWidth <
+                                                                    560
+                                                                ? Column(
+                                                                    mainAxisSize:
+                                                                        MainAxisSize
+                                                                            .min,
+                                                                    crossAxisAlignment:
+                                                                        CrossAxisAlignment
+                                                                            .start,
+                                                                    children: [
+                                                                      Text(
+                                                                        invoice
+                                                                            .invoiceNumber,
+                                                                        style: t
+                                                                            .bodySmall,
+                                                                      ),
+                                                                      Text(
+                                                                        date,
+                                                                        style: t
+                                                                            .caption
+                                                                            .copyWith(
+                                                                          color:
+                                                                              cs.onSurfaceVariant,
+                                                                        ),
+                                                                      ),
+                                                                    ],
+                                                                  )
+                                                                : Text(
+                                                                    invoice
+                                                                        .invoiceNumber,
+                                                                    style: t
+                                                                        .bodySmall,
+                                                                  ),
+                                                      ),
+                                                      if (details.maxWidth >=
+                                                          560) ...[
+                                                        Text(
+                                                          date,
+                                                          style: t.caption
+                                                              .copyWith(
+                                                            color: cs
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 18),
+                                                      ],
+                                                      Text(
+                                                        _formatAmount(
+                                                            [invoice]),
+                                                        textAlign:
+                                                            TextAlign.end,
+                                                        style: t.bodySmall,
+                                                      ),
+                                                      const SizedBox(width: 10),
+                                                      const Icon(
+                                                        Icons
+                                                            .picture_as_pdf_outlined,
+                                                        size: 15,
+                                                      ),
+                                                      if (details.maxWidth >=
+                                                          560) ...[
+                                                        const SizedBox(
+                                                            width: 4),
+                                                        Text('PDF',
+                                                            style: t.caption),
+                                                      ],
+                                                    ],
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
+                          );
+                        },
+                      ),
+          ),
+        ),
+        SizedBox(
+          height: 38,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                Text(
+                  '${currentPage + 1} / $pageCount',
+                  style: t.bodySmall,
+                ),
                 IconButton(
                   tooltip: _isSpanish ? 'Página anterior' : 'Previous page',
+                  visualDensity: VisualDensity.compact,
                   onPressed: currentPage == 0
                       ? null
                       : () => setState(() => _page = currentPage - 1),
-                  icon: const Icon(Icons.chevron_left),
+                  icon: const Icon(Icons.chevron_left, size: 18),
                 ),
-                Text('${currentPage + 1} / $pageCount'),
                 IconButton(
                   tooltip: _isSpanish ? 'Página siguiente' : 'Next page',
+                  visualDensity: VisualDensity.compact,
                   onPressed: currentPage >= pageCount - 1
                       ? null
                       : () => setState(() => _page = currentPage + 1),
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const Icon(Icons.chevron_right, size: 18),
                 ),
               ],
             ),
           ),
+        ),
         if (_tab != 1)
           SafeArea(
             top: false,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
-              decoration: BoxDecoration(color: cs.surface, border: Border(top: BorderSide(color: cs.outlineVariant))),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                Text(_isSpanish
-                    ? '$selectedCount correos · $invoiceCount facturas seleccionadas'
-                    : '$selectedCount emails · $invoiceCount invoices selected'),
-                FilledButton.icon(
-                  onPressed: _sending || selectedCount == 0 ||
-                          _loadingAccount || _senderAddress == null ||
-                          _loadingTemplates || _templateLoadFailed
-                      ? null
-                      : _sendSelected,
-                  icon: _sending ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_outlined),
-                  label: Text(_sending
-                      ? (_isSpanish ? 'Enviando...' : 'Sending...')
-                      : _tab == 2
-                          ? (_isSpanish ? 'Revisar reintento' : 'Review retry')
-                          : (_isSpanish ? 'Revisar envío' : 'Review sending')),
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                border: Border(
+                  top: BorderSide(
+                    color: cs.outlineVariant.withValues(alpha: .45),
+                  ),
                 ),
-              ]),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      selectedCount == 0
+                          ? (_isSpanish
+                              ? 'Selecciona clientes para continuar'
+                              : 'Select customers to continue')
+                          : (_isSpanish
+                              ? '$selectedCount clientes · $invoiceCount facturas'
+                              : '$selectedCount customers · $invoiceCount invoices'),
+                      style: t.bodySmall,
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _sending ||
+                            selectedCount == 0 ||
+                            _loadingAccount ||
+                            _senderAddress == null ||
+                            _loadingTemplates ||
+                            _templateLoadFailed
+                        ? null
+                        : _sendSelected,
+                    icon: _sending
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.send_outlined, size: 17),
+                    label: Text(
+                      _sending
+                          ? (_isSpanish ? 'Enviando…' : 'Sending…')
+                          : _tab == 2
+                              ? (_isSpanish
+                                  ? 'Revisar reintento'
+                                  : 'Review retry')
+                              : (_isSpanish
+                                  ? 'Revisar envío'
+                                  : 'Review sending'),
+                    ),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
       ],
@@ -998,7 +1666,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.label, required this.value, required this.icon});
+  const _SummaryCard(
+      {required this.label, required this.value, required this.icon});
   final String label;
   final String value;
   final IconData icon;
@@ -1008,18 +1677,30 @@ class _SummaryCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final t = AppTypography.of(context);
     return Card(
-        margin: EdgeInsets.zero,
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: SizedBox(
+        height: 42,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(children: [
-            Icon(icon, color: cs.primary),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(value, style: t.titleMedium.copyWith(fontWeight: FontWeight.w800)),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall.copyWith(color: cs.onSurfaceVariant)),
-            ])),
+            Icon(icon, color: cs.primary, size: 18),
+            const SizedBox(width: 8),
+            Text(value,
+                style: t.bodyMedium.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.bodySmall.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
           ]),
         ),
-      );
+      ),
+    );
   }
 }

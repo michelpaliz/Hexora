@@ -66,7 +66,8 @@ class _GroupInvoicesView extends StatelessWidget {
               'billing_profile' => l.billingProfileTitle,
               'invoices_drafts' => l.groupInvoicesDraftInvoicesTitle,
               'invoices_issued' => l.invoicesListTitle,
-              'invoice_sends' => isEs ? 'Envíos de facturas' : 'Invoice sending',
+              'invoice_sends' =>
+                isEs ? 'Envíos de facturas' : 'Invoice sending',
               'budgets_list' => l.budgetsMenuList,
               'budgets_new' => l.budgetsMenuNew,
               'budgets_convert' => 'Convertir presupuesto',
@@ -195,8 +196,10 @@ class _GroupInvoicesView extends StatelessWidget {
       final pendingInvoiceSendCount = state._invoices.where((invoice) {
         final status = (invoice.deliveryStatus ?? '').toLowerCase();
         return (invoice.status ?? '').toLowerCase() == 'issued' &&
-            status != 'sent' && status != 'delivered' &&
-            status != 'confirmed_delivered' && status != 'failed';
+            status != 'sent' &&
+            status != 'delivered' &&
+            status != 'confirmed_delivered' &&
+            status != 'failed';
       }).length;
       final invoiceToolbarLeading = showInvoiceActions
           ? Row(
@@ -374,6 +377,7 @@ class _GroupInvoicesView extends StatelessWidget {
     final hideFab = activeMenu == 'invoices' ||
         activeMenu == 'invoices_drafts' ||
         activeMenu == 'invoices_issued' ||
+        activeMenu == 'invoice_sends' ||
         state._selectedMenu == 'invoice_editor' ||
         state._selectedMenu == 'receipt_editor' ||
         state._selectedMenu == 'billing_profile' ||

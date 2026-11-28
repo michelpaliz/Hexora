@@ -14509,6 +14509,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dark'**
   String get preferencesThemeDark;
+
+  /// No description provided for @invoiceIssueSelectedDrafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue selected ({count})'**
+  String invoiceIssueSelectedDrafts(int count);
+
+  /// No description provided for @invoiceClearDraftSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear draft selection'**
+  String get invoiceClearDraftSelection;
 }
 
 class _AppLocalizationsDelegate

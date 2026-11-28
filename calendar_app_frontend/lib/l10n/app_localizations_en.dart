@@ -8119,4 +8119,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get preferencesThemeDark => 'Dark';
+
+  @override
+  String invoiceIssueSelectedDrafts(int count) {
+    return 'Issue selected ($count)';
+  }
+
+  @override
+  String get invoiceClearDraftSelection => 'Clear draft selection';
 }

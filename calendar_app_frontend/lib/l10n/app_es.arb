@@ -3673,5 +3673,8 @@
   "preferencesNavigationIconsOnly": "Solo iconos",
   "preferencesNavigationIconsOnlyDescription": "Usa una navegación compacta con ayudas emergentes.",
   "preferencesThemeLight": "Claro",
-  "preferencesThemeDark": "Oscuro"
+  "preferencesThemeDark": "Oscuro",
+  "invoiceIssueSelectedDrafts": "Emitir seleccionados ({count})",
+  "@invoiceIssueSelectedDrafts": {"placeholders": {"count": {"type": "int"}}},
+  "invoiceClearDraftSelection": "Limpiar selección de borradores"
 }

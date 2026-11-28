@@ -15,26 +15,26 @@ notify_users: false
 
 ### Title
 
-Messages for each document workflow
+Easier email template management
 
 ### Summary
 
-Customize separate predefined messages for individual or multiple invoices, receipts, and budgets.
+Find, edit, preview, and save document-specific email templates in one focused workspace.
 
 ### Content
 
-Businesses can create predefined messages and assign each one to a document category. Separate messages and defaults are available for one document or multiple documents, and Hexora shows the matching messages while composing an email.
+Businesses can create predefined messages and assign each one to a document category. Search and document filters make templates easier to find; a realistic preview shows the recipient experience before sending. Separate messages and defaults remain available for one document or multiple documents, and Hexora shows the matching messages while composing an email.
 
 ## Español
 
 ### Título
 
-Mensajes para cada flujo de documentos
+Gestión de plantillas de correo más sencilla
 
 ### Resumen
 
-Personaliza mensajes predefinidos distintos para una o varias facturas, recibos y presupuestos.
+Encuentra, edita, previsualiza y guarda plantillas de correo para cada documento desde un espacio más claro.
 
 ### Contenido
 
-Las empresas pueden crear mensajes predefinidos y asignar cada uno a una categoría de documento. Se pueden configurar mensajes y valores predeterminados distintos para uno o varios documentos, y Hexora muestra los mensajes correspondientes al redactar un correo.
+Las empresas pueden crear mensajes predefinidos y asignar cada uno a una categoría de documento. La búsqueda, los filtros por documento y una vista previa realista facilitan encontrar y revisar cada plantilla antes de usarla. Se pueden configurar mensajes y valores predeterminados distintos para uno o varios documentos, y Hexora muestra los mensajes correspondientes al redactar un correo.

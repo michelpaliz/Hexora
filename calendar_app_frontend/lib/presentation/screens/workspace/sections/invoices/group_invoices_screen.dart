@@ -1770,8 +1770,7 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
     final l = AppLocalizations.of(context)!;
     final isSpanish = Localizations.localeOf(context).languageCode == 'es';
     final count = invoiceIds.length;
-    final confirmTitle =
-        isSpanish ? 'Emitir todos los borradores' : 'Issue all drafts';
+    final confirmTitle = l.invoiceIssueSelectedDrafts(count);
     final confirmMessage = isSpanish
         ? 'Se emitirán $count facturas. El servidor determinará el orden cronológico y asignará la numeración.'
         : '$count invoices will be issued. The server will determine the chronological order and assign numbering.';

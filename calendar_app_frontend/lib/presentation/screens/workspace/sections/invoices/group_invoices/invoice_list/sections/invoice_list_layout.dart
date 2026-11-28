@@ -134,6 +134,13 @@ extension _InvoiceListLayout on _InvoicesTabListState {
         return _compareInvoiceFallback(a, b);
       });
     }
+    // Hidden or issued rows must never remain in a batch selection.
+    final visibleDraftIds =
+        visible.where((item) => item.isDraft).map((item) => item.id).toSet();
+    _selectedDraftIds.retainAll(visibleDraftIds);
+    if (!visibleDraftIds.contains(_draftSelectionAnchor)) {
+      _draftSelectionAnchor = null;
+    }
     // [sourceInvoices] is the complete module dataset, so whenever any filter
     // is active (including the date range) the footer sums the same visible
     // invoices as the rows instead of falling back to the server page totals.
@@ -310,15 +317,20 @@ extension _InvoiceListLayout on _InvoicesTabListState {
               }
 
               final draftsToIssue = visible
-                  .where((invoice) => invoice.isDraft)
+                  .where((invoice) =>
+                      invoice.isDraft &&
+                      (_selectedDraftIds.isEmpty ||
+                          _selectedDraftIds.contains(invoice.id)))
                   .toList(growable: false);
               final canIssueAll =
                   widget.onIssueAll != null && draftsToIssue.isNotEmpty;
               final issueAllButton = canIssueAll
                   ? Tooltip(
-                      message: isSpanish
-                          ? 'Emitir todos los borradores (${draftsToIssue.length})'
-                          : 'Issue all drafts (${draftsToIssue.length})',
+                      message: _selectedDraftIds.isNotEmpty
+                          ? l.invoiceIssueSelectedDrafts(draftsToIssue.length)
+                          : isSpanish
+                              ? 'Emitir todos los borradores (${draftsToIssue.length})'
+                              : 'Issue all drafts (${draftsToIssue.length})',
                       child: FilledButton.tonalIcon(
                         onPressed: widget.issueAllLoading == true
                             ? null
@@ -346,7 +358,12 @@ extension _InvoiceListLayout on _InvoicesTabListState {
                               )
                             : const Icon(Icons.publish_outlined, size: 14),
                         label: Text(
-                          isSpanish ? 'Emitir todos' : 'Issue all',
+                          _selectedDraftIds.isNotEmpty
+                              ? l.invoiceIssueSelectedDrafts(
+                                  draftsToIssue.length)
+                              : isSpanish
+                                  ? 'Emitir todos'
+                                  : 'Issue all',
                           style: t.bodySmall.copyWith(
                             fontWeight: FontWeight.w800,
                             color: issueAllForeground,
@@ -489,6 +506,17 @@ extension _InvoiceListLayout on _InvoicesTabListState {
                     : () => downloadFiltered(excel: true),
               );
               final orderedActions = <Widget>[
+                if (_selectedDraftIds.isNotEmpty)
+                  IconButton(
+                    tooltip: l.invoiceClearDraftSelection,
+                    onPressed: widget.issueAllLoading == true
+                        ? null
+                        : () => _updateInvoiceListState(() {
+                              _selectedDraftIds.clear();
+                              _draftSelectionAnchor = null;
+                            }),
+                    icon: const Icon(Icons.deselect_outlined, size: 18),
+                  ),
                 if (issueAllButton != null) issueAllButton,
                 duplicateFilterButton(),
                 options,
@@ -670,7 +698,10 @@ extension _InvoiceListLayout on _InvoicesTabListState {
                           return _MonthDivider(label: item, first: i == 0);
                         }
                         final inv = item as Invoice;
-                        final selected = widget.selectedInvoiceId == inv.id;
+                        final selected =
+                            widget.onIssueAll != null && inv.isDraft
+                                ? _selectedDraftIds.contains(inv.id)
+                                : widget.selectedInvoiceId == inv.id;
                         final client = _resolveInvoiceClient(
                           inv,
                           widget.clients,
@@ -725,6 +756,7 @@ extension _InvoiceListLayout on _InvoicesTabListState {
                                         )
                                     : null,
                                 onTap: () {
+                                  if (_selectDraft(inv, visible)) return;
                                   widget.onTap(inv);
                                   DocumentWorkspaceScope.maybeOf(context)
                                       ?.openPreviewDrawer();

@@ -8206,4 +8206,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get preferencesThemeDark => 'Oscuro';
+
+  @override
+  String invoiceIssueSelectedDrafts(int count) {
+    return 'Emitir seleccionados ($count)';
+  }
+
+  @override
+  String get invoiceClearDraftSelection => 'Limpiar selección de borradores';
 }
