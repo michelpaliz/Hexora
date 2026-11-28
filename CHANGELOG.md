@@ -14,6 +14,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Invoice sending now lets customers with valid email addresses be selected independently, shows the business sender, and previews the chosen predefined or standard message before confirmation. (`invoice-sending-center`)
 - Ask mode offers editable Spanish and English question suggestions for income, expenses, unpaid invoices and income by client. Structured answer tables and summaries format monetary values using the interface language and currency. (`insights-question-suggestions`)
 
 - Manual expense creation now shows expandable progress steps, explains unavailable steps, and reuses save validation before review while preserving the draft and document preview. (`expense-creation-stepper`)
