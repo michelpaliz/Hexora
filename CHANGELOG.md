@@ -43,6 +43,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- The invoice sending center now shows every issued, unsent invoice in Pending, with customer and invoice details visible even when email or template setup still needs attention. (`invoice-sending-center`)
 - Invoice sending keeps in-progress messages out of the sent count and recovers the screen if the list cannot refresh after sending. (`invoice-sending-center`)
 - Inicio aligns its menu beside a single workspace tab row instead of placing the menu beneath the tabs.
 

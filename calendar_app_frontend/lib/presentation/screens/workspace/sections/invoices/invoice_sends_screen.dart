@@ -114,6 +114,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     _selectedClientIds.clear();
     _localFailedClientIds.clear();
     _templates = const [];
+    _startDate = null;
+    _endDate = null;
     _tab = 0;
     _loadTemplates();
   }
@@ -238,10 +240,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   }
 
   List<Invoice> _sendableInvoices(List<Invoice> invoices) => invoices
-      .where((invoice) => !_isDelivered(invoice) &&
-          (_tab == 2
-              ? true
-              : !_hasDeliveryError(invoice)))
+      .where((invoice) => !_isDelivered(invoice))
       .toList(growable: false);
 
   String _formatAmount(List<Invoice> invoices) {
@@ -414,8 +413,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final clientsById = {for (final client in widget.clients) client.id: client};
     final pendingIds = groups.keys.toSet();
     final pendingClientIds = groups.keys.where((id) =>
-        groups[id]!.any((invoice) =>
-            !_isDelivered(invoice) && !_hasDeliveryError(invoice))).toSet();
+        groups[id]!.any((invoice) => !_isDelivered(invoice))).toSet();
     bool needsAttention(String id) {
       final invoices = groups[id]!
           .where((invoice) => !_isDelivered(invoice))
@@ -433,7 +431,9 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final eligibleIds = pendingIds.where((id) {
       final client = clientsById[id];
       final pending = _sendableInvoices(groups[id]!).length;
-      final canUseCurrentTab = _tab == 2 || !attentionClientIds.contains(id);
+      final canUseCurrentTab = _tab == 0
+          ? !attentionClientIds.contains(id)
+          : _tab == 2 && attentionClientIds.contains(id);
       return pending > 0 && pending <= 25 && client != null &&
           canUseCurrentTab &&
           _clientEmail(client).isNotEmpty &&
@@ -450,8 +450,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final visibleIds = groups.keys.where((id) {
       final invoices = groups[id]!;
       return switch (_tab) {
-        0 => !attentionClientIds.contains(id) && invoices.any((invoice) =>
-              !_isDelivered(invoice) && !_hasDeliveryError(invoice)),
+        0 => invoices.any((invoice) => !_isDelivered(invoice)),
         1 => invoices.any(_isDelivered),
         _ => attentionClientIds.contains(id),
       };
@@ -466,15 +465,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
         .toList(growable: false);
     final pendingInvoices = groups.values
         .expand((items) => items)
-        .where((invoice) {
-          return !_isDelivered(invoice) && !_hasDeliveryError(invoice);
-        })
-        .length;
-    final readyInvoiceCount = groups.entries
-        .where((entry) => !attentionClientIds.contains(entry.key))
-        .expand((entry) => entry.value)
-        .where((invoice) =>
-            !_isDelivered(invoice) && !_hasDeliveryError(invoice))
+        .where((invoice) => !_isDelivered(invoice))
         .length;
     final clientsWithEmail = pendingClientIds.where((id) =>
         _isValidEmail(_clientEmail(clientsById[id] ??
@@ -559,7 +550,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
               _isSpanish ? 'Selecciona los clientes:' : 'Select customers:',
               style: t.bodyMedium.copyWith(fontWeight: FontWeight.w600),
             ),
-            ChoiceChip(label: Text(_isSpanish ? 'Listas ($readyInvoiceCount)' : 'Ready ($readyInvoiceCount)'), selected: _tab == 0, onSelected: (_) => _selectTab(0)),
+            ChoiceChip(label: Text(_isSpanish ? 'Pendientes ($pendingInvoices)' : 'Pending ($pendingInvoices)'), selected: _tab == 0, onSelected: (_) => _selectTab(0)),
             ChoiceChip(label: Text(_isSpanish ? 'Historial' : 'History'), selected: _tab == 1, onSelected: (_) => _selectTab(1)),
             ChoiceChip(
               label: Text(_isSpanish
@@ -569,7 +560,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
               onSelected: (_) => _selectTab(2),
             ),
             if (_tab != 1) TextButton.icon(
-              onPressed: () => setState(() {
+              onPressed: eligibleIds.isEmpty ? null : () => setState(() {
                 final available = eligibleIds;
                 _selectedClientIds
                   ..clear()
@@ -608,7 +599,9 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
           child: _loadingTemplates
               ? const Center(child: CircularProgressIndicator())
               : visibleIds.isEmpty
-                  ? Center(child: Text(_isSpanish ? 'No hay envíos en esta sección.' : 'No emails in this section.'))
+                  ? Center(child: Text(_tab == 0
+                      ? (_isSpanish ? 'No hay facturas pendientes en este periodo.' : 'No pending invoices in this date range.')
+                      : (_isSpanish ? 'No hay envíos en esta sección.' : 'No emails in this section.')))
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
                       itemCount: pagedIds.length,
@@ -617,8 +610,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                         final clientId = pagedIds[index];
                         final invoices = groups[clientId]!
                             .where((invoice) => switch (_tab) {
-                                  0 => !_isDelivered(invoice) &&
-                                      !_hasDeliveryError(invoice),
+                                  0 => !_isDelivered(invoice),
                                   1 => _isDelivered(invoice),
                                   _ => !_isDelivered(invoice),
                                 })
@@ -628,9 +620,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                         final email = client == null ? '' : _clientEmail(client);
                         final emailValid = _isValidEmail(email);
                         final template = _matchingTemplate(invoices);
-                        final selectable = emailValid &&
-                            template != null && invoices.length <= 25 &&
-                            _tab != 1;
+                        final selectable = eligibleIds.contains(clientId);
                         return Card(
                           margin: EdgeInsets.zero,
                           child: Padding(
