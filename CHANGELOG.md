@@ -6,6 +6,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Feature
 
+- Added categorized predefined messages for individual or multiple invoices, receipts, and budgets, including category-specific defaults and filtering while composing email. (`purpose-specific-message-templates`)
 - Added compact News & Updates panels to authentication and Home, plus a complete bilingual news history with category filters and pagination. (`hexora-news-updates`)
 - Added a protected platform administrator interface for preparing, previewing, publishing, and archiving announcements. (`hexora-news-updates`)
 - Added business level invoice language selection and applied it to invoice editing and preview flows. (`multilingual-invoices`)

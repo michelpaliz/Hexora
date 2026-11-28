@@ -37,7 +37,7 @@ echo "Step 1/2: Building Hexora web for base path $BASE_HREF ..."
 # The --no-tree-shake-icons flag is used to avoid the icon font issue you hit earlier.
 cd "$LOCAL_PROJECT_PATH"
 # Force cache-busting per deploy by embedding a unique compile-time tag.
-"$FLUTTER_BIN" build web --release --base-href "$BASE_HREF" --no-tree-shake-icons --pwa-strategy=none --dart-define=APP_BUILD_TAG="$BUILD_TAG"
+"$FLUTTER_BIN" build web --release --base-href "$BASE_HREF" --no-tree-shake-icons --pwa-strategy=none --no-wasm-dry-run --dart-define=APP_BUILD_TAG="$BUILD_TAG"
 
 # Flutter's font and asset URLs are otherwise stable between releases. The
 # production server caches them as immutable, which can pair a new app bundle

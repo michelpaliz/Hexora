@@ -3,12 +3,14 @@ part of '../../mail_compose_screen.dart';
 class _ComposeTemplatePicker extends StatefulWidget {
   const _ComposeTemplatePicker({
     required this.templates,
+    this.category,
     required this.selectedId,
     required this.onSelect,
     this.onClear,
   });
 
   final List<Map<String, dynamic>> templates;
+  final String? category;
   final String? selectedId;
   final void Function(Map<String, dynamic>) onSelect;
   final VoidCallback? onClear;
@@ -29,8 +31,12 @@ class _ComposeTemplatePickerState extends State<_ComposeTemplatePicker> {
 
   List<Map<String, dynamic>> get _filteredTemplates {
     final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return widget.templates;
     return widget.templates.where((template) {
+      if (widget.category != null &&
+          template['category']?.toString().trim() != widget.category) {
+        return false;
+      }
+      if (query.isEmpty) return true;
       return ['name', 'subject', 'text'].any(
         (key) => (template[key] ?? '').toString().toLowerCase().contains(query),
       );
@@ -42,9 +48,23 @@ class _ComposeTemplatePickerState extends State<_ComposeTemplatePicker> {
     final t = AppTypography.of(context);
     final cs = Theme.of(context).colorScheme;
     final templates = _filteredTemplates;
-    final totalLabel = widget.templates.length == 1
-        ? '1 plantilla disponible'
-        : '${widget.templates.length} plantillas disponibles';
+    final isSpanish = Localizations.localeOf(context)
+        .languageCode
+        .toLowerCase()
+        .startsWith('es');
+    final availableCount = widget.category == null
+        ? widget.templates.length
+        : widget.templates
+            .where((template) =>
+                template['category']?.toString().trim() == widget.category)
+            .length;
+    final totalLabel = isSpanish
+        ? (availableCount == 1
+            ? '1 plantilla disponible'
+            : '$availableCount plantillas disponibles')
+        : (availableCount == 1
+            ? '1 template available'
+            : '$availableCount templates available');
 
     final fieldBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
@@ -77,7 +97,7 @@ class _ComposeTemplatePickerState extends State<_ComposeTemplatePicker> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Seleccionar plantilla',
+                        isSpanish ? 'Seleccionar plantilla' : 'Select template',
                         style: t.bodyMedium.copyWith(
                           fontWeight: FontWeight.w800,
                           color: cs.onSurface,
@@ -95,7 +115,7 @@ class _ComposeTemplatePickerState extends State<_ComposeTemplatePicker> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Cerrar',
+                  tooltip: isSpanish ? 'Cerrar' : 'Close',
                   icon: const Icon(Icons.close_rounded, size: 20),
                   onPressed: () => Navigator.pop(context),
                   color: cs.onSurfaceVariant,
@@ -111,12 +131,14 @@ class _ComposeTemplatePickerState extends State<_ComposeTemplatePicker> {
               onChanged: (value) => setState(() => _query = value),
               style: t.bodySmall.copyWith(fontSize: 13),
               decoration: InputDecoration(
-                hintText: 'Buscar por nombre, asunto o contenido',
+                hintText: isSpanish
+                    ? 'Buscar por nombre, asunto o contenido'
+                    : 'Search by name, subject, or content',
                 prefixIcon: const Icon(Icons.search_rounded, size: 19),
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'Limpiar búsqueda',
+                        tooltip: isSpanish ? 'Limpiar búsqueda' : 'Clear search',
                         icon: const Icon(Icons.close_rounded, size: 18),
                         onPressed: () {
                           _searchController.clear();
@@ -160,7 +182,9 @@ class _ComposeTemplatePickerState extends State<_ComposeTemplatePicker> {
               child: TextButton.icon(
                 onPressed: widget.onClear,
                 icon: const Icon(Icons.remove_circle_outline_rounded, size: 18),
-                label: const Text('Continuar sin plantilla'),
+                label: Text(isSpanish
+                    ? 'Continuar sin plantilla'
+                    : 'Continue without template'),
                 style: TextButton.styleFrom(
                   foregroundColor: cs.onSurfaceVariant,
                   alignment: Alignment.centerLeft,
@@ -197,6 +221,11 @@ class _TemplatePickerItem extends StatelessWidget {
     final preview = (template['text'] ?? '').toString().trim();
     final isSelected = id == selectedId;
     final isDefault = template['isDefault'] == true;
+    final category = template['category']?.toString().trim();
+    final isSpanish = Localizations.localeOf(context)
+        .languageCode
+        .toLowerCase()
+        .startsWith('es');
 
     return Material(
       color: isSelected
@@ -235,7 +264,9 @@ class _TemplatePickerItem extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            name.isEmpty ? 'Sin nombre' : name,
+                            name.isEmpty
+                                ? (isSpanish ? 'Sin nombre' : 'Unnamed')
+                                : name,
                             style: t.bodySmall.copyWith(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -247,13 +278,26 @@ class _TemplatePickerItem extends StatelessWidget {
                         ),
                         if (isDefault)
                           _TemplateBadge(
-                            label: 'Predeterminada',
+                            label: isSpanish ? 'Predeterminada' : 'Default',
                             color: cs.primary,
                           ),
                         if (isSelected)
-                          _TemplateBadge(label: 'En uso', color: cs.primary),
+                          _TemplateBadge(
+                              label: isSpanish ? 'En uso' : 'In use',
+                              color: cs.primary),
                       ],
                     ),
+                    if (category != null && category.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _TemplateBadge(
+                          label: _composeTemplateCategoryLabel(
+                              category, isSpanish),
+                          color: cs.secondary,
+                        ),
+                      ),
+                    ],
                     if (subject.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
@@ -290,6 +334,25 @@ class _TemplatePickerItem extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+String _composeTemplateCategoryLabel(String category, bool isSpanish) {
+  switch (category) {
+    case 'invoice_single':
+      return isSpanish ? 'Una factura' : 'One invoice';
+    case 'invoice_multiple':
+      return isSpanish ? 'Varias facturas' : 'Multiple invoices';
+    case 'receipt_single':
+      return isSpanish ? 'Un recibo' : 'One receipt';
+    case 'receipt_multiple':
+      return isSpanish ? 'Varios recibos' : 'Multiple receipts';
+    case 'presupuesto_single':
+      return isSpanish ? 'Un presupuesto' : 'One budget';
+    case 'presupuesto_multiple':
+      return isSpanish ? 'Varios presupuestos' : 'Multiple budgets';
+    default:
+      return isSpanish ? 'Sin categoría' : 'Uncategorized';
   }
 }
 
@@ -330,6 +393,10 @@ class _TemplateSearchEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppTypography.of(context);
     final cs = Theme.of(context).colorScheme;
+    final isSpanish = Localizations.localeOf(context)
+        .languageCode
+        .toLowerCase()
+        .startsWith('es');
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(36),
@@ -340,7 +407,9 @@ class _TemplateSearchEmptyState extends StatelessWidget {
                 size: 32, color: cs.onSurfaceVariant),
             const SizedBox(height: 10),
             Text(
-              'No hay resultados para “${query.trim()}”',
+              isSpanish
+                  ? 'No hay resultados para “${query.trim()}”'
+                  : 'No results for “${query.trim()}”',
               textAlign: TextAlign.center,
               style: t.bodySmall.copyWith(
                 fontWeight: FontWeight.w700,
@@ -349,7 +418,9 @@ class _TemplateSearchEmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Prueba con otro nombre o asunto.',
+              isSpanish
+                  ? 'Prueba con otro nombre o asunto.'
+                  : 'Try another name or subject.',
               textAlign: TextAlign.center,
               style: t.bodySmall.copyWith(color: cs.onSurfaceVariant),
             ),

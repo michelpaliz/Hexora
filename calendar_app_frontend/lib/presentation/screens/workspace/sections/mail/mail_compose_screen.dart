@@ -480,6 +480,25 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
     final hasDocumentIds = invoiceIds.isNotEmpty ||
         selectedPresupuestoIds.isNotEmpty ||
         receiptIds.isNotEmpty;
+    final selectedTemplateCategory = _activeTemplateCategory;
+    final selectedDocumentCounts = _selectedTemplateDocumentCounts;
+    if (selectedTemplateCategory != null &&
+        selectedTemplateCategory.isNotEmpty) {
+      if (selectedDocumentCounts.length > 1) {
+        _showError(_isSpanishLocale
+            ? 'La plantilla seleccionada solo puede usarse con un tipo de documento.'
+            : 'The selected template can only be used with one document type.');
+        return;
+      }
+      final documentCategory = _selectedDocumentTemplateCategory;
+      if (documentCategory != null &&
+          selectedTemplateCategory != documentCategory) {
+        _showError(_isSpanishLocale
+            ? 'La plantilla seleccionada no corresponde al tipo o cantidad de documentos.'
+            : 'The selected template does not match the document type or quantity.');
+        return;
+      }
+    }
     if (_useClientMode && !hasDocumentIds && _attachments.isEmpty) {
       final isSpanish = l.localeName.toLowerCase().startsWith('es');
       _confirmingSend = true;
@@ -844,6 +863,42 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
       .toLowerCase()
       .startsWith('es');
 
+  Map<String, int> get _selectedTemplateDocumentCounts {
+    final counts = <String, int>{};
+    final invoiceCount = _composerInvoiceIds.length;
+    final receiptCount = _selectedReceiptIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .length;
+    final presupuestoCount = _selectedPresupuestoIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .length;
+    if (invoiceCount > 0) counts['invoice'] = invoiceCount;
+    if (receiptCount > 0) counts['receipt'] = receiptCount;
+    if (presupuestoCount > 0) counts['presupuesto'] = presupuestoCount;
+    return counts;
+  }
+
+  String? get _selectedDocumentTemplateCategory {
+    final counts = _selectedTemplateDocumentCounts;
+    if (counts.length != 1) return null;
+    final entry = counts.entries.single;
+    return '${entry.key}_${entry.value == 1 ? 'single' : 'multiple'}';
+  }
+
+  String? get _activeTemplateCategory {
+    final selectedId = _selectedComposeTemplateId;
+    if (selectedId == null || selectedId.isEmpty) return null;
+    for (final template in _composeTemplates) {
+      final id = (template['id'] ?? template['_id'])?.toString().trim();
+      if (id == selectedId) return template['category']?.toString().trim();
+    }
+    return null;
+  }
+
   // ── Template loading & application ────────────────────────────────────────
 
   Future<bool> _loadComposeTemplates() async {
@@ -945,6 +1000,22 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
           : 'No templates are available. Create one in the Templates section.');
       return;
     }
+    final documentCounts = _selectedTemplateDocumentCounts;
+    if (documentCounts.length > 1) {
+      _showError(_isSpanishLocale
+          ? 'Selecciona documentos del mismo tipo antes de aplicar una plantilla.'
+          : 'Select documents of the same type before applying a template.');
+      return;
+    }
+    final category = _selectedDocumentTemplateCategory;
+    if (category != null &&
+        !_composeTemplates.any((template) =>
+            template['category']?.toString().trim() == category)) {
+      _showError(_isSpanishLocale
+          ? 'No hay una plantilla disponible para esta categoría.'
+          : 'No template is available for this category.');
+      return;
+    }
     final hasSelected = _selectedComposeTemplateId != null;
     await showHexoraDialog<void>(
       context: context,
@@ -956,6 +1027,7 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
           constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
           child: _ComposeTemplatePicker(
             templates: _composeTemplates,
+            category: category,
             selectedId: _selectedComposeTemplateId,
             onSelect: (template) {
               Navigator.pop(dialogCtx);

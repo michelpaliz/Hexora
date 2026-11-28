@@ -171,6 +171,8 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
   String? _templateError;
   List<Map<String, dynamic>> _templates = const [];
   String? _selectedTemplateId;
+  String? _templateDocumentType;
+  String? _templateDocumentMode;
 
   @override
   void initState() {
@@ -685,14 +687,6 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
     return uri.replace(queryParameters: query);
   }
 
-  Uri _defaultTemplateUri({required String groupId}) {
-    final base = ApiConstants.baseUrl.endsWith('/api')
-        ? ApiConstants.baseUrl
-        : '${ApiConstants.baseUrl}/api';
-    return Uri.parse('$base/mail/templates/default')
-        .replace(queryParameters: {'groupId': groupId});
-  }
-
   Uri _setDefaultTemplateUri(String templateId) {
     final base = ApiConstants.baseUrl.endsWith('/api')
         ? ApiConstants.baseUrl
@@ -834,11 +828,6 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
         throw Exception(
             listResp.body.isNotEmpty ? listResp.body : listResp.reasonPhrase);
       }
-      final defaultResp = await AuthenticatedHttpClient.get(
-        _defaultTemplateUri(groupId: groupId),
-        client: _http(),
-      );
-
       final decodedList = jsonDecode(listResp.body);
       final rawTemplates = decodedList is List
           ? decodedList
@@ -850,23 +839,6 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
               .map((e) => e.cast<String, dynamic>())
               .toList(growable: false)
           : const <Map<String, dynamic>>[];
-
-      String? defaultId;
-      if (defaultResp.statusCode >= 200 &&
-          defaultResp.statusCode < 300 &&
-          defaultResp.body.trim().isNotEmpty) {
-        final decodedDefault = jsonDecode(defaultResp.body);
-        if (decodedDefault is Map) {
-          defaultId = (decodedDefault['id'] ?? decodedDefault['_id'])
-              ?.toString()
-              .trim();
-        }
-      }
-
-      for (final template in templates) {
-        final id = (template['id'] ?? template['_id'])?.toString().trim();
-        template['isDefault'] = defaultId != null && id == defaultId;
-      }
 
       setState(() {
         _templates = templates;
@@ -910,6 +882,8 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
     final subject = (template?['subject'] ?? '').toString();
     final text = (template?['text'] ?? '').toString();
     final html = (template?['html'] ?? '').toString();
+    final documentType = template?['documentType']?.toString().trim();
+    final documentMode = template?['documentMode']?.toString().trim();
 
     try {
       if (_templateNameCtrl.text != name) _templateNameCtrl.text = name;
@@ -922,6 +896,12 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
       // Guard against transient web controller state during hot reload/rebuild.
     }
     _templateDefault = template?['isDefault'] == true;
+    _templateDocumentType = documentType?.isNotEmpty == true
+        ? documentType
+        : null;
+    _templateDocumentMode = documentMode?.isNotEmpty == true
+        ? documentMode
+        : null;
   }
 
   void _selectTemplate(String templateId) {
@@ -936,6 +916,14 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
     setState(() => _templateDefault = value);
   }
 
+  void _setTemplateDocumentType(String? value) {
+    setState(() => _templateDocumentType = value);
+  }
+
+  void _setTemplateDocumentMode(String? value) {
+    setState(() => _templateDocumentMode = value);
+  }
+
   void _newTemplate() {
     setState(() {
       _selectedTemplateId = null;
@@ -944,6 +932,8 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
       _templateTextCtrl.clear();
       _templateHtmlCtrl.clear();
       _templateDefault = false;
+      _templateDocumentType = null;
+      _templateDocumentMode = null;
       _templateError = null;
     });
   }
@@ -972,6 +962,13 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
       _toast(l.fieldIsRequired);
       return;
     }
+    if (_templateDocumentType == null || _templateDocumentMode == null) {
+      final isSpanish = l.localeName.toLowerCase().startsWith('es');
+      _toast(isSpanish
+          ? 'Selecciona el tipo de documento y si el mensaje es para uno o varios documentos.'
+          : 'Select the document type and whether the message is for one or multiple documents.');
+      return;
+    }
 
     setState(() {
       _templateSaving = true;
@@ -985,6 +982,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
         'subject': _templateSubjectCtrl.text.trim(),
         'text': _templateTextCtrl.text.trim(),
         'html': _templateHtmlCtrl.text.trim(),
+        'category': '${_templateDocumentType}_${_templateDocumentMode}',
         'isDefault': _templateDefault,
       });
       http.Response response;

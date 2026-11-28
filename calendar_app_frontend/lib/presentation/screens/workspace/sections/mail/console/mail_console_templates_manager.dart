@@ -1,5 +1,46 @@
 part of '../mail_console_screen.dart';
 
+bool _templateManagerIsSpanish(BuildContext context) =>
+    Localizations.localeOf(context).languageCode.toLowerCase().startsWith('es');
+
+String _templateDocumentTypeLabel(BuildContext context, String? value) {
+  final isSpanish = _templateManagerIsSpanish(context);
+  switch (value) {
+    case 'invoice':
+      return isSpanish ? 'Factura' : 'Invoice';
+    case 'receipt':
+      return isSpanish ? 'Recibo' : 'Receipt';
+    case 'presupuesto':
+      return isSpanish ? 'Presupuesto' : 'Budget';
+    default:
+      return isSpanish ? 'Sin categoría' : 'Uncategorized';
+  }
+}
+
+String _templateDocumentModeLabel(BuildContext context, String? value) {
+  final isSpanish = _templateManagerIsSpanish(context);
+  switch (value) {
+    case 'single':
+      return isSpanish ? 'Un documento' : 'One document';
+    case 'multiple':
+      return isSpanish ? 'Varios documentos' : 'Multiple documents';
+    default:
+      return '';
+  }
+}
+
+String _templateCategoryLabel(
+  BuildContext context,
+  Map<String, dynamic> template,
+) {
+  final type = template['documentType']?.toString();
+  final mode = template['documentMode']?.toString();
+  if (type == null || type.isEmpty || mode == null || mode.isEmpty) {
+    return _templateDocumentTypeLabel(context, null);
+  }
+  return '${_templateDocumentTypeLabel(context, type)} · ${_templateDocumentModeLabel(context, mode)}';
+}
+
 class _TemplatesManagerPanel extends StatelessWidget {
   const _TemplatesManagerPanel({required this.state});
 
@@ -42,6 +83,8 @@ class _TemplatesManagerPanel extends StatelessWidget {
           final isDefault = row['isDefault'] == true;
           final name = (row['name'] ?? '').toString().trim();
           final subject = (row['subject'] ?? '').toString().trim();
+          final categoryLabel = _templateCategoryLabel(context, row);
+          final needsPurpose = row['needsPurpose'] == true;
           return InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: () => state._selectTemplate(id),
@@ -99,6 +142,24 @@ class _TemplatesManagerPanel extends StatelessWidget {
                       style: t.bodySmall.copyWith(color: cs.onSurfaceVariant),
                     ),
                   ],
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: (needsPurpose ? cs.error : cs.secondary)
+                          .withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      categoryLabel,
+                      style: t.bodySmall.copyWith(
+                        color: needsPurpose ? cs.error : cs.secondary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -144,6 +205,54 @@ class _TemplatesManagerPanel extends StatelessWidget {
             TextField(
               controller: state._templateSubjectCtrl,
               decoration: inputDecoration.copyWith(labelText: 'Subject'),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey(
+                        'template-type-${state._selectedTemplateId}-${state._templateDocumentType}'),
+                    initialValue: state._templateDocumentType,
+                    isExpanded: true,
+                    decoration: inputDecoration.copyWith(
+                      labelText: _templateManagerIsSpanish(context)
+                          ? 'Tipo de documento'
+                          : 'Document type',
+                    ),
+                    items: const ['invoice', 'receipt', 'presupuesto']
+                        .map((value) => DropdownMenuItem(
+                              value: value,
+                              child: Text(
+                                  _templateDocumentTypeLabel(context, value)),
+                            ))
+                        .toList(growable: false),
+                    onChanged: state._setTemplateDocumentType,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey(
+                        'template-mode-${state._selectedTemplateId}-${state._templateDocumentMode}'),
+                    initialValue: state._templateDocumentMode,
+                    isExpanded: true,
+                    decoration: inputDecoration.copyWith(
+                      labelText: _templateManagerIsSpanish(context)
+                          ? 'Cantidad'
+                          : 'Quantity',
+                    ),
+                    items: const ['single', 'multiple']
+                        .map((value) => DropdownMenuItem(
+                              value: value,
+                              child: Text(
+                                  _templateDocumentModeLabel(context, value)),
+                            ))
+                        .toList(growable: false),
+                    onChanged: state._setTemplateDocumentMode,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             TextField(
