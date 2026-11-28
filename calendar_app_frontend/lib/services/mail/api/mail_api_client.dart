@@ -378,7 +378,11 @@ class MailApiClient implements IMailApiClient {
         debugPrint('[MailApiClient] /api/mail/send body=$preview');
       }
     }
-    _decode(r);
+    final result = _decode(r);
+    if (r.statusCode == 202 ||
+        (result is Map && result['inProgress'] == true)) {
+      throw HttpFailure(202, 'This email is still being processed. Refresh its status before retrying.');
+    }
   }
 
   @override

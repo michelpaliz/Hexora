@@ -6,7 +6,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Feature
 
-- Added a bilingual invoice sending center under Invoices, grouping issued invoices by customer with pending, history, and needs-attention views for failed sends, missing emails, template readiness, safe retries, and manually confirmed PDF email sending. (`invoice-sending-center`)
+- Added a bilingual invoice sending center under Invoices, grouping issued invoices by customer with issue-date filtering, customer selection, pending, history, and needs-attention views for failed sends, missing emails, template readiness, safe retries, and manually confirmed PDF email sending. (`invoice-sending-center`)
 - Added categorized predefined messages for individual or multiple invoices, receipts, and budgets, including category-specific defaults and filtering while composing email. (`purpose-specific-message-templates`)
 - Added compact News & Updates panels to authentication and Home, plus a complete bilingual news history with category filters and pagination. (`hexora-news-updates`)
 - Added a protected platform administrator interface for preparing, previewing, publishing, and archiving announcements. (`hexora-news-updates`)
@@ -43,6 +43,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Invoice sending keeps in-progress messages out of the sent count and recovers the screen if the list cannot refresh after sending. (`invoice-sending-center`)
 - Inicio aligns its menu beside a single workspace tab row instead of placing the menu beneath the tabs.
 
 - Map client panels, dialogs and dropdowns receive clicks instead of passing them to the map underneath; map interaction resumes when popups close.

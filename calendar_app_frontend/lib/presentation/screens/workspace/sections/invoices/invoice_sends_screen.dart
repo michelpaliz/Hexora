@@ -39,6 +39,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   bool _loadingTemplates = true;
   bool _sending = false;
   String? _error;
+  DateTime? _startDate;
+  DateTime? _endDate;
   int _tab = 0;
   int _page = 0;
   static const int _pageSize = 20;
@@ -55,6 +57,46 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
       _page = 0;
       _selectedClientIds.clear();
     });
+  }
+
+  Future<void> _selectDateRange() async {
+    final now = DateTime.now();
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year + 5, 12, 31),
+      initialDateRange: _startDate == null || _endDate == null
+          ? null
+          : DateTimeRange(start: _startDate!, end: _endDate!),
+      helpText: _isSpanish
+          ? 'Filtrar facturas por fecha de emisión'
+          : 'Filter invoices by issue date',
+      saveText: _isSpanish ? 'Aplicar' : 'Apply',
+    );
+    if (!mounted || range == null) return;
+    setState(() {
+      _startDate = DateTime(range.start.year, range.start.month, range.start.day);
+      _endDate = DateTime(range.end.year, range.end.month, range.end.day);
+      _page = 0;
+      _selectedClientIds.clear();
+    });
+  }
+
+  bool _matchesSelectedDateRange(Invoice invoice) {
+    if (_startDate == null || _endDate == null) return true;
+    final date = invoice.issueDate ?? invoice.issuedAtResolved;
+    if (date == null) return false;
+    final day = DateTime(date.year, date.month, date.day);
+    return !day.isBefore(_startDate!) && !day.isAfter(_endDate!);
+  }
+
+  String get _selectedDateRangeLabel {
+    if (_startDate == null || _endDate == null) {
+      return _isSpanish ? 'Todas las fechas' : 'All dates';
+    }
+    final locale = _isSpanish ? 'es_ES' : 'en_US';
+    final format = DateFormat.yMMMd(locale);
+    return '${format.format(_startDate!)} – ${format.format(_endDate!)}';
   }
 
   @override
@@ -123,6 +165,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final result = <String, List<Invoice>>{};
     for (final invoice in widget.invoices) {
       if ((invoice.status ?? '').toLowerCase() != 'issued') continue;
+      if (!_matchesSelectedDateRange(invoice)) continue;
       final clientId = invoice.clientId.trim();
       if (clientId.isEmpty) continue;
       result.putIfAbsent(clientId, () => <Invoice>[]).add(invoice);
@@ -252,6 +295,11 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
               Text(_isSpanish
                   ? 'Se enviará un correo por cliente. Revisa los destinatarios y las facturas adjuntas:'
                   : 'One email will be sent per customer. Review the recipients and attached invoices:'),
+              const SizedBox(height: 6),
+              Text(
+                '${_isSpanish ? 'Periodo de emisión' : 'Issue date range'}: $_selectedDateRangeLabel',
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
               const SizedBox(height: 12),
               Text(reviewRows),
             ],
@@ -327,7 +375,12 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
       }
     }
 
-    await widget.onRefresh();
+    String? refreshError;
+    try {
+      await widget.onRefresh();
+    } catch (error) {
+      refreshError = error.toString();
+    }
     if (!mounted) return;
     setState(() {
       _sending = false;
@@ -339,6 +392,10 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
         _tab = 2;
         _page = 0;
         _error = failures.join('\n');
+      } else if (refreshError != null) {
+        _error = _isSpanish
+            ? 'Los envíos terminaron, pero no se pudo actualizar la lista: $refreshError'
+            : 'Sending finished, but the list could not be refreshed: $refreshError';
       }
     });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -376,10 +433,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final eligibleIds = pendingIds.where((id) {
       final client = clientsById[id];
       final pending = _sendableInvoices(groups[id]!).length;
-      final canUseCurrentTab = _tab == 2
-          ? groups[id]!.any(_hasDeliveryError) ||
-              _localFailedClientIds.contains(id)
-          : !attentionClientIds.contains(id);
+      final canUseCurrentTab = _tab == 2 || !attentionClientIds.contains(id);
       return pending > 0 && pending <= 25 && client != null &&
           canUseCurrentTab &&
           _clientEmail(client).isNotEmpty &&
@@ -471,8 +525,40 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
           }),
         ),
         Padding(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _sending ? null : _selectDateRange,
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: Text(_selectedDateRangeLabel),
+              ),
+              if (_startDate != null || _endDate != null)
+                TextButton.icon(
+                  onPressed: _sending
+                      ? null
+                      : () => setState(() {
+                            _startDate = null;
+                            _endDate = null;
+                            _page = 0;
+                            _selectedClientIds.clear();
+                          }),
+                  icon: const Icon(Icons.clear),
+                  label: Text(_isSpanish ? 'Quitar fecha' : 'Clear dates'),
+                ),
+            ],
+          ),
+        ),
+        Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
           child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(
+              _isSpanish ? 'Selecciona los clientes:' : 'Select customers:',
+              style: t.bodyMedium.copyWith(fontWeight: FontWeight.w600),
+            ),
             ChoiceChip(label: Text(_isSpanish ? 'Listas ($readyInvoiceCount)' : 'Ready ($readyInvoiceCount)'), selected: _tab == 0, onSelected: (_) => _selectTab(0)),
             ChoiceChip(label: Text(_isSpanish ? 'Historial' : 'History'), selected: _tab == 1, onSelected: (_) => _selectTab(1)),
             ChoiceChip(
