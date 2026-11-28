@@ -170,6 +170,12 @@ class GroupInvoicesSideMenu extends StatelessWidget {
               selected: selectedMenu == 'recurring',
               onTap: () => onMenuChanged('recurring'),
             ),
+            CollapsedNavigationDestination(
+              icon: Icons.outgoing_mail,
+              label: isEs ? 'Envíos' : 'Sending center',
+              selected: selectedMenu == 'invoice_sends',
+              onTap: () => onMenuChanged('invoice_sends'),
+            ),
           ],
         ),
         (
@@ -361,6 +367,13 @@ class GroupInvoicesSideMenu extends StatelessWidget {
                             selected: selectedMenu == 'recurring',
                             indent: childIndent,
                             onPressed: () => onMenuChanged('recurring'),
+                          ),
+                          GroupInvoicesSubMenuItem(
+                            icon: Icons.outgoing_mail,
+                            label: isEs ? 'Envíos' : 'Sending center',
+                            selected: selectedMenu == 'invoice_sends',
+                            indent: childIndent,
+                            onPressed: () => onMenuChanged('invoice_sends'),
                           ),
                           GroupInvoicesSubMenuItem(
                             icon: Icons.add_rounded,

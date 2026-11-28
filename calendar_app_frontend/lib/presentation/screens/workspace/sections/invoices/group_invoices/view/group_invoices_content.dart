@@ -492,6 +492,21 @@ class _GroupInvoicesContent extends StatelessWidget {
       );
     }
 
+    if (menu == 'invoice_sends') {
+      return PremiumFeatureGate(
+        group: state.widget.group,
+        feature: PremiumFeatureRequest.email,
+        child: InvoiceSendsScreen(
+          key: ValueKey('invoice-sends-${state.widget.group.id}'),
+          groupId: state.widget.group.id,
+          invoices: state._invoices,
+          clients: state._clients,
+          onRefresh: () => state._refreshInvoiceListsOnly(emitErrorSnack: true),
+          onEditClient: state._openEditClient,
+        ),
+      );
+    }
+
     if (menu == 'invoices_issued') {
       return GroupInvoicesInvoicesView(
         drafts: state._drafts,

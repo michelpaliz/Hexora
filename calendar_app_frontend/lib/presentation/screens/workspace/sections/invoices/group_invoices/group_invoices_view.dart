@@ -66,6 +66,7 @@ class _GroupInvoicesView extends StatelessWidget {
               'billing_profile' => l.billingProfileTitle,
               'invoices_drafts' => l.groupInvoicesDraftInvoicesTitle,
               'invoices_issued' => l.invoicesListTitle,
+              'invoice_sends' => isEs ? 'Envíos de facturas' : 'Invoice sending',
               'budgets_list' => l.budgetsMenuList,
               'budgets_new' => l.budgetsMenuNew,
               'budgets_convert' => 'Convertir presupuesto',
@@ -191,8 +192,31 @@ class _GroupInvoicesView extends StatelessWidget {
             )
           : null;
       final documentToolbarTabs = invoiceToolbarTabs;
-      final invoiceToolbarLeading =
-          showInvoiceActions ? invoiceToolbarTabs : null;
+      final pendingInvoiceSendCount = state._invoices.where((invoice) {
+        final status = (invoice.deliveryStatus ?? '').toLowerCase();
+        return (invoice.status ?? '').toLowerCase() == 'issued' &&
+            status != 'sent' && status != 'delivered' &&
+            status != 'confirmed_delivered' && status != 'failed';
+      }).length;
+      final invoiceToolbarLeading = showInvoiceActions
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (invoiceToolbarTabs != null) invoiceToolbarTabs,
+                if (activeMenu == 'invoices_issued' &&
+                    pendingInvoiceSendCount > 0) ...[
+                  const SizedBox(width: 6),
+                  TextButton.icon(
+                    onPressed: () => state._changeInvoicesMenu('invoice_sends'),
+                    icon: const Icon(Icons.outgoing_mail, size: 17),
+                    label: Text(isEs
+                        ? 'Envíos pendientes ($pendingInvoiceSendCount)'
+                        : 'Pending sends ($pendingInvoiceSendCount)'),
+                  ),
+                ],
+              ],
+            )
+          : null;
 
       final content = HexoraMenuContentTransition.submenu(
         transitionKey: activeMenu,

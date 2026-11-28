@@ -173,6 +173,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
   String? _selectedTemplateId;
   String? _templateDocumentType;
   String? _templateDocumentMode;
+  String? _templateLocale;
 
   @override
   void initState() {
@@ -884,6 +885,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
     final html = (template?['html'] ?? '').toString();
     final documentType = template?['documentType']?.toString().trim();
     final documentMode = template?['documentMode']?.toString().trim();
+    final locale = template?['locale']?.toString().trim();
 
     try {
       if (_templateNameCtrl.text != name) _templateNameCtrl.text = name;
@@ -902,6 +904,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
     _templateDocumentMode = documentMode?.isNotEmpty == true
         ? documentMode
         : null;
+    _templateLocale = locale?.isNotEmpty == true ? locale : null;
   }
 
   void _selectTemplate(String templateId) {
@@ -924,6 +927,10 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
     setState(() => _templateDocumentMode = value);
   }
 
+  void _setTemplateLocale(String? value) {
+    setState(() => _templateLocale = value);
+  }
+
   void _newTemplate() {
     setState(() {
       _selectedTemplateId = null;
@@ -934,6 +941,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
       _templateDefault = false;
       _templateDocumentType = null;
       _templateDocumentMode = null;
+      _templateLocale = null;
       _templateError = null;
     });
   }
@@ -983,6 +991,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
         'text': _templateTextCtrl.text.trim(),
         'html': _templateHtmlCtrl.text.trim(),
         'category': '${_templateDocumentType}_${_templateDocumentMode}',
+        'locale': _templateLocale,
         'isDefault': _templateDefault,
       });
       http.Response response;

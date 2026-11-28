@@ -51,6 +51,8 @@ import 'package:hexora/presentation/screens/workspace/sections/invoices/group_in
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices/widgets/clients_view/client_invoice_comparison_view.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices/widgets/group_invoices_clients_view.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices/widgets/group_invoices_emails_view.dart';
+import 'package:hexora/presentation/screens/workspace/sections/invoices/invoice_sends_screen.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_feature_request_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices/widgets/group_invoices_invoices_view.dart';
 import 'package:hexora/presentation/screens/workspace/sections/presupuestos/views/presupuestos_view.dart';
 import 'package:hexora/presentation/screens/workspace/sections/expenses/audit/expense_vat_audit_view.dart';

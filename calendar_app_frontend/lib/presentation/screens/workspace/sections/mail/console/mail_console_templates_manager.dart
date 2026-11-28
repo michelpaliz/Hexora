@@ -33,12 +33,19 @@ String _templateCategoryLabel(
   BuildContext context,
   Map<String, dynamic> template,
 ) {
+  final isSpanish = _templateManagerIsSpanish(context);
   final type = template['documentType']?.toString();
   final mode = template['documentMode']?.toString();
+  final locale = template['locale']?.toString();
   if (type == null || type.isEmpty || mode == null || mode.isEmpty) {
     return _templateDocumentTypeLabel(context, null);
   }
-  return '${_templateDocumentTypeLabel(context, type)} · ${_templateDocumentModeLabel(context, mode)}';
+  final language = switch (locale) {
+    'en' => 'English',
+    'es' => 'Español',
+    _ => isSpanish ? 'Cualquier idioma' : 'Any language',
+  };
+  return '${_templateDocumentTypeLabel(context, type)} · ${_templateDocumentModeLabel(context, mode)} · $language';
 }
 
 class _TemplatesManagerPanel extends StatelessWidget {
@@ -195,6 +202,30 @@ class _TemplatesManagerPanel extends StatelessWidget {
             Text(
               'Templates',
               style: t.bodyLarge.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              key: ValueKey(
+                  'template-locale-${state._selectedTemplateId}-${state._templateLocale}'),
+              initialValue: state._templateLocale ?? 'all',
+              isExpanded: true,
+              decoration: inputDecoration.copyWith(
+                labelText: _templateManagerIsSpanish(context)
+                    ? 'Idioma del mensaje'
+                    : 'Message language',
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: 'all',
+                  child: Text(_templateManagerIsSpanish(context)
+                      ? 'Cualquier idioma'
+                      : 'Any language'),
+                ),
+                const DropdownMenuItem(value: 'es', child: Text('Español')),
+                const DropdownMenuItem(value: 'en', child: Text('English')),
+              ],
+              onChanged: (value) =>
+                  state._setTemplateLocale(value == 'all' ? null : value),
             ),
             const SizedBox(height: 8),
             TextField(

@@ -147,7 +147,9 @@ class MailRepository implements IMailRepository {
   Future<void> sendMessage(MailSendRequest request) async {
     final token = await _requireToken();
     final payload = request.toJson();
-    if (_scopeGroupId != null) payload['groupId'] = _scopeGroupId;
+    if ((request.groupId ?? '').trim().isEmpty && _scopeGroupId != null) {
+      payload['groupId'] = _scopeGroupId;
+    }
     await _api.sendMessage(payload: payload, token: token);
   }
 
