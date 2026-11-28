@@ -90,6 +90,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
       _page = 0;
       _selectedClientIds.clear();
     });
+    _loadTemplates();
   }
 
   bool _matchesSelectedDateRange(Invoice invoice) {
@@ -120,7 +121,10 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   @override
   void didUpdateWidget(covariant InvoiceSendsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.groupId == widget.groupId) return;
+    if (oldWidget.groupId == widget.groupId) {
+      if (_invoiceListChanged(oldWidget.invoices, widget.invoices)) _loadTemplates();
+      return;
+    }
     context.read<MailDomain>().setGroupScope(widget.groupId);
     _selectedClientIds.clear();
     _localFailedClientIds.clear();
@@ -132,6 +136,18 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     _tab = 0;
     _loadTemplates();
     _loadMailAccount();
+  }
+
+  bool _invoiceListChanged(List<Invoice> before, List<Invoice> after) {
+    if (before.length != after.length) return true;
+    for (var index = 0; index < before.length; index++) {
+      if (before[index].id != after[index].id ||
+          before[index].status != after[index].status ||
+          before[index].deliveryStatus != after[index].deliveryStatus ||
+          before[index].documentLanguage != after[index].documentLanguage ||
+          before[index].issueDate != after[index].issueDate) return true;
+    }
+    return false;
   }
 
   Uri get _accountUri {
@@ -191,19 +207,39 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     final base = ApiConstants.baseUrl.endsWith('/api')
         ? ApiConstants.baseUrl
         : '${ApiConstants.baseUrl}/api';
-    return Uri.parse('$base/mail/templates')
+    return Uri.parse('$base/mail/templates/recommendations/invoices')
         .replace(queryParameters: {'groupId': widget.groupId});
   }
 
   Future<void> _loadTemplates() async {
     final generation = ++_templateLoadGeneration;
+    final groups = _groupedInvoices;
+    final selections = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final invoices in groups.values) {
+      final pending = _sendableInvoices(invoices);
+      if (pending.isEmpty) continue;
+      final key = _recommendationKey(pending);
+      if (seen.add(key)) {
+        selections.add({
+          'key': key,
+          'invoiceIds': pending.map((invoice) => invoice.id).toList(),
+        });
+      }
+    }
     setState(() {
       _loadingTemplates = true;
       _templateLoadFailed = false;
       _error = null;
     });
     try {
-      final response = await AuthenticatedHttpClient.get(_templatesUri);
+      final response = await AuthenticatedHttpClient.post(
+        _templatesUri,
+        body: jsonEncode({
+          'groupId': widget.groupId,
+          'selections': selections,
+        }),
+      );
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw Exception(
             response.body.isNotEmpty ? response.body : response.reasonPhrase);
@@ -215,7 +251,12 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
         _templates = rows is List
             ? rows
                 .whereType<Map>()
-                .map((row) => row.cast<String, dynamic>())
+                .where((row) => row['template'] is Map)
+                .map((row) {
+                  final template = Map<String, dynamic>.from(row['template'] as Map);
+                  template['recommendationKey'] = row['key'];
+                  return template;
+                })
                 .toList(growable: false)
             : const [];
       });
@@ -257,13 +298,13 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     return result;
   }
 
-  String _categoryForCount(int count) =>
-      'invoice_${count == 1 ? 'single' : 'multiple'}';
+  String _recommendationKey(List<Invoice> invoices) =>
+      (invoices.map((invoice) => invoice.id).toList()..sort()).join(',');
 
   Set<String> _documentLocales(List<Invoice> invoices) => invoices
-      .map((invoice) => invoice.documentLanguage?.trim().toLowerCase())
-      .where((language) => language == 'en' || language == 'es')
-      .cast<String>()
+      .map((invoice) => invoice.documentLanguage?.trim().toLowerCase() == 'en'
+          ? 'en'
+          : 'es')
       .toSet();
 
   String _documentLocale(List<Invoice> invoices) {
@@ -272,23 +313,9 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   }
 
   Map<String, dynamic>? _matchingTemplate(List<Invoice> invoices) {
-    final category = _categoryForCount(invoices.length);
-    final locales = _documentLocales(invoices);
-    if (locales.length == 1) {
-      final locale = locales.first;
-      for (final template in _templates) {
-        if (template['category']?.toString() == category &&
-            template['locale']?.toString() == locale &&
-            template['isDefault'] == true) {
-          return template;
-        }
-      }
-    }
+    final key = _recommendationKey(invoices);
     for (final template in _templates) {
-      final templateLocale = template['locale']?.toString().trim() ?? '';
-      if (template['category']?.toString() == category &&
-          templateLocale.isEmpty &&
-          template['isDefault'] == true) {
+      if (template['recommendationKey']?.toString() == key) {
         return template;
       }
     }
@@ -958,12 +985,15 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                     visualDensity: VisualDensity.compact,
                     onPressed: _sending
                         ? null
-                        : () => setState(() {
+                        : () {
+                            setState(() {
                               _startDate = null;
                               _endDate = null;
                               _page = 0;
                               _selectedClientIds.clear();
-                            }),
+                            });
+                            _loadTemplates();
+                          },
                     icon: const Icon(Icons.close, size: 17),
                   ),
               ],
@@ -1218,7 +1248,9 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                   : failed
                                       ? Icons.error_outline
                                       : Icons.check_circle_outline;
-                          final template = _matchingTemplate(invoices);
+                          final template = _tab == 1
+                              ? null
+                              : _matchingTemplate(invoices);
 
                           return LayoutBuilder(
                             builder: (context, constraints) {
@@ -1395,7 +1427,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.stretch,
                                         children: [
-                                          Row(
+                                          if (_tab != 1) Row(
                                             children: [
                                               Expanded(
                                                 child: Text(
