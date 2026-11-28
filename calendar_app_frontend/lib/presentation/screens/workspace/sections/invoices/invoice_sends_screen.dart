@@ -169,8 +169,11 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
       if ((invoice.status ?? '').toLowerCase() != 'issued') continue;
       if (!_matchesSelectedDateRange(invoice)) continue;
       final clientId = invoice.clientId.trim();
-      if (clientId.isEmpty) continue;
-      result.putIfAbsent(clientId, () => <Invoice>[]).add(invoice);
+      final clientName = (invoice.clientName ?? '').trim().toLowerCase();
+      final key = clientId.isNotEmpty
+          ? clientId
+          : 'unlinked:${clientName.isNotEmpty ? clientName : invoice.id}';
+      result.putIfAbsent(key, () => <Invoice>[]).add(invoice);
     }
     for (final items in result.values) {
       items.sort((a, b) {
@@ -222,7 +225,29 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
 
   String _clientEmail(GroupClient client) {
     final billingEmail = (client.billing?.email ?? '').trim();
-    return billingEmail.isNotEmpty ? billingEmail : (client.email ?? '').trim();
+    final contactEmail = (client.email ?? '').trim();
+    if (_isValidEmail(billingEmail)) return billingEmail;
+    if (_isValidEmail(contactEmail)) return contactEmail;
+    return billingEmail.isNotEmpty ? billingEmail : contactEmail;
+  }
+
+  String _emailStatus(GroupClient? client, String email, {required bool history}) {
+    if (client == null) {
+      return _isSpanish
+          ? (history ? 'Cliente no vinculado' : 'No se puede enviar: cliente no vinculado')
+          : (history ? 'Customer not linked' : 'Cannot send: customer is not linked');
+    }
+    if (email.isEmpty) {
+      return _isSpanish
+          ? (history ? 'Correo electrónico no configurado' : 'No se puede enviar: falta el correo electrónico')
+          : (history ? 'Email not configured' : 'Cannot send: email address missing');
+    }
+    if (!_isValidEmail(email)) {
+      return _isSpanish
+          ? (history ? 'Correo electrónico no válido: $email' : 'No se puede enviar: correo no válido ($email)')
+          : (history ? 'Invalid email address: $email' : 'Cannot send: invalid email address ($email)');
+    }
+    return email;
   }
 
   bool _isValidEmail(String value) =>
@@ -619,10 +644,21 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                         final name = client?.name ?? invoices.first.clientName ?? (_isSpanish ? 'Cliente' : 'Customer');
                         final email = client == null ? '' : _clientEmail(client);
                         final emailValid = _isValidEmail(email);
+                        final emailBlocked = _tab != 1 && !emailValid;
                         final template = _matchingTemplate(invoices);
                         final selectable = eligibleIds.contains(clientId);
                         return Card(
                           margin: EdgeInsets.zero,
+                          color: emailBlocked
+                              ? cs.errorContainer.withValues(alpha: 0.35)
+                              : null,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: emailBlocked ? cs.error : cs.outlineVariant,
+                              width: emailBlocked ? 1.5 : 1,
+                            ),
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.all(14),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -633,12 +669,11 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                   Text(name, style: t.titleMedium.copyWith(fontWeight: FontWeight.w800)),
                                   const SizedBox(height: 2),
                                   Text(
-                                    email.isEmpty
-                                        ? (_isSpanish ? 'Correo electrónico no configurado' : 'Email not configured')
-                                        : emailValid
-                                            ? email
-                                            : (_isSpanish ? 'Correo electrónico no válido: $email' : 'Invalid email address: $email'),
-                                    style: TextStyle(color: emailValid ? cs.onSurfaceVariant : cs.error),
+                                    _emailStatus(client, email, history: _tab == 1),
+                                    style: TextStyle(
+                                      color: emailBlocked ? cs.error : cs.onSurfaceVariant,
+                                      fontWeight: emailBlocked ? FontWeight.w700 : null,
+                                    ),
                                   ),
                                   if (!emailValid && client != null)
                                     Align(
