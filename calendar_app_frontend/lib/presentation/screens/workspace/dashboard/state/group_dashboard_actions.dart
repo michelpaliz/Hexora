@@ -99,6 +99,7 @@ class DashboardActions {
         Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (routeContext) => Scaffold(
             body: BusinessChatScreen(
+              key: ValueKey('business-chat-${state.group.id}'),
               groupId: state.group.id,
               currentUserId: state.user?.id,
               onExit: () => Navigator.of(routeContext).pop(),

@@ -2,11 +2,10 @@ import 'package:hexora/presentation/screens/agenda/widgets/agenda_categories.dar
 import 'package:hexora/presentation/screens/agenda/widgets/type_chips.dart';
 import 'package:flutter/material.dart';
 
-
 class AgendaFiltersSection extends StatelessWidget {
   final String category;
   final String type;
-  final bool showCategories;                         // << was categoryScoped
+  final bool showCategories; // << was categoryScoped
   final ValueChanged<String> onCategoryChanged;
   final ValueChanged<String> onTypeChanged;
 
@@ -14,7 +13,7 @@ class AgendaFiltersSection extends StatelessWidget {
     super.key,
     required this.category,
     required this.type,
-    required this.showCategories,                    // << NEW NAME
+    required this.showCategories, // << NEW NAME
     required this.onCategoryChanged,
     required this.onTypeChanged,
   });
@@ -22,7 +21,9 @@ class AgendaFiltersSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = Theme.of(context).colorScheme.surface.withValues(alpha: .9);
-    final border = BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .4));
+    final border = BorderSide(
+        color:
+            Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .4));
 
     return SliverToBoxAdapter(
       child: Padding(

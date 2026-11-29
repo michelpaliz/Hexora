@@ -212,16 +212,19 @@ class _EventFormWorkVisitState extends State<EventFormWorkVisit> {
         primary: false,
         physics: const NeverScrollableScrollPhysics(),
         children: [
-          // ── EVENTO ──────────────────────────────────────────────────────
-          // Title — no label, it's the form header
+          // 1. Title
+          WorkVisitFieldLabel(loc.eventFormTitleLabel),
           TitleSection(
+            key: const ValueKey('event-form-title'),
             title: loc.title(15),
             cardBuilder: SectionCard.new,
             controller: widget.logic.titleController,
-            hintText: loc.titleHint,
+            hintText: widget.logic.titleRequired
+                ? loc.titleHint
+                : loc.eventFormTitleOptionalHint,
           ),
 
-          // Cliente + Servicio on the same row (responsive)
+          // 2. Client + main service, side by side when there is room
           if (widget.enableClientServicePickers) ...[
             WorkVisitStyle.sectionGap,
             ClientServiceSection(
@@ -242,10 +245,21 @@ class _EventFormWorkVisitState extends State<EventFormWorkVisit> {
             ),
           ],
 
-          // ── RESPONSABLES ──────────────────────────────────────────────
-          const SizedBox(height: 16),
+          // 3. Schedule
+          const SizedBox(height: 20),
+          DateTimeSection(
+            title: loc.eventFormSchedule,
+            cardBuilder: SectionCard.new,
+            startDate: startDate,
+            endDate: endDate,
+            onStartTap: () => _handleDateSelection(true),
+            onEndTap: () => _handleDateSelection(false),
+          ),
+
+          // 4. Assignment
+          WorkVisitStyle.sectionGap,
           AssignedUsersSection(
-            title: loc.delegateVisit,
+            title: loc.eventFormAssignedTo,
             cardBuilder: SectionCard.new,
             usersAvailable: widget.logic.users,
             initiallySelected: widget.logic.selectedUsers,
@@ -256,17 +270,7 @@ class _EventFormWorkVisitState extends State<EventFormWorkVisit> {
             },
           ),
 
-          // ── HORARIO ──────────────────────────────────────────────────────
-          _FormSectionLabel(isSpanish ? 'Horario' : 'Schedule'),
-          DateTimeSection(
-            title: loc.date,
-            cardBuilder: SectionCard.new,
-            startDate: startDate,
-            endDate: endDate,
-            onStartTap: () => _handleDateSelection(true),
-            onEndTap: () => _handleDateSelection(false),
-          ),
-
+          // 5. Additional options
           if (widget.quickMode) ...[
             const SizedBox(height: 12),
             Align(
@@ -279,69 +283,48 @@ class _EventFormWorkVisitState extends State<EventFormWorkVisit> {
               ),
             ),
           ] else ...[
-            const SizedBox(height: 18),
-            Material(
-              color: Theme.of(context).colorScheme.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: ExpansionTile(
-                key: const ValueKey('event-form-advanced-options'),
-                expansionAnimationStyle: HexoraMotion.expansionStyle(context),
-                initiallyExpanded: _advancedExpanded,
-                onExpansionChanged: (value) =>
-                    setState(() => _advancedExpanded = value),
-                title: Text(loc.eventFormMoreOptions),
-                subtitle: Text(
-                  isSpanish
-                      ? 'Recordatorio, repetición, fotos y detalles'
-                      : 'Reminder, repetition, photos and details',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 20),
+            _MoreOptions(
+              expanded: _advancedExpanded,
+              onExpansionChanged: (value) =>
+                  setState(() => _advancedExpanded = value),
+              subtitle: isSpanish
+                  ? 'Recordatorio, repetición, fotos y detalles'
+                  : 'Reminder, repetition, photos and details',
+              children: [
+                _OptionsCard(
+                  reminderEnabled: _notifyMe,
+                  reminderMinutes: _reminder,
+                  onReminderTap: _chooseReminder,
+                  isRepetitive: widget.logic.isRepetitive,
+                  onRepetitionTap: _handleRepetitionTap,
                 ),
-                leading: const Icon(Icons.tune_rounded),
-                tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                shape: const RoundedRectangleBorder(),
-                collapsedShape: const RoundedRectangleBorder(),
-                children: [
-                  _PhotoRequirementTile(
-                    value: widget.logic.requiresCompletionPhotos,
-                    minimumPhotos:
-                        widget.logic.completionRequirements.minPhotos,
-                    onChanged: widget.logic.setRequiresCompletionPhotos,
-                  ),
-                  const SizedBox(height: 10),
-                  _OptionsCard(
-                    reminderEnabled: _notifyMe,
-                    reminderMinutes: _reminder,
-                    onReminderTap: _chooseReminder,
-                    isRepetitive: widget.logic.isRepetitive,
-                    onRepetitionTap: _handleRepetitionTap,
-                  ),
-                  const SizedBox(height: 10),
-                  DescriptionSection(
-                    title: loc.descriptionLabel,
-                    cardBuilder: SectionCard.new,
-                    controller: widget.logic.descriptionController,
-                  ),
-                  const SizedBox(height: 10),
-                  ColorSection(
-                    title: loc.colorLabel,
-                    cardBuilder: SectionCard.new,
-                    selectedColorValue: widget.logic.selectedEventColor,
-                    onColorChanged: (color) {
-                      if (color != null) {
-                        widget.logic.setSelectedColor(color.toARGB32());
-                      }
-                    },
-                    colorValues: widget.logic.colorList,
-                  ),
-                ],
-              ),
+                const _OptionDivider(),
+                _PhotoRequirementTile(
+                  value: widget.logic.requiresCompletionPhotos,
+                  minimumPhotos: widget.logic.completionRequirements.minPhotos,
+                  onChanged: widget.logic.setRequiresCompletionPhotos,
+                ),
+                const _OptionDivider(),
+                const SizedBox(height: 6),
+                DescriptionSection(
+                  title: loc.descriptionLabel,
+                  cardBuilder: SectionCard.new,
+                  controller: widget.logic.descriptionController,
+                ),
+                const SizedBox(height: 12),
+                ColorSection(
+                  title: loc.colorLabel,
+                  cardBuilder: SectionCard.new,
+                  selectedColorValue: widget.logic.selectedEventColor,
+                  onColorChanged: (color) {
+                    if (color != null) {
+                      widget.logic.setSelectedColor(color.toARGB32());
+                    }
+                  },
+                  colorValues: widget.logic.colorList,
+                ),
+              ],
             ),
           ],
 
@@ -411,6 +394,85 @@ class _EventFormWorkVisitState extends State<EventFormWorkVisit> {
   }
 }
 
+/// Collapsed-by-default disclosure for secondary settings. Only the header
+/// takes space while closed; the body grows in with the shared expansion
+/// motion, so the dialog grows with it.
+class _MoreOptions extends StatelessWidget {
+  const _MoreOptions({
+    required this.expanded,
+    required this.onExpansionChanged,
+    required this.subtitle,
+    required this.children,
+  });
+
+  final bool expanded;
+  final ValueChanged<bool> onExpansionChanged;
+  final String subtitle;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Material(
+      type: MaterialType.transparency,
+      shape: RoundedRectangleBorder(
+        borderRadius: WorkVisitStyle.fieldRadius,
+        side: BorderSide(color: cs.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: theme.copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          key: const ValueKey('event-form-advanced-options'),
+          expansionAnimationStyle: HexoraMotion.expansionStyle(context),
+          initiallyExpanded: expanded,
+          onExpansionChanged: onExpansionChanged,
+          dense: true,
+          minTileHeight: WorkVisitStyle.fieldHeight + 6,
+          visualDensity: VisualDensity.compact,
+          leading: Icon(Icons.tune_rounded, size: 19, color: cs.primary),
+          title: Text(
+            l.eventFormMoreOptions,
+            style: WorkVisitStyle.fieldTextStyle(context)
+                .copyWith(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style:
+                theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          shape: const RoundedRectangleBorder(),
+          collapsedShape: const RoundedRectangleBorder(),
+          children: [
+            Divider(height: 1, thickness: 1, color: cs.outlineVariant),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OptionDivider extends StatelessWidget {
+  const _OptionDivider();
+
+  @override
+  Widget build(BuildContext context) => Divider(
+        height: 1,
+        thickness: 1,
+        color: Theme.of(context).colorScheme.outlineVariant.withValues(
+              alpha: 0.6,
+            ),
+      );
+}
+
 class _PhotoRequirementTile extends StatelessWidget {
   const _PhotoRequirementTile({
     required this.value,
@@ -427,15 +489,11 @@ class _PhotoRequirementTile extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     return Material(
-      color: cs.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: cs.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: SwitchListTile.adaptive(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        secondary: Icon(Icons.add_a_photo_outlined, color: cs.primary),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        secondary:
+            Icon(Icons.add_a_photo_outlined, size: 20, color: cs.primary),
         title: Text(l.requireCompletionPhotos),
         subtitle: Text(minimumPhotos == 1
             ? l.eventFormPhotoHintOne
@@ -472,16 +530,11 @@ class _OptionsCard extends StatelessWidget {
         .firstOrNull;
 
     return Material(
-      color: cs.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: cs.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: Column(
         children: [
           ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 2),
             dense: true,
             leading: Icon(Icons.notifications_outlined, color: cs.primary),
             title: Text(
@@ -493,9 +546,9 @@ class _OptionsCard extends StatelessWidget {
                 Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
             onTap: onReminderTap,
           ),
-          Divider(height: 1, thickness: 1, color: cs.outlineVariant),
+          const _OptionDivider(),
           ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 2),
             dense: true,
             leading: Icon(Icons.repeat_rounded, color: cs.primary),
             title: Text(
@@ -506,42 +559,6 @@ class _OptionsCard extends StatelessWidget {
             trailing:
                 Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
             onTap: onRepetitionTap,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Section label ─────────────────────────────────────────────────────────────
-
-class _FormSectionLabel extends StatelessWidget {
-  final String label;
-  const _FormSectionLabel(this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 24, 2, 8),
-      child: Row(
-        children: [
-          Flexible(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: cs.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: cs.outlineVariant.withValues(alpha: 0.5),
-            ),
           ),
         ],
       ),

@@ -251,10 +251,16 @@ class GroupDomain extends ChangeNotifier {
   Future<bool> updateGroup(Group updatedGroup, UserDomain userDomain) async {
     try {
       await groupRepository.updateGroup(updatedGroup);
-      _lastUpdatedGroup = updatedGroup;
-      if (_currentGroup?.id == updatedGroup.id) _currentGroup = updatedGroup;
+      final previous =
+          _currentGroup?.id == updatedGroup.id ? _currentGroup : null;
+      final merged = previous == null
+          ? updatedGroup
+          : preserveServerManagedGroupFields(updatedGroup, previous);
+      _lastUpdatedGroup = merged;
+      if (previous != null) _currentGroup = merged;
       notifyListeners();
       await refreshGroupsForCurrentUser(userDomain);
+      if (previous != null) await refreshCurrentGroup();
       return true;
     } catch (e) {
       devtools.log('❌ Failed to update group: $e');
@@ -320,4 +326,30 @@ class GroupDomain extends ChangeNotifier {
       return GroupRole.defaults;
     }
   }
+}
+
+/// Edit forms rebuild [Group] from the editable fields only. Keep the
+/// server-managed plan, subscription and Premium entitlement data of the
+/// previously loaded business so a local update never hides them.
+@visibleForTesting
+Group preserveServerManagedGroupFields(Group edited, Group previous) {
+  return edited.copyWith(
+    userRolesMeta: edited.userRolesMeta.isEmpty ? previous.userRolesMeta : null,
+    businessType: edited.businessType ?? previous.businessType,
+    defaultInvoiceLanguage:
+        edited.defaultInvoiceLanguage ?? previous.defaultInvoiceLanguage,
+    planName: edited.planName ?? previous.planName,
+    subscriptionStatus:
+        edited.subscriptionStatus ?? previous.subscriptionStatus,
+    freePeriodEndsAt: edited.freePeriodEndsAt ?? previous.freePeriodEndsAt,
+    invitationSummary: edited.invitationSummary ?? previous.invitationSummary,
+    photoBlobName: edited.photoBlobName ?? previous.photoBlobName,
+    computedPhotoUrl: edited.computedPhotoUrl ?? previous.computedPhotoUrl,
+    inviteCount: edited.inviteCount == 0 ? previous.inviteCount : null,
+    lastInviteAt: edited.lastInviteAt ?? previous.lastInviteAt,
+    defaultCalendarId: edited.defaultCalendarId ?? previous.defaultCalendarId,
+    defaultCalendar: edited.defaultCalendar ?? previous.defaultCalendar,
+    features: edited.features ?? previous.features,
+    businessHours: edited.businessHours ?? previous.businessHours,
+  );
 }

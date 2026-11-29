@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:hexora/l10n/app_localizations.dart';
+import 'package:hexora/presentation/screens/events/screens/actions/shared/form/type/event_types/work/widgets/work_visit_style.dart';
 import 'package:intl/intl.dart';
 
 import 'section_card_builder.dart';
 
+/// Compact "Horario" section: start and end side by side, each showing the
+/// selected date and time, with the calculated duration next to the heading.
 class DateTimeSection extends StatelessWidget {
   final String title;
   final SectionCardBuilder cardBuilder;
@@ -22,129 +25,203 @@ class DateTimeSection extends StatelessWidget {
     required this.onEndTap,
   });
 
+  /// "45 min", "1 h", "1 h 30 min", "2 d 3 h".
+  static String formatDuration(Duration d) {
+    final days = d.inDays;
+    final hours = d.inHours % 24;
+    final minutes = d.inMinutes % 60;
+    final parts = <String>[
+      if (days > 0) '$days d',
+      if (hours > 0) '$hours h',
+      if (minutes > 0 && days == 0) '$minutes min',
+    ];
+    return parts.isEmpty ? '0 min' : parts.join(' ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final startField = _DateFieldTile(
-      label: l.startDate,
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final invalid = endDate.isBefore(startDate);
+
+    final startField = _DateTimeField(
+      key: const ValueKey('event-form-start'),
+      label: l.eventFormStartLabel,
       date: startDate.toLocal(),
       onTap: onStartTap,
-      icon: Icons.event_available_outlined,
     );
-    final endField = _DateFieldTile(
-      label: l.endDate,
+    final endField = _DateTimeField(
+      key: const ValueKey('event-form-end'),
+      label: l.eventFormEndLabel,
       date: endDate.toLocal(),
       onTap: onEndTap,
-      icon: Icons.event_outlined,
+      invalid: invalid,
     );
 
-    final cs = Theme.of(context).colorScheme;
     return cardBuilder(
       title: title,
-      child: Material(
-        color: cs.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: cs.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth >= 560) {
-              return Row(
-                children: [
-                  Expanded(child: startField),
-                  SizedBox(
-                    height: 64,
-                    child: VerticalDivider(
-                      width: 1,
-                      thickness: 1,
-                      color: cs.outlineVariant,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
                     ),
                   ),
-                  Expanded(child: endField),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    invalid
+                        ? l.endDateMustBeAfterStartDate
+                        : l.eventFormDuration(
+                            formatDuration(endDate.difference(startDate))),
+                    key: const ValueKey('event-form-duration'),
+                    maxLines: 2,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: invalid ? cs.error : cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= WorkVisitStyle.pairedFieldsMinWidth) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: startField),
+                    const SizedBox(width: 12),
+                    Expanded(child: endField),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  startField,
+                  const SizedBox(height: 12),
+                  endField,
                 ],
               );
-            }
-            return Column(
-              children: [
-                startField,
-                Divider(height: 1, thickness: 1, color: cs.outlineVariant),
-                endField,
-              ],
-            );
-          },
-        ),
+            },
+          ),
+        ],
       ),
     );
   }
 }
 
-class _DateFieldTile extends StatelessWidget {
+class _DateTimeField extends StatelessWidget {
   final String label;
   final DateTime date;
   final VoidCallback onTap;
-  final IconData icon;
+  final bool invalid;
 
-  const _DateFieldTile({
+  const _DateTimeField({
+    super.key,
     required this.label,
     required this.date,
     required this.onTap,
-    required this.icon,
+    this.invalid = false,
   });
 
   String _dateLabel(AppLocalizations l) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final dateOnly = DateTime(date.year, date.month, date.day);
-    if (dateOnly == today) return l.today;
-    if (dateOnly == today.add(const Duration(days: 1))) return l.tomorrow;
-    return DateFormat.yMMMd(l.localeName).format(date);
+    final formatted = DateFormat('EEE d MMM', l.localeName).format(date);
+    if (dateOnly == today) return '${l.today}, $formatted';
+    if (dateOnly == today.add(const Duration(days: 1))) {
+      return '${l.tomorrow}, $formatted';
+    }
+    if (date.year != now.year) {
+      return DateFormat('EEE d MMM y', l.localeName).format(date);
+    }
+    return formatted;
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
+    final textStyle = WorkVisitStyle.fieldTextStyle(context);
     final dateText = _dateLabel(l);
     final timeText = DateFormat.jm(l.localeName).format(date);
+    final borderColor = invalid ? cs.error : cs.outlineVariant;
 
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, size: 22, color: cs.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.bodyMedium!.copyWith(color: cs.onSurfaceVariant),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        WorkVisitFieldLabel(label),
+        Semantics(
+          button: true,
+          label: label,
+          value: '$dateText, $timeText',
+          excludeSemantics: true,
+          child: Material(
+            type: MaterialType.transparency,
+            shape: RoundedRectangleBorder(
+              borderRadius: WorkVisitStyle.fieldRadius,
+              side: BorderSide(color: borderColor),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(minHeight: WorkVisitStyle.fieldHeight),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Icon(Icons.calendar_today_outlined,
+                          size: 17, color: cs.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Text(
+                            dateText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: textStyle,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        timeText,
+                        maxLines: 1,
+                        style: textStyle.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    '$dateText · $timeText',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.bodyLarge!.copyWith(
-                      color: cs.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

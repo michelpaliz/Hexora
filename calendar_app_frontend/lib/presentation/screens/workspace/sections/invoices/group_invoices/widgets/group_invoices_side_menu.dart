@@ -1,5 +1,6 @@
 import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
 import 'package:hexora/presentation/shared/widgets/navigation_group.dart';
+import 'package:hexora/presentation/shared/widgets/collapsible_sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/theme/themes/navigation_theme.dart';
 import 'package:hexora/models/groups/group.dart';
@@ -228,39 +229,27 @@ class GroupInvoicesSideMenu extends StatelessWidget {
           ],
         ),
       ];
-      final activeKey =
-          selectedMenu.startsWith('invoice') || selectedMenu == 'recurring'
-              ? 'invoices'
-              : selectedMenu.startsWith('budget')
-                  ? 'budgets'
-                  : selectedMenu.startsWith('receipt') ||
-                          selectedMenu == 'recurring_receipts'
-                      ? 'receipts'
-                      : 'clients';
       return AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
         width: menuWidth,
         child: SidebarEdgeShell(
           collapsed: true,
-          onToggle: forceCollapsed ? null : onToggleCollapse,
-          showHandle: !forceCollapsed,
+          onToggle: () => toggleGlobalNavigationDisplayMode(
+            context,
+            fallback: onToggleCollapse,
+          ),
           child: Column(
             children: [
               Expanded(
-                child: ListView.separated(
+                child: CompactNavigationDestinationList(
                   padding: const EdgeInsets.fromLTRB(8, 20, 8, 12),
-                  itemCount: items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 6),
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    return CollapsedNavigationGroup(
-                      icon: item.icon,
-                      title: item.label,
-                      selected: item.key == activeKey,
-                      destinations: item.destinations,
-                    );
-                  },
+                  sections: [
+                    for (final item in items)
+                      CompactNavigationSection(
+                        destinations: item.destinations,
+                      ),
+                  ],
                 ),
               ),
             ],
@@ -275,7 +264,10 @@ class GroupInvoicesSideMenu extends StatelessWidget {
       width: menuWidth,
       child: SidebarEdgeShell(
         collapsed: false,
-        onToggle: onToggleCollapse,
+        onToggle: () => toggleGlobalNavigationDisplayMode(
+          context,
+          fallback: onToggleCollapse,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

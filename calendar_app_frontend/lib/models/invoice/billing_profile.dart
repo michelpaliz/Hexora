@@ -129,7 +129,7 @@ class BillingProfile {
       vatRate: json['vatRate'] is num ? json['vatRate'] as num : 21,
       language: json['language']?.toString(),
       invoiceAccentColor:
-          (json['invoiceAccentColor'] ?? '#2F7D2C').toString(),
+          (json['invoiceAccentColor'] ?? '#2F7D2C').toString().toUpperCase(),
       invoiceLayout: (json['invoiceLayout'] ?? 'classic').toString(),
       isComplete:
           json['isComplete'] is bool ? json['isComplete'] as bool : null,
@@ -182,8 +182,8 @@ class BillingProfile {
       'currency': clean(currency) ?? 'EUR',
       'vatRate': vatRate,
       'language': clean(language),
-      'invoiceAccentColor': clean(invoiceAccentColor) ?? '#2F7D2C',
-      'invoiceLayout': clean(invoiceLayout) ?? 'classic',
+      'invoiceAccentColor': invoiceAccentColor.toUpperCase(),
+      'invoiceLayout': invoiceLayout,
     };
   }
 }

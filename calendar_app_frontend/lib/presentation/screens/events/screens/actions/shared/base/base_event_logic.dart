@@ -43,6 +43,10 @@ abstract class BaseEventLogic<T extends StatefulWidget> extends State<T> {
   @protected
   bool get requireTitle => true;
 
+  /// Whether the form must ask for a title. Work visits created without one
+  /// get a title composed from the service and the client.
+  bool get titleRequired => requireTitle;
+
   @protected
   bool get requireClientServiceForWorkVisit => true;
 

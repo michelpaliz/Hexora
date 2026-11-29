@@ -21,6 +21,66 @@ class CollapsedNavigationDestination {
   final int? count;
 }
 
+class CompactNavigationSection {
+  const CompactNavigationSection({required this.destinations});
+
+  final List<CollapsedNavigationDestination> destinations;
+}
+
+/// Icons-only navigation that exposes every authorized destination directly.
+/// Section state is intentionally ignored without being changed.
+class CompactNavigationDestinationList extends StatelessWidget {
+  const CompactNavigationDestinationList({
+    super.key,
+    required this.sections,
+    this.padding = const EdgeInsets.fromLTRB(7, 8, 7, 10),
+  });
+
+  final List<CompactNavigationSection> sections;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = sections
+        .where((section) => section.destinations.isNotEmpty)
+        .toList(growable: false);
+    return ListView(
+      padding: padding,
+      children: [
+        for (var sectionIndex = 0;
+            sectionIndex < visible.length;
+            sectionIndex++) ...[
+          if (sectionIndex > 0)
+            Divider(
+              key: ValueKey('compact-navigation-separator-$sectionIndex'),
+              height: 12,
+              indent: 8,
+              endIndent: 8,
+              thickness: .5,
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: .18),
+            ),
+          for (final destination in visible[sectionIndex].destinations)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 1.5),
+              child: SidebarItem(
+                icon: destination.icon,
+                label: destination.label,
+                tooltipLabel: destination.label,
+                isSelected: destination.selected,
+                collapsed: true,
+                count: destination.count,
+                onTap: destination.onTap,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
 /// Accessible flyout for an expandable group rendered in a collapsed rail.
 class CollapsedNavigationGroup extends StatefulWidget {
   const CollapsedNavigationGroup({

@@ -16,11 +16,11 @@ class AgendaCategories extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final cats = <String, String>{
-      'all':       loc?.all ?? 'All',
-      'meetings':  loc?.meetings ?? 'Meetings',
-      'tasks':     loc?.tasks ?? 'Tasks',
+      'all': loc?.all ?? 'All',
+      'meetings': loc?.meetings ?? 'Meetings',
+      'tasks': loc?.tasks ?? 'Tasks',
       'deadlines': loc?.deadlines ?? 'Deadlines',
-      'personal':  loc?.personal ?? 'Personal',
+      'personal': loc?.personal ?? 'Personal',
     };
 
     return SingleChildScrollView(

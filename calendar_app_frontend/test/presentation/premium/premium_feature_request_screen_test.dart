@@ -64,6 +64,7 @@ void main() {
     expect(find.text('Plans and Premium'), findsOneWidget);
     expect(find.text('Alondra Studio'), findsOneWidget);
     expect(find.textContaining('November 29, 2027'), findsOneWidget);
+    expect(find.text('Team chat'), findsOneWidget);
 
     await tester.tap(find.text('Premium features'));
     await tester.pumpAndSettle();
@@ -71,9 +72,10 @@ void main() {
     expect(find.text('Business email'), findsOneWidget);
     expect(find.text('Banking and automation'), findsOneWidget);
     expect(find.text('AI assistant'), findsOneWidget);
-    expect(find.text('Team chat'), findsOneWidget);
+    expect(find.text('Team chat'), findsNothing);
+    expect(find.text('Route optimization'), findsOneWidget);
     expect(find.text('Enabled'), findsOneWidget);
-    expect(find.text('Request information'), findsNWidgets(3));
+    expect(find.text('Request access'), findsNWidgets(3));
     expect(tester.takeException(), isNull);
   });
 

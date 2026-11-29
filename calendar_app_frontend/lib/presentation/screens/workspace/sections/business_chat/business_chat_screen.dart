@@ -18,6 +18,7 @@ import 'package:hexora/presentation/screens/workspace/sections/expenses/upload/e
 import 'package:hexora/presentation/screens/workspace/sections/workers/workers_hub_screen.dart';
 import 'package:hexora/theme/themes/navigation_tokens.dart';
 import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
+import 'package:hexora/presentation/shared/widgets/collapsible_sidebar.dart';
 import 'package:hexora/presentation/shared/widgets/sidebar_item.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_content.dart';
 import 'package:hexora/state/user_preferences_provider.dart';
@@ -61,10 +62,12 @@ class BusinessChatScreen extends StatefulWidget {
       required this.groupId,
       required this.currentUserId,
       this.initialConversationId,
-      this.onExit});
+      this.onExit,
+      this.restrictedContent});
   final String groupId;
   final String? currentUserId;
   final String? initialConversationId;
+  final Widget? restrictedContent;
 
   /// When provided, the chat owns its header (no outer app bar) and shows a
   /// back button that invokes this; used by the full-screen mobile entry
@@ -158,6 +161,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
     super.initState();
     _pendingConversationId = widget.initialConversationId;
     _composer.addListener(_onComposerChanged);
+    if (widget.restrictedContent != null) return;
     _refresh();
     _loadMemberPhotos();
     _connectSocket();
@@ -2794,8 +2798,101 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
   bool get _hasBusinessActions =>
       _canShareBankTransactions || _canRequestDocumentReview;
 
+  Widget _buildRestrictedWorkspace(
+    BuildContext context,
+    Widget restrictedContent,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    UserPreferencesProvider? preferences;
+    try {
+      preferences = context.watch<UserPreferencesProvider>();
+    } on ProviderNotFoundException {
+      // Full-screen chat routes do not always mount workspace preferences.
+    }
+    final embedded = widget.onExit == null;
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final collapsed = !narrow &&
+        (_chatPaneCollapsed ||
+            (embedded &&
+                preferences?.navigationDisplayMode ==
+                    NavigationDisplayMode.iconsOnly));
+    final sidebar = SidebarEdgeShell(
+      backgroundColor: colors.surface,
+      collapsed: collapsed,
+      onToggle: narrow
+          ? null
+          : () => toggleGlobalNavigationDisplayMode(
+                context,
+                fallback: () => setState(
+                  () => _chatPaneCollapsed = !_chatPaneCollapsed,
+                ),
+              ),
+      showHandle: !narrow,
+      expandTooltip: _es ? 'Mostrar conversaciones' : 'Show conversations',
+      collapseTooltip:
+          _es ? 'Compactar conversaciones' : 'Compact conversations',
+      child: Column(
+        children: [
+          ChatSidebarMenu(collapsed: collapsed),
+          if (!collapsed)
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    _es
+                        ? 'Solicita acceso para ver las conversaciones.'
+                        : 'Request access to view conversations.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    final content = WorkspaceMainContent(
+      child: Center(child: SingleChildScrollView(child: restrictedContent)),
+    );
+    return ColoredBox(
+      color: resolveBusinessChatCanvas(Theme.of(context)),
+      child: SafeArea(
+        top: widget.onExit != null,
+        bottom: false,
+        child: narrow
+            ? Column(
+                children: [
+                  SizedBox(height: 112, child: sidebar),
+                  Divider(height: 1, color: colors.outlineVariant),
+                  Expanded(child: content),
+                ],
+              )
+            : Row(
+                children: [
+                  SizedBox(
+                    width: collapsed
+                        ? NavigationTokens.railWidth
+                        : NavigationTokens.sidebarWidth,
+                    child: sidebar,
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    color: colors.outlineVariant.withValues(alpha: .45),
+                  ),
+                  Expanded(child: content),
+                ],
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final restrictedContent = widget.restrictedContent;
+    if (restrictedContent != null) {
+      return _buildRestrictedWorkspace(context, restrictedContent);
+    }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     UserPreferencesProvider? preferences;
@@ -2806,8 +2903,6 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
       // preferences. Their existing responsive behavior remains unchanged.
     }
     final embedded = widget.onExit == null;
-    final forceIconsOnly = embedded &&
-        preferences?.navigationDisplayMode == NavigationDisplayMode.iconsOnly;
     final workspaceCanvas = resolveBusinessChatCanvas(theme);
     final isNarrowViewport = MediaQuery.sizeOf(context).width < 700;
     final query = _conversationSearch.text.trim().toLowerCase();
@@ -2852,11 +2947,15 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
                         child: SidebarEdgeShell(
                           backgroundColor: colors.surface,
                           collapsed: conversationPaneCollapsed,
-                          onToggle: narrow || forceIconsOnly
+                          onToggle: narrow
                               ? null
-                              : () => setState(() =>
-                                  _chatPaneCollapsed = !_chatPaneCollapsed),
-                          showHandle: !narrow && !forceIconsOnly,
+                              : () => toggleGlobalNavigationDisplayMode(
+                                    context,
+                                    fallback: () => setState(() =>
+                                        _chatPaneCollapsed =
+                                            !_chatPaneCollapsed),
+                                  ),
+                          showHandle: !narrow,
                           expandTooltip: _es
                               ? 'Mostrar conversaciones'
                               : 'Show conversations',

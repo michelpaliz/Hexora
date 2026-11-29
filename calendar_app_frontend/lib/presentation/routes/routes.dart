@@ -282,6 +282,7 @@ final Map<String, WidgetBuilder> routes = {
     return AgendaScreen(
       groupId: group is Group ? group.id : null,
       groupName: group is Group ? group.name : null,
+      group: group is Group ? group : null,
     );
   },
 

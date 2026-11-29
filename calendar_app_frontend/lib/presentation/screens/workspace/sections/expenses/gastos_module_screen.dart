@@ -1,5 +1,6 @@
 import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
 import 'package:hexora/presentation/shared/widgets/navigation_group.dart';
+import 'package:hexora/presentation/shared/widgets/collapsible_sidebar.dart';
 import 'package:hexora/theme/themes/navigation_theme.dart';
 import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:flutter/material.dart';
@@ -162,7 +163,7 @@ class _GastosModuleScreenState extends State<GastosModuleScreen> {
     final forceIconOnly =
         context.watch<UserPreferencesProvider>().navigationDisplayMode ==
             NavigationDisplayMode.iconsOnly;
-    final sideRailCollapsed = forceIconOnly || _sideRailCollapsed;
+    final sideRailCollapsed = forceIconOnly;
 
     // ── Narrow / mobile ────────────────────────────────────────────────────
     final mobileBody = SafeArea(
@@ -346,89 +347,79 @@ class _GastosUnifiedRail extends StatelessWidget {
 
     // ── Collapsed ───────────────────────────────────────────────────────────
     if (collapsed) {
+      final compactSections = <CompactNavigationSection>[
+        for (final section in _kGastosSections)
+          CompactNavigationSection(
+            destinations: [
+              for (final item in section.items)
+                CollapsedNavigationDestination(
+                  label: item.label,
+                  icon: item.icon,
+                  count: _badgeCount(item.badge),
+                  selected: activeModule == _kModuleGastos &&
+                      item.value == gastosSection,
+                  onTap: () => selectExpense(item.value),
+                ),
+            ],
+          ),
+        CompactNavigationSection(
+          destinations: [
+            for (final section in TaxReportSection.values)
+              CollapsedNavigationDestination(
+                label: section.label,
+                icon: Icons.percent_rounded,
+                selected:
+                    activeModule == _kModuleImpuestos && section == taxSection,
+                onTap: () => selectTax(section),
+              ),
+          ],
+        ),
+        CompactNavigationSection(
+          destinations: [
+            CollapsedNavigationDestination(
+              label: isEs ? 'Resumen' : 'Overview',
+              icon: Icons.dashboard_outlined,
+              selected: activeModule == _kModuleAnalitica,
+              onTap: () => onModuleSelected(_kModuleAnalitica),
+            ),
+          ],
+        ),
+        if (_showTaxFormsModule)
+          CompactNavigationSection(
+            destinations: [
+              CollapsedNavigationDestination(
+                label: isEs ? 'Todos los modelos' : 'All forms',
+                icon: Icons.grid_view_outlined,
+                count: _kModelos.length,
+                selected:
+                    activeModule == _kModuleModelos && modelosSection == 'all',
+                onTap: () => selectModel('all'),
+              ),
+              for (final model in _kModelos)
+                CollapsedNavigationDestination(
+                  label: model.$1,
+                  icon: Icons.description_outlined,
+                  selected: activeModule == _kModuleModelos &&
+                      modelosSection == model.$1,
+                  onTap: () => selectModel(model.$1),
+                ),
+            ],
+          ),
+      ];
       return SidebarEdgeShell(
         collapsed: true,
-        onToggle: onToggleCollapsed,
+        onToggle: () => toggleGlobalNavigationDisplayMode(
+          context,
+          fallback: onToggleCollapsed,
+        ),
         child: Container(
           padding: const EdgeInsets.fromLTRB(7, 8, 7, 10),
           child: Column(
             children: [
               Expanded(
-                child: ListView(
+                child: CompactNavigationDestinationList(
                   padding: EdgeInsets.zero,
-                  children: [
-                    for (final section in _kGastosSections)
-                      CollapsedNavigationGroup(
-                        title: section.title,
-                        icon: section.icon,
-                        selected: activeModule == _kModuleGastos &&
-                            section.items
-                                .any((item) => item.value == gastosSection),
-                        destinations: [
-                          for (final item in section.items)
-                            CollapsedNavigationDestination(
-                              label: item.label,
-                              icon: item.icon,
-                              count: _badgeCount(item.badge),
-                              selected: activeModule == _kModuleGastos &&
-                                  item.value == gastosSection,
-                              onTap: () => selectExpense(item.value),
-                            ),
-                        ],
-                      ),
-                    CollapsedNavigationGroup(
-                      title: isEs ? 'Impuestos' : 'Taxes',
-                      icon: Icons.account_balance_outlined,
-                      selected: activeModule == _kModuleImpuestos,
-                      destinations: [
-                        for (final section in TaxReportSection.values)
-                          CollapsedNavigationDestination(
-                            label: section.label,
-                            icon: Icons.percent_rounded,
-                            selected: activeModule == _kModuleImpuestos &&
-                                section == taxSection,
-                            onTap: () => selectTax(section),
-                          ),
-                      ],
-                    ),
-                    CollapsedNavigationGroup(
-                      title: isEs ? 'Analítica' : 'Analytics',
-                      icon: Icons.analytics_outlined,
-                      selected: activeModule == _kModuleAnalitica,
-                      destinations: [
-                        CollapsedNavigationDestination(
-                          label: isEs ? 'Resumen' : 'Overview',
-                          icon: Icons.dashboard_outlined,
-                          selected: activeModule == _kModuleAnalitica,
-                          onTap: () => onModuleSelected(_kModuleAnalitica),
-                        ),
-                      ],
-                    ),
-                    if (_showTaxFormsModule)
-                      CollapsedNavigationGroup(
-                        title: isEs ? 'Modelos' : 'Tax forms',
-                        icon: Icons.description_outlined,
-                        selected: activeModule == _kModuleModelos,
-                        destinations: [
-                          CollapsedNavigationDestination(
-                            label: isEs ? 'Todos los modelos' : 'All forms',
-                            icon: Icons.grid_view_outlined,
-                            count: _kModelos.length,
-                            selected: activeModule == _kModuleModelos &&
-                                modelosSection == 'all',
-                            onTap: () => selectModel('all'),
-                          ),
-                          for (final model in _kModelos)
-                            CollapsedNavigationDestination(
-                              label: model.$1,
-                              icon: Icons.description_outlined,
-                              selected: activeModule == _kModuleModelos &&
-                                  modelosSection == model.$1,
-                              onTap: () => selectModel(model.$1),
-                            ),
-                        ],
-                      ),
-                  ],
+                  sections: compactSections,
                 ),
               ),
             ],
@@ -440,7 +431,10 @@ class _GastosUnifiedRail extends StatelessWidget {
     // ── Expanded ────────────────────────────────────────────────────────────
     return SidebarEdgeShell(
       collapsed: false,
-      onToggle: onToggleCollapsed,
+      onToggle: () => toggleGlobalNavigationDisplayMode(
+        context,
+        fallback: onToggleCollapsed,
+      ),
       child: Container(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         child: Material(

@@ -7,7 +7,6 @@ import 'package:intl/intl.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/presentation/shared/widgets/hexora_segmented_control.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_content.dart';
-import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/models/calendar/events/event.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/models/user/user_preferences.dart';
@@ -29,6 +28,7 @@ import 'package:hexora/presentation/screens/calendar/screens/calendar/utils/add_
 import 'package:hexora/presentation/screens/calendar/screens/calendar/utils/group_permissions_helper.dart';
 import 'package:hexora/presentation/screens/calendar/screens/calendar/utils/presence_status_strip.dart';
 import 'package:hexora/presentation/screens/events/utils/color_manager.dart';
+import 'package:hexora/presentation/screens/events/screens/actions/add_screen/screen/add_event_dialog.dart';
 import 'package:hexora/presentation/screens/events/screens/actions/add_screen/screen/add_event_screen.dart';
 import 'package:hexora/presentation/screens/events/screens/actions/edit_screen/screen/edit_event_screen.dart';
 import 'package:hexora/presentation/screens/events/screens/event_screen/event_detail/event_detail_screen.dart';
@@ -231,113 +231,12 @@ class _MainCalendarViewState extends State<MainCalendarView> {
     required DateTime end,
     required bool quickInitially,
   }) async {
-    FocusManager.instance.primaryFocus?.unfocus();
-    await Future<void>.delayed(Duration.zero);
-    if (!mounted) return;
-    var quickMode = quickInitially;
-    var dismissing = false;
-    final added = await showHexoraDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      requestFocus: true,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final media = MediaQuery.sizeOf(context);
-          final compactViewport = media.width < 700 || media.height < 650;
-          final horizontalRoom = (media.width - 48).clamp(320.0, 920.0);
-          final width =
-              quickMode ? horizontalRoom.clamp(320.0, 580.0) : horizontalRoom;
-          final heightFactor = quickMode ? 0.78 : 0.9;
-          final height = (media.height * heightFactor)
-              .clamp(420.0, quickMode ? 720.0 : 900.0);
-          final l = AppLocalizations.of(context)!;
-
-          Future<void> dismissEditor(bool result) async {
-            if (dismissing) return;
-            dismissing = true;
-            FocusManager.instance.primaryFocus?.unfocus();
-            await Future<void>.delayed(Duration.zero);
-            if (context.mounted) Navigator.of(context).pop(result);
-          }
-
-          Future<void> expandEditor() async {
-            FocusManager.instance.primaryFocus?.unfocus();
-            await Future<void>.delayed(Duration.zero);
-            if (context.mounted) {
-              setDialogState(() => quickMode = false);
-            }
-          }
-
-          final editor = Material(
-            color: Theme.of(context).colorScheme.surface,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 8, 6),
-                  child: Row(
-                    children: [
-                      Icon(Icons.event_rounded,
-                          size: 20,
-                          color: Theme.of(context).colorScheme.primary),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          l.addEvent,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: MaterialLocalizations.of(context)
-                            .closeButtonTooltip,
-                        onPressed: () => unawaited(dismissEditor(false)),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: AddEventScreen(
-                    key: const ValueKey('calendar-add-event-editor'),
-                    group: group,
-                    embedded: true,
-                    quickMode: quickMode,
-                    useStickyFooter: true,
-                    initialStartDate: start,
-                    initialEndDate: end,
-                    onMoreOptions:
-                        quickMode ? () => unawaited(expandEditor()) : null,
-                    onCancel: () => unawaited(dismissEditor(false)),
-                    onCreated: () => unawaited(dismissEditor(true)),
-                  ),
-                ),
-              ],
-            ),
-          );
-
-          if (compactViewport) {
-            return Dialog.fullscreen(child: editor);
-          }
-          return Dialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: AnimatedContainer(
-              duration: HexoraMotion.fast,
-              curve: HexoraMotion.enter,
-              width: width,
-              height: height,
-              child: editor,
-            ),
-          );
-        },
-      ),
+    final added = await showAddEventDialog(
+      context,
+      group: group,
+      start: start,
+      end: end,
+      quickInitially: quickInitially,
     );
     if (added == true) await _refreshCalendarOnly();
   }
@@ -1875,9 +1774,13 @@ class _MainCalendarViewState extends State<MainCalendarView> {
         Widget sectionContent() {
           switch (_selectedSideMenu) {
             case 'upcoming':
+              // The calendar's panel already titles this section and links
+              // to the calendar, so the agenda shows only its content.
               return AgendaScreen(
                 groupId: currentGroup.id,
-                showBottomNav: false,
+                embedded: true,
+                showTitle: false,
+                showCalendarShortcut: false,
               );
             case 'completed':
               return GroupUndoneEventsScreen(

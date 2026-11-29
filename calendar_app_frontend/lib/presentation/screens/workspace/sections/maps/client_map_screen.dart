@@ -17,6 +17,7 @@ import 'package:hexora/models/time_tracking/geofenced_visit.dart';
 import 'package:hexora/services/clients/client_api.dart';
 import 'package:hexora/services/time_tracking/api/i_time_tracking_api_client.dart';
 import 'package:hexora/services/maps/maps_api.dart';
+import 'package:hexora/app/premium/premium_required_handler.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:hexora/presentation/screens/workspace/sections/workers/widgets/geofenced_visits_view.dart';
 import 'package:hexora/presentation/screens/workspace/premium/premium_feature_request_screen.dart';
@@ -118,6 +119,9 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
   Timer? _mapReadyTimer;
   Timer? _workerLocationTimer;
   List<WorkerLiveLocation> _workerLocations = const <WorkerLiveLocation>[];
+  List<ManualRoute> _manualRoutes = const <ManualRoute>[];
+  bool _routesLoading = false;
+  bool _routesLoaded = false;
   late _MapSection _section;
   bool _sideMenuCollapsed = false;
   // The client browser is an on-demand overlay so the map always retains the
@@ -141,7 +145,9 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
   void didUpdateWidget(covariant ClientMapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.group.id == widget.group.id &&
-        oldWidget.canEdit == widget.canEdit) return;
+        oldWidget.canEdit == widget.canEdit) {
+      return;
+    }
     _loadRevision++;
     _tokenTimer?.cancel();
     _reverseGeocodeTimer?.cancel();
@@ -153,6 +159,8 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
     _clients = const <GroupClient>[];
     _locations = const <ClientServiceLocation>[];
     _workerLocations = const <WorkerLiveLocation>[];
+    _manualRoutes = const <ManualRoute>[];
+    _routesLoaded = false;
     _selectedClient = null;
     _selection = null;
     _cameraTarget = null;
@@ -216,22 +224,22 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
               .catchError((_) => <GroupClient>[])
           : Future<List<GroupClient>>.value(const <GroupClient>[]);
       final authToken = await userDomain.getAuthToken();
-      final workerLocationsFuture = widget.canEdit &&
-              (widget.group.features?.premiumRoutes ?? false)
-          ? timeTrackingApi
-              .getActiveWorkerLocations(groupId, authToken)
-              .catchError((_) => <WorkerLiveLocation>[])
-          : Future<List<WorkerLiveLocation>>.value(
-              const <WorkerLiveLocation>[]);
+      final workerLocationsFuture =
+          widget.canEdit && (widget.group.features?.premiumRoutes ?? false)
+              ? timeTrackingApi
+                  .getActiveWorkerLocations(groupId, authToken)
+                  .catchError((_) => <WorkerLiveLocation>[])
+              : Future<List<WorkerLiveLocation>>.value(
+                  const <WorkerLiveLocation>[]);
       final results = await Future.wait<dynamic>(<Future<dynamic>>[
         mapTokenFuture,
         clientsFuture,
         timeTrackingApi.getClientLocations(groupId, authToken),
         workerLocationsFuture,
       ]);
-      if (!mounted ||
-          revision != _loadRevision ||
-          widget.group.id != groupId) return;
+      if (!mounted || revision != _loadRevision || widget.group.id != groupId) {
+        return;
+      }
       final mapToken = results[0] as AzureMapsToken;
       final clients = results[1] as List<GroupClient>;
       final locations = results[2] as List<ClientServiceLocation>;
@@ -256,16 +264,14 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
         _selectClient(initialClientId);
       }
     } catch (error) {
-      if (!mounted ||
-          revision != _loadRevision ||
-          widget.group.id != groupId) return;
+      if (!mounted || revision != _loadRevision || widget.group.id != groupId) {
+        return;
+      }
       setState(() {
         _error = _messageFromError(error);
       });
     } finally {
-      if (mounted &&
-          revision == _loadRevision &&
-          widget.group.id == groupId) {
+      if (mounted && revision == _loadRevision && widget.group.id == groupId) {
         setState(() => _loading = false);
       }
     }
@@ -339,7 +345,9 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
 
   void _startWorkerLocationPolling() {
     _workerLocationTimer?.cancel();
-    if (!widget.canEdit || !(widget.group.features?.premiumRoutes ?? false)) return;
+    if (!widget.canEdit || !(widget.group.features?.premiumRoutes ?? false)) {
+      return;
+    }
     _workerLocationTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => _refreshWorkerLocations(),
@@ -893,6 +901,12 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
             label: _isSpanish ? 'Historial · Premium' : 'History · Premium',
             mobileLabel: 'Premium',
           ),
+          _MapNavItem(
+            section: _MapSection.myRoute,
+            icon: Icons.route_outlined,
+            label: _isSpanish ? 'Rutas guardadas' : 'Saved routes',
+            mobileLabel: _isSpanish ? 'Rutas' : 'Routes',
+          ),
         ]
       : <_MapNavItem>[
           _MapNavItem(
@@ -937,6 +951,9 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
         _selection = null;
       }
     });
+    if (section == _MapSection.myRoute && !_routesLoaded) {
+      unawaited(_reloadManualRoutes());
+    }
   }
 
   Widget _buildMapHub(AzureMapsToken token) {
@@ -1088,6 +1105,321 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
           showVisits: false,
         ),
     };
+  }
+
+  Future<void> _reloadManualRoutes() async {
+    if (_routesLoading) return;
+    final groupId = widget.group.id;
+    setState(() => _routesLoading = true);
+    try {
+      final routes = await _mapsApi.listManualRoutes(groupId);
+      if (!mounted || widget.group.id != groupId) return;
+      setState(() {
+        _manualRoutes = routes;
+        _routesLoaded = true;
+      });
+    } catch (error) {
+      if (mounted && widget.group.id == groupId) {
+        setState(() => _routesLoaded = true);
+        _showMessage(_messageFromError(error));
+      }
+    } finally {
+      if (mounted && widget.group.id == groupId) {
+        setState(() => _routesLoading = false);
+      }
+    }
+  }
+
+  Future<void> _editManualRoute([ManualRoute? route]) async {
+    final groupId = widget.group.id;
+    final locatedClients = _clients
+        .where((client) => _locationFor(client.id) != null)
+        .toList(growable: false);
+    if (locatedClients.length < 2) {
+      _showMessage(_isSpanish
+          ? 'Configura la ubicación de al menos dos clientes.'
+          : 'Set locations for at least two clients first.');
+      return;
+    }
+    final name = TextEditingController(text: route?.name ?? '');
+    final selected = <String>{
+      ...?route?.stops.map((stop) => stop.clientId),
+    };
+    final saved = await showHexoraDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(route == null
+              ? (_isSpanish ? 'Crear ruta' : 'Create route')
+              : (_isSpanish ? 'Editar ruta' : 'Edit route')),
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  maxLength: 100,
+                  onChanged: (_) => setDialogState(() {}),
+                  decoration: InputDecoration(
+                    labelText: _isSpanish ? 'Nombre de la ruta' : 'Route name',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 320,
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final client in locatedClients)
+                        CheckboxListTile(
+                          value: selected.contains(client.id),
+                          title: Text(client.name),
+                          dense: true,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          onChanged: (checked) => setDialogState(() {
+                            if (checked == true && selected.length < 25) {
+                              selected.add(client.id);
+                            } else if (checked != true) {
+                              selected.remove(client.id);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_isSpanish ? 'Cancelar' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: name.text.trim().isEmpty || selected.length < 2
+                  ? null
+                  : () => Navigator.pop(dialogContext, true),
+              child: Text(_isSpanish ? 'Guardar' : 'Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved != true || !mounted || widget.group.id != groupId) {
+      name.dispose();
+      return;
+    }
+    try {
+      await _mapsApi.saveManualRoute(
+        groupId: groupId,
+        routeId: route?.id,
+        name: name.text,
+        clientIds: selected.toList(growable: false),
+      );
+      if (mounted && widget.group.id == groupId) {
+        await _reloadManualRoutes();
+      }
+    } catch (error) {
+      if (mounted) _showMessage(_messageFromError(error));
+    } finally {
+      name.dispose();
+    }
+  }
+
+  Future<void> _deleteManualRoute(ManualRoute route) async {
+    final confirmed = await showHexoraDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_isSpanish ? 'Eliminar ruta' : 'Delete route'),
+        content: Text(_isSpanish
+            ? '¿Quieres eliminar "${route.name}"?'
+            : 'Delete "${route.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_isSpanish ? 'Cancelar' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_isSpanish ? 'Eliminar' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final groupId = widget.group.id;
+    try {
+      await _mapsApi.deleteManualRoute(groupId, route.id);
+      if (!mounted || widget.group.id != groupId) return;
+      setState(() => _manualRoutes = _manualRoutes
+          .where((candidate) => candidate.id != route.id)
+          .toList(growable: false));
+    } catch (error) {
+      if (mounted) _showMessage(_messageFromError(error));
+    }
+  }
+
+  Future<void> _openRouteDirections(ManualRoute route) async {
+    if (route.stops.length < 2) return;
+    String point(ManualRouteStop stop) => '${stop.latitude},${stop.longitude}';
+    final waypoints = route.stops.length <= 2
+        ? null
+        : route.stops.sublist(1, route.stops.length - 1).map(point).join('|');
+    final uri = Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'origin': point(route.stops.first),
+      'destination': point(route.stops.last),
+      if (waypoints != null) 'waypoints': waypoints,
+      'travelmode': 'driving',
+    });
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+        mounted) {
+      _showMessage(_isSpanish
+          ? 'No se pudo abrir la ruta.'
+          : 'The route could not be opened.');
+    }
+  }
+
+  Widget _buildManualRoutesSection() {
+    final cs = Theme.of(context).colorScheme;
+    final premiumOptimization = widget.group.features?.premiumRoutes == true;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _isSpanish ? 'Rutas guardadas' : 'Saved routes',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    _isSpanish
+                        ? 'Organiza clientes y abre el recorrido en Google Maps.'
+                        : 'Organize clients and open the journey in Google Maps.',
+                    style: TextStyle(color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            if (widget.canEdit)
+              FilledButton.icon(
+                onPressed: () => _editManualRoute(),
+                icon: const Icon(Icons.add_rounded),
+                label: Text(_isSpanish ? 'Crear ruta' : 'Create route'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          elevation: 0,
+          color: cs.primaryContainer.withValues(alpha: .32),
+          child: ListTile(
+            leading: const Icon(Icons.auto_awesome_outlined),
+            title: Text(_isSpanish
+                ? 'Optimización inteligente de rutas'
+                : 'Smart route optimization'),
+            subtitle: Text(premiumOptimization
+                ? (_isSpanish
+                    ? 'Premium activo para este negocio.'
+                    : 'Premium is active for this business.')
+                : (_isSpanish
+                    ? 'Función Premium para ordenar las paradas automáticamente.'
+                    : 'A Premium feature that automatically orders stops.')),
+            trailing: premiumOptimization
+                ? Icon(Icons.verified_rounded, color: cs.primary)
+                : TextButton(
+                    onPressed: () => PremiumRequiredHandler.handleUserAction(
+                      context,
+                      'routeOptimization',
+                      widget.group.id,
+                      event: 'maps-route-optimization-click',
+                    ),
+                    child: Text(_isSpanish ? 'Solicitar' : 'Request'),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_routesLoading || !_routesLoaded)
+          const Center(child: CircularProgressIndicator())
+        else if (_manualRoutes.isEmpty)
+          _buildUnavailableSection(
+            icon: Icons.route_outlined,
+            title: _isSpanish ? 'Sin rutas guardadas' : 'No saved routes',
+            message: _isSpanish
+                ? 'Crea una ruta con entre 2 y 25 ubicaciones de clientes.'
+                : 'Create a route with between 2 and 25 client locations.',
+          )
+        else
+          for (final route in _manualRoutes)
+            Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ExpansionTile(
+                leading: const Icon(Icons.alt_route_rounded),
+                title: Text(route.name,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(_isSpanish
+                    ? '${route.stops.length} paradas'
+                    : '${route.stops.length} stops'),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (action) {
+                    if (action == 'directions') _openRouteDirections(route);
+                    if (action == 'edit') _editManualRoute(route);
+                    if (action == 'delete') _deleteManualRoute(route);
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'directions',
+                      child: Text(_isSpanish ? 'Cómo llegar' : 'Directions'),
+                    ),
+                    if (widget.canEdit) ...[
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Text(_isSpanish ? 'Editar' : 'Edit'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(_isSpanish ? 'Eliminar' : 'Delete'),
+                      ),
+                    ],
+                  ],
+                ),
+                children: [
+                  for (final (index, stop) in route.stops.indexed)
+                    ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 13,
+                        child: Text('${index + 1}'),
+                      ),
+                      title: Text(stop.clientName),
+                      subtitle: stop.label == null ? null : Text(stop.label!),
+                    ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openRouteDirections(route),
+                        icon: const Icon(Icons.directions_outlined),
+                        label: Text(
+                            _isSpanish ? 'Abrir recorrido' : 'Open directions'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      ],
+    );
   }
 
   Widget _buildUnavailableSection({

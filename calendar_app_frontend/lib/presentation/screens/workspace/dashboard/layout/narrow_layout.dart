@@ -46,7 +46,11 @@ class NarrowLayout extends StatelessWidget {
         );
         break;
       case Sections.agenda:
-        child = AgendaScreen(groupId: state.group.id, embedded: true);
+        child = AgendaScreen(
+          groupId: state.group.id,
+          embedded: true,
+          onOpenCalendar: () => state.openSection(Sections.calendar),
+        );
         break;
       case Sections.invoices:
         child = GroupInvoicesScreen(

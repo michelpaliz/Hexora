@@ -10,7 +10,13 @@ import 'package:hexora/services/config/api_constants.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:provider/provider.dart';
 
-enum PremiumFeatureRequest { email, banking, bankAutomation, aiChat, routeOptimization }
+enum PremiumFeatureRequest {
+  email,
+  banking,
+  bankAutomation,
+  aiChat,
+  routeOptimization,
+}
 
 Future<bool?> showPremiumFeatureRequestDialog(
   BuildContext context, {
@@ -49,6 +55,7 @@ class PremiumFeatureGate extends StatelessWidget {
     required this.child,
     this.managerOnly = true,
     this.embedded = true,
+    this.restrictedBuilder,
   });
 
   final Group? group;
@@ -56,6 +63,7 @@ class PremiumFeatureGate extends StatelessWidget {
   final Widget child;
   final bool managerOnly;
   final bool embedded;
+  final Widget Function(Widget request)? restrictedBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +73,8 @@ class PremiumFeatureGate extends StatelessWidget {
       PremiumFeatureRequest.banking => PremiumFeature.banking,
       PremiumFeatureRequest.bankAutomation => PremiumFeature.banking,
       PremiumFeatureRequest.aiChat => PremiumFeature.aiChat,
-      PremiumFeatureRequest.routeOptimization => PremiumFeature.routes,
+      PremiumFeatureRequest.routeOptimization =>
+        PremiumFeature.routeOptimization,
     };
     final allowed = managerOnly
         ? canManagePremiumFeature(group, userId, policyFeature)
@@ -75,10 +84,13 @@ class PremiumFeatureGate extends StatelessWidget {
             (group!.ownerId == userId ||
                 group!.userIds.contains(userId) ||
                 group!.userRoles.containsKey(userId));
-    return allowed
-        ? child
-        : PremiumFeatureRequestScreen(
-            feature: feature, group: group, embedded: embedded);
+    if (allowed) return child;
+    final request = PremiumFeatureRequestScreen(
+      feature: feature,
+      group: group,
+      embedded: embedded,
+    );
+    return restrictedBuilder?.call(request) ?? request;
   }
 }
 
@@ -190,12 +202,12 @@ class _PremiumFeatureRequestScreenState
                 ? 'Solicita acceso para activar esta función en tu empresa.'
                 : 'Request access to enable this feature for your company.';
     final colors = Theme.of(context).colorScheme;
-    final icon = isRouteOptimization
-        ? Icons.route_rounded
-        : isBanking
-            ? Icons.account_balance_rounded
-            : widget.feature == PremiumFeatureRequest.email
-                ? Icons.email_rounded
+    final icon = isBanking
+        ? Icons.account_balance_rounded
+        : widget.feature == PremiumFeatureRequest.email
+            ? Icons.email_rounded
+            : widget.feature == PremiumFeatureRequest.routeOptimization
+                ? Icons.route_rounded
                 : Icons.chat_rounded;
 
     final panel = ConstrainedBox(

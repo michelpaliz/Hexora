@@ -367,7 +367,7 @@ class _GroupInvoicesView extends StatelessWidget {
                     if (!canLeave || !state.mounted) return;
                     state._changeInvoicesMenu(m);
                   },
-                  collapsed: forceIconOnly || state._invoiceSideMenuCollapsed,
+                  collapsed: forceIconOnly,
                   forceCollapsed: forceIconOnly,
                   compactMode: false,
                   showOperations: state.canEditIssuedInvoices(context),

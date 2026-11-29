@@ -17,6 +17,15 @@ class _User extends ChangeNotifier implements UserDomain {
   @override
   final currentUserNotifier = ValueNotifier<User?>(null);
   @override
+  User? get user => User(
+        id: 'owner',
+        name: 'Owner',
+        email: 'owner@example.test',
+        userName: 'owner',
+        groupIds: const ['selected-group'],
+        emailVerified: true,
+      );
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
   @override
   void dispose() {
@@ -105,19 +114,24 @@ void main() {
     await tester.tap(find.text('Open group agenda'));
     await tester.pumpAndSettle();
     expect(agenda.calls, [(group: 'selected-group', days: 14)]);
-    expect(find.text('Agenda · Garden team'), findsOneWidget);
+    // No separate app bar: one "Agenda" title with the business beneath it.
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.text('Agenda'), findsOneWidget);
+    expect(find.text('Garden team'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.text('Elegir'), findsNothing);
-    await tester.tap(find.text('30d'));
+    await tester.tap(find.byKey(const ValueKey('agenda-range-30')));
     await tester.pumpAndSettle();
     expect(agenda.calls.last, (group: 'selected-group', days: 30));
     expect(tester.takeException(), isNull);
-    await tester.tap(find.byType(FloatingActionButton));
+    // The single primary action creates an event for the route's business.
+    await tester.tap(find.byKey(const ValueKey('agenda-add-event')));
     await tester.pumpAndSettle();
     expect(eventGroup, same(group));
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byKey(const ValueKey('agenda-back')));
     await tester.pumpAndSettle();
     expect(find.text('Open group agenda'), findsOneWidget);
   });

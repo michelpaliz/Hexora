@@ -244,7 +244,29 @@ class SidebarEdgeShell extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: child),
+                    Expanded(
+                      child: ClipRect(
+                        child: AnimatedSwitcher(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : NavigationTokens.motion,
+                          switchInCurve: Curves.easeOut,
+                          switchOutCurve: Curves.easeIn,
+                          layoutBuilder: (currentChild, previousChildren) =>
+                              Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ...previousChildren,
+                              if (currentChild != null) currentChild,
+                            ],
+                          ),
+                          child: KeyedSubtree(
+                            key: ValueKey('sidebar-content-$collapsed'),
+                            child: child,
+                          ),
+                        ),
+                      ),
+                    ),
                     if (footer != null) footer,
                   ],
                 ),

@@ -225,7 +225,11 @@ class WideLayout extends StatelessWidget {
 
     if (section == Sections.agenda) {
       return WorkspaceMainContent(
-        child: AgendaScreen(groupId: state.group.id, embedded: true),
+        child: AgendaScreen(
+          groupId: state.group.id,
+          embedded: true,
+          onOpenCalendar: () => state.openSection(Sections.calendar),
+        ),
       );
     }
 
@@ -1038,7 +1042,7 @@ class _DashboardModuleSidebar extends StatefulWidget {
 }
 
 class _DashboardModuleSidebarState extends State<_DashboardModuleSidebar> {
-  bool _collapsed = true;
+  bool _collapsed = false;
   final _searchController = TextEditingController();
 
   @override
@@ -1087,7 +1091,10 @@ class _DashboardModuleSidebarState extends State<_DashboardModuleSidebar> {
             width: double.infinity,
             height: 38,
             child: OutlinedButton.icon(
-              onPressed: () => setState(() => _collapsed = true),
+              onPressed: () => toggleGlobalNavigationDisplayMode(
+                context,
+                fallback: () => setState(() => _collapsed = true),
+              ),
               icon: const Icon(Icons.keyboard_double_arrow_left_rounded,
                   size: 18),
               label: Text(es ? 'Compactar' : 'Compact'),

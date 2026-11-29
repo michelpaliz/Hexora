@@ -38,7 +38,7 @@ void main() {
       home: Scaffold(
         body: StatefulBuilder(
           builder: (context, setState) => AssignedUsersSection(
-            title: 'Delegar visita',
+            title: 'Asignado a',
             cardBuilder: SectionCard.new,
             usersAvailable: [owner, worker],
             initiallySelected: selected,
@@ -55,8 +55,8 @@ void main() {
     expect(find.text('Owner'), findsNothing);
     await tester.tap(find.text('Alex Worker'));
     await tester.pumpAndSettle();
-    final l = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
-    await tester.tap(find.text(l.confirm));
+    // The confirm button carries the selection count ("Confirmar (1)").
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirmar (1)'));
     await tester.pumpAndSettle();
 
     expect(selected.map((user) => user.id), ['worker']);
@@ -99,8 +99,8 @@ void main() {
     ));
 
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Fecha de inicio:'));
-    await tester.tap(find.text('Fecha de fin:'));
+    await tester.tap(find.byKey(const ValueKey('event-form-start')));
+    await tester.tap(find.byKey(const ValueKey('event-form-end')));
     expect(startTaps, 1);
     expect(endTaps, 1);
     expect(tester.takeException(), isNull);

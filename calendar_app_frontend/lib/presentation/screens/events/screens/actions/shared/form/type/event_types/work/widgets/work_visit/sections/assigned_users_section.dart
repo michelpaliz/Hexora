@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/models/user/user.dart';
+import 'package:hexora/presentation/screens/events/screens/actions/shared/form/type/event_types/work/widgets/work_visit_style.dart';
 
 import 'section_card_builder.dart';
 
@@ -64,76 +65,135 @@ class AssignedUsersSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final t = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final available =
         usersAvailable.where((user) => user.id != excludeUserId).toList();
     final selected =
         initiallySelected.where((user) => user.id != excludeUserId).toList();
-    final subtitle = available.isEmpty
-        ? l.delegateNoWorkers
-        : selected.isEmpty
-            ? l.delegateVisitHint
-            : selected.map(_nameOf).join(', ');
+    final textStyle = WorkVisitStyle.fieldTextStyle(context);
+    final mutedStyle = textStyle.copyWith(color: cs.onSurfaceVariant);
 
+    // Nobody else to delegate to: show who keeps the visit as plain text,
+    // without a card or a chevron that suggests an action.
+    if (available.isEmpty) {
+      return cardBuilder(
+        title: title,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            WorkVisitFieldLabel(title),
+            Padding(
+              key: const ValueKey('event-form-assignee-static'),
+              padding: const EdgeInsets.only(left: 2, top: 2),
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(
+                    text: l.eventFormAssignedToYou,
+                    style: textStyle.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(
+                    text: ' · ${l.delegateNoWorkers}',
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ]),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final names = selected.map(_nameOf).join(', ');
     return cardBuilder(
       title: title,
-      child: Material(
-        color: cs.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: cs.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap:
-              available.isEmpty ? null : () => _chooseUsers(context, available),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Icon(Icons.group_add_outlined, color: cs.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l.delegateVisit,
-                        style: t.bodyLarge!.copyWith(
-                          color: cs.onSurface,
-                          fontWeight: FontWeight.w600,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          WorkVisitFieldLabel(title),
+          Semantics(
+            button: true,
+            label: title,
+            value: selected.isEmpty ? l.eventFormAssignedToYou : names,
+            excludeSemantics: true,
+            child: Material(
+              type: MaterialType.transparency,
+              shape: RoundedRectangleBorder(
+                borderRadius: WorkVisitStyle.fieldRadius,
+                side: BorderSide(color: cs.outlineVariant),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: const ValueKey('event-form-assignee'),
+                onTap: () => _chooseUsers(context, available),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                      minHeight: WorkVisitStyle.fieldHeight),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        Icon(Icons.person_outline_rounded,
+                            size: 18, color: cs.primary),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: selected.isEmpty
+                                ? Text.rich(
+                                    TextSpan(children: [
+                                      TextSpan(
+                                        text: l.eventFormAssignedToYou,
+                                        style: textStyle,
+                                      ),
+                                      TextSpan(
+                                        text: ' · ${l.eventFormAssignHint}',
+                                        style: mutedStyle,
+                                      ),
+                                    ]),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  )
+                                : Text(
+                                    names,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textStyle,
+                                  ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            t.bodyMedium!.copyWith(color: cs.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-                if (selected.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  CircleAvatar(
-                    radius: 13,
-                    backgroundColor: cs.primaryContainer,
-                    child: Text(
-                      '${selected.length}',
-                      style:
-                          t.bodyMedium!.copyWith(color: cs.onPrimaryContainer),
+                        if (selected.length > 1) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: cs.primary.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              '${selected.length}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: cs.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 6),
+                        Icon(Icons.expand_more_rounded,
+                            size: 20, color: cs.onSurfaceVariant),
+                      ],
                     ),
                   ),
-                ],
-                const SizedBox(width: 6),
-                Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
-              ],
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -194,7 +254,7 @@ class _WorkerPickerBodyState extends State<_WorkerPickerBody> {
             children: [
               Expanded(
                 child: Text(
-                  l.delegateVisit,
+                  l.eventFormAssignedTo,
                   style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),

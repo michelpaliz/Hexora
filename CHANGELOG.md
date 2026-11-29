@@ -20,7 +20,10 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Compact navigation now shows every authorized destination as a centered icon with localized tooltips and group separators, while expanded navigation restores each section's saved collapse state. (`independent-compact-navigation`)
 - Plans and Premium now opens as a business-scoped workspace tab from the selected business's Home section, Settings and premium prompts, with a compact plan summary, localized backend-provided free-period dates and responsive Premium feature management. (`workspace-premium-plan-management`)
+- Mi plan now shows the current plan, subscription status, free-period end date and remaining days side by side with a Premium overview, followed by a lightweight "Included in your plan" list. When no end date is recorded, a subtle note explains it instead of headlining the missing date. (`workspace-premium-plan-management`)
+- Premium features now appear in a responsive one-, two- or three-column grid with concrete capabilities, subtle lock icons, blue outlined Request access, Request pending and Manage actions, and a clear note that Premium features are optional paid add-ons. Pending requests stay with the business they were sent for. (`workspace-premium-plan-management`)
 - Invoices created from a recurrence now show a small blue repeat icon with an explanatory tooltip instead of a recurrence month warning.
 - Recurrence tables now provide Excel-style header menus for sorting and filtering clients, concepts, frequencies, next issue dates, amounts, and statuses.
 - Recurring invoice and receipt drawers now let authorized users generate the selected active recurrence immediately.
@@ -57,6 +60,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - Announcement loading failures remain isolated from authentication and Home so users can continue working normally. (`hexora-news-updates`)
 - Business profile loading now uses a subtle pulsing skeleton and animated status instead of legacy spinners.
+- The Add event dialog now fits its content on desktop (about 800px wide, up to 90% of the screen height), orders fields as title, client and main service, schedule, and assigned member, shows the event duration, explains why client or service cannot be chosen when the business has none, and keeps validation and actions in one footer row. (`responsive-calendar-event-editor`)
 - Event creation now opens a compact editor from calendar time slots, expands without losing entered information, and adapts between a side panel, dialog, and full-screen layout. (`responsive-calendar-event-editor`)
 - Email verification now uses the same responsive, branded experience as login and registration, with clearer status feedback and actions on desktop and mobile. (`consistent-email-verification`)
 - Business onboarding now adapts to each setup step, with clearer progress, compact forms, and accessible actions on every screen size. (`compact-business-onboarding`)
@@ -66,7 +70,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
-- Banking and Email keep their module menus and workspace state visible when premium access is required, with the access request shown in the content panel.
+- Saving business details no longer hides that business's plan, free-period date or enabled Premium features until the app is reloaded. (`workspace-premium-plan-management`)
+- Banking, Email and cooperative Chat keep their module menus and workspace state visible when premium access is required, with the access request shown in the content panel.
 - The premium banking access dialog now opens only after an intentional restricted-feature action, never from Home background loading, restored tabs, stale business responses, or inactive workspace tabs. (`premium-banking-dialog-navigation`)
 - Business creation now prevents owners from inviting their own email address and shows the specific server, account-limit, session, or connection reason when creation fails. (`business-creation-error-guidance`)
 - Closing the client search in Invoices no longer causes the app to fail during the dialog transition.

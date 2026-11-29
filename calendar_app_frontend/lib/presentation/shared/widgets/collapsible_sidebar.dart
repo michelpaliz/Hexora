@@ -35,6 +35,26 @@ typedef CollapsibleSidebarBuilder = Widget Function(
   bool collapsed,
 );
 
+/// Switches the user-wide navigation density when preferences are available.
+/// Standalone sidebars keep their existing local collapse callback.
+void toggleGlobalNavigationDisplayMode(
+  BuildContext context, {
+  required VoidCallback fallback,
+}) {
+  UserPreferencesProvider? preferences;
+  try {
+    preferences = context.read<UserPreferencesProvider>();
+  } on ProviderNotFoundException {
+    fallback();
+    return;
+  }
+  final next =
+      preferences.navigationDisplayMode == NavigationDisplayMode.iconsOnly
+          ? NavigationDisplayMode.iconsAndText
+          : NavigationDisplayMode.iconsOnly;
+  preferences.setNavigationDisplayMode(next);
+}
+
 class CollapsibleSidebarGroup {
   const CollapsibleSidebarGroup({required this.label, required this.items});
 
@@ -87,7 +107,15 @@ class CollapsibleSidebarShell extends StatelessWidget {
             final forceIconsOnly = !drawer &&
                 preferences?.navigationDisplayMode ==
                     NavigationDisplayMode.iconsOnly;
-            final effectiveCollapsed = collapsed || forceIconsOnly;
+            final layoutForcesCollapse = collapsed && onToggleCollapsed == null;
+            final effectiveCollapsed = layoutForcesCollapse ||
+                (preferences == null ? collapsed : forceIconsOnly);
+            final toggle = drawer || onToggleCollapsed == null
+                ? null
+                : () => toggleGlobalNavigationDisplayMode(
+                      navigationContext,
+                      fallback: onToggleCollapsed!,
+                    );
             final width = drawer
                 ? double.infinity
                 : effectiveCollapsed
@@ -105,10 +133,8 @@ class CollapsibleSidebarShell extends StatelessWidget {
                   final cs = Theme.of(context).colorScheme;
                   return SidebarEdgeShell(
                     collapsed: layoutCollapsed,
-                    onToggle:
-                        drawer || forceIconsOnly ? null : onToggleCollapsed,
-                    showHandle:
-                        !drawer && !collapsedToggleInRail && !forceIconsOnly,
+                    onToggle: toggle,
+                    showHandle: !drawer && !collapsedToggleInRail,
                     expandTooltip: expandTooltip,
                     collapseTooltip: collapseTooltip,
                     toggleKey: const ValueKey('collapsible-sidebar-toggle'),
@@ -200,7 +226,10 @@ class CollapsibleSidebar extends StatelessWidget {
                 child: Tooltip(
                   message: expandTooltip,
                   child: IconButton(
-                    onPressed: onToggleCollapsed,
+                    onPressed: () => toggleGlobalNavigationDisplayMode(
+                      context,
+                      fallback: onToggleCollapsed,
+                    ),
                     icon: const Icon(Icons.chevron_right_rounded),
                     iconSize: NavigationTokens.iconSize,
                     padding: EdgeInsets.zero,
@@ -237,15 +266,16 @@ class CollapsibleSidebar extends StatelessWidget {
                   for (final item in items) _entry(item, layoutCollapsed),
                   for (final group
                       in groups.where((g) => g.items.isNotEmpty)) ...[
-                    if (!layoutCollapsed)
-                      Divider(
-                        height: 16,
-                        thickness: 0.5,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.18),
-                      ),
+                    Divider(
+                      height: layoutCollapsed ? 12 : 16,
+                      indent: layoutCollapsed ? 8 : 0,
+                      endIndent: layoutCollapsed ? 8 : 0,
+                      thickness: 0.5,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.18),
+                    ),
                     if (!layoutCollapsed && group.label.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(10, 0, 4, 4),

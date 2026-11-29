@@ -1,6 +1,7 @@
 import 'package:hexora/presentation/shared/widgets/navigation_group.dart';
 import 'package:hexora/presentation/shared/widgets/sidebar_item.dart';
 import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
+import 'package:hexora/presentation/shared/widgets/collapsible_sidebar.dart';
 import 'package:hexora/theme/themes/navigation_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/l10n/app_localizations.dart';
@@ -54,7 +55,10 @@ class EnableBankingLeftNav extends StatelessWidget {
       width: collapsed ? collapsedWidth : expandedWidth,
       child: SidebarEdgeShell(
         collapsed: collapsed,
-        onToggle: onToggleCollapse,
+        onToggle: () => toggleGlobalNavigationDisplayMode(
+          context,
+          fallback: onToggleCollapse,
+        ),
         child: collapsed
             ? _CollapsedRail(
                 selected: selected,
@@ -114,7 +118,13 @@ class _CollapsedRail extends StatelessWidget {
           onTap: () => onSelect(menu));
     }
 
-    Widget groupGap() => const SizedBox(height: NavigationTokens.groupGap);
+    Widget groupGap() => Divider(
+          height: NavigationTokens.groupGap,
+          indent: 8,
+          endIndent: 8,
+          thickness: .5,
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .18),
+        );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(7, 6, 7, 8),

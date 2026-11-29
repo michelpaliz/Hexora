@@ -14521,6 +14521,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear draft selection'**
   String get invoiceClearDraftSelection;
+
+  /// No description provided for @eventFormTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Event title'**
+  String get eventFormTitleLabel;
+
+  /// No description provided for @eventFormTitleOptionalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional · defaults to service and client'**
+  String get eventFormTitleOptionalHint;
+
+  /// No description provided for @eventFormSelectClient.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a client'**
+  String get eventFormSelectClient;
+
+  /// No description provided for @eventFormSelectService.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a service'**
+  String get eventFormSelectService;
+
+  /// No description provided for @eventFormNoClients.
+  ///
+  /// In en, this message translates to:
+  /// **'No clients'**
+  String get eventFormNoClients;
+
+  /// No description provided for @eventFormNoServices.
+  ///
+  /// In en, this message translates to:
+  /// **'No services'**
+  String get eventFormNoServices;
+
+  /// No description provided for @eventFormNoClientsHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'This business has no clients yet. Add one in Clients to create the visit.'**
+  String get eventFormNoClientsHelper;
+
+  /// No description provided for @eventFormNoServicesHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'This business has no services yet. Add one in Services to create the visit.'**
+  String get eventFormNoServicesHelper;
+
+  /// No description provided for @eventFormSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get eventFormSchedule;
+
+  /// No description provided for @eventFormStartLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Start date'**
+  String get eventFormStartLabel;
+
+  /// No description provided for @eventFormEndLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'End date'**
+  String get eventFormEndLabel;
+
+  /// No description provided for @eventFormDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration: {duration}'**
+  String eventFormDuration(String duration);
+
+  /// No description provided for @eventFormAssignedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned to'**
+  String get eventFormAssignedTo;
+
+  /// No description provided for @eventFormAssignedToYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get eventFormAssignedToYou;
+
+  /// No description provided for @eventFormAssignHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who will carry out this visit'**
+  String get eventFormAssignHint;
+
+  /// No description provided for @agendaScheduledStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled events'**
+  String get agendaScheduledStat;
+
+  /// No description provided for @agendaPendingStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get agendaPendingStat;
+
+  /// No description provided for @agendaCompletedStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get agendaCompletedStat;
+
+  /// No description provided for @agendaProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% completed'**
+  String agendaProgress(int percent);
+
+  /// No description provided for @agendaRangeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days'**
+  String agendaRangeDays(int days);
+
+  /// No description provided for @agendaOpenCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Open calendar'**
+  String get agendaOpenCalendar;
+
+  /// No description provided for @agendaAllDays.
+  ///
+  /// In en, this message translates to:
+  /// **'All days'**
+  String get agendaAllDays;
+
+  /// No description provided for @agendaPreviousPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous period'**
+  String get agendaPreviousPeriod;
+
+  /// No description provided for @agendaNextPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Next period'**
+  String get agendaNextPeriod;
+
+  /// No description provided for @agendaBackToToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get agendaBackToToday;
+
+  /// No description provided for @agendaEmptyRangeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Create visits, meetings or tasks and they will appear here.'**
+  String get agendaEmptyRangeBody;
+
+  /// No description provided for @agendaEmptyDayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No events on this day'**
+  String get agendaEmptyDayTitle;
+
+  /// No description provided for @agendaEmptyDayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another day or show the whole period.'**
+  String get agendaEmptyDayBody;
+
+  /// No description provided for @agendaEmptyFilteredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No events match these filters'**
+  String get agendaEmptyFilteredTitle;
+
+  /// No description provided for @agendaClearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get agendaClearFilters;
+
+  /// No description provided for @agendaFilterMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get agendaFilterMember;
+
+  /// No description provided for @agendaFilterService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get agendaFilterService;
+
+  /// No description provided for @agendaFilterStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get agendaFilterStatus;
+
+  /// No description provided for @agendaFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get agendaFilterAll;
+
+  /// No description provided for @agendaStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get agendaStatusPending;
+
+  /// No description provided for @agendaOpenEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Open event'**
+  String get agendaOpenEvent;
+
+  /// No description provided for @agendaEventCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 event} other{{count} events}}'**
+  String agendaEventCount(int count);
+
+  /// No description provided for @agendaAllDay.
+  ///
+  /// In en, this message translates to:
+  /// **'All day'**
+  String get agendaAllDay;
+
+  /// No description provided for @agendaRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get agendaRefresh;
 }
 
 class _AppLocalizationsDelegate

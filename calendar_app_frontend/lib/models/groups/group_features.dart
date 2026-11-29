@@ -107,7 +107,7 @@ class GroupFeatures {
       premiumAiChat: json['premiumAiChat'] == true,
       premiumRoutes: json['premiumRoutes'] == true,
       timeTracking: tt != null
-          ? TimeTrackingSettings.fromJson(tt)
+          ? TimeTrackingSettings.fromJson(tt).copyWith(enabled: true)
           : const TimeTrackingSettings(
               enabled: true,
               roundingPreset: TimeRoundingPreset.nearest5Tie05Down,

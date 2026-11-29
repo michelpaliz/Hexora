@@ -1,5 +1,6 @@
 import 'package:hexora/presentation/shared/widgets/sidebar_item.dart';
 import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
+import 'package:hexora/presentation/shared/widgets/collapsible_sidebar.dart';
 import 'package:hexora/theme/themes/navigation_theme.dart';
 import 'package:hexora/theme/colors/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -106,7 +107,13 @@ class _WorkersCollapsedRail extends StatelessWidget {
           onTap: onTap ?? (section == null ? null : () => onSelect(section)));
     }
 
-    Widget groupGap() => const SizedBox(height: NavigationTokens.groupGap);
+    Widget groupGap() => Divider(
+          height: NavigationTokens.groupGap,
+          indent: 8,
+          endIndent: 8,
+          thickness: .5,
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .18),
+        );
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
@@ -555,15 +562,19 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
     final forceIconsOnly =
         preferences?.navigationDisplayMode == NavigationDisplayMode.iconsOnly;
 
-    if (_sideMenuCollapsed || forceIconsOnly) {
-      return SizedBox(
+    if (forceIconsOnly || (preferences == null && _sideMenuCollapsed)) {
+      return AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : NavigationTokens.motion,
+        curve: Curves.easeOutCubic,
         width: _collapsedMenuWidth,
         child: SidebarEdgeShell(
           collapsed: true,
-          onToggle: forceIconsOnly
-              ? null
-              : () => setState(() => _sideMenuCollapsed = false),
-          showHandle: !forceIconsOnly,
+          onToggle: () => toggleGlobalNavigationDisplayMode(
+            context,
+            fallback: () => setState(() => _sideMenuCollapsed = false),
+          ),
           headerTitle: l.workersLabel,
           collapseInHeader: true,
           child: _WorkersCollapsedRail(
@@ -589,7 +600,10 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
       width: _expandedMenuWidth,
       child: SidebarEdgeShell(
         collapsed: false,
-        onToggle: () => setState(() => _sideMenuCollapsed = true),
+        onToggle: () => toggleGlobalNavigationDisplayMode(
+          context,
+          fallback: () => setState(() => _sideMenuCollapsed = true),
+        ),
         headerTitle: l.workersLabel,
         collapseInHeader: true,
         child: Column(

@@ -21,6 +21,7 @@ import '../../../../../../../services/groups/domain/group_domain.dart';
 import '../../../../../../../services/notification/domain/notification_domain.dart';
 import '../add_recurrence_rule/add_event_dialogs.dart';
 import '../function/logic/add_event_logic.dart';
+import 'add_event_footer.dart';
 
 class AddEventScreen extends StatefulWidget {
   final Group group;
@@ -33,6 +34,11 @@ class AddEventScreen extends StatefulWidget {
   final VoidCallback? onMoreOptions;
   final VoidCallback? onCancel;
 
+  /// Size to the form instead of filling the parent, so a dialog can grow
+  /// with its content up to its maximum height. The form scrolls only when it
+  /// is taller than that, and the footer stays below it.
+  final bool fitContent;
+
   const AddEventScreen({
     super.key,
     required this.group,
@@ -44,6 +50,7 @@ class AddEventScreen extends StatefulWidget {
     this.useStickyFooter = false,
     this.onMoreOptions,
     this.onCancel,
+    this.fitContent = false,
   });
 
   @override
@@ -152,19 +159,20 @@ class _AddEventScreenState extends AddEventLogic<AddEventScreen>
     }
   }
 
+  /// Explains what still blocks the primary action. Only fields the logic
+  /// really requires are listed (work visits compose a title when empty).
   String _submitHint(AppLocalizations l) {
     if (selectedEndDate.isBefore(selectedStartDate)) {
       return l.endDateMustBeAfterStartDate;
     }
     final missing = <String>[
-      if (titleController.text.trim().isEmpty) l.eventFormTitleField,
+      if (titleRequired && titleController.text.trim().isEmpty)
+        l.eventFormTitleField,
       if (clientId == null || clientId!.isEmpty) l.client.toLowerCase(),
       if (primaryServiceId == null || primaryServiceId!.isEmpty)
         l.primaryService.toLowerCase(),
     ];
-    return missing.isEmpty
-        ? l.requiredTextFields
-        : l.eventFormCompleteFields(missing.join(', '));
+    return missing.isEmpty ? '' : l.eventFormCompleteFields(missing.join(', '));
   }
 
   @override
@@ -195,94 +203,81 @@ class _AddEventScreenState extends AddEventLogic<AddEventScreen>
     // Always use work visit form (client/service pickers enabled)
     const isWorkVisit = true;
 
-    final body = _isLoading
-        ? const Center(child: CircularProgressIndicator())
-        : Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: isWide ? 980 : 650),
-              child: SingleChildScrollView(
-                padding: isEmbeddedWeb
-                    ? const EdgeInsets.fromLTRB(0, 4, 0, 4)
-                    : const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    EventFormRouter(
-                      logic: this,
-                      onSubmit: _submitEvent,
-                      showSubmitButton: !useStickySubmit,
-                      quickMode: widget.quickMode,
-                      onMoreOptions: widget.onMoreOptions,
-                      ownerUserId: context.read<UserDomain>().user!.id,
-                      isEditing: false,
-                      categoryApi: categoryApi,
-                      dialogs: this,
-                      enableClientServicePickers: isWorkVisit,
-                    ),
-                  ],
-                ),
-              ),
+    final formPadding = widget.fitContent
+        ? const EdgeInsets.fromLTRB(24, 16, 24, 20)
+        : isEmbeddedWeb
+            ? const EdgeInsets.fromLTRB(0, 4, 0, 4)
+            : const EdgeInsets.fromLTRB(16, 12, 16, 24);
+
+    final form = EventFormRouter(
+      logic: this,
+      onSubmit: _submitEvent,
+      showSubmitButton: !useStickySubmit,
+      quickMode: widget.quickMode,
+      onMoreOptions: widget.onMoreOptions,
+      ownerUserId: context.read<UserDomain>().user!.id,
+      isEditing: false,
+      categoryApi: categoryApi,
+      dialogs: this,
+      enableClientServicePickers: isWorkVisit,
+    );
+
+    final Widget body;
+    if (_isLoading) {
+      body = widget.fitContent
+          ? const SizedBox(
+              height: 220,
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : const Center(child: CircularProgressIndicator());
+    } else if (widget.fitContent) {
+      // Top-aligned and shrink-wrapped: no Center, so the dialog has no
+      // empty band above or below the form.
+      body = SingleChildScrollView(
+        key: const ValueKey('event-form-scroll'),
+        padding: formPadding,
+        child: form,
+      );
+    } else {
+      body = Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: isWide ? 980 : 650),
+          child: SingleChildScrollView(
+            padding: formPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [form],
             ),
-          );
+          ),
+        ),
+      );
+    }
 
     final stickyFooter = _isLoading || !useStickySubmit
         ? null
         : ValueListenableBuilder<bool>(
             valueListenable: canSubmit,
-            builder: (context, ready, _) => Material(
-              color: cs.surface,
-              elevation: 2,
-              child: SafeArea(
-                top: false,
-                minimum: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!ready) ...[
-                      Text(
-                        _submitHint(l),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: typo.bodySmall.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        if (widget.onCancel != null) ...[
-                          TextButton(
-                            key: const ValueKey('event-form-cancel'),
-                            onPressed: widget.onCancel,
-                            child: Text(MaterialLocalizations.of(context)
-                                .cancelButtonLabel),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Flexible(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: 46,
-                              minWidth: widget.quickMode ? 150 : 170,
-                            ),
-                            child: FilledButton.icon(
-                              key: const ValueKey('event-form-submit'),
-                              onPressed: ready ? _submitEvent : null,
-                              icon: const Icon(Icons.add_rounded, size: 18),
-                              label: Text(l.addEvent),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+            builder: (context, ready, _) => AddEventFooter(
+              hint: ready ? '' : _submitHint(l),
+              ready: ready,
+              submitLabel: l.addEvent,
+              onSubmit: _submitEvent,
+              onCancel: widget.onCancel,
+              quickMode: widget.quickMode,
+              flat: widget.fitContent,
             ),
           );
+
+    if (widget.fitContent) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(child: body),
+          if (stickyFooter != null) stickyFooter,
+        ],
+      );
+    }
 
     if (isEmbeddedWeb) {
       return ColoredBox(

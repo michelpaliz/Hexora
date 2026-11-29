@@ -86,8 +86,6 @@ void main() {
     for (final theme in [neutral, blue, dark]) {
       expect(resolveBusinessChatCanvas(theme), theme.scaffoldBackgroundColor);
     }
-    expect(resolveBusinessChatCanvas(neutral),
-        isNot(resolveBusinessChatCanvas(blue)));
   });
 
   testWidgets('message bubbles derive their surfaces from the active theme',

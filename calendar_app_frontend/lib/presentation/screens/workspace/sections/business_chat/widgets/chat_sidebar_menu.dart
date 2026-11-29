@@ -6,13 +6,13 @@ class ChatSidebarMenu extends StatelessWidget {
   const ChatSidebarMenu({
     super.key,
     required this.collapsed,
-    required this.onMembers,
+    this.onMembers,
     this.onCreateTeam,
     this.onCreateIssue,
   });
 
   final bool collapsed;
-  final VoidCallback onMembers;
+  final VoidCallback? onMembers;
   final VoidCallback? onCreateTeam;
   final VoidCallback? onCreateIssue;
 

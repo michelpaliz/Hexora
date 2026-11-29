@@ -48,6 +48,53 @@ class AzureMapSearchResult {
   final double longitude;
 }
 
+class ManualRouteStop {
+  const ManualRouteStop({
+    required this.clientId,
+    required this.clientName,
+    required this.latitude,
+    required this.longitude,
+    this.label,
+  });
+
+  final String clientId;
+  final String clientName;
+  final double latitude;
+  final double longitude;
+  final String? label;
+
+  factory ManualRouteStop.fromJson(Map<String, dynamic> json) =>
+      ManualRouteStop(
+        clientId: (json['clientId'] ?? '').toString(),
+        clientName: (json['clientName'] ?? '').toString(),
+        latitude: (json['latitude'] as num).toDouble(),
+        longitude: (json['longitude'] as num).toDouble(),
+        label: json['label']?.toString(),
+      );
+}
+
+class ManualRoute {
+  const ManualRoute({
+    required this.id,
+    required this.name,
+    required this.stops,
+  });
+
+  final String id;
+  final String name;
+  final List<ManualRouteStop> stops;
+
+  factory ManualRoute.fromJson(Map<String, dynamic> json) => ManualRoute(
+        id: (json['id'] ?? json['_id'] ?? '').toString(),
+        name: (json['name'] ?? '').toString(),
+        stops: (json['stops'] as List? ?? const <dynamic>[])
+            .whereType<Map>()
+            .map((stop) =>
+                ManualRouteStop.fromJson(Map<String, dynamic>.from(stop)))
+            .toList(growable: false),
+      );
+}
+
 class MapsApiException implements Exception {
   const MapsApiException(this.message, {this.statusCode});
 
@@ -63,6 +110,70 @@ class MapsApi {
 
   final http.Client _client;
   AzureMapsToken? _cachedToken;
+
+  Uri _manualRoutesUri(String groupId, [String? routeId]) => Uri.parse(
+        '${ApiConstants.baseUrl}/groups/$groupId/time-tracking/manual-routes'
+        '${routeId == null ? '' : '/$routeId'}',
+      );
+
+  Future<List<ManualRoute>> listManualRoutes(String groupId) async {
+    final response = await AuthenticatedHttpClient.get(
+      _manualRoutesUri(groupId),
+      headers: const {'Accept': 'application/json'},
+      client: _client,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exception(response, 'No se pudieron cargar las rutas.');
+    }
+    final decoded = jsonDecode(response.body);
+    final items = decoded is Map && decoded['routes'] is List
+        ? decoded['routes'] as List
+        : const <dynamic>[];
+    return items
+        .whereType<Map>()
+        .map((item) => ManualRoute.fromJson(Map<String, dynamic>.from(item)))
+        .toList(growable: false);
+  }
+
+  Future<ManualRoute> saveManualRoute({
+    required String groupId,
+    String? routeId,
+    required String name,
+    required List<String> clientIds,
+  }) async {
+    final body = jsonEncode({'name': name.trim(), 'clientIds': clientIds});
+    final response = routeId == null
+        ? await AuthenticatedHttpClient.post(
+            _manualRoutesUri(groupId),
+            body: body,
+            client: _client,
+          )
+        : await AuthenticatedHttpClient.patch(
+            _manualRoutesUri(groupId, routeId),
+            body: body,
+            client: _client,
+          );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exception(response, 'No se pudo guardar la ruta.');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map || decoded['route'] is! Map) {
+      throw const MapsApiException('La respuesta de la ruta no es válida.');
+    }
+    return ManualRoute.fromJson(
+      Map<String, dynamic>.from(decoded['route'] as Map),
+    );
+  }
+
+  Future<void> deleteManualRoute(String groupId, String routeId) async {
+    final response = await AuthenticatedHttpClient.delete(
+      _manualRoutesUri(groupId, routeId),
+      client: _client,
+    );
+    if (response.statusCode != 204) {
+      throw _exception(response, 'No se pudo eliminar la ruta.');
+    }
+  }
 
   Future<AzureMapsToken> getToken({bool forceRefresh = false}) async {
     final cached = _cachedToken;

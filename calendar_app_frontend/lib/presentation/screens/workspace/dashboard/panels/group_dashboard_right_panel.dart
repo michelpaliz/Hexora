@@ -104,6 +104,7 @@ class GroupDashboardRightPanel extends StatelessWidget {
         break;
       case 'businessChat':
         content = BusinessChatScreen(
+          key: ValueKey('business-chat-${group.id}'),
           groupId: group.id,
           currentUserId: user?.id,
         );

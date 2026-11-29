@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/l10n/app_localizations.dart';
+import 'package:hexora/presentation/screens/events/screens/actions/shared/form/type/event_types/work/widgets/work_visit_style.dart';
 
 class ClientServicePickers extends StatelessWidget {
   final List<dynamic> clients; // expects items with .id and .name
@@ -27,22 +28,31 @@ class ClientServicePickers extends StatelessWidget {
     final loc = AppLocalizations.of(context)!;
 
     final clientField = _SearchablePickerField(
+      key: const ValueKey('event-form-client'),
       items: clients,
       selectedId: clientId,
       labelText: loc.client,
+      placeholder: loc.eventFormSelectClient,
+      emptyPlaceholder: loc.eventFormNoClients,
+      emptyHelper: loc.eventFormNoClientsHelper,
       onChanged: onClientChanged,
     );
     final serviceField = _SearchablePickerField(
+      key: const ValueKey('event-form-service'),
       items: services,
       selectedId: serviceId,
       labelText: loc.primaryService,
+      placeholder: loc.eventFormSelectService,
+      emptyPlaceholder: loc.eventFormNoServices,
+      emptyHelper: loc.eventFormNoServicesHelper,
       onChanged: onServiceChanged,
     );
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 560) {
+        if (constraints.maxWidth >= WorkVisitStyle.pairedFieldsMinWidth) {
           return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: clientField),
               const SizedBox(width: 12),
@@ -51,10 +61,10 @@ class ClientServicePickers extends StatelessWidget {
           );
         }
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             clientField,
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             serviceField,
           ],
         );
@@ -65,17 +75,26 @@ class ClientServicePickers extends StatelessWidget {
 
 // ── Searchable picker ─────────────────────────────────────────────────────────
 
+/// Labelled picker field. When the business has nothing to choose from the
+/// field is disabled and a helper line explains why, instead of a bare lock.
 class _SearchablePickerField extends StatelessWidget {
   const _SearchablePickerField({
+    super.key,
     required this.items,
     required this.selectedId,
     required this.labelText,
+    required this.placeholder,
+    required this.emptyPlaceholder,
+    required this.emptyHelper,
     required this.onChanged,
   });
 
   final List<dynamic> items;
   final String? selectedId;
   final String labelText;
+  final String placeholder;
+  final String emptyPlaceholder;
+  final String emptyHelper;
   final ValueChanged<String?> onChanged;
 
   String _nameOf(dynamic item) => (item.name ?? '') as String;
@@ -112,49 +131,54 @@ class _SearchablePickerField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final hasValue = _selectedName != null;
+    final enabled = items.isNotEmpty;
+    final selectedName = _selectedName;
+    final text = selectedName ?? (enabled ? placeholder : emptyPlaceholder);
+    final textStyle = WorkVisitStyle.fieldTextStyle(context).copyWith(
+      color: selectedName != null
+          ? cs.onSurface
+          : cs.onSurfaceVariant.withValues(alpha: enabled ? 1 : 0.7),
+    );
 
-    return GestureDetector(
-      onTap: items.isEmpty ? null : () => _openSearch(context),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: labelText,
-          labelStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: cs.onSurfaceVariant,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        WorkVisitFieldLabel(labelText),
+        Semantics(
+          button: enabled,
+          enabled: enabled,
+          label: labelText,
+          value: selectedName,
+          hint: enabled ? null : emptyHelper,
+          excludeSemantics: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: enabled ? () => _openSearch(context) : null,
+              borderRadius: WorkVisitStyle.fieldRadius,
+              child: InputDecorator(
+                isEmpty: false,
+                decoration: WorkVisitStyle.fieldDecoration(
+                  context,
+                  enabled: enabled,
+                  suffixIcon: enabled
+                      ? Icon(Icons.expand_more_rounded,
+                          size: 20, color: cs.onSurfaceVariant)
+                      : null,
+                ),
+                child: Text(
+                  text,
+                  style: textStyle,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
               ),
-          filled: true,
-          fillColor: Colors.transparent,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: cs.outlineVariant, width: 1),
+            ),
           ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: cs.outlineVariant, width: 1),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: cs.primary, width: 2),
-          ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          suffixIcon: items.isEmpty
-              ? Icon(Icons.lock_outline,
-                  size: 18, color: cs.onSurfaceVariant.withValues(alpha: 0.4))
-              : Icon(Icons.arrow_drop_down_rounded,
-                  size: 24, color: cs.onSurfaceVariant),
         ),
-        isEmpty: !hasValue,
-        child: Text(
-          _selectedName ?? '',
-          style: Theme.of(context)
-              .textTheme
-              .bodyLarge
-              ?.copyWith(color: cs.onSurface),
-          overflow: TextOverflow.ellipsis,
-          maxLines: 1,
-        ),
-      ),
+        if (!enabled) WorkVisitHelperText(emptyHelper),
+      ],
     );
   }
 }

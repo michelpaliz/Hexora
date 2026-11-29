@@ -3,7 +3,6 @@ import 'dart:developer' as devtools show log;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/models/calendar/events/event.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/services/auth/auth_service.dart';
@@ -19,6 +18,7 @@ import 'package:hexora/presentation/screens/calendar/screens/calendar/presentati
 import 'package:hexora/presentation/screens/calendar/screens/event/logic/actions/event_actions_manager.dart';
 import 'package:hexora/presentation/screens/calendar/screens/event/screen/events_in_calendar/bridge/event_display_manager.dart';
 import 'package:hexora/presentation/screens/calendar/screens/event/screen/events_in_calendar/widgets/event_content_builder.dart';
+import 'package:hexora/presentation/screens/events/screens/actions/add_screen/screen/add_event_dialog.dart';
 import 'package:hexora/presentation/screens/events/screens/actions/add_screen/screen/add_event_screen.dart';
 import 'package:hexora/presentation/screens/events/utils/color_manager.dart';
 import 'package:hexora/services/weather/weather_service.dart';
@@ -213,30 +213,7 @@ class CalendarScreenCoordinator {
     bool? added;
 
     if (kIsWeb) {
-      added = await showHexoraDialog<bool>(
-        context: context,
-        builder: (dialogCtx) {
-          final media = MediaQuery.of(dialogCtx).size;
-          return Dialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: 980,
-                maxHeight: media.height * 0.9,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: media.width * 0.8,
-                  height: media.height * 0.86,
-                  child: AddEventScreen(group: group),
-                ),
-              ),
-            ),
-          );
-        },
-      );
+      added = await showAddEventDialog(context, group: group);
     } else {
       added = await Navigator.of(context).push<bool>(
         MaterialPageRoute(builder: (_) => AddEventScreen(group: group)),

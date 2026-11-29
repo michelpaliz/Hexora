@@ -8214,4 +8214,140 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get invoiceClearDraftSelection => 'Limpiar selección de borradores';
+
+  @override
+  String get eventFormTitleLabel => 'Título del evento';
+
+  @override
+  String get eventFormTitleOptionalHint =>
+      'Opcional · por defecto, servicio y cliente';
+
+  @override
+  String get eventFormSelectClient => 'Selecciona un cliente';
+
+  @override
+  String get eventFormSelectService => 'Selecciona un servicio';
+
+  @override
+  String get eventFormNoClients => 'Sin clientes';
+
+  @override
+  String get eventFormNoServices => 'Sin servicios';
+
+  @override
+  String get eventFormNoClientsHelper =>
+      'Este negocio aún no tiene clientes. Añade uno en Clientes para crear la visita.';
+
+  @override
+  String get eventFormNoServicesHelper =>
+      'Este negocio aún no tiene servicios. Añade uno en Servicios para crear la visita.';
+
+  @override
+  String get eventFormSchedule => 'Horario';
+
+  @override
+  String get eventFormStartLabel => 'Fecha de inicio';
+
+  @override
+  String get eventFormEndLabel => 'Fecha de fin';
+
+  @override
+  String eventFormDuration(String duration) {
+    return 'Duración: $duration';
+  }
+
+  @override
+  String get eventFormAssignedTo => 'Asignado a';
+
+  @override
+  String get eventFormAssignedToYou => 'Tú';
+
+  @override
+  String get eventFormAssignHint => 'Elige quién realizará esta visita';
+
+  @override
+  String get agendaScheduledStat => 'Eventos programados';
+
+  @override
+  String get agendaPendingStat => 'Pendientes';
+
+  @override
+  String get agendaCompletedStat => 'Completados';
+
+  @override
+  String agendaProgress(int percent) {
+    return '$percent% completado';
+  }
+
+  @override
+  String agendaRangeDays(int days) {
+    return '$days días';
+  }
+
+  @override
+  String get agendaOpenCalendar => 'Ver calendario';
+
+  @override
+  String get agendaAllDays => 'Todos los días';
+
+  @override
+  String get agendaPreviousPeriod => 'Periodo anterior';
+
+  @override
+  String get agendaNextPeriod => 'Periodo siguiente';
+
+  @override
+  String get agendaBackToToday => 'Hoy';
+
+  @override
+  String get agendaEmptyRangeBody =>
+      'Crea visitas, reuniones o tareas y aparecerán aquí.';
+
+  @override
+  String get agendaEmptyDayTitle => 'No hay eventos este día';
+
+  @override
+  String get agendaEmptyDayBody => 'Elige otro día o muestra todo el periodo.';
+
+  @override
+  String get agendaEmptyFilteredTitle =>
+      'Ningún evento coincide con los filtros';
+
+  @override
+  String get agendaClearFilters => 'Quitar filtros';
+
+  @override
+  String get agendaFilterMember => 'Miembro';
+
+  @override
+  String get agendaFilterService => 'Servicio';
+
+  @override
+  String get agendaFilterStatus => 'Estado';
+
+  @override
+  String get agendaFilterAll => 'Todos';
+
+  @override
+  String get agendaStatusPending => 'Pendiente';
+
+  @override
+  String get agendaOpenEvent => 'Abrir evento';
+
+  @override
+  String agendaEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count eventos',
+      one: '1 evento',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get agendaAllDay => 'Todo el día';
+
+  @override
+  String get agendaRefresh => 'Actualizar';
 }

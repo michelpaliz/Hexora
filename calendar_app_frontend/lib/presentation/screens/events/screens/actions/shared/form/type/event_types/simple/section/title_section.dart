@@ -1,6 +1,7 @@
 // presentation/d-event-section/screens/actions/shared/form/sections/title_section.dart
 import 'package:flutter/material.dart';
 import 'package:hexora/presentation/screens/events/screens/actions/shared/form/type/event_types/work/widgets/work_visit/sections/section_card_builder.dart';
+import 'package:hexora/presentation/screens/events/screens/actions/shared/form/type/event_types/work/widgets/work_visit_style.dart';
 
 class TitleSection extends StatelessWidget {
   final String title;
@@ -20,40 +21,16 @@ class TitleSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
-
     return cardBuilder(
       title: title,
       child: TextField(
         controller: controller,
         textInputAction: TextInputAction.next,
-        style: text.bodyLarge!.copyWith(
-          color: cs.onSurface,
-        ),
+        style: WorkVisitStyle.fieldTextStyle(context),
         maxLength: maxLength,
-        decoration: InputDecoration(
+        decoration: WorkVisitStyle.fieldDecoration(
+          context,
           hintText: hintText ?? '',
-          hintStyle: text.bodyLarge!.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
-          counterText: '',
-          filled: true,
-          fillColor: Colors.transparent,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: cs.outlineVariant, width: 1),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: cs.outlineVariant, width: 1),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: cs.primary, width: 2),
-          ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         ),
       ),
     );

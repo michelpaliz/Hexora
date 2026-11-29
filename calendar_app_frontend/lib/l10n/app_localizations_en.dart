@@ -8127,4 +8127,140 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invoiceClearDraftSelection => 'Clear draft selection';
+
+  @override
+  String get eventFormTitleLabel => 'Event title';
+
+  @override
+  String get eventFormTitleOptionalHint =>
+      'Optional · defaults to service and client';
+
+  @override
+  String get eventFormSelectClient => 'Select a client';
+
+  @override
+  String get eventFormSelectService => 'Select a service';
+
+  @override
+  String get eventFormNoClients => 'No clients';
+
+  @override
+  String get eventFormNoServices => 'No services';
+
+  @override
+  String get eventFormNoClientsHelper =>
+      'This business has no clients yet. Add one in Clients to create the visit.';
+
+  @override
+  String get eventFormNoServicesHelper =>
+      'This business has no services yet. Add one in Services to create the visit.';
+
+  @override
+  String get eventFormSchedule => 'Schedule';
+
+  @override
+  String get eventFormStartLabel => 'Start date';
+
+  @override
+  String get eventFormEndLabel => 'End date';
+
+  @override
+  String eventFormDuration(String duration) {
+    return 'Duration: $duration';
+  }
+
+  @override
+  String get eventFormAssignedTo => 'Assigned to';
+
+  @override
+  String get eventFormAssignedToYou => 'You';
+
+  @override
+  String get eventFormAssignHint => 'Choose who will carry out this visit';
+
+  @override
+  String get agendaScheduledStat => 'Scheduled events';
+
+  @override
+  String get agendaPendingStat => 'Pending';
+
+  @override
+  String get agendaCompletedStat => 'Completed';
+
+  @override
+  String agendaProgress(int percent) {
+    return '$percent% completed';
+  }
+
+  @override
+  String agendaRangeDays(int days) {
+    return '$days days';
+  }
+
+  @override
+  String get agendaOpenCalendar => 'Open calendar';
+
+  @override
+  String get agendaAllDays => 'All days';
+
+  @override
+  String get agendaPreviousPeriod => 'Previous period';
+
+  @override
+  String get agendaNextPeriod => 'Next period';
+
+  @override
+  String get agendaBackToToday => 'Today';
+
+  @override
+  String get agendaEmptyRangeBody =>
+      'Create visits, meetings or tasks and they will appear here.';
+
+  @override
+  String get agendaEmptyDayTitle => 'No events on this day';
+
+  @override
+  String get agendaEmptyDayBody =>
+      'Choose another day or show the whole period.';
+
+  @override
+  String get agendaEmptyFilteredTitle => 'No events match these filters';
+
+  @override
+  String get agendaClearFilters => 'Clear filters';
+
+  @override
+  String get agendaFilterMember => 'Member';
+
+  @override
+  String get agendaFilterService => 'Service';
+
+  @override
+  String get agendaFilterStatus => 'Status';
+
+  @override
+  String get agendaFilterAll => 'All';
+
+  @override
+  String get agendaStatusPending => 'Pending';
+
+  @override
+  String get agendaOpenEvent => 'Open event';
+
+  @override
+  String agendaEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count events',
+      one: '1 event',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get agendaAllDay => 'All day';
+
+  @override
+  String get agendaRefresh => 'Refresh';
 }

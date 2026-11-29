@@ -137,6 +137,7 @@ class InvoiceAppearanceFields extends StatelessWidget {
           children: [
             for (final value in _colors)
               Tooltip(
+                key: ValueKey('invoice-accent-$value'),
                 message: value,
                 child: InkWell(
                   onTap: enabled ? () => colorController.text = value : null,

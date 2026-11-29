@@ -67,8 +67,7 @@ class _TypePill extends StatelessWidget {
       onTap: selected ? null : onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: selected
               ? cs.primaryContainer.withValues(alpha: 0.85)
@@ -93,11 +92,8 @@ class _TypePill extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight:
-                    selected ? FontWeight.w700 : FontWeight.w600,
-                color: selected
-                    ? cs.onPrimaryContainer
-                    : cs.onSurfaceVariant,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
               ),
             ),
           ],

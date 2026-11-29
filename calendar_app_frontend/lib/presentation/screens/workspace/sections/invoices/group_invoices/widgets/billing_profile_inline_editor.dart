@@ -210,8 +210,7 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
     _language = TextEditingController(text: p?.language ?? '');
     _invoiceAccentColor =
         TextEditingController(text: p?.invoiceAccentColor ?? '#2F7D2C');
-    _invoiceLayout =
-        TextEditingController(text: p?.invoiceLayout ?? 'classic');
+    _invoiceLayout = TextEditingController(text: p?.invoiceLayout ?? 'classic');
 
     for (final c in [
       _legalName,
