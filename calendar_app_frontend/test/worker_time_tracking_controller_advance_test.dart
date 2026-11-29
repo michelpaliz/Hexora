@@ -121,14 +121,6 @@ class _FakeTimeTrackingRepository implements ITimeTrackingRepository {
       throw UnimplementedError();
 
   @override
-  Future<void> enable(String groupId, String token) =>
-      throw UnimplementedError();
-
-  @override
-  Future<void> disable(String groupId, String token) =>
-      throw UnimplementedError();
-
-  @override
   Future<List<Worker>> getWorkers(
     String groupId,
     String token, {

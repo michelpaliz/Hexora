@@ -103,11 +103,9 @@ class GroupDashboardRightPanel extends StatelessWidget {
             : const SizedBox.shrink();
         break;
       case 'businessChat':
-        content = PremiumFeatureGate(
-          group: group,
-          feature: PremiumFeatureRequest.teamChat,
-          managerOnly: false,
-          child: BusinessChatScreen(groupId: group.id, currentUserId: user?.id),
+        content = BusinessChatScreen(
+          groupId: group.id,
+          currentUserId: user?.id,
         );
         break;
       case 'workers':

@@ -39,6 +39,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
   late final TextEditingController _currency;
   late final TextEditingController _vatRate;
   late final TextEditingController _language;
+  late final TextEditingController _invoiceAccentColor;
+  late final TextEditingController _invoiceLayout;
   bool _saving = false;
   bool _logoBusy = false;
   bool _hasChanges = false;
@@ -77,6 +79,10 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
     _currency = TextEditingController(text: p?.currency ?? 'EUR');
     _vatRate = TextEditingController(text: (p?.vatRate ?? 21).toString());
     _language = TextEditingController(text: p?.language ?? '');
+    _invoiceAccentColor =
+        TextEditingController(text: p?.invoiceAccentColor ?? '#2F7D2C');
+    _invoiceLayout =
+        TextEditingController(text: p?.invoiceLayout ?? 'classic');
 
     for (final c in [
       _legalName,
@@ -94,6 +100,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
       _currency,
       _vatRate,
       _language,
+      _invoiceAccentColor,
+      _invoiceLayout,
     ]) {
       c.addListener(_recomputeDirty);
     }
@@ -129,6 +137,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
             _currency.text,
             _vatRate.text,
             _language.text,
+            _invoiceAccentColor.text,
+            _invoiceLayout.text,
           ].any((e) => e.trim().isNotEmpty)
         : !(_legalName.text.trim() == initial.legalName &&
             _taxId.text.trim() == initial.taxId &&
@@ -144,7 +154,10 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
             sameNullable(initial.iban, _iban.text) &&
             (normNullable(_currency.text) ?? 'EUR') == initial.currency &&
             (num.tryParse(_vatRate.text.trim()) ?? 21) == initial.vatRate &&
-            sameNullable(initial.language, _language.text));
+            sameNullable(initial.language, _language.text) &&
+            _invoiceAccentColor.text.trim().toUpperCase() ==
+                initial.invoiceAccentColor.toUpperCase() &&
+            _invoiceLayout.text == initial.invoiceLayout);
 
     if (!mounted) return;
     if (_hasChanges == next) return;
@@ -169,6 +182,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
     _currency.dispose();
     _vatRate.dispose();
     _language.dispose();
+    _invoiceAccentColor.dispose();
+    _invoiceLayout.dispose();
     super.dispose();
   }
 
@@ -343,7 +358,10 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
           (_currency.text.trim().isEmpty ? 'EUR' : _currency.text.trim()) ==
               initial.currency &&
           vat == (initial.vatRate) &&
-          sameNullable(initial.language, _language.text);
+          sameNullable(initial.language, _language.text) &&
+          _invoiceAccentColor.text.trim().toUpperCase() ==
+              initial.invoiceAccentColor.toUpperCase() &&
+          _invoiceLayout.text == initial.invoiceLayout;
 
       if (websiteOnlyChange) {
         final updated = await widget.api.updateWebsite(
@@ -376,6 +394,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
         currency: _currency.text.trim().isEmpty ? 'EUR' : _currency.text.trim(),
         vatRate: vat,
         language: _language.text.trim().isEmpty ? null : _language.text.trim(),
+        invoiceAccentColor: _invoiceAccentColor.text.trim().toUpperCase(),
+        invoiceLayout: _invoiceLayout.text,
       );
       final saved = await widget.api.upsert(profile);
       if (!mounted) return;
@@ -412,6 +432,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
           currency: _currency,
           vatRate: _vatRate,
           language: _language,
+          invoiceAccentColor: _invoiceAccentColor,
+          invoiceLayout: _invoiceLayout,
         ),
         saving: _saving,
         hasChanges: _hasChanges,

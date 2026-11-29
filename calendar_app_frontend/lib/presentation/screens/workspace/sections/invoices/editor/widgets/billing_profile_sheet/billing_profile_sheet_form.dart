@@ -5,6 +5,7 @@ import 'package:hexora/presentation/utils/validation/email_validator.dart';
 import 'package:hexora/presentation/utils/address/spain_postal_code_autofill.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/l10n/app_localizations.dart';
+import 'invoice_appearance_fields.dart';
 
 class BillingProfileControllers {
   final TextEditingController legalName;
@@ -22,6 +23,8 @@ class BillingProfileControllers {
   final TextEditingController currency;
   final TextEditingController vatRate;
   final TextEditingController language;
+  final TextEditingController invoiceAccentColor;
+  final TextEditingController invoiceLayout;
 
   BillingProfileControllers({
     required this.legalName,
@@ -39,6 +42,8 @@ class BillingProfileControllers {
     required this.currency,
     required this.vatRate,
     required this.language,
+    required this.invoiceAccentColor,
+    required this.invoiceLayout,
   });
 }
 
@@ -665,6 +670,12 @@ class BillingProfileSheetForm extends StatelessWidget {
             label: l.billingLanguage,
             icon: Icons.translate_outlined,
             helper: l.billingLanguageHelper,
+          ),
+          const SizedBox(height: 4),
+          InvoiceAppearanceFields(
+            colorController: controllers.invoiceAccentColor,
+            layoutController: controllers.invoiceLayout,
+            enabled: !saving,
           ),
         ],
       );

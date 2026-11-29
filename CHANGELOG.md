@@ -6,6 +6,10 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Feature
 
+- Team Chat is included in the standard Hexora plan for every business and opens directly for authorized business members. (`team-chat-standard-plan`)
+- Time & Pay is included in the standard Hexora plan for every business, with direct access, useful empty states, and localized permission or loading errors. (`time-pay-standard-plan`)
+- Every business can use customer maps, today's scheduled visits, directions and saved manual routes, while route optimization and visit analytics are clearly offered as Premium actions. (`free-business-maps`)
+- Businesses can choose an invoice accent color and one of three document formats, with the selected appearance preserved on issued invoices. (`custom-invoice-appearance`)
 - Added a bilingual invoice sending center under Invoices, grouping issued invoices by customer with issue-date filtering, customer selection, pending, history, and needs-attention views for failed sends, missing emails, template readiness, safe retries, and manually confirmed PDF email sending. (`invoice-sending-center`)
 - Select draft invoices with Shift-click or Ctrl/Cmd-click and issue only the selected drafts with a counted confirmation. (`selected-draft-invoice-issuance`)
 

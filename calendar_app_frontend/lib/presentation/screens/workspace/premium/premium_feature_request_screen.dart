@@ -10,7 +10,7 @@ import 'package:hexora/services/config/api_constants.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:provider/provider.dart';
 
-enum PremiumFeatureRequest { email, banking, bankAutomation, aiChat, teamChat }
+enum PremiumFeatureRequest { email, banking, bankAutomation, aiChat, routeOptimization }
 
 Future<bool?> showPremiumFeatureRequestDialog(
   BuildContext context, {
@@ -65,7 +65,7 @@ class PremiumFeatureGate extends StatelessWidget {
       PremiumFeatureRequest.banking => PremiumFeature.banking,
       PremiumFeatureRequest.bankAutomation => PremiumFeature.banking,
       PremiumFeatureRequest.aiChat => PremiumFeature.aiChat,
-      PremiumFeatureRequest.teamChat => PremiumFeature.teamChat,
+      PremiumFeatureRequest.routeOptimization => PremiumFeature.routes,
     };
     final allowed = managerOnly
         ? canManagePremiumFeature(group, userId, policyFeature)
@@ -173,22 +173,30 @@ class _PremiumFeatureRequestScreenState
       PremiumFeatureRequest.email =>
         isEs ? 'Envío de correos' : 'Email sending',
       PremiumFeatureRequest.aiChat => isEs ? 'Chat con IA' : 'AI chat',
-      PremiumFeatureRequest.teamChat =>
-        isEs ? 'Chat cooperativo' : 'Cooperative chat',
+      PremiumFeatureRequest.routeOptimization =>
+        isEs ? 'Optimización de rutas' : 'Route optimization',
     };
+    final isRouteOptimization =
+        widget.feature == PremiumFeatureRequest.routeOptimization;
     final description = isBankAutomation
         ? (isEs
             ? 'Solicita a Hexora que configure la importación automática de extractos para este negocio.'
             : 'Ask Hexora to set up automatic statement imports for this business.')
-        : isEs
-            ? 'Solicita acceso para activar esta función en tu empresa.'
-            : 'Request access to enable this feature for your company.';
+        : isRouteOptimization
+            ? (isEs
+                ? 'Hexora calculará el orden más eficiente, las distancias y los tiempos de viaje. El mapa básico y las rutas manuales siguen disponibles gratis.'
+                : 'Hexora will calculate the most efficient order, distances, and travel times. Basic maps and manual routes remain free.')
+            : isEs
+                ? 'Solicita acceso para activar esta función en tu empresa.'
+                : 'Request access to enable this feature for your company.';
     final colors = Theme.of(context).colorScheme;
-    final icon = isBanking
-        ? Icons.account_balance_rounded
-        : widget.feature == PremiumFeatureRequest.email
-            ? Icons.email_rounded
-            : Icons.chat_rounded;
+    final icon = isRouteOptimization
+        ? Icons.route_rounded
+        : isBanking
+            ? Icons.account_balance_rounded
+            : widget.feature == PremiumFeatureRequest.email
+                ? Icons.email_rounded
+                : Icons.chat_rounded;
 
     final panel = ConstrainedBox(
       key: const ValueKey('premium-request-dialog'),

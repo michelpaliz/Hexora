@@ -9,12 +9,6 @@ import 'package:hexora/models/workers/worker.dart';
 
 //Defines raw HTTP endpoints
 abstract class ITimeTrackingApiClient {
-  /// POST /groups/:groupId/time-tracking/enable
-  Future<void> enable(String groupId, String token);
-
-  /// POST /groups/:groupId/time-tracking/disable
-  Future<void> disable(String groupId, String token);
-
   /// GET /groups/:groupId/time-tracking/workers
   /// Implementation should return [] if 404 (no workers / not provisioned yet).
   Future<List<Worker>> listWorkers(

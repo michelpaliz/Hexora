@@ -122,7 +122,6 @@ class PremiumRequiredHandler {
       'email' || 'premiumemail' => PremiumFeatureRequest.email,
       'banking' || 'premiumbanking' => PremiumFeatureRequest.banking,
       'aichat' || 'premiumaichat' => PremiumFeatureRequest.aiChat,
-      'teamchat' || 'premiumteamchat' => PremiumFeatureRequest.teamChat,
       _ => null,
     };
   }

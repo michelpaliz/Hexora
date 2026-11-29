@@ -64,7 +64,7 @@ class _PremiumPlansScreenState extends State<PremiumPlansScreen> {
       PremiumFeatureRequest.bankAutomation =>
         Sections.enableBanking,
       PremiumFeatureRequest.aiChat => Sections.chat,
-      PremiumFeatureRequest.teamChat => Sections.businessChat,
+      PremiumFeatureRequest.routeOptimization => Sections.maps,
     };
     widget.onOpenFeature?.call(section);
   }
@@ -275,6 +275,21 @@ class _PlanSection extends StatelessWidget {
         'Calendario y equipo',
         'Calendar and team tools'
       ),
+      (
+        Icons.forum_outlined,
+        'Chat de equipo',
+        'Team chat'
+      ),
+      (
+        Icons.schedule_outlined,
+        'Tiempo, horas y pagos',
+        'Time, hours, and pay'
+      ),
+      (
+        Icons.map_outlined,
+        'Mapas y rutas manuales',
+        'Maps and manual routes'
+      ),
     ];
 
     return ListView(
@@ -429,13 +444,15 @@ class _PremiumSection extends StatelessWidget {
         enDescription: 'Get answers and context about business activity.',
       ),
       const _FeatureSpec(
-        request: PremiumFeatureRequest.teamChat,
-        policy: PremiumFeature.teamChat,
-        icon: Icons.forum_outlined,
-        esTitle: 'Chat de equipo',
-        enTitle: 'Team chat',
-        esDescription: 'Coordina al equipo dentro del espacio de trabajo.',
-        enDescription: 'Coordinate your team inside the workspace.',
+        request: PremiumFeatureRequest.routeOptimization,
+        policy: PremiumFeature.routes,
+        icon: Icons.route_outlined,
+        esTitle: 'Optimización de rutas',
+        enTitle: 'Route optimization',
+        esDescription:
+            'Calcula el orden eficiente, las distancias y los tiempos de viaje.',
+        enDescription:
+            'Calculate efficient ordering, distances, and travel times.',
       ),
     ];
     return ListView(

@@ -19,17 +19,21 @@ import 'package:hexora/services/time_tracking/api/i_time_tracking_api_client.dar
 import 'package:hexora/services/maps/maps_api.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:hexora/presentation/screens/workspace/sections/workers/widgets/geofenced_visits_view.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_feature_request_screen.dart';
 import 'package:hexora/presentation/shared/widgets/collapsible_sidebar.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_content.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'widgets/azure_maps_view.dart';
+import 'widgets/business_routes_view.dart';
+import 'widgets/scheduled_map_visits_view.dart';
 
 enum _MapSection {
   live,
   clientLocations,
   todayVisits,
+  routes,
   visitHistory,
   myRoute,
   myMap,
@@ -212,7 +216,8 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
               .catchError((_) => <GroupClient>[])
           : Future<List<GroupClient>>.value(const <GroupClient>[]);
       final authToken = await userDomain.getAuthToken();
-      final workerLocationsFuture = widget.canEdit
+      final workerLocationsFuture = widget.canEdit &&
+              (widget.group.features?.premiumRoutes ?? false)
           ? timeTrackingApi
               .getActiveWorkerLocations(groupId, authToken)
               .catchError((_) => <WorkerLiveLocation>[])
@@ -334,7 +339,7 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
 
   void _startWorkerLocationPolling() {
     _workerLocationTimer?.cancel();
-    if (!widget.canEdit) return;
+    if (!widget.canEdit || !(widget.group.features?.premiumRoutes ?? false)) return;
     _workerLocationTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => _refreshWorkerLocations(),
@@ -861,8 +866,8 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
           _MapNavItem(
             section: _MapSection.live,
             icon: Icons.location_searching_rounded,
-            label: _isSpanish ? 'Mapa en directo' : 'Live map',
-            mobileLabel: _isSpanish ? 'En directo' : 'Live',
+            label: _isSpanish ? 'Mapa de negocio' : 'Business map',
+            mobileLabel: _isSpanish ? 'Mapa' : 'Map',
           ),
           _MapNavItem(
             section: _MapSection.clientLocations,
@@ -877,18 +882,24 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
             mobileLabel: _isSpanish ? 'Hoy' : 'Today',
           ),
           _MapNavItem(
+            section: _MapSection.routes,
+            icon: Icons.route_outlined,
+            label: _isSpanish ? 'Rutas manuales' : 'Manual routes',
+            mobileLabel: _isSpanish ? 'Rutas' : 'Routes',
+          ),
+          _MapNavItem(
             section: _MapSection.visitHistory,
             icon: Icons.history_rounded,
-            label: _isSpanish ? 'Historial de visitas' : 'Visit history',
-            mobileLabel: _isSpanish ? 'Historial' : 'History',
+            label: _isSpanish ? 'Historial · Premium' : 'History · Premium',
+            mobileLabel: 'Premium',
           ),
         ]
       : <_MapNavItem>[
           _MapNavItem(
             section: _MapSection.myRoute,
             icon: Icons.route_outlined,
-            label: _isSpanish ? 'Mi ruta de hoy' : 'My route today',
-            mobileLabel: _isSpanish ? 'Mi ruta' : 'My route',
+            label: _isSpanish ? 'Rutas de la empresa' : 'Business routes',
+            mobileLabel: _isSpanish ? 'Rutas' : 'Routes',
           ),
           _MapNavItem(
             section: _MapSection.myMap,
@@ -1036,33 +1047,39 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
           canManageLocations: true,
           showSidePanel: true,
         ),
-      _MapSection.todayVisits => GeofencedVisitsView(
+      _MapSection.todayVisits => ScheduledMapVisitsView(
           key: ValueKey('map-today-visits-${widget.group.id}'),
           group: widget.group,
-          todayOnly: true,
+          clients: _clients,
+          managerView: true,
         ),
-      _MapSection.visitHistory => GeofencedVisitsView(
-          key: ValueKey('map-visit-history-${widget.group.id}'),
+      _MapSection.routes => BusinessRoutesView(
+          key: ValueKey('map-routes-${widget.group.id}'),
           group: widget.group,
-          showTrackingCard: false,
+          clients: _clients,
+          canEdit: widget.canEdit,
         ),
-      _MapSection.myRoute => _buildUnavailableSection(
-          icon: Icons.route_outlined,
-          title: _isSpanish ? 'Mi ruta de hoy' : 'My route today',
-          message: _isSpanish
-              ? 'La planificación diaria, el orden de visitas y la ruta optimizada necesitan los nuevos endpoints de rutas.'
-              : 'Daily assignments, visit order, and route optimization require the new route endpoints.',
+      _MapSection.visitHistory => PremiumFeatureRequestScreen(
+          feature: PremiumFeatureRequest.routeOptimization,
+          group: widget.group,
+          embedded: true,
+        ),
+      _MapSection.myRoute => BusinessRoutesView(
+          key: ValueKey('map-worker-routes-${widget.group.id}'),
+          group: widget.group,
+          clients: _clients,
+          canEdit: false,
         ),
       _MapSection.myMap => _buildResponsiveBody(
           token,
           canManageLocations: false,
           showSidePanel: false,
         ),
-      _MapSection.myVisits => GeofencedVisitsView(
+      _MapSection.myVisits => ScheduledMapVisitsView(
           key: ValueKey('map-my-visits-${widget.group.id}'),
           group: widget.group,
-          todayOnly: true,
-          showTrackingCard: false,
+          clients: _clients,
+          managerView: false,
         ),
       _MapSection.workday || _MapSection.gpsStatus => GeofencedVisitsView(
           key: ValueKey('map-tracking-${widget.group.id}-${_section.name}'),

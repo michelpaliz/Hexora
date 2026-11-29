@@ -17,6 +17,8 @@ class BillingProfile {
   final String currency;
   final num vatRate;
   final String? language;
+  final String invoiceAccentColor;
+  final String invoiceLayout;
   final bool? isComplete;
   final DateTime? updatedAt;
   final DateTime? createdAt;
@@ -40,6 +42,8 @@ class BillingProfile {
     this.currency = 'EUR',
     this.vatRate = 21,
     this.language,
+    this.invoiceAccentColor = '#2F7D2C',
+    this.invoiceLayout = 'classic',
     this.isComplete,
     this.updatedAt,
     this.createdAt,
@@ -64,6 +68,8 @@ class BillingProfile {
     String? currency,
     num? vatRate,
     String? language,
+    String? invoiceAccentColor,
+    String? invoiceLayout,
     bool? isComplete,
     DateTime? updatedAt,
     DateTime? createdAt,
@@ -87,6 +93,8 @@ class BillingProfile {
       currency: currency ?? this.currency,
       vatRate: vatRate ?? this.vatRate,
       language: language ?? this.language,
+      invoiceAccentColor: invoiceAccentColor ?? this.invoiceAccentColor,
+      invoiceLayout: invoiceLayout ?? this.invoiceLayout,
       isComplete: isComplete ?? this.isComplete,
       updatedAt: updatedAt ?? this.updatedAt,
       createdAt: createdAt ?? this.createdAt,
@@ -120,6 +128,9 @@ class BillingProfile {
       currency: (json['currency'] ?? 'EUR').toString(),
       vatRate: json['vatRate'] is num ? json['vatRate'] as num : 21,
       language: json['language']?.toString(),
+      invoiceAccentColor:
+          (json['invoiceAccentColor'] ?? '#2F7D2C').toString(),
+      invoiceLayout: (json['invoiceLayout'] ?? 'classic').toString(),
       isComplete:
           json['isComplete'] is bool ? json['isComplete'] as bool : null,
       updatedAt: parseDate(json['updatedAt']),
@@ -145,6 +156,8 @@ class BillingProfile {
         'currency': currency,
         'vatRate': vatRate,
         if (language != null) 'language': language,
+        'invoiceAccentColor': invoiceAccentColor,
+        'invoiceLayout': invoiceLayout,
         if (isComplete != null) 'isComplete': isComplete,
         if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
         if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
@@ -169,6 +182,8 @@ class BillingProfile {
       'currency': clean(currency) ?? 'EUR',
       'vatRate': vatRate,
       'language': clean(language),
+      'invoiceAccentColor': clean(invoiceAccentColor) ?? '#2F7D2C',
+      'invoiceLayout': clean(invoiceLayout) ?? 'classic',
     };
   }
 }

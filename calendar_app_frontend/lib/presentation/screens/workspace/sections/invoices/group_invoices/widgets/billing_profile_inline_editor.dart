@@ -10,6 +10,7 @@ import 'package:hexora/presentation/utils/address/spain_postal_code_autofill.dar
 import 'package:hexora/presentation/utils/validation/email_validator.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/l10n/app_localizations.dart';
+import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/billing_profile_sheet/invoice_appearance_fields.dart';
 
 /// Invoice-logo file picker (PNG/JPG, at most 15 MB) shared by the billing
 /// profile editor and the Home business card.
@@ -138,6 +139,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
   late final TextEditingController _currency;
   late final TextEditingController _vatRate;
   late final TextEditingController _language;
+  late final TextEditingController _invoiceAccentColor;
+  late final TextEditingController _invoiceLayout;
   bool _saving = false;
   bool _logoBusy = false;
   String? _logoPreviewSourceUrl;
@@ -205,6 +208,10 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
     _currency = TextEditingController(text: p?.currency ?? 'EUR');
     _vatRate = TextEditingController(text: (p?.vatRate ?? 21).toString());
     _language = TextEditingController(text: p?.language ?? '');
+    _invoiceAccentColor =
+        TextEditingController(text: p?.invoiceAccentColor ?? '#2F7D2C');
+    _invoiceLayout =
+        TextEditingController(text: p?.invoiceLayout ?? 'classic');
 
     for (final c in [
       _legalName,
@@ -222,6 +229,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
       _currency,
       _vatRate,
       _language,
+      _invoiceAccentColor,
+      _invoiceLayout,
     ]) {
       c.addListener(_recomputeDirty);
     }
@@ -249,6 +258,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
     _currency.text = p?.currency ?? 'EUR';
     _vatRate.text = (p?.vatRate ?? 21).toString();
     _language.text = p?.language ?? '';
+    _invoiceAccentColor.text = p?.invoiceAccentColor ?? '#2F7D2C';
+    _invoiceLayout.text = p?.invoiceLayout ?? 'classic';
     _applyPostalAutofill();
     _recomputeDirty();
   }
@@ -299,6 +310,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
             _currency.text,
             _vatRate.text,
             _language.text,
+            _invoiceAccentColor.text,
+            _invoiceLayout.text,
           ].any((e) => e.trim().isNotEmpty)
         : !(_legalName.text.trim() == initial.legalName &&
             _taxId.text.trim() == initial.taxId &&
@@ -314,7 +327,10 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
             sameNullable(initial.iban, _iban.text) &&
             (normNullable(_currency.text) ?? 'EUR') == initial.currency &&
             _parsedVatRate() == initial.vatRate &&
-            sameNullable(initial.language, _language.text));
+            sameNullable(initial.language, _language.text) &&
+            _invoiceAccentColor.text.trim().toUpperCase() ==
+                initial.invoiceAccentColor.toUpperCase() &&
+            _invoiceLayout.text == initial.invoiceLayout);
 
     final nextCompletion = _calculateCompletionPercent();
     if (!mounted) return;
@@ -343,6 +359,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
     _currency.dispose();
     _vatRate.dispose();
     _language.dispose();
+    _invoiceAccentColor.dispose();
+    _invoiceLayout.dispose();
     super.dispose();
   }
 
@@ -466,7 +484,10 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
           (_currency.text.trim().isEmpty ? 'EUR' : _currency.text.trim()) ==
               initial.currency &&
           vat == (initial.vatRate) &&
-          sameNullable(initial.language, _language.text);
+          sameNullable(initial.language, _language.text) &&
+          _invoiceAccentColor.text.trim().toUpperCase() ==
+              initial.invoiceAccentColor.toUpperCase() &&
+          _invoiceLayout.text == initial.invoiceLayout;
 
       if (websiteOnlyChange) {
         final updated = await widget.api.updateWebsite(
@@ -499,6 +520,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
         currency: _currency.text.trim().isEmpty ? 'EUR' : _currency.text.trim(),
         vatRate: vat,
         language: _language.text.trim().isEmpty ? null : _language.text.trim(),
+        invoiceAccentColor: _invoiceAccentColor.text.trim().toUpperCase(),
+        invoiceLayout: _invoiceLayout.text,
       );
       final saved = await widget.api.upsert(profile);
       if (!mounted) return;
@@ -886,6 +909,14 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
               ],
             );
           },
+        ),
+
+        const SizedBox(height: 18),
+
+        InvoiceAppearanceFields(
+          colorController: _invoiceAccentColor,
+          layoutController: _invoiceLayout,
+          enabled: !_saving,
         ),
 
         const SizedBox(height: 18),

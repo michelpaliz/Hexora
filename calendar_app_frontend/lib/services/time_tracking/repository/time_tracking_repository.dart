@@ -9,9 +9,6 @@ import 'package:hexora/services/time_tracking/api/i_time_tracking_api_client.dar
 
 //Public app level abstraction
 abstract class ITimeTrackingRepository {
-  Future<void> enable(String groupId, String token);
-  Future<void> disable(String groupId, String token);
-
   Future<List<Worker>> getWorkers(
     String groupId,
     String token, {
@@ -198,14 +195,6 @@ abstract class ITimeTrackingRepository {
 class TimeTrackingRepository implements ITimeTrackingRepository {
   final ITimeTrackingApiClient _api;
   TimeTrackingRepository(this._api);
-
-  @override
-  Future<void> enable(String groupId, String token) =>
-      _api.enable(groupId, token);
-
-  @override
-  Future<void> disable(String groupId, String token) =>
-      _api.disable(groupId, token);
 
   @override
   Future<List<Worker>> getWorkers(

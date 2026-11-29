@@ -152,7 +152,6 @@ class _SettingsInfoSectionState extends State<SettingsInfoSection> {
     final createdStr =
         '${liveGroup.createdTime.day}/${liveGroup.createdTime.month}/${liveGroup.createdTime.year}';
 
-    final hasTimeTracking = liveGroup.features?.timeTracking.enabled == true;
     final currency = liveGroup.features?.timeTracking.currency ?? 'EUR';
 
     return Column(
@@ -256,8 +255,8 @@ class _SettingsInfoSectionState extends State<SettingsInfoSection> {
               _InfoRow(
                 icon: Icons.tune_rounded,
                 label: 'Features',
-                value: hasTimeTracking ? 'Time tracking' : 'N/A',
-                detail: hasTimeTracking ? currency : null,
+                value: 'Time & Pay',
+                detail: currency,
               ),
               Divider(
                   height: 1,

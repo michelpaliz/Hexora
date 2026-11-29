@@ -6,11 +6,10 @@ import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/models/workers/worker.dart';
 import 'package:hexora/services/time_tracking/repository/time_tracking_repository.dart';
-import 'package:hexora/services/shared/backend_api_exception.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:hexora/presentation/routes/app_routes.dart';
 import 'package:hexora/presentation/screens/workspace/sections/services_clients/widgets/common_views.dart';
-import 'package:hexora/presentation/screens/workspace/sections/workers/card/time_tracking_header_card.dart';
+import 'package:hexora/presentation/screens/workspace/sections/workers/widgets/time_tracking_error_message.dart';
 import 'package:hexora/presentation/screens/workspace/sections/workers/widgets/loading_list.dart';
 import 'package:hexora/presentation/screens/workspace/sections/workers/widgets/worker_list_section.dart';
 import 'package:hexora/presentation/screens/workspace/sections/workers/widgets/worker_month_picker_dialog.dart';
@@ -48,8 +47,6 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
   int _loadRevision = 0;
   int _totalsRevision = 0;
   bool _loading = false;
-  bool _toggling = false;
-  bool _pluginDisabled = false;
   String? _error;
   List<Worker> _workers = const [];
   bool _showPartners = false;
@@ -107,8 +104,6 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
     _periodMonth = now.month;
     _customRange = null;
     _error = null;
-    _pluginDisabled = false;
-    _toggling = false;
     _loading = true;
     _load();
   }
@@ -121,7 +116,6 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
     setState(() {
       _loading = true;
       _error = null;
-      _pluginDisabled = false;
     });
     try {
       final token = await _getToken();
@@ -133,9 +127,7 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
       final items = results[0] as List<Worker>;
       final totals = results[1] as Map<String, dynamic>;
 
-      if (!mounted ||
-          revision != _loadRevision ||
-          widget.group.id != groupId) {
+      if (!mounted || revision != _loadRevision || widget.group.id != groupId) {
         return;
       }
       setState(() {
@@ -144,26 +136,12 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
         _activeTotalsError = null;
       });
     } catch (e) {
-      if (!mounted ||
-          revision != _loadRevision ||
-          widget.group.id != groupId) {
+      if (!mounted || revision != _loadRevision || widget.group.id != groupId) {
         return;
       }
-      final msg = e.toString();
-      if (msg.contains('403')) {
-        setState(() {
-          _pluginDisabled = true;
-          _workers = const [];
-        });
-      } else if (msg.contains('404')) {
-        setState(() => _workers = const []);
-      } else {
-        setState(() => _error = msg);
-      }
+      setState(() => _error = timeTrackingErrorMessage(context, e));
     } finally {
-      if (mounted &&
-          revision == _loadRevision &&
-          widget.group.id == groupId) {
+      if (mounted && revision == _loadRevision && widget.group.id == groupId) {
         setState(() => _loading = false);
       }
     }
@@ -171,10 +149,6 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
 
   String _customRangeLabel(BuildContext context) =>
       context.isSpanishLocale ? 'Rango personalizado' : 'Custom range';
-
-  String _failedTotalsLabel(BuildContext context) => context.isSpanishLocale
-      ? 'No se pudo cargar el total de trabajadores activos.'
-      : 'Failed to load active workers total.';
 
   Future<void> _reloadActiveWorkersTotals() async {
     final revision = ++_totalsRevision;
@@ -217,11 +191,7 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
           widget.group.id != groupId) {
         return;
       }
-      var message = _failedTotalsLabel(context);
-      if (e is BackendApiException && e.message.trim().isNotEmpty) {
-        message = e.message;
-      }
-      setState(() => _activeTotalsError = message);
+      setState(() => _activeTotalsError = timeTrackingErrorMessage(context, e));
     } finally {
       if (mounted &&
           revision == _totalsRevision &&
@@ -251,46 +221,6 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
   }
 
   String _toMoney(num value) => value.toStringAsFixed(2);
-
-  Future<void> _enable() async {
-    setState(() => _toggling = true);
-    try {
-      final token = await _getToken();
-      await _repo.enable(widget.group.id, token);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(AppLocalizations.of(context)!.timeTrackingEnabled)),
-      );
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.toString())));
-    } finally {
-      if (mounted) setState(() => _toggling = false);
-    }
-  }
-
-  Future<void> _disable() async {
-    setState(() => _toggling = true);
-    try {
-      final token = await _getToken();
-      await _repo.disable(widget.group.id, token);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(AppLocalizations.of(context)!.timeTrackingDisabled)),
-      );
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.toString())));
-    } finally {
-      if (mounted) setState(() => _toggling = false);
-    }
-  }
 
   Future<void> _addWorker() async {
     final created = await Navigator.pushNamed(
@@ -688,83 +618,66 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
       onRefresh: _load,
       child: _loading
           ? const LoadingList()
-          : _pluginDisabled
-              ? EmptyView(
-                  icon: Icons.lock_clock_outlined,
-                  title: l.timeTrackingDisabledTitle,
-                  subtitle: l.timeTrackingDisabledSubtitle,
-                  cta: l.enableTrackingCta,
-                  onPressed: _toggling ? null : _enable,
-                )
-              : _error != null
-                  ? ErrorView(message: _error!, onRetry: _load)
-                  : _workers.isEmpty
-                      ? EmptyView(
-                          icon: Icons.group_add_outlined,
-                          title: l.noWorkersYetTitle,
-                          subtitle: l.noWorkersYetSubtitle,
-                          cta: l.createWorkerCta,
-                          onPressed: _toggling ? null : _addWorker,
-                        )
-                      : ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            TimeTrackingHeaderCard(
-                              groupName: widget.group.name,
-                              onEnable: _enable,
-                              onDisable: _disable,
-                              busy: _toggling,
+          : _error != null
+              ? ErrorView(message: _error!, onRetry: _load)
+              : _workers.isEmpty
+                  ? EmptyView(
+                      icon: Icons.group_add_outlined,
+                      title: l.noWorkersYetTitle,
+                      subtitle: l.noWorkersYetSubtitle,
+                      cta: l.createWorkerCta,
+                      onPressed: _addWorker,
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        _buildActiveTotalsCard(context),
+                        const SizedBox(height: 16),
+                        _buildDirectoryTabs(),
+                        const SizedBox(height: 12),
+                        if (visibleWorkers.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 24),
+                            child: Text(
+                              context.isSpanishLocale
+                                  ? (_showPartners
+                                      ? 'No hay socios en este grupo.'
+                                      : 'No hay trabajadores en esta pestaña.')
+                                  : (_showPartners
+                                      ? 'No partners in this group.'
+                                      : 'No workers in this tab.'),
+                              textAlign: TextAlign.center,
                             ),
-                            const SizedBox(height: 16),
-                            _buildActiveTotalsCard(context),
-                            const SizedBox(height: 16),
-                            _buildDirectoryTabs(),
-                            const SizedBox(height: 12),
-                            if (visibleWorkers.isEmpty)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 24),
-                                child: Text(
-                                  context.isSpanishLocale
-                                      ? (_showPartners
-                                          ? 'No hay socios en este grupo.'
-                                          : 'No hay trabajadores en esta pestaña.')
-                                      : (_showPartners
-                                          ? 'No partners in this group.'
-                                          : 'No workers in this tab.'),
-                                  textAlign: TextAlign.center,
+                          ),
+                        WorkerListSection(
+                          workers: visibleWorkers,
+                          onEdit: (w) async {
+                            final updatedWorker = await _openEditWorkerDialog(
+                              context,
+                              widget.group,
+                              w,
+                            );
+                            if (updatedWorker != null) {
+                              _replaceWorkerLocally(updatedWorker);
+                              await _reloadActiveWorkersTotals();
+                            }
+                          },
+                          onAddHours: _addSharedHoursFor,
+                          onOpenOverview: (w) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => WorkerMonthlyOverviewScreen(
+                                  group: widget.group,
+                                  worker: w,
                                 ),
                               ),
-                            WorkerListSection(
-                              workers: visibleWorkers,
-                              onEdit: (w) async {
-                                final updatedWorker =
-                                    await _openEditWorkerDialog(
-                                  context,
-                                  widget.group,
-                                  w,
-                                );
-                                if (updatedWorker != null) {
-                                  _replaceWorkerLocally(updatedWorker);
-                                  await _reloadActiveWorkersTotals();
-                                }
-                              },
-                              onAddHours: _addSharedHoursFor,
-                              onOpenOverview: (w) {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => WorkerMonthlyOverviewScreen(
-                                      group: widget.group,
-                                      worker: w,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 100),
-                          ],
+                            );
+                          },
                         ),
+                        const SizedBox(height: 100),
+                      ],
+                    ),
     );
   }
 
@@ -783,13 +696,10 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        if (!_loading &&
-            !_pluginDisabled &&
-            _error == null &&
-            _workers.isNotEmpty)
+        if (!_loading && _error == null && _workers.isNotEmpty)
           FloatingActionButton.extended(
             heroTag: 'add-hours-fab',
-            onPressed: _toggling ? null : _addSharedHours,
+            onPressed: _addSharedHours,
             icon: const Icon(Icons.schedule_outlined),
             label: Text(l.addTimeEntryCta),
           ),
@@ -802,10 +712,7 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
     final l = AppLocalizations.of(context)!;
 
     if (MediaQuery.sizeOf(context).width < 760) {
-      final ready = !_loading &&
-          !_pluginDisabled &&
-          _error == null &&
-          _workers.isNotEmpty;
+      final ready = !_loading && _error == null && _workers.isNotEmpty;
       final body = ready
           ? WorkersMobileView(
               workers: _visibleWorkers,
@@ -813,8 +720,8 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
               showPartners: _showPartners,
               summary: _buildActiveTotalsCard(context),
               onRefresh: _load,
-              onAddWorker: _toggling ? null : _addWorker,
-              onRegisterHours: _toggling ? null : _addSharedHours,
+              onAddWorker: _addWorker,
+              onRegisterHours: _addSharedHours,
               onAddHours: _addSharedHoursFor,
               onEdit: (worker) async {
                 final updated =

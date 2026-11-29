@@ -38,7 +38,7 @@ class TimeTrackingSettings {
 
   factory TimeTrackingSettings.fromJson(Map<String, dynamic> json) {
     return TimeTrackingSettings(
-      enabled: (json['enabled'] as bool?) ?? false,
+      enabled: true,
       enabledAt:
           json['enabledAt'] != null ? DateTime.parse(json['enabledAt']) : null,
       disabledAt: json['disabledAt'] != null
@@ -89,14 +89,14 @@ class GroupFeatures {
   final bool premiumEmail;
   final bool premiumBanking;
   final bool premiumAiChat;
-  final bool premiumTeamChat;
+  final bool premiumRoutes;
 
   const GroupFeatures({
     required this.timeTracking,
     this.premiumEmail = false,
     this.premiumBanking = false,
     this.premiumAiChat = false,
-    this.premiumTeamChat = false,
+    this.premiumRoutes = false,
   });
 
   factory GroupFeatures.fromJson(Map<String, dynamic> json) {
@@ -105,11 +105,11 @@ class GroupFeatures {
       premiumEmail: json['premiumEmail'] == true,
       premiumBanking: json['premiumBanking'] == true,
       premiumAiChat: json['premiumAiChat'] == true,
-      premiumTeamChat: json['premiumTeamChat'] == true,
+      premiumRoutes: json['premiumRoutes'] == true,
       timeTracking: tt != null
           ? TimeTrackingSettings.fromJson(tt)
           : const TimeTrackingSettings(
-              enabled: false,
+              enabled: true,
               roundingPreset: TimeRoundingPreset.nearest5Tie05Down,
               currency: 'EUR',
             ),
@@ -121,13 +121,12 @@ class GroupFeatures {
         // Entitlements are assigned by the server, never by group settings.
       };
 
-  GroupFeatures copyWith({TimeTrackingSettings? timeTracking}) =>
-      GroupFeatures(
+  GroupFeatures copyWith({TimeTrackingSettings? timeTracking}) => GroupFeatures(
         timeTracking: timeTracking ?? this.timeTracking,
         premiumEmail: premiumEmail,
         premiumBanking: premiumBanking,
         premiumAiChat: premiumAiChat,
-        premiumTeamChat: premiumTeamChat,
+        premiumRoutes: premiumRoutes,
       );
 
   @override

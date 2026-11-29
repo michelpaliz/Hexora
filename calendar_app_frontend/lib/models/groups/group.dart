@@ -324,7 +324,7 @@ class Group {
       features: const GroupFeatures(
         // default mirrors backend defaults
         timeTracking: TimeTrackingSettings(
-          enabled: false,
+          enabled: true,
           roundingPreset: TimeRoundingPreset.nearest5Tie05Down,
           currency: 'EUR',
         ),

@@ -4,7 +4,7 @@ import 'package:hexora/services/groups/domain/group_domain.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:provider/provider.dart';
 
-enum PremiumFeature { email, banking, aiChat, teamChat }
+enum PremiumFeature { email, banking, aiChat, routes }
 
 const foundingGroupId = '68e6c804d0cc32b5bafc02be';
 
@@ -16,7 +16,7 @@ bool hasPremiumFeature(Group? group, PremiumFeature feature) {
     PremiumFeature.email => flags?.premiumEmail ?? false,
     PremiumFeature.banking => flags?.premiumBanking ?? false,
     PremiumFeature.aiChat => flags?.premiumAiChat ?? false,
-    PremiumFeature.teamChat => flags?.premiumTeamChat ?? false,
+    PremiumFeature.routes => flags?.premiumRoutes ?? false,
   };
 }
 

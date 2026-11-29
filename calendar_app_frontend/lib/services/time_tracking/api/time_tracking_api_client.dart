@@ -56,26 +56,6 @@ class TimeTrackingApiClient implements ITimeTrackingApiClient {
   }
 
   @override
-  Future<void> enable(String groupId, String token) async {
-    final uri = Uri.parse('$_root${_ttPath(groupId)}/enable');
-    final res = await _client.post(uri, headers: _headers(token));
-    if (res.statusCode != 200 && res.statusCode != 204) {
-      throw Exception(
-          'Failed to enable time-tracking: ${res.statusCode} ${res.body}');
-    }
-  }
-
-  @override
-  Future<void> disable(String groupId, String token) async {
-    final uri = Uri.parse('$_root${_ttPath(groupId)}/disable');
-    final res = await _client.post(uri, headers: _headers(token));
-    if (res.statusCode != 200 && res.statusCode != 204) {
-      throw Exception(
-          'Failed to disable time-tracking: ${res.statusCode} ${res.body}');
-    }
-  }
-
-  @override
   Future<List<Worker>> listWorkers(
     String groupId,
     String token, {
@@ -107,6 +87,7 @@ class TimeTrackingApiClient implements ITimeTrackingApiClient {
           .map((item) => Worker.fromJson(Map<String, dynamic>.from(item)))
           .toList(growable: false);
     }
+    if (res.statusCode == 404) return const <Worker>[];
     throw BackendApiException.fromResponse(
       res,
       fallbackMessage: 'Failed to list workers',
@@ -183,6 +164,7 @@ class TimeTrackingApiClient implements ITimeTrackingApiClient {
       final raw = jsonDecode(res.body) as List;
       return raw.cast<Map<String, dynamic>>().map(TimeEntry.fromJson).toList();
     }
+    if (res.statusCode == 404) return const <TimeEntry>[];
     throw BackendApiException.fromResponse(
       res,
       fallbackMessage: 'Failed to list time entries',
@@ -346,6 +328,16 @@ class TimeTrackingApiClient implements ITimeTrackingApiClient {
     if (res.statusCode == 200) {
       return jsonDecode(res.body) as Map<String, dynamic>;
     }
+    if (res.statusCode == 404) {
+      return const <String, dynamic>{
+        'activeWorkersCount': 0,
+        'entriesCount': 0,
+        'totalHours': 0,
+        'totalPay': 0,
+        'currency': 'EUR',
+        'totalsByCurrency': <dynamic>[],
+      };
+    }
     throw BackendApiException.fromResponse(
       res,
       fallbackMessage: 'Failed to load active workers totals',
@@ -370,6 +362,12 @@ class TimeTrackingApiClient implements ITimeTrackingApiClient {
     final res = await _client.get(uri, headers: _headers(token, json: false));
     if (res.statusCode == 200) {
       return jsonDecode(res.body) as Map<String, dynamic>;
+    }
+    if (res.statusCode == 404) {
+      return const <String, dynamic>{
+        'months': <dynamic>[],
+        'totals': <String, dynamic>{},
+      };
     }
     throw BackendApiException.fromResponse(
       res,

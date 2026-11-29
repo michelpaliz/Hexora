@@ -11,7 +11,7 @@ import 'package:hexora/models/user/user_preferences.dart';
 import 'package:hexora/state/user_preferences_provider.dart';
 import 'package:hexora/models/workers/worker.dart';
 import 'package:hexora/services/time_tracking/repository/time_tracking_repository.dart';
-import 'package:hexora/services/shared/backend_api_exception.dart';
+import 'package:hexora/presentation/screens/workspace/sections/workers/widgets/time_tracking_error_message.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:hexora/presentation/screens/workspace/sections/workers/widgets/loading_list.dart';
 import 'package:hexora/presentation/screens/workspace/sections/workers/widgets/telegram_worker_hours_import_view.dart';
@@ -186,8 +186,6 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
   late ITimeTrackingRepository _repo;
 
   bool _loading = false;
-  bool _toggling = false;
-  bool _pluginDisabled = false;
   String? _error;
   List<Worker> _workers = const [];
   bool _showPartners = false;
@@ -235,7 +233,6 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
     setState(() {
       _loading = true;
       _error = null;
-      _pluginDisabled = false;
     });
     try {
       final token = await _token();
@@ -266,17 +263,7 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
       });
     } catch (e) {
       if (!mounted) return;
-      final msg = e.toString();
-      if (msg.contains('403')) {
-        setState(() {
-          _pluginDisabled = true;
-          _workers = const [];
-        });
-      } else if (msg.contains('404')) {
-        setState(() => _workers = const []);
-      } else {
-        setState(() => _error = msg);
-      }
+      setState(() => _error = timeTrackingErrorMessage(context, e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -290,10 +277,6 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
   String _emptyTotalsLabel(BuildContext context) => _isSpanish(context)
       ? 'Aún no hay registros este mes.'
       : 'No entries yet this month.';
-
-  String _defaultTotalsErrorLabel(BuildContext context) => _isSpanish(context)
-      ? 'No se pudo cargar el total.'
-      : 'Could not load total.';
 
   String _selectedMonthLabel(BuildContext context) {
     final locale = Localizations.localeOf(context).toString();
@@ -339,11 +322,7 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
       setState(() => _activeTotals = totals);
     } catch (e) {
       if (!mounted) return;
-      var message = _defaultTotalsErrorLabel(context);
-      if (e is BackendApiException && e.message.trim().isNotEmpty) {
-        message = e.message;
-      }
-      setState(() => _activeTotalsError = message);
+      setState(() => _activeTotalsError = timeTrackingErrorMessage(context, e));
     } finally {
       if (mounted) {
         setState(() => _activeTotalsLoading = false);
@@ -510,26 +489,6 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
         ]);
       }),
     );
-  }
-
-  Future<void> _enable() async {
-    setState(() => _toggling = true);
-    try {
-      final token = await _token();
-      await _repo.enable(widget.group.id, token);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(AppLocalizations.of(context)!.timeTrackingEnabled)),
-      );
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.toString())));
-    } finally {
-      if (mounted) setState(() => _toggling = false);
-    }
   }
 
   Future<void> _addSharedHours() async {
@@ -1080,29 +1039,6 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
     final t = AppTypography.of(context);
 
     if (_loading && _workers.isEmpty) return const LoadingList();
-    if (_pluginDisabled) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(l.timeTrackingDisabledTitle,
-                  style: t.bodyMedium.copyWith(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text(l.timeTrackingDisabledSubtitle,
-                  style: t.bodySmall, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton(
-                style: ThemedButtons.button(context),
-                onPressed: _toggling ? null : _enable,
-                child: Text(l.enableTrackingCta),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
     if (_error != null) {
       return Center(
         child: Column(
@@ -1273,13 +1209,7 @@ class _PayrollHistoryDialogState extends State<_PayrollHistoryDialog> {
       setState(() => _history = data);
     } catch (e) {
       if (!mounted) return;
-      var message = _isSpanish
-          ? 'No se pudo cargar el historial.'
-          : 'Could not load payroll history.';
-      if (e is BackendApiException && e.message.trim().isNotEmpty) {
-        message = e.message;
-      }
-      setState(() => _error = message);
+      setState(() => _error = timeTrackingErrorMessage(context, e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
