@@ -2,6 +2,7 @@
 import 'package:hexora/models/calendar/calendar.dart';
 import 'package:hexora/models/groups/group_business_hours.dart';
 import 'package:hexora/models/groups/group_features.dart';
+import 'package:hexora/models/groups/group_subscription.dart';
 import 'package:hexora/models/groups/role_meta.dart';
 import 'package:hexora/presentation/utils/roles/id_normalizer.dart';
 
@@ -27,6 +28,7 @@ class Group {
   final String? planName;
   final String? subscriptionStatus;
   final DateTime? freePeriodEndsAt;
+  final GroupSubscription? subscription;
   final Map<String, dynamic>? creationBillingProfile;
   final List<Map<String, dynamic>>? creationInvitations;
   final Map<String, dynamic>? invitationSummary;
@@ -75,6 +77,7 @@ class Group {
     this.planName,
     this.subscriptionStatus,
     this.freePeriodEndsAt,
+    this.subscription,
     this.creationBillingProfile,
     this.creationInvitations,
     this.invitationSummary,
@@ -191,6 +194,9 @@ class Group {
             subscription['trialEnd'] ??
             plan['freePeriodEndsAt'],
       ),
+      subscription: subscription.isEmpty
+          ? null
+          : GroupSubscription.fromJson(subscription),
       invitationSummary: json['invitationSummary'] is Map
           ? Map<String, dynamic>.from(json['invitationSummary'] as Map)
           : null,
@@ -264,6 +270,7 @@ class Group {
     String? planName,
     String? subscriptionStatus,
     DateTime? freePeriodEndsAt,
+    GroupSubscription? subscription,
     Map<String, dynamic>? creationBillingProfile,
     List<Map<String, dynamic>>? creationInvitations,
     Map<String, dynamic>? invitationSummary,
@@ -293,6 +300,7 @@ class Group {
       planName: planName ?? this.planName,
       subscriptionStatus: subscriptionStatus ?? this.subscriptionStatus,
       freePeriodEndsAt: freePeriodEndsAt ?? this.freePeriodEndsAt,
+      subscription: subscription ?? this.subscription,
       creationBillingProfile:
           creationBillingProfile ?? this.creationBillingProfile,
       creationInvitations: creationInvitations ?? this.creationInvitations,

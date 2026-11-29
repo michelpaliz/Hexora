@@ -94,6 +94,7 @@ class InvoiceLinesOcrService {
     return InvoiceAiChatResponse(
       reply: data['reply']?.toString() ?? '',
       requiresSingleInvoice: data['requiresSingleInvoice'] == true,
+      hasMathCorrections: data['hasMathCorrections'] == true,
       draftLines: [
         for (var i = 0; i < rawLines.length; i++)
           normalizeExtractedLine(rawLines[i], i),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hexora/models/groups/group.dart';
+import 'package:hexora/models/groups/group_subscription.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/navigation/dashboard_sections.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/state/group_dashboard_state.dart';
 import 'package:hexora/presentation/screens/workspace/premium/premium_feature_access.dart';
@@ -7,6 +8,7 @@ import 'package:hexora/presentation/screens/workspace/premium/premium_feature_re
 import 'package:hexora/services/groups/domain/group_domain.dart';
 import 'package:hexora/theme/colors/app_colors.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class PremiumPlansScreen extends StatefulWidget {
   const PremiumPlansScreen({
@@ -74,6 +76,18 @@ class _PremiumPlansScreenState extends State<PremiumPlansScreen> {
     widget.onOpenFeature?.call(section);
   }
 
+  Future<void> _contactSupport() async {
+    final uri = Uri(scheme: 'mailto', path: 'billing@hexora.dev');
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (opened || !mounted) return;
+    final es = Localizations.localeOf(context).languageCode == 'es';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(es
+          ? 'No se pudo abrir la aplicación de correo.'
+          : 'Could not open the email application.'),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final group = _selectedGroup(context);
@@ -95,6 +109,7 @@ class _PremiumPlansScreenState extends State<PremiumPlansScreen> {
               onTabChanged: (value) => setState(() => _tab = value),
               onRequest: (feature) => _request(group, feature),
               onManage: widget.onOpenFeature == null ? null : _manage,
+              onContactSupport: _contactSupport,
             ),
     );
 
@@ -124,6 +139,7 @@ class _PlansBody extends StatelessWidget {
     required this.onTabChanged,
     required this.onRequest,
     required this.onManage,
+    required this.onContactSupport,
   });
 
   final Group group;
@@ -134,6 +150,7 @@ class _PlansBody extends StatelessWidget {
   final ValueChanged<int> onTabChanged;
   final ValueChanged<PremiumFeatureRequest> onRequest;
   final ValueChanged<PremiumFeatureRequest>? onManage;
+  final VoidCallback onContactSupport;
 
   @override
   Widget build(BuildContext context) {
@@ -197,6 +214,10 @@ class _PlansBody extends StatelessWidget {
                 group: group,
                 isEs: isEs,
                 onExplorePremium: () => onTabChanged(1),
+                pending: pending,
+                onRequest: onRequest,
+                onManage: onManage,
+                onContactSupport: onContactSupport,
               ),
               _PremiumSection(
                 group: group,
@@ -336,17 +357,24 @@ class _IconBadge extends StatelessWidget {
 /// Plan state derived only from backend-provided subscription data.
 class _PlanState {
   _PlanState(Group group, DateTime now)
-      : planName = group.planName?.trim().isNotEmpty == true
-            ? group.planName!.trim()
-            : 'Hexora',
-        status = (group.subscriptionStatus ?? '').trim().toLowerCase(),
-        freePeriodEndsAt = group.freePeriodEndsAt?.toLocal() {
+      : subscription = group.subscription,
+        planName =
+            _value(group.subscription?.planName) ?? _value(group.planName),
+        status = _value(group.subscription?.status)?.toLowerCase() ??
+            _value(group.subscriptionStatus)?.toLowerCase(),
+        activatedAt = group.subscription?.activatedAt?.toLocal(),
+        freePeriodStartsAt = group.subscription?.freePeriodStartsAt?.toLocal(),
+        freePeriodEndsAt =
+            (group.subscription?.freePeriodEndsAt ?? group.freePeriodEndsAt)
+                ?.toLocal(),
+        currentPeriodStartsAt =
+            group.subscription?.currentPeriodStartsAt?.toLocal(),
+        currentPeriodEndsAt =
+            group.subscription?.currentPeriodEndsAt?.toLocal(),
+        renewalConditions = _value(group.subscription?.renewalConditions) {
     final end = freePeriodEndsAt;
     freePeriodOver = end != null && now.isAfter(end);
-    expired = status.contains('expired') ||
-        status.contains('ended') ||
-        status.contains('cancel') ||
-        freePeriodOver;
+    expired = status == 'expired' || status == 'cancelled';
     if (end != null && !freePeriodOver) {
       final today = DateTime(now.year, now.month, now.day);
       final endDay = DateTime(end.year, end.month, end.day);
@@ -354,25 +382,45 @@ class _PlanState {
     } else {
       remainingDays = null;
     }
+    final start = freePeriodStartsAt;
+    if (start != null && end != null && end.isAfter(start)) {
+      freePeriodProgress = (now.difference(start).inMilliseconds /
+              end.difference(start).inMilliseconds)
+          .clamp(0.0, 1.0);
+    } else {
+      freePeriodProgress = null;
+    }
   }
 
-  final String planName;
-  final String status;
+  final GroupSubscription? subscription;
+  final String? planName;
+  final String? status;
+  final DateTime? activatedAt;
+  final DateTime? freePeriodStartsAt;
   final DateTime? freePeriodEndsAt;
+  final DateTime? currentPeriodStartsAt;
+  final DateTime? currentPeriodEndsAt;
+  final String? renewalConditions;
   late final bool freePeriodOver;
   late final bool expired;
   late final int? remainingDays;
+  late final double? freePeriodProgress;
+
+  static String? _value(String? value) {
+    final normalized = value?.trim();
+    return normalized == null || normalized.isEmpty ? null : normalized;
+  }
 
   String statusLabel(bool isEs) {
-    if (status.contains('cancel')) return isEs ? 'Cancelado' : 'Cancelled';
+    if (status == null) return isEs ? 'No registrado' : 'Not recorded';
+    if (status == 'cancelled') return isEs ? 'Cancelado' : 'Cancelled';
     if (expired) return isEs ? 'Finalizado' : 'Expired';
-    if (status.contains('past_due') || status.contains('unpaid')) {
+    if (status == 'past_due' || status == 'unpaid') {
       return isEs ? 'Pago pendiente' : 'Payment due';
     }
-    if (status.contains('trial') || status.contains('free')) {
-      return isEs ? 'Periodo gratuito' : 'Free period';
-    }
-    return isEs ? 'Activo' : 'Active';
+    if (status == 'trial') return isEs ? 'Periodo gratuito' : 'Free period';
+    if (status == 'active') return isEs ? 'Activo' : 'Active';
+    return status!;
   }
 }
 
@@ -381,10 +429,18 @@ class _PlanSection extends StatelessWidget {
     required this.group,
     required this.isEs,
     required this.onExplorePremium,
+    required this.pending,
+    required this.onRequest,
+    required this.onManage,
+    required this.onContactSupport,
   });
   final Group group;
   final bool isEs;
   final VoidCallback onExplorePremium;
+  final Set<PremiumFeatureRequest> pending;
+  final ValueChanged<PremiumFeatureRequest> onRequest;
+  final ValueChanged<PremiumFeatureRequest>? onManage;
+  final VoidCallback onContactSupport;
 
   @override
   Widget build(BuildContext context) {
@@ -393,41 +449,55 @@ class _PlanSection extends StatelessWidget {
         .where((spec) => hasPremiumFeature(group, spec.policy))
         .length;
     final overview = _PlanOverviewCard(plan: plan, isEs: isEs);
-    final discovery = _PremiumDiscoveryCard(
+    final finances = _FinancialSummaryCard(
+      subscription: group.subscription,
+      group: group,
       isEs: isEs,
-      total: _premiumFeatures.length,
-      active: activeCount,
-      onExplore: onExplorePremium,
     );
 
     return _TabScroll(
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth < 760) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  overview,
-                  const SizedBox(height: _gap),
-                  IntrinsicHeight(child: discovery),
-                ],
-              );
-            }
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(flex: 3, child: overview),
-                  const SizedBox(width: _gap),
-                  Expanded(flex: 2, child: discovery),
-                ],
-              ),
+        LayoutBuilder(builder: (context, constraints) {
+          if (constraints.maxWidth < 760) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [overview, const SizedBox(height: _gap), finances],
             );
-          },
+          }
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: overview),
+                const SizedBox(width: _gap),
+                Expanded(child: finances),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: _gap),
+        _PremiumDiscoveryCard(
+          isEs: isEs,
+          total: _premiumFeatures.length,
+          active: activeCount,
+          onExplore: onExplorePremium,
+        ),
+        const SizedBox(height: _gap),
+        _AssociatedPremiumCard(
+          group: group,
+          isEs: isEs,
+          pending: pending,
+          onRequest: onRequest,
+          onManage: onManage,
         ),
         const SizedBox(height: _gap),
         _IncludedFeaturesCard(isEs: isEs),
+        const SizedBox(height: _gap),
+        _SupportCard(
+          isEs: isEs,
+          onPremium: onExplorePremium,
+          onSupport: onContactSupport,
+        ),
       ],
     );
   }
@@ -442,10 +512,8 @@ class _PlanOverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final end = plan.freePeriodEndsAt;
-    final date = end == null
-        ? null
-        : MaterialLocalizations.of(context).formatFullDate(end);
+    String date(DateTime value) =>
+        MaterialLocalizations.of(context).formatMediumDate(value);
     final remaining = plan.remainingDays;
 
     return _SurfaceCard(
@@ -453,48 +521,49 @@ class _PlanOverviewCard extends StatelessWidget {
         key: const ValueKey('premium-plan-overview'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const _IconBadge(icon: Icons.business_center_outlined),
-              const SizedBox(width: 12),
-              Expanded(
+          Row(children: [
+            const _IconBadge(icon: Icons.business_center_outlined),
+            const SizedBox(width: 12),
+            Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isEs ? 'Plan actual' : 'Current plan',
-                      style: text.labelMedium
-                          ?.copyWith(color: cs.onSurfaceVariant),
-                    ),
-                    Text(
-                      plan.planName,
-                      style: text.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ],
-                ),
-              ),
-              _StatusPill(
-                label: plan.statusLabel(isEs),
-                positive: !plan.expired,
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(isEs ? 'Plan actual' : 'Current plan',
+                    style:
+                        text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                Text(plan.planName ?? (isEs ? 'No registrado' : 'Not recorded'),
+                    style:
+                        text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              ],
+            )),
+            _StatusPill(
+              label: plan.statusLabel(isEs),
+              positive: plan.status == 'active' || plan.status == 'trial',
+              neutral: plan.status == null,
+            ),
+          ]),
+          const SizedBox(height: 14),
           Divider(height: 1, color: cs.outlineVariant.withValues(alpha: .6)),
-          const SizedBox(height: 6),
-          _DetailRow(
-            icon: Icons.verified_outlined,
-            label: isEs ? 'Estado de la suscripción' : 'Subscription status',
-            value: plan.statusLabel(isEs),
-          ),
-          if (date != null) ...[
+          if (plan.activatedAt != null)
+            _DetailRow(
+              icon: Icons.play_circle_outline_rounded,
+              label: isEs ? 'Activación del plan' : 'Plan activated',
+              value: date(plan.activatedAt!),
+            ),
+          if (plan.freePeriodStartsAt != null)
+            _DetailRow(
+              icon: Icons.event_available_outlined,
+              label:
+                  isEs ? 'Inicio del periodo gratuito' : 'Free period started',
+              value: date(plan.freePeriodStartsAt!),
+            ),
+          if (plan.freePeriodEndsAt != null) ...[
             _DetailRow(
               icon: Icons.event_outlined,
               label: plan.freePeriodOver
                   ? (isEs ? 'Periodo gratuito finalizado' : 'Free period ended')
                   : (isEs ? 'Periodo gratuito hasta' : 'Free period until'),
-              value: date,
+              value: date(plan.freePeriodEndsAt!),
             ),
             if (remaining != null)
               _DetailRow(
@@ -502,15 +571,47 @@ class _PlanOverviewCard extends StatelessWidget {
                 label: isEs ? 'Tiempo restante' : 'Time remaining',
                 value: _remainingLabel(remaining),
               ),
-          ] else ...[
-            const SizedBox(height: 8),
-            _InfoNote(
-              key: const ValueKey('premium-plan-date-unavailable'),
-              text: isEs
-                  ? 'Aún no consta la fecha de fin del periodo gratuito de este negocio. Aparecerá aquí en cuanto esté registrada.'
-                  : 'The free-period end date for this business has not been recorded yet. It will appear here once it is available.',
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: _InfoNote(
+                key: const ValueKey('premium-plan-date-unavailable'),
+                text: isEs
+                    ? 'Las fechas del periodo gratuito no constan para este negocio. No se ha aplicado ninguna fecha nueva.'
+                    : 'Free-period dates are not recorded for this business. No new date has been applied.',
+              ),
+            ),
+          if (plan.freePeriodProgress != null) ...[
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              value: plan.freePeriodProgress,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              isEs ? 'Progreso del periodo gratuito' : 'Free period progress',
+              style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
+          if (plan.currentPeriodStartsAt != null ||
+              plan.currentPeriodEndsAt != null)
+            _DetailRow(
+              icon: Icons.date_range_outlined,
+              label: isEs ? 'Periodo actual' : 'Current period',
+              value: plan.currentPeriodStartsAt != null &&
+                      plan.currentPeriodEndsAt != null
+                  ? '${date(plan.currentPeriodStartsAt!)} – ${date(plan.currentPeriodEndsAt!)}'
+                  : plan.currentPeriodStartsAt != null
+                      ? '${isEs ? 'Desde' : 'From'} ${date(plan.currentPeriodStartsAt!)}'
+                      : '${isEs ? 'Hasta' : 'Until'} ${date(plan.currentPeriodEndsAt!)}',
+            ),
+          if (plan.renewalConditions != null)
+            _DetailRow(
+              icon: Icons.sync_outlined,
+              label: isEs ? 'Condiciones de renovación' : 'Renewal conditions',
+              value: plan.renewalConditions!,
+            ),
         ],
       ),
     );
@@ -523,12 +624,124 @@ class _PlanOverviewCard extends StatelessWidget {
   }
 }
 
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
+class _FinancialSummaryCard extends StatelessWidget {
+  const _FinancialSummaryCard({
+    required this.subscription,
+    required this.group,
+    required this.isEs,
   });
+  final GroupSubscription? subscription;
+  final Group group;
+  final bool isEs;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final activeSpecs = _premiumFeatures
+        .where((spec) => hasPremiumFeature(group, spec.policy))
+        .toList();
+    final priced = activeSpecs
+        .map((spec) => subscription?.entitlement(spec.request.name)?.price)
+        .toList();
+    final allKnown = subscription?.basePrice != null &&
+        priced.every((price) => price != null) &&
+        priced.every(
+            (price) => price!.currency == subscription!.basePrice!.currency);
+    final total = allKnown
+        ? subscription!.basePrice!.amount +
+            priced.fold<double>(0, (sum, price) => sum + price!.amount)
+        : null;
+    String date(DateTime value) =>
+        MaterialLocalizations.of(context).formatMediumDate(value.toLocal());
+
+    return _SurfaceCard(
+      child: Column(
+        key: const ValueKey('premium-financial-summary'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const _IconBadge(icon: Icons.account_balance_wallet_outlined),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Text(isEs ? 'Resumen económico' : 'Financial summary',
+                    style: text.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800))),
+          ]),
+          const SizedBox(height: 12),
+          _DetailRow(
+            icon: Icons.layers_outlined,
+            label: isEs ? 'Plan base' : 'Base plan',
+            value: subscription?.basePrice == null
+                ? (isEs ? 'Consultar condiciones' : 'Ask for terms')
+                : _money(subscription!.basePrice!),
+          ),
+          for (final spec in activeSpecs)
+            _DetailRow(
+              icon: spec.icon,
+              label: isEs ? spec.esTitle : spec.enTitle,
+              value: subscription?.entitlement(spec.request.name)?.price == null
+                  ? (subscription
+                          ?.entitlement(spec.request.name)
+                          ?.billingConditions ??
+                      (isEs ? 'Consultar condiciones' : 'Ask for terms'))
+                  : _money(
+                      subscription!.entitlement(spec.request.name)!.price!),
+            ),
+          _DetailRow(
+            icon: Icons.calculate_outlined,
+            label: isEs ? 'Total recurrente' : 'Recurring total',
+            value: total == null
+                ? (isEs ? 'Consultar condiciones' : 'Ask for terms')
+                : _money(SubscriptionMoney(
+                    amount: total,
+                    currency: subscription!.basePrice!.currency,
+                  )),
+          ),
+          if (subscription?.billingFrequency != null)
+            _DetailRow(
+                icon: Icons.repeat_rounded,
+                label: isEs ? 'Frecuencia' : 'Billing frequency',
+                value: subscription!.billingFrequency!),
+          if (subscription?.nextPaymentAt != null)
+            _DetailRow(
+                icon: Icons.event_repeat_outlined,
+                label: isEs ? 'Próximo pago' : 'Next payment',
+                value: date(subscription!.nextPaymentAt!)),
+          if (subscription?.paymentMethodLabel != null)
+            _DetailRow(
+                icon: Icons.credit_card_outlined,
+                label: isEs ? 'Método de pago' : 'Payment method',
+                value: subscription!.paymentMethodLabel!),
+          if (subscription?.discountLabel != null)
+            _DetailRow(
+                icon: Icons.discount_outlined,
+                label: isEs
+                    ? 'Descuento o periodo gratuito'
+                    : 'Discount or free period',
+                value: subscription!.discountLabel!),
+          if (subscription == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                isEs
+                    ? 'Las condiciones económicas se gestionan manualmente y aún no constan en Hexora.'
+                    : 'Financial terms are managed manually and are not recorded in Hexora yet.',
+                style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _money(SubscriptionMoney money) =>
+      '${money.amount.toStringAsFixed(2)} ${money.currency}';
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow(
+      {required this.icon, required this.label, required this.value});
   final IconData icon;
   final String label;
   final String value;
@@ -537,24 +750,21 @@ class _DetailRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: cs.onSurfaceVariant),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(label, style: TextStyle(color: cs.onSurfaceVariant)),
-          ),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 17, color: cs.onSurfaceVariant),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+            child: Text(label, style: TextStyle(color: cs.onSurfaceVariant))),
+        const SizedBox(width: 12),
+        Flexible(
+            child: Text(value,
+                textAlign: TextAlign.end,
+                style: const TextStyle(fontWeight: FontWeight.w700))),
+      ]),
     );
   }
 }
@@ -572,23 +782,14 @@ class _InfoNote extends StatelessWidget {
         color: cs.primaryContainer.withValues(alpha: .28),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, size: 18, color: cs.primary),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: cs.onSurfaceVariant,
-                fontSize: 13,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
-      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.info_outline_rounded, size: 18, color: cs.primary),
+        const SizedBox(width: 9),
+        Expanded(
+            child: Text(text,
+                style: TextStyle(
+                    color: cs.onSurfaceVariant, fontSize: 13, height: 1.35))),
+      ]),
     );
   }
 }
@@ -609,67 +810,246 @@ class _PremiumDiscoveryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final countLabel = isEs
-        ? '$total funciones Premium disponibles'
-        : '$total Premium features available';
-    final activeLabel = active == 0
-        ? null
-        : isEs
-            ? (active == 1 ? '1 activada' : '$active activadas')
-            : '$active enabled';
+    final allActive = active == total && total > 0;
+    final noneActive = active == 0;
+    final title = noneActive
+        ? (isEs ? 'Descubre Hexora Premium' : 'Discover Hexora Premium')
+        : allActive
+            ? (isEs ? 'Tus funciones Premium' : 'Your Premium features')
+            : (isEs ? 'Gestiona Hexora Premium' : 'Manage Hexora Premium');
+    final description = noneActive
+        ? (isEs
+            ? 'Añade automatización, banca, correo y herramientas inteligentes según las necesidades del negocio.'
+            : 'Add automation, banking, email and intelligent tools as your business needs them.')
+        : allActive
+            ? (isEs
+                ? 'Todas las funciones Premium disponibles están activadas para este negocio.'
+                : 'Every available Premium feature is enabled for this business.')
+            : (isEs
+                ? '$active de $total funciones activadas. Hay ${total - active} disponibles.'
+                : '$active of $total features enabled. ${total - active} remain available.');
+
+    final copy = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(description,
+            style: TextStyle(color: cs.onSurfaceVariant, height: 1.35)),
+      ],
+    );
+    final action = _OutlinedAction(
+      key: const ValueKey('premium-explore-button'),
+      label: noneActive
+          ? (isEs ? 'Explorar Premium' : 'Explore Premium')
+          : (isEs ? 'Gestionar Premium' : 'Manage Premium'),
+      icon: Icons.arrow_forward_rounded,
+      iconAfter: true,
+      onPressed: onExplore,
+    );
+
+    return _SurfaceCard(
+      child: LayoutBuilder(builder: (context, constraints) {
+        if (constraints.maxWidth < 620) {
+          return Column(
+            key: const ValueKey('premium-discovery-card'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _IconBadge(icon: Icons.workspace_premium_outlined),
+              const SizedBox(height: 12),
+              copy,
+              const SizedBox(height: 14),
+              action,
+            ],
+          );
+        }
+        return Row(
+          key: const ValueKey('premium-discovery-card'),
+          children: [
+            const _IconBadge(icon: Icons.workspace_premium_outlined),
+            const SizedBox(width: 14),
+            Expanded(child: copy),
+            const SizedBox(width: 12),
+            action,
+          ],
+        );
+      }),
+    );
+  }
+}
+
+class _AssociatedPremiumCard extends StatelessWidget {
+  const _AssociatedPremiumCard({
+    required this.group,
+    required this.isEs,
+    required this.pending,
+    required this.onRequest,
+    required this.onManage,
+  });
+  final Group group;
+  final bool isEs;
+  final Set<PremiumFeatureRequest> pending;
+  final ValueChanged<PremiumFeatureRequest> onRequest;
+  final ValueChanged<PremiumFeatureRequest>? onManage;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final associated = _premiumFeatures.where((spec) {
+      final details = group.subscription?.entitlement(spec.request.name);
+      return hasPremiumFeature(group, spec.policy) ||
+          pending.contains(spec.request) ||
+          details != null;
+    }).toList();
 
     return _SurfaceCard(
       child: Column(
-        key: const ValueKey('premium-discovery-card'),
-        crossAxisAlignment: CrossAxisAlignment.start,
+        key: const ValueKey('premium-associated-features'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _IconBadge(icon: Icons.workspace_premium_outlined),
-          const SizedBox(height: 14),
           Text(
-            isEs ? 'Automatiza más con Premium' : 'Automate more with Premium',
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            isEs
-                ? 'Centraliza el correo, conecta la banca y coordina al equipo para dedicar menos tiempo a tareas repetitivas.'
-                : 'Centralize email, connect banking and coordinate your team so repetitive tasks take less time.',
-            style: TextStyle(color: cs.onSurfaceVariant, height: 1.4),
-          ),
-          const SizedBox(height: 12),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: countLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                if (activeLabel != null)
-                  TextSpan(
-                    text: ' · $activeLabel',
-                    style: TextStyle(color: cs.onSurfaceVariant),
-                  ),
-              ],
-            ),
-          ),
+              isEs
+                  ? 'Funciones Premium asociadas'
+                  : 'Associated Premium features',
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(
             isEs
-                ? 'Opcionales y de pago. Se activan por negocio bajo solicitud.'
-                : 'Optional paid add-ons, enabled per business on request.',
-            style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                ? 'Estado y condiciones registradas para este negocio.'
+                : 'Recorded status and terms for this business.',
+            style: TextStyle(color: cs.onSurfaceVariant),
           ),
-          const Spacer(),
-          const SizedBox(height: 16),
-          _OutlinedAction(
-            key: const ValueKey('premium-explore-button'),
-            label: isEs ? 'Explorar Premium' : 'Explore Premium',
-            icon: Icons.arrow_forward_rounded,
-            iconAfter: true,
-            onPressed: onExplore,
-          ),
+          const SizedBox(height: 10),
+          if (associated.isEmpty)
+            Text(
+              isEs
+                  ? 'Este negocio todavía no tiene funciones Premium asociadas.'
+                  : 'This business has no associated Premium features yet.',
+              style: TextStyle(color: cs.onSurfaceVariant),
+            )
+          else
+            for (final spec in associated)
+              _EntitlementRow(
+                group: group,
+                spec: spec,
+                isEs: isEs,
+                sessionPending: pending.contains(spec.request),
+                onRequest: () => onRequest(spec.request),
+                onManage:
+                    onManage == null ? null : () => onManage!(spec.request),
+              ),
         ],
       ),
+    );
+  }
+}
+
+class _EntitlementRow extends StatelessWidget {
+  const _EntitlementRow({
+    required this.group,
+    required this.spec,
+    required this.isEs,
+    required this.sessionPending,
+    required this.onRequest,
+    required this.onManage,
+  });
+  final Group group;
+  final _FeatureSpec spec;
+  final bool isEs;
+  final bool sessionPending;
+  final VoidCallback onRequest;
+  final VoidCallback? onManage;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final details = group.subscription?.entitlement(spec.request.name);
+    final active = hasPremiumFeature(group, spec.policy);
+    final recordedState =
+        details?.status == 'active' && !active ? 'inactive' : details?.status;
+    final state = active
+        ? 'active'
+        : sessionPending
+            ? 'pending'
+            : recordedState ?? 'inactive';
+    final status = switch (state) {
+      'active' => isEs ? 'Activa' : 'Active',
+      'pending' => isEs ? 'Solicitud pendiente' : 'Request pending',
+      'expired' => isEs ? 'Expirada' : 'Expired',
+      _ => isEs ? 'Inactiva' : 'Inactive',
+    };
+    String date(DateTime value) =>
+        MaterialLocalizations.of(context).formatMediumDate(value.toLocal());
+    final metadata = <String>[
+      if (details?.activatedAt != null)
+        '${isEs ? 'Activada' : 'Activated'}: ${date(details!.activatedAt!)}',
+      if (details?.expiresAt != null)
+        '${isEs ? 'Vence' : 'Expires'}: ${date(details!.expiresAt!)}',
+      if (details?.price != null)
+        '${details!.price!.amount.toStringAsFixed(2)} ${details.price!.currency}',
+      if (details?.billingConditions != null) details!.billingConditions!,
+    ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: Border(
+            top: BorderSide(color: cs.outlineVariant.withValues(alpha: .55))),
+      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final identity = Row(children: [
+          Icon(spec.icon, color: cs.primary, size: 21),
+          const SizedBox(width: 11),
+          Expanded(
+              child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(isEs ? spec.esTitle : spec.enTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              if (metadata.isNotEmpty)
+                Text(metadata.join(' · '),
+                    style:
+                        TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+            ],
+          )),
+        ]);
+        final controls = Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _StatusPill(
+                label: status,
+                positive: state == 'active',
+                neutral: state == 'pending'),
+            _OutlinedAction(
+              label: active
+                  ? (isEs ? 'Gestionar' : 'Manage')
+                  : state == 'pending'
+                      ? (isEs ? 'Pendiente' : 'Pending')
+                      : (isEs ? 'Solicitar' : 'Request'),
+              onPressed: active
+                  ? onManage
+                  : state == 'pending'
+                      ? null
+                      : onRequest,
+            ),
+          ],
+        );
+        if (constraints.maxWidth < 620) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [identity, const SizedBox(height: 9), controls],
+          );
+        }
+        return Row(children: [
+          Expanded(child: identity),
+          const SizedBox(width: 12),
+          controls,
+        ]);
+      }),
     );
   }
 }
@@ -678,22 +1058,56 @@ class _IncludedFeaturesCard extends StatelessWidget {
   const _IncludedFeaturesCard({required this.isEs});
   final bool isEs;
 
-  static const _features = <(IconData, String, String)>[
-    (Icons.business_outlined, 'Empresa y clientes', 'Business and clients'),
+  static const _features = <(IconData, String, String, String, String)>[
+    (
+      Icons.business_outlined,
+      'Empresa y clientes',
+      'Business and clients',
+      'Gestiona los datos del negocio y su cartera de clientes.',
+      'Manage business details and customer records.'
+    ),
     (
       Icons.receipt_long_outlined,
       'Facturas y presupuestos',
-      'Invoices and proposals'
+      'Invoices and proposals',
+      'Crea, organiza y consulta documentos comerciales.',
+      'Create, organize and review sales documents.'
     ),
-    (Icons.payments_outlined, 'Gastos y proveedores', 'Expenses and suppliers'),
+    (
+      Icons.payments_outlined,
+      'Gastos y proveedores',
+      'Expenses and suppliers',
+      'Registra costes y mantén ordenados los proveedores.',
+      'Record costs and keep suppliers organized.'
+    ),
     (
       Icons.calendar_month_outlined,
       'Calendario y equipo',
-      'Calendar and team tools'
+      'Calendar and team tools',
+      'Coordina eventos, tareas y miembros del negocio.',
+      'Coordinate events, tasks and business members.'
     ),
-    (Icons.schedule_outlined, 'Tiempo y nóminas', 'Time & Pay'),
-    (Icons.forum_outlined, 'Chat de equipo', 'Team chat'),
-    (Icons.map_outlined, 'Mapas y rutas guardadas', 'Maps and saved routes'),
+    (
+      Icons.schedule_outlined,
+      'Tiempo y nóminas',
+      'Time & Pay',
+      'Registra jornadas y prepara pagos del equipo.',
+      'Track working time and prepare team payments.'
+    ),
+    (
+      Icons.forum_outlined,
+      'Chat de equipo',
+      'Team chat',
+      'Mantén las conversaciones internas en el espacio de trabajo.',
+      'Keep internal conversations in the workspace.'
+    ),
+    (
+      Icons.map_outlined,
+      'Mapas y rutas guardadas',
+      'Maps and saved routes',
+      'Ubica clientes, visitas y recorridos guardados.',
+      'Locate clients, visits and saved routes.'
+    ),
   ];
 
   @override
@@ -705,10 +1119,8 @@ class _IncludedFeaturesCard extends StatelessWidget {
         key: const ValueKey('premium-included-features'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            isEs ? 'Incluido en tu plan' : 'Included in your plan',
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-          ),
+          Text(isEs ? 'Incluido en tu plan' : 'Included in your plan',
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(
             isEs
@@ -717,31 +1129,30 @@ class _IncludedFeaturesCard extends StatelessWidget {
             style: TextStyle(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth >= 720
-                  ? 3
-                  : constraints.maxWidth >= 420
-                      ? 2
-                      : 1;
-              const spacing = 24.0;
-              final width =
-                  (constraints.maxWidth - spacing * (columns - 1)) / columns;
-              return Wrap(
-                spacing: spacing,
-                children: [
-                  for (final item in _features)
-                    SizedBox(
-                      width: width,
-                      child: _IncludedItem(
-                        icon: item.$1,
-                        text: isEs ? item.$2 : item.$3,
-                      ),
+          LayoutBuilder(builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 720
+                ? 3
+                : constraints.maxWidth >= 420
+                    ? 2
+                    : 1;
+            const spacing = 24.0;
+            final width =
+                (constraints.maxWidth - spacing * (columns - 1)) / columns;
+            return Wrap(
+              spacing: spacing,
+              children: [
+                for (final item in _features)
+                  SizedBox(
+                    width: width,
+                    child: _IncludedItem(
+                      icon: item.$1,
+                      text: isEs ? item.$2 : item.$3,
+                      description: isEs ? item.$4 : item.$5,
                     ),
-                ],
-              );
-            },
-          ),
+                  ),
+              ],
+            );
+          }),
         ],
       ),
     );
@@ -749,24 +1160,67 @@ class _IncludedFeaturesCard extends StatelessWidget {
 }
 
 class _IncludedItem extends StatelessWidget {
-  const _IncludedItem({required this.icon, required this.text});
+  const _IncludedItem(
+      {required this.icon, required this.text, required this.description});
   final IconData icon;
   final String text;
+  final String description;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
-      child: Row(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 20, color: cs.primary),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+            child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text(description,
+                style: TextStyle(
+                    fontSize: 12.5, color: cs.onSurfaceVariant, height: 1.3)),
+          ],
+        )),
+      ]),
+    );
+  }
+}
+
+class _SupportCard extends StatelessWidget {
+  const _SupportCard(
+      {required this.isEs, required this.onPremium, required this.onSupport});
+  final bool isEs;
+  final VoidCallback onPremium;
+  final VoidCallback onSupport;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return _SurfaceCard(
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Icon(icon, size: 20, color: cs.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child:
-                Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(isEs ? 'Ayuda sobre tu plan' : 'Help with your plan',
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+          _OutlinedAction(
+            label: isEs ? 'Funciones Premium' : 'Premium features',
+            icon: Icons.workspace_premium_outlined,
+            onPressed: onPremium,
           ),
-          Icon(Icons.check_rounded, size: 18, color: cs.primary),
+          _OutlinedAction(
+            label: isEs ? 'Contactar con soporte' : 'Contact support',
+            icon: Icons.support_agent_outlined,
+            onPressed: onSupport,
+          ),
         ],
       ),
     );

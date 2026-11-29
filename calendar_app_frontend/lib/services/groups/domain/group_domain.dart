@@ -61,8 +61,8 @@ class GroupDomain extends ChangeNotifier {
     if (user == null) return;
     final previousUserId = _groupsInitialized ? currentUser.id : null;
     final changedUser = previousUserId != null && previousUserId != user.id;
-    final selectedGroupIsUnavailable = _currentGroup != null &&
-        !user.groupIds.contains(_currentGroup!.id);
+    final selectedGroupIsUnavailable =
+        _currentGroup != null && !user.groupIds.contains(_currentGroup!.id);
     if (changedUser || selectedGroupIsUnavailable) {
       _currentGroup = null;
       _lastUpdatedGroup = null;
@@ -342,6 +342,7 @@ Group preserveServerManagedGroupFields(Group edited, Group previous) {
     subscriptionStatus:
         edited.subscriptionStatus ?? previous.subscriptionStatus,
     freePeriodEndsAt: edited.freePeriodEndsAt ?? previous.freePeriodEndsAt,
+    subscription: edited.subscription ?? previous.subscription,
     invitationSummary: edited.invitationSummary ?? previous.invitationSummary,
     photoBlobName: edited.photoBlobName ?? previous.photoBlobName,
     computedPhotoUrl: edited.computedPhotoUrl ?? previous.computedPhotoUrl,

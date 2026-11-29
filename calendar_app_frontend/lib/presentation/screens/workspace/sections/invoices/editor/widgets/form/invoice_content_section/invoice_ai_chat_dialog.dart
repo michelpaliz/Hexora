@@ -478,7 +478,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         _messages.add({
           'role': 'assistant',
           'text': response.reply,
-          'status': response.requiresSingleInvoice || reviewCount > 0
+          'status': response.requiresSingleInvoice ||
+                  response.hasMathCorrections ||
+                  reviewCount > 0
               ? 'warning'
               : 'processed',
           if (!response.requiresSingleInvoice)

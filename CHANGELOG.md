@@ -25,6 +25,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - Compact navigation now shows every authorized destination as a centered icon with localized tooltips and group separators, while expanded navigation restores each section's saved collapse state. (`independent-compact-navigation`)
 - Plans and Premium now opens as a business-scoped workspace tab from the selected business's Home section, Settings and premium prompts, with a compact plan summary, localized backend-provided free-period dates and responsive Premium feature management. (`workspace-premium-plan-management`)
+- Mi plan now provides a responsive subscription dashboard with actual plan periods, trial progress, financial terms, dynamic Premium counts, associated entitlements, standard feature descriptions and direct billing support. Unknown dates and costs remain clearly unavailable instead of being estimated. (`workspace-premium-plan-management`)
 - Mi plan now shows the current plan, subscription status, free-period end date and remaining days side by side with a Premium overview, followed by a lightweight "Included in your plan" list. When no end date is recorded, a subtle note explains it instead of headlining the missing date. (`workspace-premium-plan-management`)
 - Premium features now appear in a responsive one-, two- or three-column grid with concrete capabilities, subtle lock icons, blue outlined Request access, Request pending and Manage actions, and a clear note that Premium features are optional paid add-ons. Pending requests stay with the business they were sent for. (`workspace-premium-plan-management`)
 - Invoices created from a recurrence now show a small blue repeat icon with an explanatory tooltip instead of a recurrence month warning.
@@ -75,7 +76,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - Restored the visible Menu selector in Telegram and ensured contextual menu actions keep a readable background across workspace sections.
 - The main Menu icon and label remain visible in the light theme, with the combined menu and collapse control retaining its navy background. (`independent-compact-navigation`)
-
+- Invoice chat shows arithmetic corrections as warnings for review and keeps separately priced text lines from appearing as details of another invoice item. (`invoice-chat-calculation-review`)
 - Saving business details no longer hides that business's plan, free-period date or enabled Premium features until the app is reloaded. (`workspace-premium-plan-management`)
 - Banking, Email and cooperative Chat keep their module menus and workspace state visible when premium access is required, with the access request shown in the content panel.
 - New proposals now open with the selected business's saved default template, and saved templates can be selected without exposing templates from another business. (`generic-proposal-starter-template`)

@@ -1,7 +1,7 @@
 ---
 announcement_key: workspace-premium-plan-management
 status: draft
-verification: focused_widget_and_unit_tests_passed
+verification: targeted_analysis_passed
 release_status: unreleased
 category: improvement
 visibility: authenticated
@@ -20,11 +20,11 @@ Plans and Premium now belongs in your workspace
 
 ### Summary
 
-Review and manage each business’s plan without leaving its Hexora workspace.
+Understand each business’s plan, Premium access and recorded costs without leaving its Hexora workspace.
 
 ### Content
 
-Planned for the next release: each business Home includes its plan summary inside the Business section. Plans and Premium opens in a reusable workspace tab from there, business settings and Premium access prompts. My plan shows the current plan, subscription status, free-period end date and remaining time at a glance, together with everything included in your plan. Optional Premium features are listed with what each one does and whether it is enabled, so you can request access or manage it in one step on desktop and mobile.
+Planned for the next release: Plans and Premium opens inside the selected business workspace. Mi plan presents recorded subscription dates and periods, free-period progress, renewal terms and a separate financial summary. It never estimates missing dates or prices. The Premium overview adapts to the business’s enabled features, and the associated-features section shows available activation, expiration and billing details with direct request or management actions. Standard plan features now include short explanations, and billing support is available from the same responsive screen.
 
 ## Español
 
@@ -34,8 +34,8 @@ Planes y Premium ahora forma parte de tu espacio de trabajo
 
 ### Resumen
 
-Consulta y gestiona el plan de cada negocio sin salir de su espacio de trabajo de Hexora.
+Comprende el plan, el acceso Premium y los costes registrados de cada negocio sin salir de su espacio de trabajo de Hexora.
 
 ### Contenido
 
-Previsto para la próxima versión: el Inicio de cada negocio incluye el resumen de su plan dentro de la sección Negocio. Planes y Premium se abre en una pestaña reutilizable del espacio de trabajo desde allí, la configuración del negocio y las solicitudes de acceso Premium. Mi plan muestra de un vistazo el plan actual, el estado de la suscripción, la fecha de fin del periodo gratuito y el tiempo restante, junto con todo lo incluido en tu plan. Las funciones Premium opcionales indican qué permite cada una y si está activada, para que puedas solicitar acceso o gestionarla en un solo paso tanto en escritorio como en móvil.
+Previsto para la próxima versión: Planes y Premium se abre dentro del espacio de trabajo del negocio seleccionado. Mi plan presenta las fechas y periodos de suscripción registrados, el progreso del periodo gratuito, las condiciones de renovación y un resumen económico separado. Nunca estima fechas o precios que no estén disponibles. El resumen Premium se adapta a las funciones activadas del negocio, y la sección de funciones asociadas muestra los datos disponibles de activación, vencimiento y facturación con acciones directas para solicitar o gestionar el acceso. Las funciones del plan estándar incluyen ahora una breve explicación y el soporte de facturación está disponible desde la misma pantalla adaptable.
