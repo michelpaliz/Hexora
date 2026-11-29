@@ -57,6 +57,9 @@ class _GroupRouteRecoveryState extends State<GroupRouteRecovery> {
       if (groupId == null || groupId.isEmpty) {
         throw StateError('No saved business');
       }
+      if (!user.groupIds.contains(groupId)) {
+        throw StateError('Saved business is no longer available');
+      }
       if (!mounted) return;
       // Never trust local storage alone: fetch through the authenticated API.
       final groupDomain = context.read<GroupDomain>();

@@ -30,6 +30,7 @@ class GroupCompletedEventsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<GroupUndoneEventsViewModel>(
+      key: ValueKey('completed-events-${group.id}'),
       create: (ctx) {
         final userDomain = ctx.read<UserDomain>();
         return GroupUndoneEventsViewModel(

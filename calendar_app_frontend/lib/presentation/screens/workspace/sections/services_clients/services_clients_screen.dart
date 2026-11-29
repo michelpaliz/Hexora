@@ -39,11 +39,33 @@ class _ServicesClientsScreenState extends State<ServicesClientsScreen>
   String? _propertyTypeFilter;
   String? _customerTypeFilter;
   bool _missingCurrentMonthInvoiceOnly = false;
+  int _clientsLoadRevision = 0;
+  int _servicesLoadRevision = 0;
 
   @override
   void initState() {
     super.initState();
     _tab = TabController(length: 2, vsync: this);
+    _loadClients();
+    _loadServices();
+  }
+
+  @override
+  void didUpdateWidget(covariant ServicesClientsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id) return;
+    _clientsLoadRevision++;
+    _servicesLoadRevision++;
+    _clients = [];
+    _services = [];
+    _loadingClients = true;
+    _loadingServices = true;
+    _errClients = null;
+    _errServices = null;
+    _showInactiveClients = false;
+    _propertyTypeFilter = null;
+    _customerTypeFilter = null;
+    _missingCurrentMonthInvoiceOnly = false;
     _loadClients();
     _loadServices();
   }
@@ -55,36 +77,60 @@ class _ServicesClientsScreenState extends State<ServicesClientsScreen>
   }
 
   Future<void> _loadClients() async {
+    final groupId = widget.group.id;
+    final revision = ++_clientsLoadRevision;
     setState(() {
       _loadingClients = true;
       _errClients = null;
     });
     try {
       final data = await _clientsApi.list(
-        groupId: widget.group.id,
+        groupId: groupId,
         active: null,
         includeCurrentMonthInvoiceFlag: true,
       );
+      if (!mounted ||
+          revision != _clientsLoadRevision ||
+          widget.group.id != groupId) return;
       setState(() => _clients = data);
     } catch (e) {
+      if (!mounted ||
+          revision != _clientsLoadRevision ||
+          widget.group.id != groupId) return;
       setState(() => _errClients = e.toString());
     } finally {
-      if (mounted) setState(() => _loadingClients = false);
+      if (mounted &&
+          revision == _clientsLoadRevision &&
+          widget.group.id == groupId) {
+        setState(() => _loadingClients = false);
+      }
     }
   }
 
   Future<void> _loadServices() async {
+    final groupId = widget.group.id;
+    final revision = ++_servicesLoadRevision;
     setState(() {
       _loadingServices = true;
       _errServices = null;
     });
     try {
-      final data = await _servicesApi.list(groupId: widget.group.id);
+      final data = await _servicesApi.list(groupId: groupId);
+      if (!mounted ||
+          revision != _servicesLoadRevision ||
+          widget.group.id != groupId) return;
       setState(() => _services = data);
     } catch (e) {
+      if (!mounted ||
+          revision != _servicesLoadRevision ||
+          widget.group.id != groupId) return;
       setState(() => _errServices = e.toString());
     } finally {
-      if (mounted) setState(() => _loadingServices = false);
+      if (mounted &&
+          revision == _servicesLoadRevision &&
+          widget.group.id == groupId) {
+        setState(() => _loadingServices = false);
+      }
     }
   }
 

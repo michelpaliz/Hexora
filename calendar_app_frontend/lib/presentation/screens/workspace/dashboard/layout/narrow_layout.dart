@@ -128,7 +128,12 @@ class NarrowLayout extends StatelessWidget {
       panelBg: state.backdrop,
       child: HexoraMenuContentTransition.module(
         transitionKey: state.activeSection,
-        child: child,
+        child: KeyedSubtree(
+          key: ValueKey(
+            'mobile-workspace-${state.group.id}-${state.activeSection}',
+          ),
+          child: child,
+        ),
       ),
     );
   }

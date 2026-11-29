@@ -259,7 +259,11 @@ class WideLayout extends StatelessWidget {
         ],
         Expanded(
           flex: showMainBody ? (state.isUltraWide ? 3 : 2) : 1,
-          child: showCalendarInline
+          child: KeyedSubtree(
+            key: ValueKey(
+              'workspace-${state.group.id}-${tab.identity.value}',
+            ),
+            child: showCalendarInline
               ? MainCalendarView(
                   group: state.group,
                   embedded: true,
@@ -319,6 +323,7 @@ class WideLayout extends StatelessWidget {
                                           embedded: true,
                                         )
                                       : _fallbackPanel(state, tab),
+          ),
         ),
       ],
     );

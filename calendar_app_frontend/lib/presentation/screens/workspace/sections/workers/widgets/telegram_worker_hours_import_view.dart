@@ -47,6 +47,7 @@ class _TelegramWorkerHoursImportViewState
 
   bool _loading = false;
   bool _loadingSource = false;
+  int _sourceLoadGeneration = 0;
   bool _confirming = false;
   bool _skipExistingEntries = false;
   bool _importSettingsExpanded = false;
@@ -267,6 +268,36 @@ class _TelegramWorkerHoursImportViewState
   }
 
   @override
+  void didUpdateWidget(covariant TelegramWorkerHoursImportView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id) return;
+    _sourceLoadGeneration++;
+    for (final row in _rows) {
+      row.dispose();
+    }
+    _accountController.clear();
+    _chatController.clear();
+    _topicController.clear();
+    _topicNameController.text = 'Horas_Trabajadores';
+    _loading = false;
+    _loadingSource = false;
+    _confirming = false;
+    _error = null;
+    _telegramDefaultsMessage = null;
+    _candidates = const <Map<String, dynamic>>[];
+    _selectedCandidateIndex = null;
+    _preview = null;
+    _workers = const <Worker>[];
+    _rows = const <_TelegramImportRow>[];
+    _ignoredRows = const <_TelegramIgnoredRow>[];
+    _warnings = const <String>[];
+    _lastConfirmResult = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadTelegramSource();
+    });
+  }
+
+  @override
   void dispose() {
     _accountController.dispose();
     _chatController.dispose();
@@ -301,6 +332,8 @@ class _TelegramWorkerHoursImportViewState
         _topicController.text.trim().isNotEmpty;
     if (isAlreadyFilled && !force) return;
 
+    final groupId = widget.group.id;
+    final generation = ++_sourceLoadGeneration;
     setState(() {
       _loadingSource = true;
       _telegramDefaultsMessage = _isSpanish(context)
@@ -312,7 +345,7 @@ class _TelegramWorkerHoursImportViewState
       final repo = context.read<ITimeTrackingRepository>();
       final token = await _token();
       final payload = await repo.getTelegramImportSource(
-        widget.group.id,
+        groupId,
         token,
         topicName: 'Horas_Trabajadores',
       );
@@ -325,7 +358,10 @@ class _TelegramWorkerHoursImportViewState
               .map((item) => Map<String, dynamic>.from(item))
               .toList(growable: false)
           : const <Map<String, dynamic>>[];
-      if (!mounted || !context.mounted) return;
+      if (!mounted ||
+          !context.mounted ||
+          generation != _sourceLoadGeneration ||
+          widget.group.id != groupId) return;
       setState(() {
         _candidates = candidates;
         _selectedCandidateIndex = null;
@@ -341,14 +377,20 @@ class _TelegramWorkerHoursImportViewState
         }
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _sourceLoadGeneration ||
+          widget.group.id != groupId) return;
       setState(() {
         _telegramDefaultsMessage = _isSpanish(context)
             ? 'No se pudo encontrar automáticamente el tema Horas_Trabajadores.'
             : 'Could not automatically find Horas_Trabajadores.';
       });
     } finally {
-      if (mounted) setState(() => _loadingSource = false);
+      if (mounted &&
+          generation == _sourceLoadGeneration &&
+          widget.group.id == groupId) {
+        setState(() => _loadingSource = false);
+      }
     }
   }
 
@@ -774,9 +816,7 @@ class _TelegramWorkerHoursImportViewState
                     const SizedBox(height: 2),
                     Text(
                       _telegramDefaultsMessage ??
-                          (isEs
-                              ? 'Empresa Michel S.L / Horas_Trabajadores'
-                              : 'Empresa Michel S.L / Horas_Trabajadores'),
+                          '${widget.group.name} / Horas_Trabajadores',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: t.bodySmall.copyWith(

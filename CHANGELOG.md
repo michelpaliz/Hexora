@@ -21,6 +21,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Recurring invoice and receipt drawers now let authorized users generate the selected active recurrence immediately.
 - Recurring invoices combine search, filters, sorting, refresh and creation in one compact desktop toolbar, leaving more room for the list and wrapping controls on smaller screens.
 - Expanded main navigation now uses the available safe viewport height, keeps compact section spacing, and only scrolls when all destinations cannot fit at once.
+- Home now shows the selected business's current Hexora plan, free-period status and active Premium feature count, and opens the full plan screen directly without requiring users to search Settings.
 - Invoice sending now uses the server's recommended predefined message for the number and language of each customer's invoices, including a suitable category message when no default was selected. (`invoice-sending-center`)
 - Invoice sending now lets customers with valid email addresses be selected independently, shows the business sender, and previews the chosen predefined or standard message before confirmation. (`invoice-sending-center`)
 - The sending confirmation now uses a responsive outbox-style customer list and email preview, with review search, filters, per-customer exclusion, live totals, business signatures, and individual PDF preview actions. (`invoice-sending-center`)
@@ -66,6 +67,15 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Closing the client search in Invoices no longer causes the app to fail during the dialog transition.
 - Receipt creation now lists every active client, including clients beyond the first 80.
 - Recurring invoices and receipts can now be created from every supported layout, and the recurring invoice wizard opens without a client-picker layout error. (`recurring-creation-reliability`)
+- Quote editors and mobile quote details now reject documents that do not belong to the selected business. (`selected-business-state-isolation`)
+- Banking callback status and live calendar deletions now stay within the selected business, preventing connection or event state from another business appearing in the current workspace. (`selected-business-state-isolation`)
+- Telegram worker-hour imports clear the previous business's source, workers and preview rows when the selected business changes, and show the current business name in the source hint. (`selected-business-state-isolation`)
+- Client, service and VAT summary screens clear cached records when the selected business changes and ignore late responses from the previous business. (`selected-business-state-isolation`)
+- Quick Notes, business Insights and Map views now clear notes, labels, pins and worker locations when switching businesses and reject stale background responses. (`selected-business-state-isolation`)
+- Worker directories, monthly summaries, time history, geofenced visits and account setup now reset for the selected business and ignore responses started in the previous workspace. (`selected-business-state-isolation`)
+- Workspace modules, notifications and pending or completed event panels now receive a business scoped lifecycle, preventing cached tab and provider state from carrying into another business. (`selected-business-state-isolation`)
+- Home no longer displays example activity, tasks, documents, summary totals or a sample user name. It reloads with a clean state when the selected business changes, limits upcoming events to that business, and clears the selected business when the user changes or loses access. (`home-workspace-overview`)
+
 - Invoice sending keeps the reviewed recipient, message, and invoice attachments fixed through confirmation, prevents sending when predefined messages fail to load, and lets Select available clear the selection. (`invoice-sending-center`)
 - Date filtered invoice sending now groups invoices under their customers, keeps unlinked invoices visible, and highlights customers without a usable email in red so blocked sends are easy to spot. (`invoice-sending-center`)
 - The invoice sending center now shows every issued, unsent invoice in Pending, with customer and invoice details visible even when email or template setup still needs attention. (`invoice-sending-center`)

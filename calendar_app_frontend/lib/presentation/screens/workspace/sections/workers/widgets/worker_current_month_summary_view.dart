@@ -29,6 +29,7 @@ class _WorkerCurrentMonthSummaryViewState
   late final UserDomain _userDomain;
   late DateTime _selectedMonthDate;
 
+  int _loadRevision = 0;
   bool _loading = true;
   String? _error;
   List<_WorkerMonthSummary> _summaries = const <_WorkerMonthSummary>[];
@@ -43,19 +44,22 @@ class _WorkerCurrentMonthSummaryViewState
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant WorkerCurrentMonthSummaryView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id) return;
+    _loadRevision++;
+    final now = DateTime.now();
+    _selectedMonthDate = DateTime(now.year, now.month, 1);
+    _summaries = const <_WorkerMonthSummary>[];
+    _error = null;
+    _loading = true;
+    _load();
+  }
+
   bool get _isSpanish => context.isSpanishLocale;
 
   Future<String> _token() => _userDomain.getAuthToken();
-
-  DateTime get _monthStart {
-    return DateTime(_selectedMonthDate.year, _selectedMonthDate.month, 1);
-  }
-
-  DateTime get _monthEnd {
-    final start = _monthStart;
-    return DateTime(start.year, start.month + 1, 1)
-        .subtract(const Duration(milliseconds: 1));
-  }
 
   String _workerLabel(Worker worker) {
     final name = (worker.displayName ?? '').trim();
@@ -120,22 +124,28 @@ class _WorkerCurrentMonthSummaryViewState
   }
 
   Future<void> _load() async {
+    final revision = ++_loadRevision;
+    final groupId = widget.group.id;
+    final monthDate = _selectedMonthDate;
+    final monthStart = DateTime(monthDate.year, monthDate.month, 1);
+    final monthEnd = DateTime(monthStart.year, monthStart.month + 1, 1)
+        .subtract(const Duration(milliseconds: 1));
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final token = await _token();
-      final workers = await _repo.getWorkers(widget.group.id, token);
+      final workers = await _repo.getWorkers(groupId, token);
       final summaries = await Future.wait(
         workers.map((worker) async {
           try {
             final totals = await _repo.getWorkerTotals(
-              widget.group.id,
+              groupId,
               token,
               workerId: worker.id,
-              from: _monthStart,
-              to: _monthEnd,
+              from: monthStart,
+              to: monthEnd,
             );
             return _WorkerMonthSummary(worker: worker, totals: totals);
           } catch (error) {
@@ -148,13 +158,25 @@ class _WorkerCurrentMonthSummaryViewState
         if (payCompare != 0) return payCompare;
         return _workerLabel(a.worker).compareTo(_workerLabel(b.worker));
       });
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId ||
+          _selectedMonthDate.year != monthDate.year ||
+          _selectedMonthDate.month != monthDate.month) {
+        return;
+      }
       setState(() {
         _summaries = summaries;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId ||
+          _selectedMonthDate.year != monthDate.year ||
+          _selectedMonthDate.month != monthDate.month) {
+        return;
+      }
       setState(() {
         _error = error.toString().replaceFirst('Exception: ', '');
         _loading = false;

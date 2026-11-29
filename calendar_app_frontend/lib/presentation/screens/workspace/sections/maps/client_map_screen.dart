@@ -108,6 +108,7 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
   double _radius = 75;
   int _cameraRequestId = 0;
   int _mapGeneration = 0;
+  int _loadRevision = 0;
   Timer? _tokenTimer;
   Timer? _reverseGeocodeTimer;
   Timer? _mapReadyTimer;
@@ -133,6 +134,41 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant ClientMapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id &&
+        oldWidget.canEdit == widget.canEdit) return;
+    _loadRevision++;
+    _tokenTimer?.cancel();
+    _reverseGeocodeTimer?.cancel();
+    _mapReadyTimer?.cancel();
+    _workerLocationTimer?.cancel();
+    _clientFilter.clear();
+    _addressSearch.clear();
+    _labelController.clear();
+    _clients = const <GroupClient>[];
+    _locations = const <ClientServiceLocation>[];
+    _workerLocations = const <WorkerLiveLocation>[];
+    _selectedClient = null;
+    _selection = null;
+    _cameraTarget = null;
+    _resolvedAddress = null;
+    _error = null;
+    _mapError = null;
+    _loading = true;
+    _mapReady = false;
+    _editing = false;
+    _saving = false;
+    _removingLocation = false;
+    _searching = false;
+    _autoLocationRequested = false;
+    _initialClientFocused = false;
+    _section = widget.canEdit ? _MapSection.live : _MapSection.myMap;
+    _mapGeneration++;
+    _load();
+  }
+
+  @override
   void dispose() {
     _tokenTimer?.cancel();
     _reverseGeocodeTimer?.cancel();
@@ -146,6 +182,8 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
   }
 
   Future<void> _load() async {
+    final groupId = widget.group.id;
+    final revision = ++_loadRevision;
     // A fresh WebView (and its native renderer process) is only needed to
     // recover a map that's broken or never loaded. A routine refresh (e.g.
     // tapping "Refresh" on an already-working map) should reuse the
@@ -170,23 +208,25 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
       final mapTokenFuture = _mapsApi.getToken(forceRefresh: true);
       final clientsFuture = widget.canEdit
           ? _clientsApi
-              .list(groupId: widget.group.id, active: true)
+              .list(groupId: groupId, active: true)
               .catchError((_) => <GroupClient>[])
           : Future<List<GroupClient>>.value(const <GroupClient>[]);
       final authToken = await userDomain.getAuthToken();
       final workerLocationsFuture = widget.canEdit
           ? timeTrackingApi
-              .getActiveWorkerLocations(widget.group.id, authToken)
+              .getActiveWorkerLocations(groupId, authToken)
               .catchError((_) => <WorkerLiveLocation>[])
           : Future<List<WorkerLiveLocation>>.value(
               const <WorkerLiveLocation>[]);
       final results = await Future.wait<dynamic>(<Future<dynamic>>[
         mapTokenFuture,
         clientsFuture,
-        timeTrackingApi.getClientLocations(widget.group.id, authToken),
+        timeTrackingApi.getClientLocations(groupId, authToken),
         workerLocationsFuture,
       ]);
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) return;
       final mapToken = results[0] as AzureMapsToken;
       final clients = results[1] as List<GroupClient>;
       final locations = results[2] as List<ClientServiceLocation>;
@@ -211,12 +251,18 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
         _selectClient(initialClientId);
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) return;
       setState(() {
         _error = _messageFromError(error);
       });
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted &&
+          revision == _loadRevision &&
+          widget.group.id == groupId) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -297,12 +343,13 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
 
   Future<void> _refreshWorkerLocations() async {
     if (!mounted) return;
+    final groupId = widget.group.id;
     try {
       final userDomain = context.read<UserDomain>();
       final api = context.read<ITimeTrackingApiClient>();
       final token = await userDomain.getAuthToken();
-      final locs = await api.getActiveWorkerLocations(widget.group.id, token);
-      if (!mounted) return;
+      final locs = await api.getActiveWorkerLocations(groupId, token);
+      if (!mounted || widget.group.id != groupId) return;
       setState(() => _workerLocations = locs);
     } catch (_) {
       // Silently ignore — stale data is better than crashing the map.

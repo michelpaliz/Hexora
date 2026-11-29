@@ -39,6 +39,7 @@ class GroupNotificationsScreen extends StatefulWidget {
 
 class _GroupNotificationsScreenState extends State<GroupNotificationsScreen> {
   late NotificationViewModel _viewModel;
+  int _loadRevision = 0;
   List<NotificationUser> _notifications = const [];
   bool _loading = true;
   bool _processing = false;
@@ -60,20 +61,42 @@ class _GroupNotificationsScreenState extends State<GroupNotificationsScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant GroupNotificationsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id) return;
+    _loadRevision++;
+    _notifications = const <NotificationUser>[];
+    _error = null;
+    _loading = true;
+    _processing = false;
+    if (_initialized) _load();
+  }
+
   Future<void> _load() async {
+    final revision = ++_loadRevision;
+    final groupId = widget.group.id;
     setState(() {
       _loading = _notifications.isEmpty;
       _error = null;
     });
     try {
-      final data = await _viewModel.fetchNotificationsForGroup(widget.group.id);
-      if (!mounted) return;
+      final data = await _viewModel.fetchNotificationsForGroup(groupId);
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
       setState(() {
         _notifications = data;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
       setState(() {
         _error = e.toString();
         _loading = false;

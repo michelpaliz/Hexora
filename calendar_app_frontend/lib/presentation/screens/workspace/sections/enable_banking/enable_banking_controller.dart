@@ -5,11 +5,13 @@ import 'enable_banking_link_store.dart';
 
 class EnableBankingController extends ChangeNotifier {
   EnableBankingController({required String groupId, EnableBankingApi? api})
-      : _api = api ?? EnableBankingApi(groupId: groupId) {
+      : _groupId = groupId,
+        _api = api ?? EnableBankingApi(groupId: groupId) {
     refreshLinkStatus();
   }
 
   final EnableBankingApi _api;
+  final String _groupId;
 
   String country = 'ES';
   String? selectedAspspName;
@@ -38,12 +40,12 @@ class EnableBankingController extends ChangeNotifier {
   final Map<String, Map<String, dynamic>> transactionsResult = {};
 
   Future<void> refreshLinkStatus() async {
-    linkStatus = await EnableBankingLinkStore.load();
+    linkStatus = await EnableBankingLinkStore.load(_groupId);
     notifyListeners();
   }
 
   Future<void> clearLinkStatus() async {
-    await EnableBankingLinkStore.clear();
+    await EnableBankingLinkStore.clear(_groupId);
     await refreshLinkStatus();
   }
 

@@ -214,6 +214,7 @@ class GeofencedVisitsView extends StatefulWidget {
 }
 
 class _GeofencedVisitsViewState extends State<GeofencedVisitsView> {
+  int _loadRevision = 0;
   List<WorkerVisit> _visits = const <WorkerVisit>[];
   List<Worker> _workers = const <Worker>[];
   bool _loading = true;
@@ -259,6 +260,41 @@ class _GeofencedVisitsViewState extends State<GeofencedVisitsView> {
     _load();
   }
 
+  DateTimeRange _defaultRange() {
+    final now = DateTime.now();
+    return widget.todayOnly
+        ? DateTimeRange(
+            start: DateTime(now.year, now.month, now.day),
+            end: DateTime(now.year, now.month, now.day + 1),
+          )
+        : DateTimeRange(
+            start: DateTime(now.year, now.month, 1),
+            end: DateTime(now.year, now.month + 1, 1),
+          );
+  }
+
+  @override
+  void didUpdateWidget(covariant GeofencedVisitsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id &&
+        oldWidget.todayOnly == widget.todayOnly) {
+      return;
+    }
+    _loadRevision++;
+    _visits = const <WorkerVisit>[];
+    _workers = const <Worker>[];
+    _workersLoaded = false;
+    _workersLoadFailed = false;
+    _workerProfileRequired = false;
+    _workerId = null;
+    _clientId = null;
+    _selectedCompanionIds = <String>{};
+    _range = _defaultRange();
+    _error = null;
+    _loading = true;
+    _load();
+  }
+
   @override
   void dispose() {
     _elapsedTimer?.cancel();
@@ -287,6 +323,11 @@ class _GeofencedVisitsViewState extends State<GeofencedVisitsView> {
   }
 
   Future<void> _load() async {
+    final revision = ++_loadRevision;
+    final groupId = widget.group.id;
+    final range = _range;
+    final canManageVisits = _canManageVisits;
+    final workerId = _workerId;
     setState(() {
       _loading = true;
       _error = null;
@@ -299,28 +340,34 @@ class _GeofencedVisitsViewState extends State<GeofencedVisitsView> {
       final repository = context.read<ITimeTrackingRepository>();
       final token = await userDomain.getAuthToken();
       final visits = await api.getWorkerVisits(
-        widget.group.id,
+        groupId,
         token,
-        from: _range.start,
-        to: _range.end,
-        workerId: visitWorkerFilterId(_canManageVisits, _workerId),
+        from: range.start,
+        to: range.end,
+        workerId: visitWorkerFilterId(canManageVisits, workerId),
       );
       var workers = const <Worker>[];
+      var workersLoadFailed = false;
       try {
         workers = await repository.getWorkers(
-          widget.group.id,
+          groupId,
           token,
           status: WorkerStatus.active,
         );
       } catch (_) {
         // Workers can still review their own visits without team-list access.
-        _workersLoadFailed = true;
+        workersLoadFailed = true;
       }
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
       setState(() {
         _visits = visits;
         _workers = workers;
         _workersLoaded = true;
+        _workersLoadFailed = workersLoadFailed;
         if (_workerId != null &&
             !workers.any((worker) => worker.id == _workerId)) {
           _workerId = null;
@@ -330,7 +377,11 @@ class _GeofencedVisitsViewState extends State<GeofencedVisitsView> {
             .toSet();
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
       setState(() {
         if (isWorkerProfileRequiredError(error)) {
           _workerProfileRequired = true;
@@ -340,7 +391,11 @@ class _GeofencedVisitsViewState extends State<GeofencedVisitsView> {
         }
       });
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted &&
+          revision == _loadRevision &&
+          widget.group.id == groupId) {
+        setState(() => _loading = false);
+      }
     }
   }
 

@@ -309,6 +309,9 @@ class EventRepository implements IEventRepository {
 
   @override
   void onSocketDeleted(String groupId, Map<String, dynamic> json) {
+    final payloadGroupId =
+        (json['groupId'] ?? json['group_id'] ?? '').toString().trim();
+    if (payloadGroupId.isEmpty || payloadGroupId != groupId) return;
     final deletedId = baseId(json['id']?.toString() ?? '');
     if (deletedId.isEmpty) return;
     _applyOrBuffer(groupId, (list) {

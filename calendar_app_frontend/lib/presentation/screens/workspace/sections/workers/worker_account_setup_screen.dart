@@ -18,6 +18,7 @@ class WorkerAccountSetupScreen extends StatefulWidget {
 }
 
 class _WorkerAccountSetupScreenState extends State<WorkerAccountSetupScreen> {
+  int _loadRevision = 0;
   List<Worker> _workers = const [];
   bool _loading = true;
   String? _error;
@@ -28,7 +29,20 @@ class _WorkerAccountSetupScreenState extends State<WorkerAccountSetupScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant WorkerAccountSetupScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id) return;
+    _loadRevision++;
+    _workers = const <Worker>[];
+    _error = null;
+    _loading = true;
+    _load();
+  }
+
   Future<void> _load() async {
+    final revision = ++_loadRevision;
+    final groupId = widget.group.id;
     setState(() {
       _loading = true;
       _error = null;
@@ -38,15 +52,27 @@ class _WorkerAccountSetupScreenState extends State<WorkerAccountSetupScreen> {
       final repository = context.read<ITimeTrackingRepository>();
       final token = await userDomain.getAuthToken();
       final workers = await repository.getWorkers(
-        widget.group.id,
+        groupId,
         token,
         status: WorkerStatus.active,
       );
-      if (mounted) setState(() => _workers = workers);
+      if (mounted &&
+          revision == _loadRevision &&
+          widget.group.id == groupId) {
+        setState(() => _workers = workers);
+      }
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted &&
+          revision == _loadRevision &&
+          widget.group.id == groupId) {
+        setState(() => _error = error.toString());
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted &&
+          revision == _loadRevision &&
+          widget.group.id == groupId) {
+        setState(() => _loading = false);
+      }
     }
   }
 

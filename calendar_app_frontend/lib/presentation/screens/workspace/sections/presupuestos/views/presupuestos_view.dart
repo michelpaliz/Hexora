@@ -617,6 +617,10 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
     });
     try {
       final payload = await _presupuestosApi.getById(trimmedId);
+      final payloadGroupId = (payload['groupId'] ?? '').toString().trim();
+      if (payloadGroupId != widget.groupId.trim()) {
+        throw StateError('Quote does not belong to this business');
+      }
       if (!mounted) return;
       setState(() {
         _loadingEditableBudget = false;

@@ -28,6 +28,7 @@ class UndoneEventsInlinePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<GroupUndoneEventsViewModel>(
+      key: ValueKey('pending-events-panel-${group.id}'),
       create: (ctx) {
         final userDomain = ctx.read<UserDomain>();
         return GroupUndoneEventsViewModel(

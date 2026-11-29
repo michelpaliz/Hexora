@@ -42,13 +42,18 @@ class _EnableBankingCallbackScreenState extends State<EnableBankingCallbackScree
       final linked = _parseBool(uri.queryParameters['linked']);
       final sessionId = uri.queryParameters['session_id'];
       final error = uri.queryParameters['error'];
+      final groupId = uri.queryParameters['groupId']?.trim() ?? '';
+      if (groupId.isEmpty) {
+        throw const FormatException('Missing business ID in banking callback');
+      }
 
       await EnableBankingLinkStore.save(
+        groupId: groupId,
         linked: linked,
         sessionId: sessionId,
         error: error,
       );
-      _status = await EnableBankingLinkStore.load();
+      _status = await EnableBankingLinkStore.load(groupId);
     } catch (e) {
       _parseError = e.toString();
     } finally {

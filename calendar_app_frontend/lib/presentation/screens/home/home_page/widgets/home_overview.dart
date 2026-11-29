@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:hexora/models/user/user.dart';
 import 'package:hexora/presentation/routes/app_routes.dart';
 import 'package:hexora/presentation/screens/announcements/announcements_screen.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_feature_access.dart';
 import 'package:hexora/presentation/shared/widgets/announcements/announcement_panel.dart';
+import 'package:hexora/services/groups/domain/group_domain.dart';
+import 'package:provider/provider.dart';
 import 'business_selector_section.dart';
 import 'home_quick_guide.dart';
 
@@ -23,6 +26,19 @@ class HomeOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final es = Localizations.localeOf(context).languageCode == 'es';
     final cs = Theme.of(context).colorScheme;
+    final selectedGroup = context.watch<GroupDomain?>()?.currentGroup;
+    final freeUntil = selectedGroup == null
+        ? null
+        : DateTime(
+            selectedGroup.createdTime.year + 1,
+            selectedGroup.createdTime.month,
+            selectedGroup.createdTime.day,
+          );
+    final freePeriodActive =
+        freeUntil != null && !DateTime.now().isAfter(freeUntil);
+    final premiumFeatureCount = PremiumFeature.values
+        .where((feature) => hasPremiumFeature(selectedGroup, feature))
+        .length;
     final completed = [
       user.name.trim().isNotEmpty,
       user.photoUrl?.trim().isNotEmpty == true,
@@ -106,6 +122,60 @@ class HomeOverview extends StatelessWidget {
               )),
         ]),
       ),
+      const SizedBox(height: 18),
+      _Surface(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _title(context, Icons.workspace_premium_outlined,
+            es ? 'Planes de Hexora' : 'Hexora plans'),
+        const SizedBox(height: 10),
+        if (selectedGroup == null)
+          Text(
+              es
+                  ? 'Selecciona una empresa para ver su plan actual y sus funciones Premium.'
+                  : 'Select a business to see its current plan and Premium features.',
+              style: TextStyle(color: cs.onSurfaceVariant, height: 1.5))
+        else ...[
+          Text(es ? 'Plan actual' : 'Current plan',
+              style: TextStyle(color: cs.onSurfaceVariant)),
+          const SizedBox(height: 5),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            Chip(
+              avatar: Icon(
+                  freePeriodActive
+                      ? Icons.check_circle_outline
+                      : Icons.business_center_outlined,
+                  size: 18),
+              label: Text(es ? 'Plan Hexora' : 'Hexora plan'),
+            ),
+            if (premiumFeatureCount > 0)
+              Chip(
+                avatar: const Icon(Icons.workspace_premium_outlined, size: 18),
+                label: Text(es
+                    ? '$premiumFeatureCount ${premiumFeatureCount == 1 ? 'función' : 'funciones'} Premium activa${premiumFeatureCount == 1 ? '' : 's'}'
+                    : '$premiumFeatureCount Premium feature${premiumFeatureCount == 1 ? '' : 's'} active'),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          Text(
+              freePeriodActive
+                  ? (es
+                      ? 'Periodo gratuito hasta ${MaterialLocalizations.of(context).formatMediumDate(freeUntil!)}.'
+                      : 'Free period through ${MaterialLocalizations.of(context).formatMediumDate(freeUntil!)}.')
+                  : (es
+                      ? 'El periodo gratuito finalizó. Consulta las opciones disponibles para esta empresa.'
+                      : 'The free period has ended. Review the options available for this business.'),
+              style: TextStyle(color: cs.onSurfaceVariant, height: 1.5)),
+        ],
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+            onPressed: () => Navigator.pushNamed(
+                  context,
+                  AppRoutes.upgradePremium,
+                  arguments: selectedGroup,
+                ),
+            icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+            label: Text(es ? 'Gestionar plan' : 'Manage plan')),
+      ])),
       const SizedBox(height: 18),
       _Surface(
           child:

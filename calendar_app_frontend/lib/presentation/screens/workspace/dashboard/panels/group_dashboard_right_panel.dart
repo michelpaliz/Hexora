@@ -190,7 +190,10 @@ class GroupDashboardRightPanel extends StatelessWidget {
         activeAnchor == 'notifications' ||
         activeAnchor == 'chat' ||
         activeAnchor == 'businessChat') {
-      return content;
+      return KeyedSubtree(
+        key: ValueKey('right-panel-$activeAnchor-${group.id}'),
+        child: content,
+      );
     }
 
     return Container(
@@ -200,7 +203,10 @@ class GroupDashboardRightPanel extends StatelessWidget {
         boxShadow: kElevationToShadow[2],
       ),
       clipBehavior: Clip.antiAlias,
-      child: content,
+      child: KeyedSubtree(
+        key: ValueKey('right-panel-$activeAnchor-${group.id}'),
+        child: content,
+      ),
     );
   }
 }

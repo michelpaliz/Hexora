@@ -26,12 +26,10 @@ import 'package:provider/provider.dart';
 /// A standalone, pixel-faithful preview of a proposed "home dashboard" design
 /// (left sidebar + top bar + content panels), opened from Settings.
 ///
-/// It reads REAL data where the app already exposes it (invoice counts,
-/// client count, recent private documents and upcoming calendar events) and
-/// falls back to representative mock data for a section when its source is
-/// empty or unavailable. The chrome (sidebar/top bar) and the quick-action
-/// tiles are visual only — this screen is a design preview, not wired
-/// navigation.
+/// It reads business-scoped data where the app already exposes it (invoice
+/// counts, client count, recent private documents and upcoming calendar
+/// events). Empty or unavailable sources remain empty so one business never
+/// appears to contain another business's data.
 class DashboardPreviewScreen extends StatefulWidget {
   const DashboardPreviewScreen({
     super.key,
@@ -135,7 +133,6 @@ class _DashData {
     required this.activity,
     required this.tasks,
     required this.docs,
-    required this.statsAreMock,
   });
 
   final int facturas;
@@ -145,7 +142,6 @@ class _DashData {
   final List<_ActivityItem> activity;
   final List<_TaskItem> tasks;
   final List<_DocItem> docs;
-  final bool statsAreMock;
 }
 
 class _ActivityItem {
@@ -184,6 +180,7 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
   final _documentsKey = GlobalKey();
   final _newsKey = GlobalKey();
   late Future<_DashData> _future;
+  String? _loadedGroupId;
   Future<WeatherBundle>? _weather;
   final Map<String, Map<String, dynamic>> _selectedCharts = {};
   String? _selectedChartGroupId;
@@ -274,6 +271,7 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
   @override
   void initState() {
     super.initState();
+    _loadedGroupId = context.read<GroupDomain>().currentGroup?.id;
     _future = _load();
     _dashboardScrollController.addListener(_syncDashboardSection);
   }
@@ -290,6 +288,13 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final groupId = context.watch<GroupDomain>().currentGroup?.id;
+    if (groupId != _loadedGroupId) {
+      _loadedGroupId = groupId;
+      _selectedCharts.clear();
+      _selectedChartGroupId = null;
+      _future = _load();
+    }
     if (widget.embedded || _weather != null) return;
     final user = context.read<AuthService>().currentUser;
     final location = user?.location?.trim();
@@ -306,10 +311,6 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
     int facturas = 0, pagadas = 0, pendientes = 0, clientes = 0;
     final activity = <_ActivityItem>[];
     final docs = <_DocItem>[];
-    bool statsLoaded = false;
-    bool invoiceStatsLoaded = false;
-    bool clientStatsLoaded = false;
-
     if (groupId != null && groupId.isNotEmpty) {
       // These datasets are independent. Load them together so entering Home
       // takes one network round trip window instead of three in sequence.
@@ -323,8 +324,6 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
               return ps == 'paid' || ps == 'pagada' || (i.paidAmount ?? 0) > 0;
             }).length;
             pendientes = facturas - pagadas;
-            invoiceStatsLoaded = facturas > 0;
-
             final recent = [...invoices]..sort((a, b) =>
                 (b.issueDate ?? DateTime(0))
                     .compareTo(a.issueDate ?? DateTime(0)));
@@ -348,7 +347,6 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
           try {
             final list = await ClientsApi().list(groupId: groupId);
             clientes = list.length;
-            clientStatsLoaded = clientes > 0;
           } catch (_) {}
         }(),
         () async {
@@ -363,7 +361,6 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
           } catch (_) {}
         }(),
       ]);
-      statsLoaded = invoiceStatsLoaded || clientStatsLoaded;
     }
 
     // Upcoming calendar events (already loaded in the EventDomain, if any).
@@ -371,7 +368,12 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
     final events = eventDomain?.eventsNotifier.value ?? const <Event>[];
     final now = DateTime.now();
     final upcoming = events
-        .where((e) => !e.isCompleted && e.startDate.isAfter(now))
+        .where((e) =>
+            groupId != null &&
+            groupId.isNotEmpty &&
+            e.groupId == groupId &&
+            !e.isCompleted &&
+            e.startDate.isAfter(now))
         .toList()
       ..sort((a, b) => a.startDate.compareTo(b.startDate));
     const taskColors = [
@@ -385,88 +387,15 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
       tasks.add(_TaskItem(e.title, e.startDate, taskColors[i % 4]));
     }
 
-    final statsAreMock = !statsLoaded;
     return _DashData(
-      facturas: statsLoaded ? facturas : 410,
-      pagadas: statsLoaded ? pagadas : 286,
-      pendientes: statsLoaded ? pendientes : 124,
-      clientes: statsLoaded ? clientes : 87,
-      activity: activity.isNotEmpty ? activity : _mockActivity(),
-      tasks: tasks.isNotEmpty ? tasks : _mockTasks(),
-      docs: docs.isNotEmpty ? docs : _mockDocs(),
-      statsAreMock: statsAreMock,
+      facturas: facturas,
+      pagadas: pagadas,
+      pendientes: pendientes,
+      clientes: clientes,
+      activity: activity,
+      tasks: tasks,
+      docs: docs,
     );
-  }
-
-  List<_ActivityItem> _mockActivity() {
-    final es = _isEs;
-    final now = DateTime.now();
-    return [
-      _ActivityItem(
-          es ? 'Factura creada' : 'Invoice created',
-          '#410-26 · Residencial Zurich',
-          now,
-          Icons.description_rounded,
-          _Palette.blue),
-      _ActivityItem(
-          es ? 'Pago registrado' : 'Payment recorded',
-          '#408-26 · Playasol II',
-          now,
-          Icons.check_circle_rounded,
-          _Palette.green),
-      _ActivityItem(
-          es ? 'Presupuesto enviado' : 'Quote sent',
-          '#P-120 · Brisas',
-          now.subtract(const Duration(days: 1)),
-          Icons.receipt_long_rounded,
-          _Palette.purple),
-      _ActivityItem(
-          es ? 'Nuevo cliente' : 'New client',
-          'Camos Molla Promociones',
-          now.subtract(const Duration(days: 1)),
-          Icons.person_add_alt_1_rounded,
-          _Palette.amber),
-    ];
-  }
-
-  List<_TaskItem> _mockTasks() {
-    final es = _isEs;
-    final d = DateTime.now();
-    DateTime at(int add) =>
-        DateTime(d.year, d.month, d.day).add(Duration(days: add));
-    return [
-      _TaskItem(
-          es ? 'Mantenimiento piscina – Brisas' : 'Pool maintenance – Brisas',
-          at(1),
-          _Palette.blue),
-      _TaskItem(
-          es ? 'Revisión de riego – La Sella' : 'Irrigation check – La Sella',
-          at(1),
-          _Palette.green),
-      _TaskItem(
-          es
-              ? 'Enviar presupuesto – Cabo del Sol'
-              : 'Send quote – Cabo del Sol',
-          at(2),
-          _Palette.amber),
-      _TaskItem(
-          es ? 'Seguimiento de factura #407-26' : 'Follow up invoice #407-26',
-          at(3),
-          _Palette.purple),
-    ];
-  }
-
-  List<_DocItem> _mockDocs() {
-    final es = _isEs;
-    final now = DateTime.now();
-    return [
-      _DocItem(es ? 'Factura #410-26' : 'Invoice #410-26', 'Residencial Zurich',
-          now),
-      _DocItem(es ? 'Presupuesto #P-120' : 'Quote #P-120', 'Brisas',
-          now.subtract(const Duration(days: 1))),
-      _DocItem(es ? 'Recibo #R025-26' : 'Receipt #R025-26', 'Playasol II',
-          now.subtract(const Duration(days: 1))),
-    ];
   }
 
   @override
@@ -482,6 +411,7 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
       return Container(
         color: _Tone.of(context).scaffold,
         child: FutureBuilder<_DashData>(
+          key: ValueKey('home-dashboard-data-${_loadedGroupId ?? 'none'}'),
           future: _future,
           builder: (context, snap) {
             final data = snap.data;
@@ -540,6 +470,8 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
                 builder: (context, c) {
                   final wide = c.maxWidth >= 900;
                   return FutureBuilder<_DashData>(
+                    key: ValueKey(
+                        'home-dashboard-data-${_loadedGroupId ?? 'none'}'),
                     future: _future,
                     builder: (context, snap) {
                       final data = snap.data;
@@ -1111,7 +1043,7 @@ class _Content extends StatelessWidget {
     // When the dashboard assistant is available, let the scoped statements
     // request decide whether there is anything to render.
     final showBankingCharts = onAskHexora != null;
-    String name = 'Michael';
+    var name = '';
     if (user != null) {
       if (user.name.trim().isNotEmpty) {
         name = user.name.trim();
@@ -1793,7 +1725,7 @@ class _GreetingHero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '$greeting, $name',
+                    name.isEmpty ? greeting : '$greeting, $name',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -2236,7 +2168,14 @@ class _RecentActivity extends StatelessWidget {
       onAction: onOpenSection == null
           ? null
           : () => onOpenSection!(Sections.invoices),
-      child: Column(
+      child: items.isEmpty
+          ? _DashboardEmptyState(
+              icon: Icons.history_rounded,
+              message: isEs
+                  ? 'Todavía no hay actividad reciente en esta empresa.'
+                  : 'There is no recent activity for this business yet.',
+            )
+          : Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[
             Row(
@@ -2299,7 +2238,14 @@ class _UpcomingTasks extends StatelessWidget {
       onAction: onOpenSection == null
           ? null
           : () => onOpenSection!(Sections.calendar),
-      child: Column(
+      child: items.isEmpty
+          ? _DashboardEmptyState(
+              icon: Icons.event_available_outlined,
+              message: isEs
+                  ? 'No hay próximas tareas para esta empresa.'
+                  : 'There are no upcoming tasks for this business.',
+            )
+          : Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[
             Row(
@@ -2356,7 +2302,14 @@ class _RecentDocs extends StatelessWidget {
     return _Panel(
       title: isEs ? 'Documentos recientes' : 'Recent documents',
       action: isEs ? 'Ver todos' : 'See all',
-      child: Column(
+      child: items.isEmpty
+          ? _DashboardEmptyState(
+              icon: Icons.folder_open_outlined,
+              message: isEs
+                  ? 'Todavía no hay documentos recientes en esta empresa.'
+                  : 'There are no recent documents for this business yet.',
+            )
+          : Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[
             Row(
@@ -2422,6 +2375,38 @@ class _SectionTitle extends StatelessWidget {
           fontWeight: FontWeight.w600,
           fontSize: 15.5,
           letterSpacing: -.1));
+}
+
+class _DashboardEmptyState extends StatelessWidget {
+  const _DashboardEmptyState({required this.icon, required this.message});
+
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = _Tone.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      decoration: BoxDecoration(
+        color: tone.inputBg,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: tone.muted, size: 24),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: tone.muted, fontSize: 12.5),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ===================== Date / time helpers =====================

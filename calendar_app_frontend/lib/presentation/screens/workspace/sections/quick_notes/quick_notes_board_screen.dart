@@ -36,6 +36,7 @@ class _QuickNotesBoardScreenState extends State<QuickNotesBoardScreen> {
   };
   bool _loading = true;
   String? _error;
+  int _loadRevision = 0;
 
   bool get _isEs => Localizations.localeOf(context)
       .languageCode
@@ -180,12 +181,28 @@ class _QuickNotesBoardScreenState extends State<QuickNotesBoardScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant QuickNotesBoardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id) return;
+    _loadRevision++;
+    _searchController.clear();
+    _notes = const [];
+    _auditNames = const {};
+    _limits = const {'todo': null, 'in_progress': null, 'done': null};
+    _loading = true;
+    _error = null;
+    _load();
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
+    final group = widget.group;
+    final revision = ++_loadRevision;
     if (mounted) {
       setState(() {
         _loading = true;
@@ -201,12 +218,12 @@ class _QuickNotesBoardScreenState extends State<QuickNotesBoardScreen> {
       late Map<String, dynamic> data;
       await Future.wait<void>([
         () async {
-          data = await _api.board(widget.group.id);
+          data = await _api.board(group.id);
         }(),
         () async {
           try {
             if (userDomain == null) return;
-            final users = await userDomain.getUsersForGroup(widget.group);
+            final users = await userDomain.getUsersForGroup(group);
             loadedAuditNames = {
               for (final user in users)
                 user.id: _validAuditName(user.displayName) ??
@@ -218,7 +235,9 @@ class _QuickNotesBoardScreenState extends State<QuickNotesBoardScreen> {
       ]);
       final rawNotes = data['notes'] as List? ?? const [];
       final rawLimits = data['columnLimits'] as Map? ?? const {};
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != group.id) return;
       setState(() {
         if (loadedAuditNames != null) _auditNames = loadedAuditNames!;
         _notes = rawNotes
@@ -232,7 +251,9 @@ class _QuickNotesBoardScreenState extends State<QuickNotesBoardScreen> {
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != group.id) return;
       setState(() {
         _loading = false;
         _error = _errorMessage(error);

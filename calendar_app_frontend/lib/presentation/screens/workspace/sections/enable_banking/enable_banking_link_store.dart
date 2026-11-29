@@ -18,41 +18,56 @@ class EnableBankingLinkStatus {
 }
 
 class EnableBankingLinkStore {
-  static const _kLinked = 'enable_banking.linked';
-  static const _kSessionId = 'enable_banking.session_id';
-  static const _kError = 'enable_banking.error';
-  static const _kUpdatedAtMillis = 'enable_banking.updated_at_ms';
+  static String _key(String groupId, String field) =>
+      'enable_banking.${groupId.trim()}.$field';
 
   static Future<void> save({
+    required String groupId,
     required bool? linked,
     required String? sessionId,
     required String? error,
   }) async {
+    if (groupId.trim().isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
+    final linkedKey = _key(groupId, 'linked');
+    final sessionIdKey = _key(groupId, 'session_id');
+    final errorKey = _key(groupId, 'error');
     if (linked == null) {
-      await prefs.remove(_kLinked);
+      await prefs.remove(linkedKey);
     } else {
-      await prefs.setBool(_kLinked, linked);
+      await prefs.setBool(linkedKey, linked);
     }
     if (sessionId == null || sessionId.isEmpty) {
-      await prefs.remove(_kSessionId);
+      await prefs.remove(sessionIdKey);
     } else {
-      await prefs.setString(_kSessionId, sessionId);
+      await prefs.setString(sessionIdKey, sessionId);
     }
     if (error == null || error.isEmpty) {
-      await prefs.remove(_kError);
+      await prefs.remove(errorKey);
     } else {
-      await prefs.setString(_kError, error);
+      await prefs.setString(errorKey, error);
     }
-    await prefs.setInt(_kUpdatedAtMillis, DateTime.now().millisecondsSinceEpoch);
+    await prefs.setInt(
+      _key(groupId, 'updated_at_ms'),
+      DateTime.now().millisecondsSinceEpoch,
+    );
   }
 
-  static Future<EnableBankingLinkStatus> load() async {
+  static Future<EnableBankingLinkStatus> load(String groupId) async {
+    if (groupId.trim().isEmpty) {
+      return const EnableBankingLinkStatus(
+        linked: null,
+        sessionId: null,
+        error: null,
+        updatedAt: null,
+      );
+    }
     final prefs = await SharedPreferences.getInstance();
-    final linked = prefs.containsKey(_kLinked) ? prefs.getBool(_kLinked) : null;
-    final sessionId = prefs.getString(_kSessionId);
-    final error = prefs.getString(_kError);
-    final updatedAtMs = prefs.getInt(_kUpdatedAtMillis);
+    final linkedKey = _key(groupId, 'linked');
+    final linked = prefs.containsKey(linkedKey) ? prefs.getBool(linkedKey) : null;
+    final sessionId = prefs.getString(_key(groupId, 'session_id'));
+    final error = prefs.getString(_key(groupId, 'error'));
+    final updatedAtMs = prefs.getInt(_key(groupId, 'updated_at_ms'));
     return EnableBankingLinkStatus(
       linked: linked,
       sessionId: sessionId,
@@ -61,12 +76,12 @@ class EnableBankingLinkStore {
     );
   }
 
-  static Future<void> clear() async {
+  static Future<void> clear(String groupId) async {
+    if (groupId.trim().isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_kLinked);
-    await prefs.remove(_kSessionId);
-    await prefs.remove(_kError);
-    await prefs.remove(_kUpdatedAtMillis);
+    await prefs.remove(_key(groupId, 'linked'));
+    await prefs.remove(_key(groupId, 'session_id'));
+    await prefs.remove(_key(groupId, 'error'));
+    await prefs.remove(_key(groupId, 'updated_at_ms'));
   }
 }
-

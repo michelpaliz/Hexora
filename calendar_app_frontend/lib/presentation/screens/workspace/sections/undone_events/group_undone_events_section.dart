@@ -28,6 +28,7 @@ class GroupUndoneEventsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<GroupUndoneEventsViewModel>(
+      key: ValueKey('pending-events-${group.id}'),
       create: (ctx) {
         final userDomain = ctx.read<UserDomain>();
         return GroupUndoneEventsViewModel(

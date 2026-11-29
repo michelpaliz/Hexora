@@ -49,6 +49,23 @@ class _GroupInsightsScreenState extends State<GroupInsightsScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant GroupInsightsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id) return;
+    _loadRevision++;
+    _loading = true;
+    _refreshing = false;
+    _hasLoadedOnce = false;
+    _catalogsLoaded = false;
+    _error = null;
+    _loadedRangeKey = null;
+    _clientNames = {};
+    _serviceNames = {};
+    _events = const [];
+    _load();
+  }
+
   Map<String, String> _idToLabelMap() =>
       _dimension == Dimension.clients ? _clientNames : _serviceNames;
 
@@ -68,6 +85,7 @@ class _GroupInsightsScreenState extends State<GroupInsightsScreen> {
 
   Future<void> _load() async {
     if (!mounted) return;
+    final groupId = widget.group.id;
     final revision = ++_loadRevision;
     setState(() {
       _loading = !_hasLoadedOnce;
@@ -85,7 +103,7 @@ class _GroupInsightsScreenState extends State<GroupInsightsScreen> {
 
       // 1) Unified agenda events
       final eventsFuture = agenda.fetchWorkItems(
-        groupId: widget.group.id,
+        groupId: groupId,
         from: range.start,
         to: endExclusive, // end-exclusive
         types: const ['work_visit', 'work_service'],
@@ -97,8 +115,8 @@ class _GroupInsightsScreenState extends State<GroupInsightsScreen> {
       final Future<List<List<dynamic>>>? catalogsFuture = _catalogsLoaded
           ? null
           : Future.wait<List<dynamic>>([
-              ClientsApi().list(groupId: widget.group.id, active: null),
-              ServiceApi().list(groupId: widget.group.id, active: null),
+              ClientsApi().list(groupId: groupId, active: null),
+              ServiceApi().list(groupId: groupId, active: null),
             ]);
 
       final events = await eventsFuture;
@@ -109,7 +127,7 @@ class _GroupInsightsScreenState extends State<GroupInsightsScreen> {
       }
 
       final onlyThisGroup =
-          events.where((e) => e.groupId == widget.group.id).toList();
+          events.where((e) => e.groupId == groupId).toList();
 
       final clientNames = clients == null
           ? _clientNames
@@ -124,7 +142,9 @@ class _GroupInsightsScreenState extends State<GroupInsightsScreen> {
                 s.id: (s.name?.trim().isNotEmpty == true ? s.name!.trim() : s.id),
             };
 
-      if (!mounted || revision != _loadRevision) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) return;
       setState(() {
         _events = onlyThisGroup;
         _clientNames = clientNames;
@@ -136,7 +156,9 @@ class _GroupInsightsScreenState extends State<GroupInsightsScreen> {
         _refreshing = false;
       });
     } catch (e) {
-      if (!mounted || revision != _loadRevision) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) return;
       setState(() {
         _error = e.toString();
         _loading = false;

@@ -347,7 +347,10 @@ class _EnableBankingViewState extends State<_EnableBankingView>
       final error = qp['error'];
 
       if (linked != null || sessionId != null || error != null) {
+        final groupId = widget.group?.id.trim() ?? '';
+        if (groupId.isEmpty) return;
         await EnableBankingLinkStore.save(
+          groupId: groupId,
           linked: linked,
           sessionId: sessionId,
           error: error,

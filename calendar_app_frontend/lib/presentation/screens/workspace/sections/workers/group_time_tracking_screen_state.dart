@@ -45,6 +45,8 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
   late UserDomain _userDomain;
   late ITimeTrackingRepository _repo;
 
+  int _loadRevision = 0;
+  int _totalsRevision = 0;
   bool _loading = false;
   bool _toggling = false;
   bool _pluginDisabled = false;
@@ -88,9 +90,34 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant GroupTimeTrackingScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id) return;
+    _loadRevision++;
+    _totalsRevision++;
+    final now = DateTime.now();
+    _workers = const <Worker>[];
+    _activeTotals = null;
+    _activeTotalsError = null;
+    _activeTotalsLoading = false;
+    _showPartners = false;
+    _periodMode = _ActiveWorkersPeriodMode.currentMonth;
+    _periodYear = now.year;
+    _periodMonth = now.month;
+    _customRange = null;
+    _error = null;
+    _pluginDisabled = false;
+    _toggling = false;
+    _loading = true;
+    _load();
+  }
+
   Future<String> _getToken() => _userDomain.getAuthToken();
 
   Future<void> _load() async {
+    final revision = ++_loadRevision;
+    final groupId = widget.group.id;
     setState(() {
       _loading = true;
       _error = null;
@@ -99,21 +126,29 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
     try {
       final token = await _getToken();
       final results = await Future.wait([
-        _repo.getWorkers(widget.group.id, token),
-        _repo.getActiveWorkersTotals(widget.group.id, token),
+        _repo.getWorkers(groupId, token),
+        _repo.getActiveWorkersTotals(groupId, token),
       ]);
 
       final items = results[0] as List<Worker>;
       final totals = results[1] as Map<String, dynamic>;
 
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
       setState(() {
         _workers = items;
         _activeTotals = totals;
         _activeTotalsError = null;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
       final msg = e.toString();
       if (msg.contains('403')) {
         setState(() {
@@ -126,7 +161,11 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
         setState(() => _error = msg);
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted &&
+          revision == _loadRevision &&
+          widget.group.id == groupId) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -138,6 +177,12 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
       : 'Failed to load active workers total.';
 
   Future<void> _reloadActiveWorkersTotals() async {
+    final revision = ++_totalsRevision;
+    final groupId = widget.group.id;
+    final periodMode = _periodMode;
+    final customRange = _customRange;
+    final periodYear = _periodYear;
+    final periodMonth = _periodMonth;
     setState(() {
       _activeTotalsLoading = true;
       _activeTotalsError = null;
@@ -145,32 +190,42 @@ class _GroupTimeTrackingScreenState extends State<GroupTimeTrackingScreen> {
     try {
       final token = await _getToken();
       final payload = await _repo.getActiveWorkersTotals(
-        widget.group.id,
+        groupId,
         token,
-        from: _periodMode == _ActiveWorkersPeriodMode.customRange
-            ? _customRange?.start
+        from: periodMode == _ActiveWorkersPeriodMode.customRange
+            ? customRange?.start
             : null,
-        to: _periodMode == _ActiveWorkersPeriodMode.customRange
-            ? _customRange?.end
+        to: periodMode == _ActiveWorkersPeriodMode.customRange
+            ? customRange?.end
             : null,
-        year: _periodMode == _ActiveWorkersPeriodMode.yearMonth
-            ? _periodYear
+        year: periodMode == _ActiveWorkersPeriodMode.yearMonth
+            ? periodYear
             : null,
-        month: _periodMode == _ActiveWorkersPeriodMode.yearMonth
-            ? _periodMonth
+        month: periodMode == _ActiveWorkersPeriodMode.yearMonth
+            ? periodMonth
             : null,
       );
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _totalsRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
       setState(() => _activeTotals = payload);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _totalsRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
       var message = _failedTotalsLabel(context);
       if (e is BackendApiException && e.message.trim().isNotEmpty) {
         message = e.message;
       }
       setState(() => _activeTotalsError = message);
     } finally {
-      if (mounted) {
+      if (mounted &&
+          revision == _totalsRevision &&
+          widget.group.id == groupId) {
         setState(() => _activeTotalsLoading = false);
       }
     }

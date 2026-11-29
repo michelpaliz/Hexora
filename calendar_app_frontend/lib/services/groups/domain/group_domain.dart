@@ -59,6 +59,17 @@ class GroupDomain extends ChangeNotifier {
   // ── Current user wiring ────────────────────────────────────────────────────
   void setCurrentUser(User? user) {
     if (user == null) return;
+    final previousUserId = _groupsInitialized ? currentUser.id : null;
+    final changedUser = previousUserId != null && previousUserId != user.id;
+    final selectedGroupIsUnavailable = _currentGroup != null &&
+        !user.groupIds.contains(_currentGroup!.id);
+    if (changedUser || selectedGroupIsUnavailable) {
+      _currentGroup = null;
+      _lastUpdatedGroup = null;
+      usersInGroup.value = const [];
+      userRoles.value = const {};
+      invitationStatus.value = null;
+    }
     currentUser = user;
     final refreshKey = _groupRefreshKey(user);
     if (_groupsInitialized && _lastGroupRefreshKey == refreshKey) return;

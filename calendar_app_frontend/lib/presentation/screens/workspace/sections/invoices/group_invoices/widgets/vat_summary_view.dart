@@ -42,6 +42,7 @@ class _VatSummaryViewState extends State<VatSummaryView>
   final Map<int, String?> _errors = {};
   final Map<int, bool> _loading = {};
   bool _exportingVatAudit = false;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -60,6 +61,30 @@ class _VatSummaryViewState extends State<VatSummaryView>
       if (mounted) setState(() {});
     });
     _ensureLoaded(currentQuarter);
+  }
+
+  @override
+  void didUpdateWidget(covariant VatSummaryView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.groupId == widget.groupId &&
+        oldWidget.timezone == widget.timezone) return;
+    _loadGeneration++;
+    final now = _companyNow();
+    _year = now.year;
+    _chartAnimationCoordinator.reset();
+    _data.clear();
+    _expenseEntries.clear();
+    _invoiceSummaries.clear();
+    _expenseSummaries.clear();
+    _allYearExpenses.clear();
+    _errors.clear();
+    _loading.clear();
+    _exportingVatAudit = false;
+    final quarterIndex = _quarterFor(now) - 1;
+    if (_tabs.index != quarterIndex) _tabs.index = quarterIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _ensureLoaded(_tabs.index + 1);
+    });
   }
 
   DateTime _companyNow() {
@@ -83,12 +108,13 @@ class _VatSummaryViewState extends State<VatSummaryView>
     _loadQuarter(quarter);
   }
 
-  Future<List<Map<String, dynamic>>> _loadExpensesForYear(int year) async {
+  Future<List<Map<String, dynamic>>> _loadExpensesForYear(
+    int year,
+    String? groupId,
+  ) async {
     final cached = _allYearExpenses[year];
     if (cached != null) return cached;
-    final items = await _expensesApi.listAll(groupId: widget.groupId);
-    _allYearExpenses[year] = items;
-    return items;
+    return _expensesApi.listAll(groupId: groupId);
   }
 
   DateTime? _parseExpenseDate(Map<String, dynamic> item) {
@@ -121,34 +147,37 @@ class _VatSummaryViewState extends State<VatSummaryView>
   }
 
   Future<void> _loadQuarter(int quarter) async {
+    final generation = _loadGeneration;
+    final groupId = widget.groupId;
+    final year = _year;
     setState(() {
       _loading[quarter] = true;
       _errors[quarter] = null;
     });
-    final range = quarterRangeDates(_year, quarter);
+    final range = quarterRangeDates(year, quarter);
     final from = formatVatDate(range.$1);
     final toExclusive = DateTime(range.$2.year, range.$2.month + 1, 1);
     final to = formatVatDate(toExclusive);
     try {
       final results = await Future.wait([
         widget.api.getQuarterSummary(
-          groupId: widget.groupId,
-          year: _year,
+          groupId: groupId,
+          year: year,
           quarter: quarter,
         ),
         _invoicesApi.getSummary(
-          groupId: (widget.groupId ?? '').trim(),
+          groupId: (groupId ?? '').trim(),
           from: from,
           to: to,
           currency: 'EUR',
         ),
         _expensesApi.summaryTotals(
-          groupId: (widget.groupId ?? '').trim(),
+          groupId: (groupId ?? '').trim(),
           from: from,
           to: to,
           currency: 'EUR',
         ),
-        _loadExpensesForYear(_year),
+        _loadExpensesForYear(year, groupId),
       ]);
       final data = results[0] as Map<String, dynamic>;
       final invoiceSummary = results[1] as Map<String, dynamic>;
@@ -156,15 +185,22 @@ class _VatSummaryViewState extends State<VatSummaryView>
       final allYearExpenses = results[3] as List<Map<String, dynamic>>;
       final expenseEntries =
           _filterExpensesForRange(allYearExpenses, range.$1, range.$2);
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          widget.groupId != groupId ||
+          _year != year) return;
       setState(() {
+        _allYearExpenses[year] = allYearExpenses;
         _data[quarter] = data;
         _expenseEntries[quarter] = expenseEntries;
         _invoiceSummaries[quarter] = invoiceSummary;
         _expenseSummaries[quarter] = expenseSummary;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          widget.groupId != groupId ||
+          _year != year) return;
       var message = e.toString();
       if (e is VatSummaryApiException) {
         final isEurOnly = e.statusCode == 400 &&
@@ -180,7 +216,12 @@ class _VatSummaryViewState extends State<VatSummaryView>
       }
       setState(() => _errors[quarter] = message);
     } finally {
-      if (mounted) setState(() => _loading[quarter] = false);
+      if (mounted &&
+          generation == _loadGeneration &&
+          widget.groupId == groupId &&
+          _year == year) {
+        setState(() => _loading[quarter] = false);
+      }
     }
   }
 

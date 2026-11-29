@@ -265,7 +265,16 @@ class _InvoicesMobileViewState extends State<_InvoicesMobileView>
   Future<void> _openBudgetDetail(Map<String, dynamic> budget) async {
     final isEs = Localizations.localeOf(context).languageCode == 'es';
     var busy = false;
-    var detailFuture = _presupuestosApi.getById(_budgetId(budget));
+    Future<Map<String, dynamic>> loadDetail() async {
+      final detail = await _presupuestosApi.getById(_budgetId(budget));
+      final detailGroupId = (detail['groupId'] ?? '').toString().trim();
+      if (detailGroupId != widget.state.widget.group.id.trim()) {
+        throw StateError('Quote does not belong to this business');
+      }
+      return detail;
+    }
+
+    var detailFuture = loadDetail();
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (pageContext) =>
           StatefulBuilder(builder: (context, setPageState) {
@@ -279,8 +288,7 @@ class _InvoicesMobileViewState extends State<_InvoicesMobileView>
                       child: snapshot.hasError
                           ? TextButton.icon(
                               onPressed: () => setPageState(() {
-                                detailFuture =
-                                    _presupuestosApi.getById(_budgetId(budget));
+                                detailFuture = loadDetail();
                               }),
                               icon: const Icon(Icons.refresh),
                               label: Text(isEs

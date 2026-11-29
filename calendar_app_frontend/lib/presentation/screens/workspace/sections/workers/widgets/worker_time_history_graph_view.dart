@@ -84,6 +84,19 @@ class _WorkerTimeHistoryGraphViewState
     _loadData(reloadWorkers: true);
   }
 
+  @override
+  void didUpdateWidget(covariant WorkerTimeHistoryGraphView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id) return;
+    _requestSerial++;
+    _workers = const <Worker>[];
+    _history = null;
+    _selectedWorkerId = null;
+    _error = null;
+    _loading = true;
+    _loadData(reloadWorkers: true);
+  }
+
   Future<String> _getToken() => _userDomain.getAuthToken();
 
   DateTimeRange get _effectiveRange {
@@ -141,6 +154,7 @@ class _WorkerTimeHistoryGraphViewState
 
   Future<void> _loadData({bool reloadWorkers = false}) async {
     final requestSerial = ++_requestSerial;
+    final groupId = widget.group.id;
     setState(() {
       _loading = true;
       _error = null;
@@ -151,10 +165,10 @@ class _WorkerTimeHistoryGraphViewState
       final range = _effectiveRange;
 
       final workersFuture = (reloadWorkers || _workers.isEmpty)
-          ? _repo.getWorkers(widget.group.id, token)
+          ? _repo.getWorkers(groupId, token)
           : Future<List<Worker>>.value(_workers);
       final historyFuture = _repo.getWorkingTimeHistory(
-        widget.group.id,
+        groupId,
         token,
         from: _apiFrom(range.start),
         to: _apiTo(range.end),
@@ -166,7 +180,11 @@ class _WorkerTimeHistoryGraphViewState
         workersFuture,
         historyFuture,
       ]);
-      if (!mounted || requestSerial != _requestSerial) return;
+      if (!mounted ||
+          requestSerial != _requestSerial ||
+          widget.group.id != groupId) {
+        return;
+      }
 
       final workers = List<Worker>.from(results[0] as List<Worker>)
         ..sort((a, b) => _workerLabel(a).compareTo(_workerLabel(b)));
@@ -184,12 +202,18 @@ class _WorkerTimeHistoryGraphViewState
         _selectedWorkerId = nextWorkerId;
       });
     } catch (e) {
-      if (!mounted || requestSerial != _requestSerial) return;
+      if (!mounted ||
+          requestSerial != _requestSerial ||
+          widget.group.id != groupId) {
+        return;
+      }
       setState(() {
         _error = _cleanError(e);
       });
     } finally {
-      if (mounted && requestSerial == _requestSerial) {
+      if (mounted &&
+          requestSerial == _requestSerial &&
+          widget.group.id == groupId) {
         setState(() => _loading = false);
       }
     }

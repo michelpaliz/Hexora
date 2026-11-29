@@ -292,6 +292,7 @@ class _WorkersHistorialContent extends StatefulWidget {
 }
 
 class _WorkersHistorialContentState extends State<_WorkersHistorialContent> {
+  int _loadRevision = 0;
   List<Worker> _workers = const [];
   bool _loading = true;
   String? _error;
@@ -303,7 +304,21 @@ class _WorkersHistorialContentState extends State<_WorkersHistorialContent> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant _WorkersHistorialContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id == widget.group.id) return;
+    _loadRevision++;
+    _workers = const <Worker>[];
+    _selectedWorker = null;
+    _error = null;
+    _loading = true;
+    _load();
+  }
+
   Future<void> _load() async {
+    final revision = ++_loadRevision;
+    final groupId = widget.group.id;
     setState(() {
       _loading = true;
       _error = null;
@@ -312,14 +327,22 @@ class _WorkersHistorialContentState extends State<_WorkersHistorialContent> {
       final repo = context.read<ITimeTrackingRepository>();
       final userDomain = context.read<UserDomain>();
       final token = await userDomain.getAuthToken();
-      final workers = await repo.getWorkers(widget.group.id, token);
-      if (!mounted) return;
+      final workers = await repo.getWorkers(groupId, token);
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
       setState(() {
         _workers = workers;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
       setState(() {
         _error = e.toString();
         _loading = false;
