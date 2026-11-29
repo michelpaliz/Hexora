@@ -199,7 +199,7 @@ extension _TemplateSelection on _PresupuestoTemplateEditorScreenState {
     );
   }
 
-  Widget _buildTemplateSelectorCard() {
+  Widget _buildTemplateSelectorCard({bool allowDelete = true}) {
     final selectedSavedTemplate = _templateById(_templateId);
     final selectedSavedTemplateId = selectedSavedTemplate == null
         ? null
@@ -267,7 +267,8 @@ extension _TemplateSelection on _PresupuestoTemplateEditorScreenState {
                             )
                           : const Icon(Icons.visibility_outlined, size: 18),
                     ),
-                    if (selectedSavedTemplate != null &&
+                    if (allowDelete &&
+                        selectedSavedTemplate != null &&
                         selectedSavedTemplateId != null)
                       IconButton(
                         tooltip: 'Eliminar plantilla',

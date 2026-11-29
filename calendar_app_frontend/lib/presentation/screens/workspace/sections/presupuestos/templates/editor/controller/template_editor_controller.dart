@@ -135,19 +135,33 @@ class _PresupuestoTemplateEditorScreenState
       }
 
       if (widget.createDocumentDraft && _documentFlow.presupuestoId == null) {
-        final defaultsPayload = await widget.api.listDefaultTemplates();
-        final defaults = defaultsPayload['templates'];
+        final responses = await Future.wait<Map<String, dynamic>>([
+          widget.api.listTemplatesByGroup(widget.groupId),
+          widget.api.listDefaultTemplates(),
+        ]);
+        final templates = responses[0]['templates'];
+        final defaults = responses[1]['templates'];
+        _templates = templates is List
+            ? templates
+                .map(_asMap)
+                .whereType<Map<String, dynamic>>()
+                .toList(growable: false)
+            : const [];
         _defaultTemplates = defaults is List
             ? defaults
                 .map(_asMap)
                 .whereType<Map<String, dynamic>>()
                 .toList(growable: false)
             : const [];
-        _templateId = null;
+        final starterTemplate = _templates.isNotEmpty ? _templates.first : null;
+        _templateId = _string(starterTemplate?['_id']) ??
+            _string(starterTemplate?['id']);
         _selectedDefaultKey = null;
         _selectedDefaultTemplate = null;
-        _variableSchemaKey = 'unselected';
-        _hydrate(_newDocumentSource());
+        _variableSchemaKey = _templateId == null
+            ? 'unselected'
+            : 'template:$_templateId';
+        _hydrate(starterTemplate ?? _newDocumentSource());
         return;
       }
 
@@ -704,14 +718,15 @@ class _PresupuestoTemplateEditorScreenState
         await _persistTemplate();
       } else {
         final creating = _documentFlow.presupuestoId == null;
-        if (creating && _selectedDefaultKey == null) {
+        if (creating && _selectedDefaultKey == null &&
+            (_templateId ?? '').trim().isEmpty) {
           throw Exception('Selecciona un tipo de presupuesto para continuar.');
         }
-        final content = _payload(includeTemplateId: false);
+        final content = _payload(includeTemplateId: _selectedDefaultKey == null);
         if (creating && (_selectedClientId ?? '').isNotEmpty) {
           content['clientId'] = _selectedClientId;
         }
-        final presupuestoId = creating
+        final presupuestoId = creating && _selectedDefaultKey != null
             ? (await _documentFlow.createFromDefault(
                 key: _selectedDefaultKey!,
                 groupId: widget.groupId,
@@ -1570,7 +1585,8 @@ class _PresupuestoTemplateEditorScreenState
       !widget.templateOnly &&
       widget.createDocumentDraft &&
       _documentFlow.presupuestoId == null &&
-      _selectedDefaultKey == null;
+      _selectedDefaultKey == null &&
+      (_templateId ?? '').trim().isEmpty;
 
   String? get _selectedTemplateName {
     final defaultName = _string(_selectedDefaultTemplate?['name']);
@@ -1586,8 +1602,9 @@ class _PresupuestoTemplateEditorScreenState
         (widget.createDocumentDraft && _documentFlow.presupuestoId == null);
     final baseChildren = <Widget>[
       if (canChooseTemplate) _buildDefaultTemplatesCard(),
-      if (widget.templateOnly && _templates.isNotEmpty)
-        _buildTemplateSelectorCard(),
+      if ((widget.templateOnly || widget.createDocumentDraft) &&
+          _templates.isNotEmpty)
+        _buildTemplateSelectorCard(allowDelete: widget.templateOnly),
       _buildTemplateContentCard(),
     ];
     steps.add(

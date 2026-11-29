@@ -72,6 +72,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - Saving business details no longer hides that business's plan, free-period date or enabled Premium features until the app is reloaded. (`workspace-premium-plan-management`)
 - Banking, Email and cooperative Chat keep their module menus and workspace state visible when premium access is required, with the access request shown in the content panel.
+- New proposals now open with the selected business's saved default template, and saved templates can be selected without exposing templates from another business. (`generic-proposal-starter-template`)
 - The premium banking access dialog now opens only after an intentional restricted-feature action, never from Home background loading, restored tabs, stale business responses, or inactive workspace tabs. (`premium-banking-dialog-navigation`)
 - Business creation now prevents owners from inviting their own email address and shows the specific server, account-limit, session, or connection reason when creation fails. (`business-creation-error-guidance`)
 - Closing the client search in Invoices no longer causes the app to fail during the dialog transition.
