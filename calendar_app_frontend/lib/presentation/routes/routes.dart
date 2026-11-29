@@ -97,11 +97,14 @@ final Map<String, WidgetBuilder> routes = {
     final onboardingRole = arguments is Map
         ? arguments['invitationOnboardingRole']?.toString()
         : null;
+    final initialSection =
+        arguments is Map ? arguments['initialSection']?.toString() : null;
     if (group == null)
       return const GroupRouteRecovery(routeName: AppRoutes.groupDashboard);
     return GroupDashboard(
       group: group,
       invitationOnboardingRole: onboardingRole,
+      initialSection: initialSection,
     );
   },
 

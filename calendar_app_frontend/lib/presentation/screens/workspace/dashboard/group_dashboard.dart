@@ -14,10 +14,12 @@ class GroupDashboard extends StatefulWidget {
     super.key,
     required this.group,
     this.invitationOnboardingRole,
+    this.initialSection,
   });
 
   final Group group;
   final String? invitationOnboardingRole;
+  final String? initialSection;
 
   @override
   State<GroupDashboard> createState() => _GroupDashboardState();
@@ -44,11 +46,15 @@ class _GroupDashboardState extends State<GroupDashboard> {
     final modules = <(IconData, String)>[
       (
         Icons.dashboard_outlined,
-        es ? 'Resumen y actividad del negocio' : 'Business overview and activity'
+        es
+            ? 'Resumen y actividad del negocio'
+            : 'Business overview and activity'
       ),
       (
         Icons.calendar_month_outlined,
-        es ? 'Calendario y planificación compartida' : 'Shared calendar and planning'
+        es
+            ? 'Calendario y planificación compartida'
+            : 'Shared calendar and planning'
       ),
       (
         Icons.folder_shared_outlined,
@@ -64,7 +70,9 @@ class _GroupDashboardState extends State<GroupDashboard> {
       if (role.rank >= GroupRole.admin.rank)
         (
           Icons.admin_panel_settings_outlined,
-          es ? 'Roles y configuración del negocio' : 'Roles and business settings'
+          es
+              ? 'Roles y configuración del negocio'
+              : 'Roles and business settings'
         ),
     ];
 
@@ -123,7 +131,11 @@ class _GroupDashboardState extends State<GroupDashboard> {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => GroupDashboardState(context, widget.group),
+      create: (_) => GroupDashboardState(
+        context,
+        widget.group,
+        initialSection: widget.initialSection,
+      ),
       builder: (context, _) {
         final state = context.watch<GroupDashboardState>();
 

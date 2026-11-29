@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/l10n/app_localizations.dart';
-import 'package:hexora/presentation/routes/app_routes.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_plans_navigation.dart';
+import 'package:hexora/services/groups/domain/group_domain.dart';
+import 'package:provider/provider.dart';
 
 Future<void> showPremiumUpgradeDialog(
   BuildContext context, {
@@ -22,13 +24,14 @@ Future<void> showPremiumUpgradeDialog(
           FilledButton(
             onPressed: () {
               Navigator.of(ctx).pop();
-              try {
-                Navigator.of(context).pushNamed(AppRoutes.upgradePremium);
-              } catch (_) {
+              final group = context.read<GroupDomain?>()?.currentGroup;
+              if (group == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(l.upgradeToPremium)),
                 );
+                return;
               }
+              openPremiumPlans(context, group: group);
             },
             child: Text(l.upgradeToPremium),
           ),

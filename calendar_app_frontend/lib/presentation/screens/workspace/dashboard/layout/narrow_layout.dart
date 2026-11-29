@@ -11,6 +11,7 @@ import 'package:hexora/presentation/screens/workspace/sections/quick_notes/quick
 import 'package:hexora/presentation/screens/workspace/sections/mail/mail_console_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/maps/client_map_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/telegram/telegram_section_screen.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_plans_screen.dart';
 import 'package:hexora/presentation/shared/widgets/hexora_menu_content_transition.dart';
 
 import '../navigation/dashboard_sections.dart';
@@ -38,6 +39,7 @@ class NarrowLayout extends StatelessWidget {
           onOpenSection: state.openSection,
           onOpenBillingProfile: () =>
               state.openInvoicesWorkspace(initialMenu: 'billing_profile'),
+          onOpenPremiumPlans: state.openPremiumPlans,
           onAskHexora: state.canSeeAdmin ? state.askHexoraFromHome : null,
           onOpenAssistant:
               state.canSeeAdmin ? () => state.openSection(Sections.chat) : null,
@@ -81,6 +83,13 @@ class NarrowLayout extends StatelessWidget {
         child = MailConsoleScreen(
           group: state.group,
           embedded: true,
+        );
+        break;
+      case Sections.premiumPlans:
+        child = PremiumPlansScreen(
+          group: state.group,
+          embedded: true,
+          onOpenFeature: state.openSection,
         );
         break;
       case Sections.telegram:

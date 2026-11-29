@@ -16,12 +16,13 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Plans and Premium now opens as a business-scoped workspace tab from the selected business's Home section, Settings and premium prompts, with a compact plan summary, localized backend-provided free-period dates and responsive Premium feature management. (`workspace-premium-plan-management`)
 - Invoices created from a recurrence now show a small blue repeat icon with an explanatory tooltip instead of a recurrence month warning.
 - Recurrence tables now provide Excel-style header menus for sorting and filtering clients, concepts, frequencies, next issue dates, amounts, and statuses.
 - Recurring invoice and receipt drawers now let authorized users generate the selected active recurrence immediately.
 - Recurring invoices combine search, filters, sorting, refresh and creation in one compact desktop toolbar, leaving more room for the list and wrapping controls on smaller screens.
 - Expanded main navigation now uses the available safe viewport height, keeps compact section spacing, and only scrolls when all destinations cannot fit at once.
-- Home now shows the selected business's current Hexora plan, free-period status and active Premium feature count, and opens the full plan screen directly without requiring users to search Settings.
+- Each business Home now shows its current Hexora plan and free-period status inside the Business section, and opens the full plan screen directly without requiring users to search Settings.
 - Invoice sending now uses the server's recommended predefined message for the number and language of each customer's invoices, including a suitable category message when no default was selected. (`invoice-sending-center`)
 - Invoice sending now lets customers with valid email addresses be selected independently, shows the business sender, and previews the chosen predefined or standard message before confirmation. (`invoice-sending-center`)
 - The sending confirmation now uses a responsive outbox-style customer list and email preview, with review search, filters, per-customer exclusion, live totals, business signatures, and individual PDF preview actions. (`invoice-sending-center`)

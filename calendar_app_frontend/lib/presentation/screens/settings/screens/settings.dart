@@ -16,6 +16,7 @@ import 'package:hexora/presentation/screens/settings/widgets/nav_tile.dart';
 import 'package:hexora/presentation/screens/settings/widgets/section_card.dart';
 import 'package:hexora/presentation/screens/preferences/user_preferences_screen.dart';
 import 'package:hexora/presentation/screens/settings/screens/billing_settings_screen.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_plans_navigation.dart';
 import 'package:hexora/services/groups/domain/group_domain.dart';
 import 'package:hexora/state/locale_provider.dart';
 import 'package:hexora/theme/theme_provider.dart';
@@ -283,23 +284,29 @@ class _SettingsState extends State<Settings> {
                           leading: Icon(Icons.receipt_long_outlined,
                               color: cs.primary, size: 20),
                           iconBgColor: cs.primary.withValues(alpha: 0.12),
-                          title: Localizations.localeOf(context).languageCode == 'es'
+                          title: Localizations.localeOf(context).languageCode ==
+                                  'es'
                               ? 'Facturación'
                               : 'Billing',
                           subtitle:
-                              Localizations.localeOf(context).languageCode == 'es'
+                              Localizations.localeOf(context).languageCode ==
+                                      'es'
                                   ? 'Idioma predeterminado de las facturas'
                                   : 'Default invoice language',
                           onTap: () {
-                            final group = context.read<GroupDomain?>()?.currentGroup;
+                            final group =
+                                context.read<GroupDomain?>()?.currentGroup;
                             if (group == null) {
-                              _snack(Localizations.localeOf(context).languageCode == 'es'
+                              _snack(Localizations.localeOf(context)
+                                          .languageCode ==
+                                      'es'
                                   ? 'Selecciona una empresa primero.'
                                   : 'Select a business first.');
                               return;
                             }
                             Navigator.of(context).push(MaterialPageRoute<void>(
-                              builder: (_) => BillingSettingsScreen(groupId: group.id),
+                              builder: (_) =>
+                                  BillingSettingsScreen(groupId: group.id),
                             ));
                           },
                         ),
@@ -312,24 +319,27 @@ class _SettingsState extends State<Settings> {
                           leading: Icon(Icons.workspace_premium_rounded,
                               color: cs.primary, size: 20),
                           iconBgColor: cs.primary.withValues(alpha: 0.12),
-                          title: Localizations.localeOf(context).languageCode == 'es'
+                          title: Localizations.localeOf(context).languageCode ==
+                                  'es'
                               ? 'Planes y Premium'
                               : 'Plans and Premium',
-                          subtitle: Localizations.localeOf(context).languageCode == 'es'
-                              ? 'Primer año gratis y funciones Premium'
-                              : 'Free first year and Premium features',
+                          subtitle:
+                              Localizations.localeOf(context).languageCode ==
+                                      'es'
+                                  ? 'Primer año gratis y funciones Premium'
+                                  : 'Free first year and Premium features',
                           onTap: () {
-                            final group = context.read<GroupDomain?>()?.currentGroup;
+                            final group =
+                                context.read<GroupDomain?>()?.currentGroup;
                             if (group == null) {
-                              _snack(Localizations.localeOf(context).languageCode == 'es'
+                              _snack(Localizations.localeOf(context)
+                                          .languageCode ==
+                                      'es'
                                   ? 'Selecciona una empresa primero.'
                                   : 'Select a business first.');
                               return;
                             }
-                            Navigator.of(context).pushNamed(
-                              AppRoutes.upgradePremium,
-                              arguments: group,
-                            );
+                            openPremiumPlans(context, group: group);
                           },
                         ),
                       ],

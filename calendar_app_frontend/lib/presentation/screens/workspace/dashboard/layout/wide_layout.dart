@@ -21,6 +21,7 @@ import 'package:hexora/presentation/screens/workspace/dashboard/navigation/dashb
 import 'package:hexora/presentation/screens/workspace/dashboard/panels/group_dashboard_right_panel.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_content.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_tab.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_plans_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/enable_banking/enable_banking_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/expenses/gastos_module_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices_screen.dart';
@@ -215,6 +216,7 @@ class WideLayout extends StatelessWidget {
         onOpenSection: state.openSection,
         onOpenBillingProfile: () =>
             state.openInvoicesWorkspace(initialMenu: 'billing_profile'),
+        onOpenPremiumPlans: state.openPremiumPlans,
         onAskHexora: state.canSeeAdmin ? state.askHexoraFromHome : null,
         onOpenAssistant:
             state.canSeeAdmin ? () => state.openSection(Sections.chat) : null,
@@ -224,6 +226,16 @@ class WideLayout extends StatelessWidget {
     if (section == Sections.agenda) {
       return WorkspaceMainContent(
         child: AgendaScreen(groupId: state.group.id, embedded: true),
+      );
+    }
+
+    if (section == Sections.premiumPlans) {
+      return WorkspaceMainContent(
+        child: PremiumPlansScreen(
+          group: state.group,
+          embedded: true,
+          onOpenFeature: state.openSection,
+        ),
       );
     }
 
@@ -264,65 +276,65 @@ class WideLayout extends StatelessWidget {
               'workspace-${state.group.id}-${tab.identity.value}',
             ),
             child: showCalendarInline
-              ? MainCalendarView(
-                  group: state.group,
-                  embedded: true,
-                  initialEventId: tab.arguments['initialEventId'],
-                  navigationRevision: int.tryParse(
-                        tab.arguments['navigationRevision'] ?? '',
-                      ) ??
-                      0,
-                  onActionsReady: state.setCalendarActions,
-                )
-              : showInvoicesInline
-                  ? GroupInvoicesScreen(
-                      key: ValueKey(
-                        'group-invoices-${state.group.id}-${tab.identity.value}-${tab.arguments['navigationRevision'] ?? 'initial'}',
-                      ),
-                      group: state.group,
-                      embedded: true,
-                      initialMenu: tab.arguments['initialMenu'] ??
-                          (section == Sections.invoiceClients
-                              ? 'clients_flow'
-                              : 'invoices_issued'),
-                      initialInvoiceId: tab.arguments['initialInvoiceId'],
-                      initialReceiptId: tab.arguments['initialReceiptId'],
-                      initialBudgetId: tab.arguments['initialBudgetId'],
-                      onOpenWorkspace: state.openInvoicesWorkspace,
-                    )
-                  : showBudgetsInline
-                      ? PresupuestosModuleScreen(
-                          key: ValueKey(
-                            'group-budgets-${state.group.id}-${tab.identity.value}',
-                          ),
-                          group: state.group,
-                          embedded: true,
-                        )
-                      : showExpensesInline
-                          ? GastosModuleScreen(
-                              group: state.group,
-                              embedded: true,
-                            )
-                          : showMapInline
-                              ? ClientMapScreen(
-                                  key: ValueKey(
-                                    'group-map-${state.group.id}-${tab.identity.value}',
-                                  ),
-                                  group: state.group,
-                                  embedded: true,
-                                  canEdit: state.canSeeAdmin,
-                                )
-                              : showEmailsInline
-                                  ? MailConsoleScreen(
-                                      group: state.group,
-                                      embedded: true,
-                                    )
-                                  : showEnableBankingInline
-                                      ? EnableBankingScreen(
-                                          group: state.group,
-                                          embedded: true,
-                                        )
-                                      : _fallbackPanel(state, tab),
+                ? MainCalendarView(
+                    group: state.group,
+                    embedded: true,
+                    initialEventId: tab.arguments['initialEventId'],
+                    navigationRevision: int.tryParse(
+                          tab.arguments['navigationRevision'] ?? '',
+                        ) ??
+                        0,
+                    onActionsReady: state.setCalendarActions,
+                  )
+                : showInvoicesInline
+                    ? GroupInvoicesScreen(
+                        key: ValueKey(
+                          'group-invoices-${state.group.id}-${tab.identity.value}-${tab.arguments['navigationRevision'] ?? 'initial'}',
+                        ),
+                        group: state.group,
+                        embedded: true,
+                        initialMenu: tab.arguments['initialMenu'] ??
+                            (section == Sections.invoiceClients
+                                ? 'clients_flow'
+                                : 'invoices_issued'),
+                        initialInvoiceId: tab.arguments['initialInvoiceId'],
+                        initialReceiptId: tab.arguments['initialReceiptId'],
+                        initialBudgetId: tab.arguments['initialBudgetId'],
+                        onOpenWorkspace: state.openInvoicesWorkspace,
+                      )
+                    : showBudgetsInline
+                        ? PresupuestosModuleScreen(
+                            key: ValueKey(
+                              'group-budgets-${state.group.id}-${tab.identity.value}',
+                            ),
+                            group: state.group,
+                            embedded: true,
+                          )
+                        : showExpensesInline
+                            ? GastosModuleScreen(
+                                group: state.group,
+                                embedded: true,
+                              )
+                            : showMapInline
+                                ? ClientMapScreen(
+                                    key: ValueKey(
+                                      'group-map-${state.group.id}-${tab.identity.value}',
+                                    ),
+                                    group: state.group,
+                                    embedded: true,
+                                    canEdit: state.canSeeAdmin,
+                                  )
+                                : showEmailsInline
+                                    ? MailConsoleScreen(
+                                        group: state.group,
+                                        embedded: true,
+                                      )
+                                    : showEnableBankingInline
+                                        ? EnableBankingScreen(
+                                            group: state.group,
+                                            embedded: true,
+                                          )
+                                        : _fallbackPanel(state, tab),
           ),
         ),
       ],

@@ -24,6 +24,9 @@ class Group {
   String description;
   String? businessType;
   String? defaultInvoiceLanguage;
+  final String? planName;
+  final String? subscriptionStatus;
+  final DateTime? freePeriodEndsAt;
   final Map<String, dynamic>? creationBillingProfile;
   final List<Map<String, dynamic>>? creationInvitations;
   final Map<String, dynamic>? invitationSummary;
@@ -69,6 +72,9 @@ class Group {
     required this.description,
     this.businessType,
     this.defaultInvoiceLanguage,
+    this.planName,
+    this.subscriptionStatus,
+    this.freePeriodEndsAt,
     this.creationBillingProfile,
     this.creationInvitations,
     this.invitationSummary,
@@ -107,6 +113,12 @@ class Group {
 
   // ---------- JSON ----------
   factory Group.fromJson(Map<String, dynamic> json) {
+    final subscription = json['subscription'] is Map
+        ? Map<String, dynamic>.from(json['subscription'] as Map)
+        : const <String, dynamic>{};
+    final plan = json['plan'] is Map
+        ? Map<String, dynamic>.from(json['plan'] as Map)
+        : const <String, dynamic>{};
     // Normalize nested calendar if present
     Calendar? defaultCal;
     if (json['defaultCalendar'] is Map<String, dynamic>) {
@@ -164,6 +176,21 @@ class Group {
       description: (json['description'] ?? '').toString(),
       businessType: json['businessType']?.toString(),
       defaultInvoiceLanguage: json['defaultInvoiceLanguage']?.toString(),
+      planName: (json['planName'] ?? subscription['planName'] ?? plan['name'])
+          ?.toString(),
+      subscriptionStatus:
+          (json['subscriptionStatus'] ?? subscription['status'])?.toString(),
+      freePeriodEndsAt: _parseDate(
+        json['freePeriodEndsAt'] ??
+            json['freePeriodEnd'] ??
+            json['trialEndsAt'] ??
+            json['freeTrialEndsAt'] ??
+            subscription['freePeriodEndsAt'] ??
+            subscription['freePeriodEnd'] ??
+            subscription['trialEndsAt'] ??
+            subscription['trialEnd'] ??
+            plan['freePeriodEndsAt'],
+      ),
       invitationSummary: json['invitationSummary'] is Map
           ? Map<String, dynamic>.from(json['invitationSummary'] as Map)
           : null,
@@ -234,6 +261,9 @@ class Group {
     String? description,
     String? businessType,
     String? defaultInvoiceLanguage,
+    String? planName,
+    String? subscriptionStatus,
+    DateTime? freePeriodEndsAt,
     Map<String, dynamic>? creationBillingProfile,
     List<Map<String, dynamic>>? creationInvitations,
     Map<String, dynamic>? invitationSummary,
@@ -260,10 +290,12 @@ class Group {
       businessType: businessType ?? this.businessType,
       defaultInvoiceLanguage:
           defaultInvoiceLanguage ?? this.defaultInvoiceLanguage,
+      planName: planName ?? this.planName,
+      subscriptionStatus: subscriptionStatus ?? this.subscriptionStatus,
+      freePeriodEndsAt: freePeriodEndsAt ?? this.freePeriodEndsAt,
       creationBillingProfile:
           creationBillingProfile ?? this.creationBillingProfile,
-      creationInvitations:
-          creationInvitations ?? this.creationInvitations,
+      creationInvitations: creationInvitations ?? this.creationInvitations,
       invitationSummary: invitationSummary ?? this.invitationSummary,
       photoUrl: photoUrl ?? this.photoUrl,
       photoBlobName: photoBlobName ?? this.photoBlobName,

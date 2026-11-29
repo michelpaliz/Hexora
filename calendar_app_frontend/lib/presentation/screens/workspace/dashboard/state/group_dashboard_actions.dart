@@ -35,6 +35,14 @@ class DashboardActions {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (routeContext) => DashboardPreviewScreen(
+              onOpenBillingProfile: () {
+                Navigator.of(routeContext).pop();
+                state.openInvoicesWorkspace(initialMenu: 'billing_profile');
+              },
+              onOpenPremiumPlans: () {
+                Navigator.of(routeContext).pop();
+                state.openPremiumPlans();
+              },
               onOpenAssistant: () {
                 Navigator.of(routeContext).pop();
                 state.openSection(Sections.chat);

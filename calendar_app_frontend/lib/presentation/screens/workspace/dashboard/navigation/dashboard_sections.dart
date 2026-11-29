@@ -22,4 +22,5 @@ class Sections {
   static const businessChat = 'businessChat';
   static const enableBanking = 'enableBanking';
   static const telegram = 'telegram';
+  static const premiumPlans = 'premiumPlans';
 }

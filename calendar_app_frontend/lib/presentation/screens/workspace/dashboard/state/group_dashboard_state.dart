@@ -62,7 +62,11 @@ class MailBarActions {
 }
 
 class GroupDashboardState extends ChangeNotifier {
-  GroupDashboardState(this.context, this.group) {
+  GroupDashboardState(
+    this.context,
+    this.group, {
+    String? initialSection,
+  }) : _requestedInitialSection = initialSection {
     workspaceTabs = WorkspaceTabManager(businessId: group.id)
       ..addListener(_onWorkspaceTabChanged);
     _gm = context.read<GroupDomain>();
@@ -96,6 +100,7 @@ class GroupDashboardState extends ChangeNotifier {
   final BuildContext context;
   late final GroupDomain _gm;
   late final UserDomain _ud;
+  final String? _requestedInitialSection;
 
   // Data
   Group group;
@@ -125,6 +130,7 @@ class GroupDashboardState extends ChangeNotifier {
     Sections.chat,
     Sections.enableBanking,
     Sections.telegram,
+    Sections.premiumPlans,
     Sections.settings,
     Sections.workers,
   };
@@ -149,6 +155,7 @@ class GroupDashboardState extends ChangeNotifier {
     Sections.businessChat,
     Sections.enableBanking,
     Sections.telegram,
+    Sections.premiumPlans,
   };
 
   String _sectionKey(String userId) =>
@@ -229,6 +236,25 @@ class GroupDashboardState extends ChangeNotifier {
       return;
     }
     openSection(Sections.settings);
+  }
+
+  void openPremiumPlans() {
+    _sectionChosenSinceOpen = true;
+    if (isWide) {
+      workspaceTabs.openOrActivateTab(
+        _tabForSection(
+          Sections.premiumPlans,
+          identity: '${Sections.premiumPlans}:${group.id}',
+        ),
+      );
+      return;
+    }
+    activeSection = Sections.premiumPlans;
+    final userId = user?.id;
+    if (userId != null) {
+      unawaited(_rememberSection(userId, Sections.premiumPlans));
+    }
+    notifyListeners();
   }
 
   void openInvoicesWorkspace({
@@ -436,6 +462,10 @@ class GroupDashboardState extends ChangeNotifier {
 
     if (refreshed != null) group = refreshed;
 
+    if (_requestedInitialSection == Sections.premiumPlans && canSeeAdmin) {
+      openPremiumPlans();
+    }
+
     notifyListeners();
   }
 
@@ -539,6 +569,10 @@ class GroupDashboardState extends ChangeNotifier {
       Sections.notifications => (
           Icons.notifications_none_rounded,
           l.notifications
+        ),
+      Sections.premiumPlans => (
+          Icons.workspace_premium_outlined,
+          es ? 'Planes y Premium' : 'Plans and Premium'
         ),
       Sections.agenda => (Icons.event_note_outlined, es ? 'Agenda' : 'Agenda'),
       Sections.services => (LucideIcons.users, es ? 'Clientes' : 'Clients'),

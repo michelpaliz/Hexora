@@ -16,6 +16,7 @@ import 'package:hexora/presentation/screens/workspace/dashboard/overview/widgets
 import 'package:hexora/presentation/routes/app_routes.dart';
 import 'package:hexora/presentation/screens/announcements/announcements_screen.dart';
 import 'package:hexora/presentation/screens/home/dashboard_preview/business_profile_card.dart';
+import 'package:hexora/presentation/screens/workspace/premium/business_plan_summary_card.dart';
 import 'package:hexora/presentation/screens/home/home_page/widgets/home_quick_guide.dart';
 import 'package:hexora/presentation/shared/widgets/avatars/avatar_utils.dart';
 import 'package:hexora/presentation/shared/widgets/avatars/pulsing_ring_avatar.dart';
@@ -38,6 +39,7 @@ class DashboardPreviewScreen extends StatefulWidget {
     this.onAskHexora,
     this.onOpenAssistant,
     this.onOpenBillingProfile,
+    this.onOpenPremiumPlans,
   });
 
   /// When true the screen renders only the dashboard content (no Scaffold,
@@ -51,6 +53,9 @@ class DashboardPreviewScreen extends StatefulWidget {
 
   /// Opens the existing billing profile (fiscal data) editor.
   final VoidCallback? onOpenBillingProfile;
+
+  /// Opens plan and premium management for the selected business.
+  final VoidCallback? onOpenPremiumPlans;
 
   @override
   State<DashboardPreviewScreen> createState() => _DashboardPreviewScreenState();
@@ -426,6 +431,7 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
                 onAskHexora: widget.onAskHexora == null ? null : _askHexora,
                 onOpenAssistant: widget.onOpenAssistant,
                 onOpenBillingProfile: widget.onOpenBillingProfile,
+                onOpenPremiumPlans: widget.onOpenPremiumPlans,
                 selectedCharts: _selectedCharts,
                 onChartSelectionChanged: _updateChartSelection,
                 scrollController: _dashboardScrollController,
@@ -499,6 +505,8 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
                                         onOpenAssistant: widget.onOpenAssistant,
                                         onOpenBillingProfile:
                                             widget.onOpenBillingProfile,
+                                        onOpenPremiumPlans:
+                                            widget.onOpenPremiumPlans,
                                         selectedCharts: _selectedCharts,
                                         onChartSelectionChanged:
                                             _updateChartSelection),
@@ -524,6 +532,7 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
                                 onOpenAssistant: widget.onOpenAssistant,
                                 onOpenBillingProfile:
                                     widget.onOpenBillingProfile,
+                                onOpenPremiumPlans: widget.onOpenPremiumPlans,
                                 selectedCharts: _selectedCharts,
                                 onChartSelectionChanged: _updateChartSelection),
                           ),
@@ -1005,6 +1014,7 @@ class _Content extends StatelessWidget {
       this.onAskHexora,
       this.onOpenAssistant,
       this.onOpenBillingProfile,
+      this.onOpenPremiumPlans,
       this.scrollController,
       this.summaryKey,
       this.businessKey,
@@ -1021,6 +1031,7 @@ class _Content extends StatelessWidget {
   final ValueChanged<String>? onAskHexora;
   final VoidCallback? onOpenAssistant;
   final VoidCallback? onOpenBillingProfile;
+  final VoidCallback? onOpenPremiumPlans;
   final Map<String, Map<String, dynamic>> selectedCharts;
   final void Function(String id, Map<String, dynamic>? chart)
       onChartSelectionChanged;
@@ -1087,15 +1098,29 @@ class _Content extends StatelessWidget {
               child: Consumer<GroupDomain>(
                 builder: (context, groups, _) {
                   final current = groups.currentGroup ?? group;
-                  return BusinessProfileCard(
-                    key: ValueKey('business-profile-${current.id}'),
-                    group: current,
-                    currentUserId: user?.id,
-                    isEs: isEs,
-                    onOpenSettings: onOpenSection == null
-                        ? null
-                        : () => onOpenSection!(Sections.settings),
-                    onOpenBillingProfile: onOpenBillingProfile,
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      BusinessProfileCard(
+                        key: ValueKey('business-profile-${current.id}'),
+                        group: current,
+                        currentUserId: user?.id,
+                        isEs: isEs,
+                        onOpenSettings: onOpenSection == null
+                            ? null
+                            : () => onOpenSection!(Sections.settings),
+                        onOpenBillingProfile: onOpenBillingProfile,
+                      ),
+                      if (onOpenPremiumPlans != null) ...[
+                        const SizedBox(height: 12),
+                        BusinessPlanSummaryCard(
+                          key: ValueKey('business-plan-${current.id}'),
+                          group: current,
+                          isEs: isEs,
+                          onTap: onOpenPremiumPlans!,
+                        ),
+                      ],
+                    ],
                   );
                 },
               ),
@@ -2176,48 +2201,50 @@ class _RecentActivity extends StatelessWidget {
                   : 'There is no recent activity for this business yet.',
             )
           : Column(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            Row(
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                      color: items[i].color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10)),
-                  child: Icon(items[i].icon, color: items[i].color, size: 18),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                for (var i = 0; i < items.length; i++) ...[
+                  Row(
                     children: [
-                      Text(items[i].title,
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                            color: items[i].color.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10)),
+                        child: Icon(items[i].icon,
+                            color: items[i].color, size: 18),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(items[i].title,
+                                style: TextStyle(
+                                    color: _Tone.of(context).ink,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5)),
+                            if (items[i].subtitle.isNotEmpty)
+                              Text(items[i].subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: _Tone.of(context).muted,
+                                      fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      Text(_relTime(items[i].when, isEs),
                           style: TextStyle(
-                              color: _Tone.of(context).ink,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5)),
-                      if (items[i].subtitle.isNotEmpty)
-                        Text(items[i].subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: _Tone.of(context).muted, fontSize: 12)),
+                              color: _Tone.of(context).muted,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500)),
                     ],
                   ),
-                ),
-                Text(_relTime(items[i].when, isEs),
-                    style: TextStyle(
-                        color: _Tone.of(context).muted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500)),
+                  if (i != items.length - 1) const SizedBox(height: 10),
+                ],
               ],
             ),
-            if (i != items.length - 1) const SizedBox(height: 10),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -2246,47 +2273,47 @@ class _UpcomingTasks extends StatelessWidget {
                   : 'There are no upcoming tasks for this business.',
             )
           : Column(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            Row(
               children: [
-                Container(
-                    width: 4,
-                    height: 34,
-                    decoration: BoxDecoration(
-                        color: items[i].color,
-                        borderRadius: BorderRadius.circular(3))),
-                const SizedBox(width: 12),
-                Icon(Icons.check_box_outline_blank_rounded,
-                    size: 20, color: _Tone.of(context).muted),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(items[i].title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: _Tone.of(context).ink,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13.5)),
-                ),
-                Row(
-                  children: [
-                    Icon(Icons.calendar_today_rounded,
-                        size: 13, color: _Tone.of(context).muted),
-                    const SizedBox(width: 5),
-                    Text(_shortDate(items[i].date, isEs),
-                        style: TextStyle(
-                            color: _Tone.of(context).muted,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500)),
-                  ],
-                ),
+                for (var i = 0; i < items.length; i++) ...[
+                  Row(
+                    children: [
+                      Container(
+                          width: 4,
+                          height: 34,
+                          decoration: BoxDecoration(
+                              color: items[i].color,
+                              borderRadius: BorderRadius.circular(3))),
+                      const SizedBox(width: 12),
+                      Icon(Icons.check_box_outline_blank_rounded,
+                          size: 20, color: _Tone.of(context).muted),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(items[i].title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: _Tone.of(context).ink,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13.5)),
+                      ),
+                      Row(
+                        children: [
+                          Icon(Icons.calendar_today_rounded,
+                              size: 13, color: _Tone.of(context).muted),
+                          const SizedBox(width: 5),
+                          Text(_shortDate(items[i].date, isEs),
+                              style: TextStyle(
+                                  color: _Tone.of(context).muted,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500)),
+                        ],
+                      ),
+                    ],
+                  ),
+                  if (i != items.length - 1) const SizedBox(height: 10),
+                ],
               ],
             ),
-            if (i != items.length - 1) const SizedBox(height: 10),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -2310,57 +2337,59 @@ class _RecentDocs extends StatelessWidget {
                   : 'There are no recent documents for this business yet.',
             )
           : Column(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            Row(
               children: [
-                Container(
-                  width: 32,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                      color: const Color(0xFFE5484D).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8)),
-                  child: const Text('PDF',
-                      style: TextStyle(
-                          color: Color(0xFFE5484D),
-                          fontWeight: FontWeight.w800,
-                          fontSize: 9)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                for (var i = 0; i < items.length; i++) ...[
+                  Row(
                     children: [
-                      Text(items[i].title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      Container(
+                        width: 32,
+                        height: 36,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                            color:
+                                const Color(0xFFE5484D).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8)),
+                        child: const Text('PDF',
+                            style: TextStyle(
+                                color: Color(0xFFE5484D),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 9)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(items[i].title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: _Tone.of(context).ink,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5)),
+                            Text(items[i].subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: _Tone.of(context).muted,
+                                    fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      Text(_relTime(items[i].when, isEs),
                           style: TextStyle(
-                              color: _Tone.of(context).ink,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5)),
-                      Text(items[i].subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: _Tone.of(context).muted, fontSize: 12)),
+                              color: _Tone.of(context).muted,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500)),
+                      const SizedBox(width: 6),
+                      Icon(Icons.more_horiz_rounded,
+                          size: 18, color: _Tone.of(context).muted),
                     ],
                   ),
-                ),
-                Text(_relTime(items[i].when, isEs),
-                    style: TextStyle(
-                        color: _Tone.of(context).muted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500)),
-                const SizedBox(width: 6),
-                Icon(Icons.more_horiz_rounded,
-                    size: 18, color: _Tone.of(context).muted),
+                  if (i != items.length - 1) const SizedBox(height: 10),
+                ],
               ],
             ),
-            if (i != items.length - 1) const SizedBox(height: 10),
-          ],
-        ],
-      ),
     );
   }
 }

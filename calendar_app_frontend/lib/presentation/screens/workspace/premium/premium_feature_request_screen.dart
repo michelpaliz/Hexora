@@ -3,12 +3,43 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/presentation/screens/workspace/premium/premium_feature_access.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_plans_navigation.dart';
+import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/services/auth/token/authenticated_http_client.dart';
 import 'package:hexora/services/config/api_constants.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:provider/provider.dart';
 
 enum PremiumFeatureRequest { email, banking, bankAutomation, aiChat, teamChat }
+
+Future<bool?> showPremiumFeatureRequestDialog(
+  BuildContext context, {
+  required PremiumFeatureRequest feature,
+  required Group group,
+  bool showPlansAction = true,
+  VoidCallback? onRequestSent,
+}) {
+  return showHexoraDialog<bool>(
+    context: context,
+    builder: (dialogContext) => Dialog(
+      insetPadding: const EdgeInsets.all(24),
+      clipBehavior: Clip.antiAlias,
+      child: PremiumFeatureRequestScreen(
+        feature: feature,
+        group: group,
+        dialogContent: true,
+        showPlansAction: showPlansAction,
+        onRequestSent: onRequestSent,
+        onExplorePlans: showPlansAction
+            ? () {
+                Navigator.of(dialogContext).pop(false);
+                openPremiumPlans(context, group: group);
+              }
+            : null,
+      ),
+    ),
+  );
+}
 
 class PremiumFeatureGate extends StatelessWidget {
   const PremiumFeatureGate({
@@ -57,11 +88,19 @@ class PremiumFeatureRequestScreen extends StatefulWidget {
     required this.feature,
     this.group,
     this.embedded = false,
+    this.dialogContent = false,
+    this.showPlansAction = true,
+    this.onRequestSent,
+    this.onExplorePlans,
   });
 
   final PremiumFeatureRequest feature;
   final Group? group;
   final bool embedded;
+  final bool dialogContent;
+  final bool showPlansAction;
+  final VoidCallback? onRequestSent;
+  final VoidCallback? onExplorePlans;
 
   @override
   State<PremiumFeatureRequestScreen> createState() =>
@@ -98,7 +137,10 @@ class _PremiumFeatureRequestScreenState
             ? 'No se pudo enviar la solicitud.'
             : 'Could not send the request.');
       }
-      if (mounted) setState(() => _sent = true);
+      if (mounted) {
+        setState(() => _sent = true);
+        widget.onRequestSent?.call();
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -126,9 +168,8 @@ class _PremiumFeatureRequestScreenState
     final featureLabel = switch (widget.feature) {
       PremiumFeatureRequest.banking =>
         isEs ? 'Banca y movimientos' : 'Banking and transactions',
-      PremiumFeatureRequest.bankAutomation => isEs
-          ? 'Importación bancaria automática'
-          : 'Automatic bank import',
+      PremiumFeatureRequest.bankAutomation =>
+        isEs ? 'Importación bancaria automática' : 'Automatic bank import',
       PremiumFeatureRequest.email =>
         isEs ? 'Envío de correos' : 'Email sending',
       PremiumFeatureRequest.aiChat => isEs ? 'Chat con IA' : 'AI chat',
@@ -153,7 +194,7 @@ class _PremiumFeatureRequestScreenState
       key: const ValueKey('premium-request-dialog'),
       constraints: const BoxConstraints(maxWidth: 480),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 18, 24, 22),
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -197,7 +238,7 @@ class _PremiumFeatureRequestScreenState
                   IconButton(
                     tooltip: isEs ? 'Cerrar' : 'Close',
                     visualDensity: VisualDensity.compact,
-                    onPressed: () => Navigator.of(context).maybePop(),
+                    onPressed: () => Navigator.of(context).pop(_sent),
                     icon: const Icon(Icons.close_rounded, size: 20),
                   ),
               ],
@@ -258,7 +299,7 @@ class _PremiumFeatureRequestScreenState
               children: [
                 if (!widget.embedded)
                   TextButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
+                    onPressed: () => Navigator.of(context).pop(_sent),
                     child: Text(_sent
                         ? (isEs ? 'Cerrar' : 'Close')
                         : (isEs ? 'Cancelar' : 'Cancel')),
@@ -299,11 +340,21 @@ class _PremiumFeatureRequestScreenState
                     : 'Request automatic import setup'),
               ),
             ],
+            if (widget.showPlansAction && widget.group != null) ...[
+              const SizedBox(height: 6),
+              TextButton.icon(
+                onPressed: widget.onExplorePlans ??
+                    () => openPremiumPlans(context, group: widget.group!),
+                icon: const Icon(Icons.workspace_premium_outlined, size: 18),
+                label: Text(isEs ? 'Explorar Premium' : 'Explore Premium'),
+              ),
+            ],
           ],
         ),
       ),
     );
 
+    if (widget.dialogContent) return panel;
     if (widget.embedded) {
       return Center(
         child: Card(

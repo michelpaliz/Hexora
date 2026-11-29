@@ -90,20 +90,10 @@ class PremiumRequiredHandler {
         businessId: requestedGroupId,
       );
       try {
-        await Navigator.of(sourceContext, rootNavigator: true).push<void>(
-          MaterialPageRoute<void>(
-            settings: RouteSettings(
-              name: '/premium-request/${feature.name}',
-              arguments: <String, String>{
-                'businessId': requestedGroupId,
-                'event': event,
-              },
-            ),
-            builder: (_) => PremiumFeatureRequestScreen(
-              feature: feature,
-              group: currentGroup,
-            ),
-          ),
+        await showPremiumFeatureRequestDialog(
+          sourceContext,
+          feature: feature,
+          group: currentGroup!,
         );
       } finally {
         _dialogOpen = false;
