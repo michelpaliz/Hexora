@@ -128,20 +128,21 @@ class RecurringSeriesFilters extends StatelessWidget {
       size: HexoraButtonSize.compact,
       loading: refreshing,
     );
-    final create = HexoraButton.iconOnly(
+    final create = HexoraButton(
       key: const ValueKey('recurring-series-create'),
       onPressed: canManage ? onCreate : null,
       icon: Icons.add_rounded,
-      tooltip: l.recurringInvoicesCreateCta,
+      label: l.recurringInvoicesCreateCta,
+      variant: HexoraButtonVariant.primary,
       size: HexoraButtonSize.compact,
     );
-    final actions = Row(
-      mainAxisSize: MainAxisSize.min,
+    final actions = Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         sortMenu,
-        const SizedBox(width: 6),
         refresh,
-        const SizedBox(width: 6),
         create,
       ],
     );
@@ -162,7 +163,7 @@ class RecurringSeriesFilters extends StatelessWidget {
       compactDesktopControls: true,
       searchMaxWidth: 360,
       searchFlexibleBreakpoint: 560,
-      toolbarWrapBreakpoint: 620,
+      toolbarWrapBreakpoint: 820,
       filtersInMenu: true,
       filterMenuWidth: 340,
       filterBeforeSearch: true,

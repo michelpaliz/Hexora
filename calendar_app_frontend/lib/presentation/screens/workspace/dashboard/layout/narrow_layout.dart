@@ -9,7 +9,6 @@ import 'package:hexora/presentation/screens/workspace/sections/invoices/group_in
 import 'package:hexora/presentation/screens/workspace/sections/presupuestos/presupuestos_module_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/quick_notes/quick_notes_board_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/mail/mail_console_screen.dart';
-import 'package:hexora/presentation/screens/workspace/premium/premium_feature_request_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/maps/client_map_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/telegram/telegram_section_screen.dart';
 import 'package:hexora/presentation/shared/widgets/hexora_menu_content_transition.dart';
@@ -79,10 +78,9 @@ class NarrowLayout extends StatelessWidget {
         );
         break;
       case Sections.emails:
-        child = PremiumFeatureGate(
+        child = MailConsoleScreen(
           group: state.group,
-          feature: PremiumFeatureRequest.email,
-          child: const MailConsoleScreen(embedded: true),
+          embedded: true,
         );
         break;
       case Sections.telegram:

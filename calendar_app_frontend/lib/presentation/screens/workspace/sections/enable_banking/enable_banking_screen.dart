@@ -197,6 +197,12 @@ class _EnableBankingViewState extends State<_EnableBankingView>
   // null = auto (collapses when width < 1100), true/false = user override
   bool? _sidebarCollapsedManual;
 
+  bool get _canUseBanking => canManagePremiumFeature(
+        widget.group,
+        context.read<UserDomain?>()?.user?.id,
+        PremiumFeature.banking,
+      );
+
   // Mobile shows only these two tabs
   static const _mobileTabs = [
     EnableBankingMenu.allData,
@@ -226,7 +232,7 @@ class _EnableBankingViewState extends State<_EnableBankingView>
   }
 
   void _ensureImportsLoaded() {
-    if (_importsRequested || !mounted) return;
+    if (_importsRequested || !mounted || !_canUseBanking) return;
     _importsRequested = true;
     final controller = context.read<StatementsController>();
     if (controller.imports.isEmpty && !controller.loadingImports) {
@@ -306,6 +312,8 @@ class _EnableBankingViewState extends State<_EnableBankingView>
     if (_didInit) return;
     _didInit = true;
 
+    if (!_canUseBanking) return;
+
     if (widget.initialEntry != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -356,6 +364,15 @@ class _EnableBankingViewState extends State<_EnableBankingView>
     EnableBankingMenu? forMenu,
     bool isMobile = false,
   }) {
+    if (!_canUseBanking) {
+      return SingleChildScrollView(
+        child: PremiumFeatureRequestScreen(
+          feature: PremiumFeatureRequest.banking,
+          group: widget.group,
+          embedded: true,
+        ),
+      );
+    }
     final sourceMenu = forMenu ?? _selectedMenu;
     if (sourceMenu == EnableBankingMenu.banking ||
         sourceMenu == EnableBankingMenu.imports ||
@@ -460,24 +477,7 @@ class _EnableBankingViewState extends State<_EnableBankingView>
 
   @override
   Widget build(BuildContext context) {
-    final currentUserId = context.read<UserDomain?>()?.user?.id;
-    final canUseBanking = canManagePremiumFeature(
-        widget.group, currentUserId, PremiumFeature.banking);
-    if (!canUseBanking) {
-      return PremiumFeatureRequestScreen(
-        feature: PremiumFeatureRequest.banking,
-        group: widget.group,
-        embedded: widget.embedded,
-      );
-    }
     final l = AppLocalizations.of(context)!;
-    if (!hasPremiumFeature(widget.group, PremiumFeature.banking)) {
-      return PremiumFeatureRequestScreen(
-        group: widget.group,
-        feature: PremiumFeatureRequest.banking,
-        embedded: widget.embedded,
-      );
-    }
     final isSpanish = Localizations.localeOf(context).languageCode == 'es';
     final group = widget.group;
     final isMobile = MediaQuery.sizeOf(context).width < 700;
@@ -600,8 +600,9 @@ class _EnableBankingViewState extends State<_EnableBankingView>
           IconButton(
             tooltip: 'Refresh status',
             icon: const Icon(Icons.refresh),
-            onPressed:
-                context.read<EnableBankingController>().refreshLinkStatus,
+            onPressed: _canUseBanking
+                ? context.read<EnableBankingController>().refreshLinkStatus
+                : null,
           ),
         ],
       ),

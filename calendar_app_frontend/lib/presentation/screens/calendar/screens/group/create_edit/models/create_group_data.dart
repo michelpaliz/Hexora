@@ -750,6 +750,8 @@ class _CreateGroupDataState extends State<CreateGroupData> {
 
   Widget _teamStep() {
     final cs = Theme.of(context).colorScheme;
+    final ownerEmail =
+        (context.read<UserDomain>().user?.email ?? '').trim().toLowerCase();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -821,6 +823,12 @@ class _CreateGroupDataState extends State<CreateGroupData> {
                         if (!_isValidEmail(email)) {
                           return _t('Introduce un correo válido.',
                               'Enter a valid email address.');
+                        }
+                        if (ownerEmail.isNotEmpty && email == ownerEmail) {
+                          return _t(
+                            'Ya formas parte del negocio como propietario. No necesitas invitarte.',
+                            'You are already the business owner and do not need an invitation.',
+                          );
                         }
                         if (_invites
                                 .where((other) =>

@@ -193,8 +193,9 @@ class _GroupInvoicesView extends StatelessWidget {
       final recurringCanManage = recurringActions?.canManage ??
           recurringReceiptActions?.canManage ??
           false;
-      final List<Widget>? recurringFolderActions =
-          activeMenu == 'recurring' || activeMenu == 'recurring_receipts'
+      final List<Widget>? recurringFolderActions = activeMenu == 'recurring'
+          ? const []
+          : activeMenu == 'recurring_receipts'
               ? recurringRefresh == null
                   ? const []
                   : [

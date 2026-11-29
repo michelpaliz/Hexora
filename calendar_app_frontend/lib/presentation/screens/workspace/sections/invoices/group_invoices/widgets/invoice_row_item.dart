@@ -626,7 +626,10 @@ class _InvoiceListItemState extends State<InvoiceListItem> {
                 : 'Not reconciled with a bank transaction'));
 
     final warning = widget.warning;
-    final monthWarning = widget.monthWarning;
+    final isRecurring =
+        (widget.invoice.recurringSeriesId?.trim().isNotEmpty ?? false) ||
+            widget.invoice.occurrenceDate != null;
+    final monthWarning = widget.monthWarning && !isRecurring;
     final amber = isLight ? const Color(0xFF9A5B00) : const Color(0xFFFFC247);
 
     // Subtotal/IVA tooltip string
@@ -737,18 +740,40 @@ class _InvoiceListItemState extends State<InvoiceListItem> {
       };
       return CompactDocumentRow(
         title: numberLabel,
-        titleTrailing: warningTooltip.isEmpty
-            ? (widget.invoice.isDuplicate
-                ? Tooltip(
-                    message: isEs ? 'Factura duplicada' : 'Duplicate invoice',
-                    child: Icon(Icons.content_copy_rounded,
-                        size: 15, color: amber),
-                  )
-                : null)
-            : Tooltip(
-                message: warningTooltip,
-                child: Icon(Icons.warning_amber_rounded,
-                    size: 16, color: warning ? cs.error : amber),
+        titleTrailing: !isRecurring &&
+                warningTooltip.isEmpty &&
+                !widget.invoice.isDuplicate
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isRecurring)
+                    Tooltip(
+                      key: const ValueKey('invoice-recurrence-indicator'),
+                      message: isEs
+                          ? 'Factura creada desde una recurrencia'
+                          : 'Invoice created from a recurrence',
+                      child: Icon(Icons.repeat_rounded,
+                          size: 16, color: cs.primary),
+                    ),
+                  if (isRecurring &&
+                      (warningTooltip.isNotEmpty || widget.invoice.isDuplicate))
+                    const SizedBox(width: 4),
+                  if (warningTooltip.isNotEmpty || widget.invoice.isDuplicate)
+                    warningTooltip.isEmpty
+                        ? Tooltip(
+                            message: isEs
+                                ? 'Factura duplicada'
+                                : 'Duplicate invoice',
+                            child: Icon(Icons.content_copy_rounded,
+                                size: 15, color: amber),
+                          )
+                        : Tooltip(
+                            message: warningTooltip,
+                            child: Icon(Icons.warning_amber_rounded,
+                                size: 16, color: warning ? cs.error : amber),
+                          ),
+                ],
               ),
         metadata: widget.showClient ? widget.client.name : '',
         amount: totalLabel,

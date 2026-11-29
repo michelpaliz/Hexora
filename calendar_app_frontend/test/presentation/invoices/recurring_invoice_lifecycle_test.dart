@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices/widgets/group_invoices_side_menu.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,9 +63,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final create = find.byKey(ValueKey(
-        kIsWeb ? 'recurring-folder-create' : 'recurring-series-create',
-      ));
+      final create = find.byKey(const ValueKey('recurring-series-create'));
       expect(create, findsOneWidget);
       await tester.tap(create);
       await tester.pumpAndSettle();

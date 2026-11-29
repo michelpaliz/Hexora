@@ -18,6 +18,8 @@ class NoopUiMessenger implements UiMessenger {
   @override
   Future<void> showError(String m) async {}
   @override
+  Future<void> showGroupCreationError(Object error) async {}
+  @override
   void showSnack(String m) {}
 
   @override

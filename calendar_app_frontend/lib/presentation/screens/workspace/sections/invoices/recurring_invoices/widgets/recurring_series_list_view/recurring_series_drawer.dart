@@ -29,6 +29,8 @@ class RecurringSeriesDrawer extends StatelessWidget {
     this.onPause,
     this.onResume,
     this.onCancel,
+    this.onRunNow,
+    this.runningNow = false,
     this.api,
     this.receiptsMode = false,
     this.onPreviewInvoice,
@@ -48,6 +50,8 @@ class RecurringSeriesDrawer extends StatelessWidget {
   final VoidCallback? onPause;
   final VoidCallback? onResume;
   final VoidCallback? onCancel;
+  final VoidCallback? onRunNow;
+  final bool runningNow;
   final RecurringInvoicesApi? api;
   final bool receiptsMode;
   final ValueChanged<Invoice>? onPreviewInvoice;
@@ -98,6 +102,8 @@ class RecurringSeriesDrawer extends StatelessWidget {
                     onPause: onPause,
                     onResume: onResume,
                     onCancel: onCancel,
+                    onRunNow: onRunNow,
+                    runningNow: runningNow,
                     onPreviewUpcoming: onPreviewUpcoming,
                   ),
                 ],
@@ -246,9 +252,10 @@ class _StatusPill extends StatelessWidget {
     final es = Localizations.localeOf(context).languageCode == 'es';
     final (label, color) = switch (status) {
       'paused' => (es ? 'Pausada' : 'Paused', const Color(0xFFD48806)),
-      'cancelled' ||
-      'canceled' =>
-        (es ? 'Cancelada' : 'Cancelled', cs.onSurfaceVariant),
+      'cancelled' || 'canceled' => (
+          es ? 'Cancelada' : 'Cancelled',
+          cs.onSurfaceVariant
+        ),
       _ => (es ? 'Activa' : 'Active', const Color(0xFF17B26A)),
     };
     return Container(
@@ -481,6 +488,8 @@ class _Actions extends StatelessWidget {
     this.onPause,
     this.onResume,
     this.onCancel,
+    this.onRunNow,
+    required this.runningNow,
   });
 
   final String status;
@@ -490,6 +499,8 @@ class _Actions extends StatelessWidget {
   final VoidCallback? onPause;
   final VoidCallback? onResume;
   final VoidCallback? onCancel;
+  final VoidCallback? onRunNow;
+  final bool runningNow;
 
   @override
   Widget build(BuildContext context) {
@@ -498,90 +509,106 @@ class _Actions extends StatelessWidget {
     const minSize = Size(0, 38);
     final canCancel = status == 'active' || status == 'paused';
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: FilledButton.icon(
-            key: const ValueKey('recurring-drawer-edit'),
-            onPressed: onEdit,
-            style: FilledButton.styleFrom(
-              padding: buttonPadding,
-              minimumSize: minSize,
-            ),
-            icon: const Icon(LucideIcons.pencil, size: 16),
-            label: Text(
-              es ? 'Editar recurrencia' : 'Edit recurrence',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+        FilledButton.icon(
+          key: const ValueKey('recurring-drawer-run-now'),
+          onPressed: runningNow ? null : onRunNow,
+          style: FilledButton.styleFrom(minimumSize: minSize),
+          icon: runningNow
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(LucideIcons.play, size: 16),
+          label: Text(es ? 'Ejecutar ahora' : 'Run now'),
         ),
-        if (status == 'active' || status == 'paused') ...[
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('recurring-drawer-toggle'),
-            onPressed: status == 'active' ? onPause : onResume,
-            style: OutlinedButton.styleFrom(
-              padding: buttonPadding,
-              minimumSize: minSize,
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              key: const ValueKey('recurring-drawer-edit'),
+              onPressed: onEdit,
+              style: FilledButton.styleFrom(
+                padding: buttonPadding,
+                minimumSize: minSize,
+              ),
+              icon: const Icon(LucideIcons.pencil, size: 16),
+              label: Text(
+                es ? 'Editar recurrencia' : 'Edit recurrence',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            icon: Icon(
-              status == 'active' ? LucideIcons.pause : LucideIcons.play,
-              size: 16,
-            ),
-            label: Text(status == 'active'
-                ? (es ? 'Pausar' : 'Pause')
-                : (es ? 'Reanudar' : 'Resume')),
           ),
-        ],
-        const SizedBox(width: 4),
-        PopupMenuButton<String>(
-          key: const ValueKey('recurring-drawer-more'),
-          tooltip: es ? 'Más acciones' : 'More actions',
-          icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
-          onSelected: (action) {
-            switch (action) {
-              case 'upcoming':
-                onPreviewUpcoming();
-              case 'cancel':
-                // Confirmation (and "issued invoices stay untouched") is
-                // handled by the existing cancel handler.
-                onCancel?.call();
-            }
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 'upcoming',
-              child: Row(children: [
-                const Icon(LucideIcons.calendarClock, size: 16),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(
-                    es ? 'Ver próximas facturas' : 'View upcoming invoices',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ]),
+          if (status == 'active' || status == 'paused') ...[
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('recurring-drawer-toggle'),
+              onPressed: status == 'active' ? onPause : onResume,
+              style: OutlinedButton.styleFrom(
+                padding: buttonPadding,
+                minimumSize: minSize,
+              ),
+              icon: Icon(
+                status == 'active' ? LucideIcons.pause : LucideIcons.play,
+                size: 16,
+              ),
+              label: Text(status == 'active'
+                  ? (es ? 'Pausar' : 'Pause')
+                  : (es ? 'Reanudar' : 'Resume')),
             ),
-            if (canCancel && onCancel != null) ...[
-              const PopupMenuDivider(),
+          ],
+          const SizedBox(width: 4),
+          PopupMenuButton<String>(
+            key: const ValueKey('recurring-drawer-more'),
+            tooltip: es ? 'Más acciones' : 'More actions',
+            icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
+            onSelected: (action) {
+              switch (action) {
+                case 'upcoming':
+                  onPreviewUpcoming();
+                case 'cancel':
+                  // Confirmation (and "issued invoices stay untouched") is
+                  // handled by the existing cancel handler.
+                  onCancel?.call();
+              }
+            },
+            itemBuilder: (context) => [
               PopupMenuItem(
-                value: 'cancel',
+                value: 'upcoming',
                 child: Row(children: [
-                  Icon(LucideIcons.ban, size: 16, color: cs.error),
+                  const Icon(LucideIcons.calendarClock, size: 16),
                   const SizedBox(width: 10),
                   Flexible(
                     child: Text(
-                      es ? 'Cancelar recurrencia' : 'Cancel recurrence',
+                      es ? 'Ver próximas facturas' : 'View upcoming invoices',
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: cs.error),
                     ),
                   ),
                 ]),
               ),
+              if (canCancel && onCancel != null) ...[
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'cancel',
+                  child: Row(children: [
+                    Icon(LucideIcons.ban, size: 16, color: cs.error),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        es ? 'Cancelar recurrencia' : 'Cancel recurrence',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: cs.error),
+                      ),
+                    ),
+                  ]),
+                ),
+              ],
             ],
-          ],
-        ),
+          ),
+        ]),
       ],
     );
   }

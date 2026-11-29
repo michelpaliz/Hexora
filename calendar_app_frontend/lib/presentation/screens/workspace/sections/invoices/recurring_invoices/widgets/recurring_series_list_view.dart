@@ -73,9 +73,84 @@ class _RecurringSeriesListViewState extends State<RecurringSeriesListView> {
   // The default order answers the most useful operational question first:
   // which recurrence is scheduled next.
   bool _sortByClientName = false;
+  String _tableSortColumn = 'next';
+  bool _tableSortAscending = true;
   String? _frequencyFilter;
   String? _conceptFilter;
   String? _selectedSeriesId;
+  String? _runningSeriesId;
+  final Map<String, Set<String>> _headerFilters = {};
+
+  Set<String> _headerSelection(String column) =>
+      _headerFilters[column] ?? const <String>{};
+
+  bool _headerAllows(String column, String value) {
+    final selected = _headerSelection(column);
+    return selected.isEmpty || selected.contains(value);
+  }
+
+  void _setHeaderFilter(String column, Set<String> values) {
+    setState(() {
+      if (values.isEmpty) {
+        _headerFilters.remove(column);
+      } else {
+        _headerFilters[column] = Set<String>.from(values);
+      }
+    });
+  }
+
+  Future<void> _runSelectedSeries(Map<String, dynamic> series) async {
+    final api = widget.api;
+    final id = seriesId(series);
+    if (api == null || id.isEmpty || _runningSeriesId != null) return;
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title:
+            Text(isEs ? '¿Ejecutar recurrencia ahora?' : 'Run recurrence now?'),
+        content: Text(isEs
+            ? 'Se generará el documento de esta recurrencia ahora.'
+            : 'This recurrence will generate its document now.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(isEs ? 'Cancelar' : 'Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(isEs ? 'Ejecutar ahora' : 'Run now')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _runningSeriesId = id);
+    try {
+      final result = await api.runSeries(id);
+      if (!mounted) return;
+      widget.onRefresh();
+      if (!mounted) return;
+      final created = result['created'] ??
+          result['createdCount'] ??
+          result['receiptsCreated'];
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+        created == null
+            ? (isEs
+                ? 'Recurrencia ejecutada correctamente.'
+                : 'Recurrence run successfully.')
+            : (isEs
+                ? 'Documentos generados: $created'
+                : 'Documents created: $created'),
+      )));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _runningSeriesId = null);
+    }
+  }
 
   @override
   void dispose() {
@@ -245,26 +320,45 @@ class _RecurringSeriesListViewState extends State<RecurringSeriesListView> {
     return aLabel.compareTo(bLabel);
   }
 
-  int _compareSeriesByClientName(
+  int _compareForTable(
     Map<String, dynamic> a,
     Map<String, dynamic> b,
-    Map<String, String> clientNamesById,
+    Map<String, String> clients,
   ) {
-    String labelFor(Map<String, dynamic> series) {
-      final clientId = _seriesClientId(series);
-      return (series['clientName'] ??
-              series['client']?['name'] ??
-              (clientId == null ? null : clientNamesById[clientId]) ??
-              series['name'] ??
-              '')
-          .toString()
-          .trim()
-          .toLowerCase();
+    String text(Map<String, dynamic> series, String key) {
+      if (key == 'client') return _resolveClientName(series, clients) ?? '';
+      if (key == 'concept') {
+        return (series['name'] ??
+                series['concept'] ??
+                series['description'] ??
+                '')
+            .toString();
+      }
+      if (key == 'frequency') return _seriesFrequency(series);
+      if (key == 'status') return (series['status'] ?? 'active').toString();
+      if (key == 'amount') return seriesTotal(context, series);
+      return '';
     }
 
-    final byClient = labelFor(a).compareTo(labelFor(b));
-    if (byClient != 0) return byClient;
-    return _compareSeriesByNextCreation(a, b, clientNamesById);
+    int result;
+    if (_tableSortColumn == 'next') {
+      result = _compareSeriesByNextCreation(a, b, clients);
+    } else if (_tableSortColumn == 'amount') {
+      result = (seriesTotalAmount(a) ?? 0).compareTo(seriesTotalAmount(b) ?? 0);
+    } else {
+      result = text(a, _tableSortColumn)
+          .toLowerCase()
+          .compareTo(text(b, _tableSortColumn).toLowerCase());
+    }
+    return _tableSortAscending ? result : -result;
+  }
+
+  void _sortTable(String column, bool ascending) {
+    setState(() {
+      _tableSortColumn = column;
+      _tableSortAscending = ascending;
+      _sortByClientName = column == 'client';
+    });
   }
 
   @override
@@ -288,7 +382,8 @@ class _RecurringSeriesListViewState extends State<RecurringSeriesListView> {
         (widget.dueSoonOnly ? 1 : 0) +
         (_frequencyFilter != null && _frequencyFilter!.isNotEmpty ? 1 : 0) +
         (_conceptFilter != null && _conceptFilter!.isNotEmpty ? 1 : 0) +
-        (_showInactiveClients ? 1 : 0);
+        (_showInactiveClients ? 1 : 0) +
+        _headerFilters.values.where((values) => values.isNotEmpty).length;
     final clientNamesById = {
       for (final c in widget.clients) c.id: c.name,
     };
@@ -321,14 +416,35 @@ class _RecurringSeriesListViewState extends State<RecurringSeriesListView> {
       ..sort((a, b) => recurringFrequencyDropdownOrder
           .indexOf(a)
           .compareTo(recurringFrequencyDropdownOrder.indexOf(b)));
-    final conceptOptions = widget.series
-        .map((s) => (s['name'] ?? s['concept'] ?? s['description'] ?? '')
-            .toString()
-            .trim())
-        .where((value) => value.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    String clientValue(Map<String, dynamic> s) =>
+        _resolveClientName(s, clientNamesById) ?? '-';
+    String conceptValue(Map<String, dynamic> s) =>
+        (s['name'] ?? s['concept'] ?? s['description'] ?? '-').toString();
+    String frequencyValue(Map<String, dynamic> s) =>
+        recurringFrequencyLabel(l, _seriesFrequency(s));
+    String nextValue(Map<String, dynamic> s) {
+      final value = _nextCreationDate(s);
+      return value == null ? '-' : DateFormat.yMMMd(l.localeName).format(value);
+    }
+
+    String amountValue(Map<String, dynamic> s) => seriesTotal(context, s);
+    String statusValue(Map<String, dynamic> s) {
+      final status = (s['status'] ?? 'active').toString().toLowerCase();
+      if (status == 'paused') {
+        return l.localeName.startsWith('es') ? 'Pausada' : 'Paused';
+      }
+      if (status == 'cancelled') {
+        return l.localeName.startsWith('es') ? 'Cancelada' : 'Cancelled';
+      }
+      return l.recurringInvoicesStatusActive;
+    }
+
+    List<String> valuesFor(String Function(Map<String, dynamic>) valueOf) {
+      final values = widget.series.map(valueOf).toSet().toList();
+      values.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      return values;
+    }
+
     final visibleSeries = widget.series.where((s) {
       if (!_showInactiveClients) {
         final clientId = _seriesClientId(s);
@@ -351,13 +467,17 @@ class _RecurringSeriesListViewState extends State<RecurringSeriesListView> {
               .contains(_conceptFilter!.toLowerCase())) {
         return false;
       }
+      if (!_headerAllows('client', clientValue(s)) ||
+          !_headerAllows('concept', conceptValue(s)) ||
+          !_headerAllows('frequency', frequencyValue(s)) ||
+          !_headerAllows('next', nextValue(s)) ||
+          !_headerAllows('amount', amountValue(s)) ||
+          !_headerAllows('status', statusValue(s))) {
+        return false;
+      }
       return _matchesSearch(s, clientNamesById, l);
     }).toList()
-      ..sort(
-        (a, b) => _sortByClientName
-            ? _compareSeriesByClientName(a, b, clientNamesById)
-            : _compareSeriesByNextCreation(a, b, clientNamesById),
-      );
+      ..sort((a, b) => _compareForTable(a, b, clientNamesById));
     // Do not select the first row implicitly. The default view is a browsable
     // table; details only appear after the user explicitly selects a row.
     final selectedSeries = _selectedSeriesId == null
@@ -510,7 +630,7 @@ class _RecurringSeriesListViewState extends State<RecurringSeriesListView> {
       showInactiveClients: _showInactiveClients,
       onShowInactiveChanged: (v) => setState(() => _showInactiveClients = v),
       sortByClientName: _sortByClientName,
-      onSortByClientNameChanged: (v) => setState(() => _sortByClientName = v),
+      onSortByClientNameChanged: (v) => _sortTable(v ? 'client' : 'next', true),
       onClearFilters: () {
         widget.onStatusFilter('all');
         widget.onClientFilter(null);
@@ -519,6 +639,7 @@ class _RecurringSeriesListViewState extends State<RecurringSeriesListView> {
           _frequencyFilter = null;
           _conceptFilter = null;
           _showInactiveClients = false;
+          _headerFilters.clear();
         });
       },
       onRefresh: widget.onRefresh,
@@ -542,82 +663,76 @@ class _RecurringSeriesListViewState extends State<RecurringSeriesListView> {
                 Expanded(
                     flex: 3,
                     child: _RecurringHeaderCell(
+                        filterKey: 'client',
                         label: l.clientLabel,
-                        active: widget.clientFilter != null,
-                        options: clientOptionLabels,
-                        selected: selectedClientLabel,
-                        onSelected: (value) =>
-                            widget.onClientFilter(clientLabelToId[value]),
-                        onClear: () => widget.onClientFilter(null))),
+                        options: valuesFor(clientValue),
+                        selectedValues: _headerSelection('client'),
+                        onValuesChanged: (values) =>
+                            _setHeaderFilter('client', values),
+                        onSort: (ascending) =>
+                            _sortTable('client', ascending))),
                 Expanded(
                     flex: 3,
                     child: _RecurringHeaderCell(
+                        filterKey: 'concept',
                         label: l.localeName.startsWith('es')
                             ? 'Concepto'
                             : 'Concept',
-                        active: _conceptFilter != null,
-                        options: conceptOptions,
-                        selected: _conceptFilter,
-                        onSelected: (value) =>
-                            setState(() => _conceptFilter = value),
-                        onClear: () => setState(() => _conceptFilter = null))),
+                        options: valuesFor(conceptValue),
+                        selectedValues: _headerSelection('concept'),
+                        onValuesChanged: (values) =>
+                            _setHeaderFilter('concept', values),
+                        onSort: (ascending) =>
+                            _sortTable('concept', ascending))),
                 Expanded(
                     flex: 2,
                     child: _RecurringHeaderCell(
+                        filterKey: 'frequency',
                         label: l.localeName.startsWith('es')
                             ? 'Frecuencia'
                             : 'Frequency',
-                        active: _frequencyFilter != null,
-                        options: frequencyOptions
-                            .map((value) => recurringFrequencyLabel(l, value))
-                            .toList(),
-                        selected: _frequencyFilter == null
-                            ? null
-                            : recurringFrequencyLabel(l, _frequencyFilter!),
-                        onSelected: (value) => setState(() => _frequencyFilter =
-                            frequencyOptions.firstWhere((option) =>
-                                recurringFrequencyLabel(l, option) == value)),
-                        onClear: () =>
-                            setState(() => _frequencyFilter = null))),
+                        options: valuesFor(frequencyValue),
+                        selectedValues: _headerSelection('frequency'),
+                        onValuesChanged: (values) =>
+                            _setHeaderFilter('frequency', values),
+                        onSort: (ascending) =>
+                            _sortTable('frequency', ascending))),
                 Expanded(
                     flex: 2,
                     child: _RecurringHeaderCell(
+                        filterKey: 'next',
                         label: l.localeName.startsWith('es')
                             ? 'Próxima emisión'
                             : 'Next issue',
-                        active: widget.dueSoonOnly,
-                        options: [
-                          l.localeName.startsWith('es')
-                              ? 'Próximos 7 días'
-                              : 'Next 7 days'
-                        ],
-                        selected: widget.dueSoonOnly
-                            ? (l.localeName.startsWith('es')
-                                ? 'Próximos 7 días'
-                                : 'Next 7 days')
-                            : null,
-                        onSelected: (_) => widget.onDueSoon(true),
-                        onClear: () => widget.onDueSoon(false))),
-                SizedBox(
-                    width: 100,
-                    child: Text(
-                        l.localeName.startsWith('es') ? 'Importe' : 'Amount',
-                        textAlign: TextAlign.right,
-                        style:
-                            t.caption.copyWith(fontWeight: FontWeight.w700))),
+                        options: valuesFor(nextValue),
+                        selectedValues: _headerSelection('next'),
+                        onValuesChanged: (values) =>
+                            _setHeaderFilter('next', values),
+                        onSort: (ascending) => _sortTable('next', ascending))),
                 SizedBox(
                     width: 100,
                     child: _RecurringHeaderCell(
+                        filterKey: 'amount',
+                        label: l.localeName.startsWith('es')
+                            ? 'Importe'
+                            : 'Amount',
+                        options: valuesFor(amountValue),
+                        selectedValues: _headerSelection('amount'),
+                        onValuesChanged: (values) =>
+                            _setHeaderFilter('amount', values),
+                        onSort: (ascending) => _sortTable('amount', ascending),
+                        alignEnd: true)),
+                SizedBox(
+                    width: 100,
+                    child: _RecurringHeaderCell(
+                        filterKey: 'status',
                         label:
                             l.localeName.startsWith('es') ? 'Estado' : 'Status',
-                        active: widget.statusFilter != 'all',
-                        options: statusKeys
-                            .map((key) => statusLabels[key] ?? key)
-                            .toList(),
-                        selected: statusLabels[widget.statusFilter],
-                        onSelected: (value) => widget
-                            .onStatusFilter(statusLabelToKey[value] ?? 'all'),
-                        onClear: () => widget.onStatusFilter('all'),
+                        options: valuesFor(statusValue),
+                        selectedValues: _headerSelection('status'),
+                        onValuesChanged: (values) =>
+                            _setHeaderFilter('status', values),
+                        onSort: (ascending) => _sortTable('status', ascending),
                         alignEnd: true)),
                 const SizedBox(width: 26),
               ]),
@@ -684,6 +799,14 @@ class _RecurringSeriesListViewState extends State<RecurringSeriesListView> {
                           onCancel: widget.onCancelSeries == null
                               ? null
                               : () => widget.onCancelSeries!(selectedSeries),
+                          onRunNow: (selectedSeries['status'] ?? 'active')
+                                      .toString()
+                                      .toLowerCase() ==
+                                  'active'
+                              ? () => _runSelectedSeries(selectedSeries)
+                              : null,
+                          runningNow:
+                              _runningSeriesId == seriesId(selectedSeries),
                           api: widget.api,
                           receiptsMode: widget.receiptsMode,
                           onPreviewInvoice: _workspacePreview(context),
@@ -702,45 +825,42 @@ class _RecurringSeriesListViewState extends State<RecurringSeriesListView> {
 
 class _RecurringHeaderCell extends StatelessWidget {
   const _RecurringHeaderCell({
+    required this.filterKey,
     required this.label,
-    required this.active,
     required this.options,
-    required this.selected,
-    required this.onSelected,
-    required this.onClear,
+    required this.selectedValues,
+    required this.onValuesChanged,
+    this.onSort,
     this.alignEnd = false,
   });
 
+  final String filterKey;
   final String label;
-  final bool active;
   final List<String> options;
-  final String? selected;
-  final ValueChanged<String> onSelected;
-  final VoidCallback onClear;
+  final Set<String> selectedValues;
+  final ValueChanged<Set<String>> onValuesChanged;
+  final ValueChanged<bool>? onSort;
   final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final t = AppTypography.of(context);
-    return PopupMenuButton<String>(
-      tooltip: 'Filter $label',
-      padding: EdgeInsets.zero,
-      onSelected: (value) {
-        if (value != '__clear__') onSelected(value);
-      },
-      itemBuilder: (context) => [
-        if (active)
-          PopupMenuItem<String>(
-            value: '__clear__',
-            onTap: onClear,
-            child: const Text('Clear filter'),
+    final active = selectedValues.isNotEmpty;
+    return InkWell(
+      key: ValueKey('recurring-header-filter-$filterKey'),
+      onTap: () async {
+        final result = await showDialog<Set<String>>(
+          context: context,
+          builder: (_) => _ExcelHeaderFilterDialog(
+            label: label,
+            options: options,
+            selectedValues: selectedValues,
+            onSort: onSort,
           ),
-        ...options.map((option) => PopupMenuItem<String>(
-              value: option,
-              child: Text(option, maxLines: 1, overflow: TextOverflow.ellipsis),
-            )),
-      ],
+        );
+        if (result != null) onValuesChanged(result);
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
@@ -760,6 +880,160 @@ class _RecurringHeaderCell extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ExcelHeaderFilterDialog extends StatefulWidget {
+  const _ExcelHeaderFilterDialog({
+    required this.label,
+    required this.options,
+    required this.selectedValues,
+    required this.onSort,
+  });
+
+  final String label;
+  final List<String> options;
+  final Set<String> selectedValues;
+  final ValueChanged<bool>? onSort;
+
+  @override
+  State<_ExcelHeaderFilterDialog> createState() =>
+      _ExcelHeaderFilterDialogState();
+}
+
+class _ExcelHeaderFilterDialogState extends State<_ExcelHeaderFilterDialog> {
+  final TextEditingController _search = TextEditingController();
+  late Set<String> _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = widget.selectedValues.isEmpty
+        ? Set<String>.from(widget.options)
+        : Set<String>.from(widget.selectedValues);
+  }
+
+  bool get _allValuesSelected => _selected.length == widget.options.length;
+
+  List<String> get _visibleOptions {
+    final query = _search.text.trim().toLowerCase();
+    if (query.isEmpty) return widget.options;
+    return widget.options
+        .where((value) => value.toLowerCase().contains(query))
+        .toList(growable: false);
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _toggle(String value, bool checked) {
+    setState(() {
+      checked ? _selected.add(value) : _selected.remove(value);
+    });
+  }
+
+  void _apply() {
+    final selection = _selected.length == widget.options.length
+        ? <String>{}
+        : Set<String>.from(_selected);
+    Navigator.of(context).pop(selection);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    final visible = _visibleOptions;
+    return AlertDialog(
+      title: Text(widget.label),
+      content: SizedBox(
+        width: 330,
+        height: 420,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.onSort != null)
+              Row(children: [
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: () {
+                      widget.onSort!(true);
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.arrow_upward_rounded, size: 16),
+                    label: Text(isEs ? 'Orden ascendente' : 'Sort ascending'),
+                  ),
+                ),
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: () {
+                      widget.onSort!(false);
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.arrow_downward_rounded, size: 16),
+                    label: Text(isEs ? 'Orden descendente' : 'Sort descending'),
+                  ),
+                ),
+              ]),
+            const Divider(),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: isEs ? 'Buscar valores…' : 'Search values…',
+                prefixIcon: const Icon(Icons.search_rounded, size: 18),
+              ),
+            ),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _allValuesSelected,
+              title: Text(isEs ? 'Seleccionar todo' : 'Select all'),
+              onChanged: (checked) => setState(() {
+                _selected = checked == true
+                    ? Set<String>.from(widget.options)
+                    : <String>{};
+              }),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.builder(
+                itemCount: visible.length,
+                itemBuilder: (_, index) {
+                  final value = visible[index];
+                  final checked = _selected.contains(value);
+                  return CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: checked,
+                    title: Text(value,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onChanged: (next) => _toggle(value, next == true),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(isEs ? 'Cancelar' : 'Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, <String>{}),
+          child: Text(isEs ? 'Borrar filtro' : 'Clear filter'),
+        ),
+        FilledButton(
+          onPressed: _selected.isEmpty ? null : _apply,
+          child: Text(isEs ? 'Aplicar' : 'Apply'),
+        ),
+      ],
     );
   }
 }

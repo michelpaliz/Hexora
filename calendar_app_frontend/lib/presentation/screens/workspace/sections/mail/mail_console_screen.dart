@@ -14,12 +14,16 @@ import 'package:hexora/models/mail/mail_attachment.dart';
 import 'package:hexora/models/mail/mail_folder.dart';
 import 'package:hexora/models/mail/mail_message.dart';
 import 'package:hexora/models/mail/mail_thread.dart';
+import 'package:hexora/models/groups/group.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_feature_access.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_feature_request_screen.dart';
 import 'package:hexora/services/auth/auth_service.dart';
 import 'package:hexora/services/auth/token/authenticated_http_client.dart';
 import 'package:hexora/services/config/api_constants.dart';
 import 'package:hexora/services/errors/error_classes/error_classes.dart';
 import 'package:hexora/services/mail/domain/mail_domain.dart';
 import 'package:hexora/services/mail/models/mail_requests.dart';
+import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/state/group_dashboard_state.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/pdf_preview/file_download_launcher.dart';
 import 'package:hexora/presentation/screens/workspace/sections/mail/console/hexora_email_template.dart';
@@ -60,11 +64,13 @@ ValueChanged<T> _asyncValueChanged<T>(Future<void> Function(T value) action) {
 class MailConsoleScreen extends StatefulWidget {
   const MailConsoleScreen({
     super.key,
+    this.group,
     this.initialFolder = MailFolder.inbox,
     this.initialThreadKey,
     this.embedded = false,
   });
 
+  final Group? group;
   final MailFolder initialFolder;
   final String? initialThreadKey;
   final bool embedded;
@@ -138,6 +144,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
   }
 
   void _openMailAccountSetup() {
+    if (!_canUseEmail) return;
     update(() {
       _selectedThreadKey = null;
       _showCompose = false;
@@ -223,7 +230,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
       if (currentQuery.isNotEmpty) {
         _threadSearchCtrl?.text = currentQuery;
       }
-      _loadMailAccount();
+      if (_canUseEmail) _loadMailAccount();
     });
   }
 
@@ -239,7 +246,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
       final before = domain.scopeGroupId;
       final current = _currentGroupId();
       domain.setGroupScope(current);
-      if (before != domain.scopeGroupId) _loadMailAccount();
+      if (before != domain.scopeGroupId && _canUseEmail) _loadMailAccount();
     });
   }
 
@@ -283,7 +290,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
   }
 
   void _loadThreads({required bool refresh}) {
-    if (!mounted) return;
+    if (!mounted || !_canUseEmail) return;
     final query = (_threadSearchCtrl?.text ?? '').trim();
     context.read<MailDomain>().loadThreads(
           folder: _folder,
@@ -327,7 +334,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
       _showMailAccountSetup = false;
     });
     _syncRoute();
-    _loadThreads(refresh: true);
+    if (_canUseEmail) _loadThreads(refresh: true);
   }
 
   void _navigateThread(int delta) {
@@ -604,7 +611,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
   }
 
   void _openCompose() {
-    if (!mounted) return;
+    if (!mounted || !_canUseEmail) return;
     setState(() {
       _showCompose = true;
       _replyTarget = null;
@@ -678,6 +685,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
   }
 
   void _openFooterManager() {
+    if (!_canUseEmail) return;
     setState(() {
       _showFooterManager = true;
       _showTemplateManager = false;
@@ -689,6 +697,7 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
   }
 
   Future<void> _openTemplateManager() async {
+    if (!_canUseEmail) return;
     setState(() {
       _showTemplateManager = true;
       _showFooterManager = false;
@@ -1241,10 +1250,42 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
   }
 
   String? _currentGroupId() {
+    return _currentGroup()?.id;
+  }
+
+  Group? _currentGroup() {
+    if (widget.group != null) return widget.group;
     try {
-      return context.read<GroupDashboardState>().group.id;
+      return context.read<GroupDashboardState>().group;
     } catch (_) {
-      return context.read<GroupDomain?>()?.currentGroup?.id;
+      return context.read<GroupDomain?>()?.currentGroup;
+    }
+  }
+
+  bool get _canUseEmail {
+    final group = _currentGroup();
+    // Standalone routes can be built before their business provider resolves.
+    // Their existing route guard remains authoritative; dashboard entries pass
+    // the business explicitly and are always evaluated here.
+    if (group == null) return true;
+    return canManagePremiumFeature(
+      group,
+      context.read<UserDomain?>()?.user?.id,
+      PremiumFeature.email,
+    );
+  }
+
+  bool get _canSeeAdmin {
+    try {
+      return context.read<GroupDashboardState>().canSeeAdmin;
+    } catch (_) {
+      final group = _currentGroup();
+      final userId = context.read<UserDomain?>()?.user?.id;
+      final role = userId == null ? null : group?.userRoles[userId];
+      return group?.ownerId == userId ||
+          role == 'owner' ||
+          role == 'admin' ||
+          role == 'co-admin';
     }
   }
 
@@ -1269,6 +1310,9 @@ class _MailConsoleScreenState extends State<MailConsoleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_canUseEmail) {
+      return _MailConsoleView(state: this);
+    }
     if (_mailAccountLoading) {
       return const Center(child: CircularProgressIndicator());
     }

@@ -117,7 +117,12 @@ class _InvoiceDetailSheetState extends State<InvoiceDetailSheet>
   Future<void> _openSendInvoice({required bool canSend}) async {
     if (!canSend) return;
     if (!hasPremiumFeature(widget.group, PremiumFeature.email)) {
-      PremiumRequiredHandler.handle('email', widget.group.id);
+      PremiumRequiredHandler.handleUserAction(
+        context,
+        'email',
+        widget.group.id,
+        event: 'invoice-send-click',
+      );
       return;
     }
     await showModalBottomSheet<void>(
@@ -147,7 +152,12 @@ class _InvoiceDetailSheetState extends State<InvoiceDetailSheet>
       context.read<UserDomain?>()?.user?.id,
       PremiumFeature.banking,
     )) {
-      PremiumRequiredHandler.handle('banking', widget.group.id);
+      PremiumRequiredHandler.handleUserAction(
+        context,
+        'banking',
+        widget.group.id,
+        event: 'invoice-bank-transactions-click',
+      );
       return;
     }
     final dashboard = Provider.of<GroupDashboardState?>(context, listen: false);

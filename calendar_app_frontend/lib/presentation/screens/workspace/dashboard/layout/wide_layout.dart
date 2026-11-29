@@ -21,7 +21,6 @@ import 'package:hexora/presentation/screens/workspace/dashboard/navigation/dashb
 import 'package:hexora/presentation/screens/workspace/dashboard/panels/group_dashboard_right_panel.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_content.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_tab.dart';
-import 'package:hexora/presentation/screens/workspace/premium/premium_feature_request_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/enable_banking/enable_banking_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/expenses/gastos_module_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices_screen.dart';
@@ -229,10 +228,9 @@ class WideLayout extends StatelessWidget {
     }
 
     if (showEmailsInline) {
-      return PremiumFeatureGate(
+      return MailConsoleScreen(
         group: state.group,
-        feature: PremiumFeatureRequest.email,
-        child: const MailConsoleScreen(embedded: true),
+        embedded: true,
       );
     }
 
@@ -311,7 +309,10 @@ class WideLayout extends StatelessWidget {
                                   canEdit: state.canSeeAdmin,
                                 )
                               : showEmailsInline
-                                  ? const MailConsoleScreen(embedded: true)
+                                  ? MailConsoleScreen(
+                                      group: state.group,
+                                      embedded: true,
+                                    )
                                   : showEnableBankingInline
                                       ? EnableBankingScreen(
                                           group: state.group,

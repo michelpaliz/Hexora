@@ -28,6 +28,7 @@ import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_t
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_tab_manager.dart';
 import 'package:hexora/presentation/shared/widgets/insights_chat/insights_chat_enums.dart';
 import 'package:hexora/presentation/shared/widgets/insights_chat/insights_chat_runtime.dart';
+import 'package:hexora/app/premium/premium_required_handler.dart';
 
 import '../navigation/dashboard_sections.dart';
 
@@ -84,6 +85,7 @@ class GroupDashboardState extends ChangeNotifier {
 
   @override
   void dispose() {
+    PremiumRequiredHandler.invalidatePending('dashboard-disposed');
     _gm.removeListener(_onGroupUpdated);
     workspaceTabs.removeListener(_onWorkspaceTabChanged);
     workspaceTabs.dispose();
@@ -162,6 +164,7 @@ class GroupDashboardState extends ChangeNotifier {
   }
 
   void _onWorkspaceTabChanged() {
+    PremiumRequiredHandler.invalidatePending('workspace-tab-changed');
     final active = workspaceTabs.activeTab;
     activeSection = active?.section ?? '';
     final userId = user?.id;
@@ -179,6 +182,7 @@ class GroupDashboardState extends ChangeNotifier {
     if (section == Sections.chat && !canSeeAdmin) return;
     if (section == Sections.services && !canSeeAdmin) return;
     if (section == Sections.workers && !canSeeAdmin) return;
+    PremiumRequiredHandler.invalidatePending('select-section:$section');
     _sectionChosenSinceOpen = true;
     if (isWide) {
       workspaceTabs.openOrActivateTab(_tabForSection(section));

@@ -7,6 +7,7 @@ import 'package:hexora/models/mail/mail_folder.dart';
 import 'package:hexora/models/mail/mail_message.dart';
 import 'package:hexora/models/mail/mail_page.dart';
 import 'package:hexora/models/mail/mail_thread.dart';
+import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/services/mail/domain/mail_domain.dart';
 import 'package:hexora/services/mail/models/mail_requests.dart';
 import 'package:hexora/services/mail/repository/i_mail_repository.dart';
@@ -31,8 +32,57 @@ const _typography = AppTypography(
   accentText: TextStyle(),
 );
 
+Group _restrictedGroup() => Group(
+      id: 'group-1',
+      name: 'Restricted business',
+      ownerId: 'owner-1',
+      userRoles: const {'owner-1': 'owner'},
+      userIds: const ['owner-1'],
+      createdTime: DateTime(2026),
+      description: 'Email access is not enabled',
+    );
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('restricted Email retains its folder menu and request draft',
+      (tester) async {
+    await _setSurfaceSize(tester, const Size(1200, 800));
+    final repository = _FakeMailRepository();
+
+    await tester.pumpWidget(
+      _mailApp(
+        repository: repository,
+        home: MailConsoleScreen(
+          group: _restrictedGroup(),
+          embedded: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final sidebar = find.byKey(const ValueKey('collapsible-sidebar'));
+    final request = find.byKey(const ValueKey('premium-request-dialog'));
+    expect(sidebar, findsOneWidget);
+    expect(request, findsOneWidget);
+    expect(tester.getTopLeft(request).dx,
+        greaterThanOrEqualTo(tester.getTopRight(sidebar).dx));
+    expect(repository.threadListRequests, 0);
+
+    await tester.enterText(find.byType(TextField), 'Please enable email');
+    await tester.tap(find.byKey(const ValueKey('mail-folder-sent')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Please enable email'), findsOneWidget);
+    expect(
+      tester
+          .widget<SidebarItem>(find.byKey(const ValueKey('mail-folder-sent')))
+          .isSelected,
+      isTrue,
+    );
+    expect(repository.threadListRequests, 0);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('desktop Email uses the persistent folder sidebar',
       (tester) async {
@@ -221,6 +271,7 @@ class _FakeMailRepository implements IMailRepository {
   final Completer<MailThreadDetail> _threadCompleter =
       Completer<MailThreadDetail>();
   int threadRequests = 0;
+  int threadListRequests = 0;
 
   static const _thread = MailThread(
     threadKey: 'thread-1',
@@ -237,6 +288,7 @@ class _FakeMailRepository implements IMailRepository {
     String? cursor,
     String? query,
   }) async {
+    threadListRequests += 1;
     return const MailPage(items: [_thread]);
   }
 

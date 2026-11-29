@@ -207,7 +207,12 @@ class _GroupInvoicesEmailsViewState extends State<GroupInvoicesEmailsView> {
     final invoice = widget.selectedInvoice;
     if (invoice == null) return;
     if (!hasPremiumFeature(widget.group, PremiumFeature.email)) {
-      PremiumRequiredHandler.handle('email', widget.group.id);
+      PremiumRequiredHandler.handleUserAction(
+        context,
+        'email',
+        widget.group.id,
+        event: 'invoice-email-click',
+      );
       return;
     }
     final client = widget.clients.firstWhere(

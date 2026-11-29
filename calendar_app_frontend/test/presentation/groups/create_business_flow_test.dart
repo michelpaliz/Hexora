@@ -103,6 +103,13 @@ void main() {
       await next(tester);
       expect(find.text('Invite your team'), findsOneWidget);
       expect(find.text('Skip team'), findsOneWidget);
+      await enter(tester, 'Email address', 'owner@example.com');
+      await tester.tap(find.text('Create business').last);
+      await tester.pumpAndSettle();
+      expect(
+          find.text(
+              'You are already the business owner and do not need an invitation.'),
+          findsOneWidget);
       await enter(tester, 'Email address', 'invalid');
       await tester.tap(find.text('Create business').last);
       await tester.pumpAndSettle();

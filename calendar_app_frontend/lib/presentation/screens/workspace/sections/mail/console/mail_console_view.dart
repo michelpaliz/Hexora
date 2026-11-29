@@ -58,7 +58,7 @@ class _MailConsoleView extends StatelessWidget {
           ),
       ],
       secondaryItems: [
-        if (context.read<GroupDashboardState>().canSeeAdmin)
+        if (state._canSeeAdmin)
           CollapsibleSidebarItem(
             key: const ValueKey('mail-account-settings-action'),
             icon: Icons.settings_outlined,
@@ -89,6 +89,7 @@ class _MailConsoleView extends StatelessWidget {
   Widget _buildMobile(BuildContext context) {
     final l = AppLocalizations.of(context)!;
 
+    final restricted = !state._canUseEmail;
     final domain = context.watch<MailDomain>();
     final threadsState = domain.threadsState;
     final threadState = state._selectedThreadKey == null
@@ -161,6 +162,13 @@ class _MailConsoleView extends StatelessWidget {
     }
 
     Widget mobileBody() {
+      if (restricted) {
+        return PremiumFeatureRequestScreen(
+          feature: PremiumFeatureRequest.email,
+          group: state._currentGroup(),
+          embedded: true,
+        );
+      }
       if (state._showMailAccountSetup) {
         return state._buildMailAccountSetup(
           embedded: true,
@@ -235,9 +243,11 @@ class _MailConsoleView extends StatelessWidget {
                 isDetailView: isDetailView,
                 onBack: isDetailView ? mobileBack : null,
                 onOpenFolderMenu: isDetailView ? null : openFolderSheet,
-                onRefresh:
-                    isDetailView ? null : _asyncCallback(state._refreshAll),
-                onCompose: isDetailView ? null : state._openCompose,
+                onRefresh: isDetailView || restricted
+                    ? null
+                    : _asyncCallback(state._refreshAll),
+                onCompose:
+                    isDetailView || restricted ? null : state._openCompose,
                 hasUnread: selectedThread?.messages.any((m) => m.unread),
                 onToggleRead: selectedThread != null
                     ? _asyncCallback(
@@ -300,16 +310,18 @@ class _MailConsoleView extends StatelessWidget {
                 tooltip: l.mailConsoleFoldersTitle,
                 onPressed: openFolderSheet,
               ),
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: l.refreshAction,
-                onPressed: _asyncCallback(state._refreshAll),
-              ),
-              IconButton(
-                icon: const Icon(Icons.edit_outlined),
-                tooltip: l.mailComposeTitle,
-                onPressed: state._openCompose,
-              ),
+              if (!restricted) ...[
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded),
+                  tooltip: l.refreshAction,
+                  onPressed: _asyncCallback(state._refreshAll),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: l.mailComposeTitle,
+                  onPressed: state._openCompose,
+                ),
+              ],
             ],
           ],
         ),
@@ -340,6 +352,7 @@ class _MailConsoleView extends StatelessWidget {
     final workspaceCanvas = theme.brightness == Brightness.light
         ? theme.scaffoldBackgroundColor
         : cs.surface;
+    final restricted = !state._canUseEmail;
     final domain = context.watch<MailDomain>();
     final threadsState = domain.threadsState;
     final threadState = state._selectedThreadKey == null
@@ -624,42 +637,49 @@ class _MailConsoleView extends StatelessWidget {
                                 );
     }
 
-    final workspace = Column(
-      children: [
-        Expanded(
-          child: state._showMailAccountSetup ||
-                  state._showFooterManager ||
-                  state._showTemplateManager ||
-                  state._showCompose
-              ? rightPaneContent()
-              : LayoutBuilder(
-                  builder: (context, constraints) {
-                    final listWidth =
-                        (constraints.maxWidth * 0.41).clamp(440.0, 720.0);
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          width: listWidth,
-                          child: ColoredBox(
-                            key: const ValueKey('mail-desktop-list-surface'),
-                            color: workspaceCanvas,
-                            child: middleColumn(context),
-                          ),
-                        ),
-                        VerticalDivider(
-                          width: 1,
-                          thickness: 1,
-                          color: cs.outlineVariant.withValues(alpha: 0.4),
-                        ),
-                        Expanded(child: rightPaneContent()),
-                      ],
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
+    final workspace = restricted
+        ? PremiumFeatureRequestScreen(
+            feature: PremiumFeatureRequest.email,
+            group: state._currentGroup(),
+            embedded: true,
+          )
+        : Column(
+            children: [
+              Expanded(
+                child: state._showMailAccountSetup ||
+                        state._showFooterManager ||
+                        state._showTemplateManager ||
+                        state._showCompose
+                    ? rightPaneContent()
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final listWidth =
+                              (constraints.maxWidth * 0.41).clamp(440.0, 720.0);
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(
+                                width: listWidth,
+                                child: ColoredBox(
+                                  key: const ValueKey(
+                                      'mail-desktop-list-surface'),
+                                  color: workspaceCanvas,
+                                  child: middleColumn(context),
+                                ),
+                              ),
+                              VerticalDivider(
+                                width: 1,
+                                thickness: 1,
+                                color: cs.outlineVariant.withValues(alpha: 0.4),
+                              ),
+                              Expanded(child: rightPaneContent()),
+                            ],
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
 
     final content = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,

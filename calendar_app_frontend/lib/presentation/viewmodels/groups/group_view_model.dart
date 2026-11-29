@@ -297,7 +297,7 @@ class GroupEditorViewModel extends ChangeNotifier {
     } on GroupLimitException catch (e) {
       status = GroupEditorStatus.error;
       notifyListeners();
-      await ui.showError(e.message);
+      await ui.showGroupCreationError(e);
     } catch (e) {
       status = GroupEditorStatus.error;
       notifyListeners();
@@ -315,7 +315,11 @@ class GroupEditorViewModel extends ChangeNotifier {
         await ui.showPremiumRequired(GroupMembershipErrorContext.createGroup);
         return;
       }
-      await ui.showError('Failed to ${isEditing ? 'update' : 'create'} group');
+      if (isEditing) {
+        await ui.showError('Failed to update group');
+      } else {
+        await ui.showGroupCreationError(e);
+      }
     }
   }
 

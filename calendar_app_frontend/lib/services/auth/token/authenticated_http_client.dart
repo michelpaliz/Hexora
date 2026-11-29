@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:hexora/services/auth/api/auth_api_client.dart';
 import 'package:hexora/services/auth/token/token_service.dart';
 import 'package:http/http.dart' as http;
@@ -10,17 +11,9 @@ class AuthenticatedHttpClient {
   static String _preferredLanguage = 'es';
   static Future<_RefreshResult>? _refreshInFlight;
   static Future<void> Function()? _onSessionExpired;
-  static void Function(String feature, String? groupId)?
-      _onPremiumFeatureRequired;
 
   static void setSessionExpiredHandler(Future<void> Function() handler) {
     _onSessionExpired = handler;
-  }
-
-  static void setPremiumFeatureRequiredHandler(
-    void Function(String feature, String? groupId) handler,
-  ) {
-    _onPremiumFeatureRequired = handler;
   }
 
   static void setPreferredLanguage(String languageCode) {
@@ -138,7 +131,7 @@ class AuthenticatedHttpClient {
       await authorizedHeaders(includeJsonContentType: false),
     );
     if (response.statusCode != 401) {
-      _notifyPremiumFeatureRequired(
+      premiumRequirementFromResponse(
         response,
         requestUri: response.request?.url,
       );
@@ -158,7 +151,7 @@ class AuthenticatedHttpClient {
     if (response.statusCode == 401) {
       await _notifySessionExpired();
     } else {
-      _notifyPremiumFeatureRequired(
+      premiumRequirementFromResponse(
         response,
         requestUri: response.request?.url,
       );
@@ -187,7 +180,7 @@ class AuthenticatedHttpClient {
         encoding: encoding,
       );
       if (response.statusCode != 401) {
-        _notifyPremiumFeatureRequired(response, requestUri: uri, body: body);
+        premiumRequirementFromResponse(response, requestUri: uri, body: body);
         return response;
       }
 
@@ -210,7 +203,7 @@ class AuthenticatedHttpClient {
       if (response.statusCode == 401) {
         await _notifySessionExpired();
       } else {
-        _notifyPremiumFeatureRequired(response, requestUri: uri, body: body);
+        premiumRequirementFromResponse(response, requestUri: uri, body: body);
       }
       return response;
     } finally {
@@ -228,27 +221,43 @@ class AuthenticatedHttpClient {
     } catch (_) {}
   }
 
-  static void _notifyPremiumFeatureRequired(
+  /// Evaluates a premium rejection without causing navigation or presenting UI.
+  ///
+  /// Callers handling an explicit user action may inspect the returned value
+  /// and decide whether a premium-access prompt is still relevant.
+  static PremiumFeatureRequirement? premiumRequirementFromResponse(
     http.Response response, {
     Uri? requestUri,
     Object? body,
   }) {
-    if (response.statusCode != 403) return;
+    if (response.statusCode != 403) return null;
     try {
       final payload = jsonDecode(response.body);
       if (payload is! Map ||
           payload['code']?.toString() != 'PREMIUM_FEATURE_REQUIRED') {
-        return;
+        return null;
       }
       final feature = payload['feature']?.toString().trim();
-      if (feature == null || feature.isEmpty) return;
+      if (feature == null || feature.isEmpty) return null;
       final responseGroupId = payload['groupId']?.toString().trim();
       final groupId = responseGroupId?.isNotEmpty == true
           ? responseGroupId
           : _requestGroupId(requestUri, body);
-      _onPremiumFeatureRequired?.call(feature, groupId);
+      final requirement = PremiumFeatureRequirement(
+        feature: feature,
+        groupId: groupId,
+      );
+      if (kDebugMode) {
+        debugPrint(
+          '[PremiumAccess] evaluated response only '
+          'feature=${requirement.feature} business=${requirement.groupId ?? '-'} '
+          'request=${requestUri?.path ?? '-'}; no dialog requested',
+        );
+      }
+      return requirement;
     } catch (_) {
       // A normal authorization failure may not contain JSON.
+      return null;
     }
   }
 
@@ -362,3 +371,14 @@ class AuthenticatedHttpClient {
 }
 
 enum _RefreshResult { success, invalidCredentials, temporaryFailure }
+
+@immutable
+class PremiumFeatureRequirement {
+  const PremiumFeatureRequirement({
+    required this.feature,
+    required this.groupId,
+  });
+
+  final String feature;
+  final String? groupId;
+}

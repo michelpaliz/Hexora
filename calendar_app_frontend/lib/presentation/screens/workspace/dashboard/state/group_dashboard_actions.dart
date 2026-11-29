@@ -12,6 +12,7 @@ import 'package:hexora/presentation/screens/workspace/sections/undone_events/gro
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices_screen.dart';
 import 'package:hexora/presentation/screens/profile/view/profile_view_screen.dart';
 import 'package:hexora/presentation/screens/home/dashboard_preview/dashboard_preview_screen.dart';
+import 'package:hexora/app/premium/premium_required_handler.dart';
 
 import '../navigation/dashboard_sections.dart';
 import 'group_dashboard_state.dart';
@@ -21,6 +22,7 @@ class DashboardActions {
     if (section == Sections.chat && !state.canSeeAdmin) return;
     if (section == Sections.services && !state.canSeeAdmin) return;
     if (section == Sections.workers && !state.canSeeAdmin) return;
+    PremiumRequiredHandler.invalidatePending('open-section:$section');
     final context = state.context;
 
     if (state.isWide) {
@@ -151,11 +153,8 @@ class DashboardActions {
         if (!state.canSeeAdmin) return;
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => PremiumFeatureGate(
+            builder: (_) => MailConsoleScreen(
               group: state.group,
-              feature: PremiumFeatureRequest.email,
-              embedded: false,
-              child: const MailConsoleScreen(),
             ),
           ),
         );
