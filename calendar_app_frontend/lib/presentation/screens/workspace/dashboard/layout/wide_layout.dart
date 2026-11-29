@@ -126,16 +126,19 @@ class WideLayout extends StatelessWidget {
               Expanded(child: moduleContent),
             ],
           );
+          final usesCombinedSidebarHeader = unified || usesContextualSidebar;
           final content = SidebarHeaderScope(
-            enabled: unified,
+            enabled: usesCombinedSidebarHeader,
+            integratesCollapseToggle: true,
             builder: (context, collapsed) => _UnifiedModuleSwitcher(
               destinations: destinations,
               activeDestination: activeDestination,
               collapsed: collapsed,
+              embedded: true,
               onSelected: state.openSection,
             ),
             child: SecondarySidebarTopInsetScope(
-              topInset: unified ? 0 : 48,
+              topInset: usesCombinedSidebarHeader ? 0 : 48,
               title: moduleLabel,
               icon: activeDestination?.icon,
               child: moduleWorkspace,
@@ -381,12 +384,14 @@ class _UnifiedModuleSwitcher extends StatelessWidget {
     required this.activeDestination,
     required this.collapsed,
     required this.onSelected,
+    this.embedded = false,
   });
 
   final List<HexoraNavDestination> destinations;
   final HexoraNavDestination? activeDestination;
   final bool collapsed;
   final ValueChanged<String> onSelected;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -399,23 +404,23 @@ class _UnifiedModuleSwitcher extends StatelessWidget {
       activeId: active?.id,
       isSpanish: isEs,
       onSelected: onSelected,
-      controlBuilder: (context, isOpen, onTap) => Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          collapsed ? 4 : 8,
-          0,
-          collapsed ? 4 : 8,
-          0,
-        ),
-        child: AnimatedContainer(
+      controlBuilder: (context, isOpen, onTap) {
+        final action = AnimatedContainer(
           duration: HexoraMotion.duration(context, HexoraMotion.fast),
           curve: HexoraMotion.enter,
-          width: collapsed ? NavigationTokens.workspaceNavigationHeight : null,
           height: NavigationTokens.workspaceNavigationHeight,
           decoration: BoxDecoration(
+            // Some contextual sidebars render this action directly rather
+            // than inside the combined header. Keep its white foreground
+            // legible in both hosts.
             color: HexoraGlobalNavColors.background,
-            borderRadius: BorderRadius.circular(NavigationTokens.radius),
+            borderRadius: embedded
+                ? BorderRadius.zero
+                : BorderRadius.circular(NavigationTokens.radius),
             border: Border.all(
-              color: Colors.white.withValues(alpha: isOpen ? .20 : 0),
+              color: embedded
+                  ? Colors.transparent
+                  : Colors.white.withValues(alpha: isOpen ? .20 : 0),
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -428,15 +433,18 @@ class _UnifiedModuleSwitcher extends StatelessWidget {
               highlightColor: Colors.white.withValues(alpha: .10),
               splashColor: Colors.white.withValues(alpha: .14),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisAlignment: collapsed
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
                 children: [
+                  if (!collapsed) const SizedBox(width: 12),
                   const Icon(
                     LucideIcons.layoutGrid,
                     size: NavigationTokens.iconSize,
                     color: Colors.white,
                   ),
                   if (!collapsed) ...[
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     Text(
                       menuLabel,
                       key: const ValueKey('unified-module-menu-label'),
@@ -445,7 +453,7 @@ class _UnifiedModuleSwitcher extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    const Spacer(),
                     AnimatedRotation(
                       turns: isOpen ? .5 : 0,
                       duration:
@@ -457,13 +465,21 @@ class _UnifiedModuleSwitcher extends StatelessWidget {
                         color: Colors.white.withValues(alpha: .82),
                       ),
                     ),
+                    const SizedBox(width: 12),
                   ],
                 ],
               ),
             ),
           ),
-        ),
-      ),
+        );
+        if (embedded) return action;
+        return Padding(
+          padding: EdgeInsetsDirectional.symmetric(
+            horizontal: collapsed ? 4 : 8,
+          ),
+          child: action,
+        );
+      },
     );
   }
 }
@@ -1063,8 +1079,6 @@ class _DashboardModuleSidebarState extends State<_DashboardModuleSidebar> {
   Widget build(BuildContext context) {
     final es = Localizations.localeOf(context).languageCode == 'es';
     final query = _searchController.text.trim().toLowerCase();
-    final colors = Theme.of(context).colorScheme;
-    final light = colors.brightness == Brightness.light;
     bool matches(HexoraNavDestination destination) =>
         query.isEmpty || destination.label.toLowerCase().contains(query);
     List<CollapsibleSidebarItem> entries(_DashboardNavigationGroup group) => [
@@ -1081,50 +1095,11 @@ class _DashboardModuleSidebarState extends State<_DashboardModuleSidebar> {
       title: es ? 'Módulos' : 'Modules',
       headerIcon: LucideIcons.layoutGrid,
       menuExpandedWidth: 176,
-      collapsedToggleInRail: true,
       collapsed: _collapsed,
       onToggleCollapsed: () => setState(() => _collapsed = !_collapsed),
       topContent: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: double.infinity,
-            height: 38,
-            child: OutlinedButton.icon(
-              onPressed: () => toggleGlobalNavigationDisplayMode(
-                context,
-                fallback: () => setState(() => _collapsed = true),
-              ),
-              icon: const Icon(Icons.keyboard_double_arrow_left_rounded,
-                  size: 18),
-              label: Text(es ? 'Compactar' : 'Compact'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(38),
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                foregroundColor: colors.onSurface,
-                iconColor: colors.onSurfaceVariant,
-                backgroundColor: light
-                    ? Color.alphaBlend(
-                        colors.primary.withValues(alpha: 0.06), colors.surface)
-                    : colors.surfaceContainerHigh,
-                side: BorderSide(
-                  color: colors.primary.withValues(alpha: light ? 0.22 : 0.4),
-                ),
-                overlayColor: NavigationColors(Theme.of(context).colorScheme)
-                    .compactControlHover,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                textStyle: NavigationTokens.label(context).copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
           _MenuSearchField(
             controller: _searchController,
             isSpanish: es,

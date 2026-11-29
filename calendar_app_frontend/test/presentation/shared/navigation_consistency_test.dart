@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hexora/navigation/shell/hexora_nav_components.dart';
 import 'package:hexora/presentation/shared/widgets/sidebar_item.dart';
 import 'package:hexora/presentation/shared/widgets/navigation_group.dart';
 import 'package:hexora/presentation/shared/widgets/navigation_popup_menu_item.dart';
@@ -13,6 +14,7 @@ import 'package:hexora/presentation/shared/widgets/secondary_sidebar_header.dart
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices/widgets/side_menu/section_label.dart';
 import 'package:hexora/theme/colors/app_colors.dart';
 import 'package:hexora/theme/themes/navigation_theme.dart';
+import 'package:hexora/theme/themes/theme_variant.dart';
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -252,7 +254,7 @@ void main() {
   });
 
   testWidgets(
-      'sidebar edge handle stays centered at different viewport heights',
+      'sidebar toggle stays inside the bottom at different viewport heights',
       (tester) async {
     var taps = 0;
     const handleKey = ValueKey('centered-sidebar-handle');
@@ -285,8 +287,17 @@ void main() {
 
         final renderedHeight =
             tester.getSize(find.byType(SidebarEdgeShell)).height;
-        expect(tester.getCenter(find.byKey(handleKey)).dy,
-            closeTo(renderedHeight / 2, 0.1));
+        final toggleRect = tester.getRect(find.byKey(handleKey));
+        final sidebarRect = tester.getRect(find.byType(SidebarEdgeShell));
+        expect(toggleRect.bottom, closeTo(renderedHeight, 0.1));
+        expect(toggleRect.left, greaterThanOrEqualTo(sidebarRect.left));
+        expect(toggleRect.right, lessThanOrEqualTo(sidebarRect.right));
+        expect(find.text('Collapse menu'),
+            collapsed ? findsNothing : findsOneWidget);
+        if (!collapsed) {
+          expect(toggleRect.width, sidebarRect.width);
+          expect(toggleRect.height, SidebarCollapseToggle.footerHeight);
+        }
         await tester.tap(find.byKey(handleKey));
       }
     }
@@ -404,7 +415,10 @@ void main() {
     final shellRect = tester.getRect(find.byType(SidebarEdgeShell));
     final footerRect = tester.getRect(find.byKey(footerKey));
     final contentRect = tester.getRect(find.byKey(contentKey));
-    expect(footerRect.bottom, closeTo(shellRect.bottom, 0.1));
+    expect(
+      footerRect.bottom,
+      closeTo(shellRect.bottom - SidebarCollapseToggle.footerHeight, 0.1),
+    );
     expect(contentRect.bottom, closeTo(footerRect.top, 0.1));
     expect(find.text('Profile'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -510,6 +524,71 @@ void main() {
         find.byKey(const ValueKey('unified-module-switcher')), findsOneWidget);
     expect(find.byIcon(Icons.home_outlined), findsOneWidget);
     expect(find.text('Inicio'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unified navigation header keeps menu and density actions split',
+      (tester) async {
+    var collapsed = false;
+    var menuCalls = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.light().copyWith(
+        extensions: const [HexoraThemeVariant(neutralLight: true)],
+      ),
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (context, update) => SizedBox(
+            width: 220,
+            height: 320,
+            child: SidebarHeaderScope(
+              integratesCollapseToggle: true,
+              builder: (_, __) => Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: const ValueKey('test-module-selector'),
+                  onTap: () => menuCalls++,
+                  child: const Center(child: Text('Menú')),
+                ),
+              ),
+              child: SidebarEdgeShell(
+                collapsed: collapsed,
+                onToggle: () => update(() => collapsed = !collapsed),
+                toggleKey: const ValueKey('test-integrated-toggle'),
+                child: const SizedBox.expand(
+                  key: ValueKey('test-sidebar-content'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    final header =
+        find.byKey(const ValueKey('sidebar-navigation-header-control'));
+    final decoration =
+        tester.widget<DecoratedBox>(header).decoration as BoxDecoration;
+    expect(decoration.color, HexoraGlobalNavColors.background);
+    expect(
+      tester.widget<Text>(find.text('Collapse menu')).style?.color,
+      HexoraGlobalNavColors.foreground.withValues(alpha: .76),
+    );
+    expect(
+        tester.getSize(header).height, SidebarNavigationHeaderControl.height);
+    expect(find.text('Collapse menu'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('test-module-selector')));
+    await tester.pump();
+    expect(menuCalls, 1);
+    expect(collapsed, isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('test-integrated-toggle')));
+    await tester.pumpAndSettle();
+    expect(collapsed, isTrue);
+    expect(menuCalls, 1);
+    expect(find.text('Collapse menu'), findsNothing);
+    expect(find.byTooltip('Expand menu'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

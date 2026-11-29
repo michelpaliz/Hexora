@@ -128,13 +128,13 @@ class CollapsibleSidebarShell extends StatelessWidget {
               width: width,
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final layoutCollapsed =
-                      !drawer && constraints.maxWidth < expandedWidth * 0.56;
+                  final layoutCollapsed = effectiveCollapsed ||
+                      (!drawer && constraints.maxWidth < expandedWidth * 0.56);
                   final cs = Theme.of(context).colorScheme;
                   return SidebarEdgeShell(
                     collapsed: layoutCollapsed,
                     onToggle: toggle,
-                    showHandle: !drawer && !collapsedToggleInRail,
+                    showHandle: !drawer,
                     expandTooltip: expandTooltip,
                     collapseTooltip: collapseTooltip,
                     toggleKey: const ValueKey('collapsible-sidebar-toggle'),
@@ -220,36 +220,10 @@ class CollapsibleSidebar extends StatelessWidget {
         builder: (context, layoutCollapsed) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (layoutCollapsed && collapsedToggleInRail)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-                child: Tooltip(
-                  message: expandTooltip,
-                  child: IconButton(
-                    onPressed: () => toggleGlobalNavigationDisplayMode(
-                      context,
-                      fallback: onToggleCollapsed,
-                    ),
-                    icon: const Icon(Icons.chevron_right_rounded),
-                    iconSize: NavigationTokens.iconSize,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 36,
-                      height: 32,
-                    ),
-                    style: IconButton.styleFrom(
-                      backgroundColor:
-                          Theme.of(context).colorScheme.surfaceContainerHigh,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                padding: EdgeInsets.symmetric(
+                    horizontal: layoutCollapsed ? 4 : 8, vertical: 8),
                 children: [
                   if (!layoutCollapsed && topContent != null) ...[
                     topContent!,

@@ -1,4 +1,6 @@
 import 'package:hexora/theme/themes/app_theme.dart';
+import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
+import 'package:hexora/navigation/shell/hexora_nav_components.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,15 +18,24 @@ class _UnusedApi implements ITelegramApiClient {
 
 class _Domain extends TelegramDomain {
   _Domain() : super(apiClient: _UnusedApi());
+  int accountReloads = 0;
+  int chatReloads = 0;
   @override
   TelegramAccount get account =>
       const TelegramAccount(id: 'test', status: 'active', firstName: 'Michael');
   @override
   bool get isConnected => true;
   @override
-  Future<void> loadAccount({bool force = false}) async {}
+  Future<void> loadAccount(
+      {bool force = false, bool preserveOnError = false}) async {
+    if (preserveOnError) accountReloads++;
+  }
+
   @override
-  Future<void> loadChats({bool refresh = false}) async {}
+  Future<void> loadChats(
+      {bool refresh = false, bool preserveOnError = false}) async {
+    if (refresh && preserveOnError) chatReloads++;
+  }
 }
 
 void main() {
@@ -45,14 +56,28 @@ void main() {
               platform: TargetPlatform.windows),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: scrollHost
-              ? const SingleChildScrollView(child: TelegramSectionScreen())
-              : const TelegramSectionScreen(),
+          home: SidebarHeaderScope(
+            integratesCollapseToggle: true,
+            builder: (_, __) =>
+                const Text('Menu', style: TextStyle(color: Colors.white)),
+            child: scrollHost
+                ? const SingleChildScrollView(child: TelegramSectionScreen())
+                : const TelegramSectionScreen(),
+          ),
         ),
       ));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Telegram connection'), findsOneWidget);
+      expect(find.text('Menu'), findsOneWidget);
+      expect(find.text('Collapse menu'), findsOneWidget);
+      final header =
+          find.byKey(const ValueKey('sidebar-navigation-header-control'));
+      expect(header, findsOneWidget);
+      expect(
+          (tester.widget<DecoratedBox>(header).decoration as BoxDecoration)
+              .color,
+          HexoraGlobalNavColors.background);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: const Offset(400, 100));
       await mouse.moveTo(tester.getCenter(find.text('Telegram connection')));
@@ -60,6 +85,12 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Telegram connection').first);
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('telegram-reload-section')));
+      await tester.pumpAndSettle();
+      expect(domain.accountReloads, 1);
+      expect(domain.chatReloads, 1);
+      expect(find.text('Michael'), findsWidgets);
       expect(tester.takeException(), isNull);
       tester.view.physicalSize = const Size(1200, 650);
       await tester.pumpAndSettle();

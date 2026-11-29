@@ -24,9 +24,11 @@ class _Domain extends TelegramDomain {
   @override
   bool get isConnected => true;
   @override
-  Future<void> loadAccount({bool force = false}) async {}
+  Future<void> loadAccount(
+      {bool force = false, bool preserveOnError = false}) async {}
   @override
-  Future<void> loadChats({bool refresh = false}) async {}
+  Future<void> loadChats(
+      {bool refresh = false, bool preserveOnError = false}) async {}
 }
 
 Widget _app(Widget child, {Brightness brightness = Brightness.light}) =>

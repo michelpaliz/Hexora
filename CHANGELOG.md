@@ -20,6 +20,9 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Telegram now provides a visible section refresh action with loading feedback and retryable errors, keeping the current workspace data when a reload fails.
+- The main module selector and its compact/expand action now share one aligned navy navigation header across unified and contextual sidebars, with independent hover and click areas; 52 px compact rails release space to the workspace and preserve saved section preferences. (`independent-compact-navigation`)
+
 - Compact navigation now shows every authorized destination as a centered icon with localized tooltips and group separators, while expanded navigation restores each section's saved collapse state. (`independent-compact-navigation`)
 - Plans and Premium now opens as a business-scoped workspace tab from the selected business's Home section, Settings and premium prompts, with a compact plan summary, localized backend-provided free-period dates and responsive Premium feature management. (`workspace-premium-plan-management`)
 - Mi plan now shows the current plan, subscription status, free-period end date and remaining days side by side with a Premium overview, followed by a lightweight "Included in your plan" list. When no end date is recorded, a subtle note explains it instead of headlining the missing date. (`workspace-premium-plan-management`)
@@ -69,6 +72,9 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Supplier-invoice totals now remain visible in a sticky footer aligned with their table columns while reviewing expenses.
 
 ### Bug Fix
+
+- Restored the visible Menu selector in Telegram and ensured contextual menu actions keep a readable background across workspace sections.
+- The main Menu icon and label remain visible in the light theme, with the combined menu and collapse control retaining its navy background. (`independent-compact-navigation`)
 
 - Saving business details no longer hides that business's plan, free-period date or enabled Premium features until the app is reloaded. (`workspace-premium-plan-management`)
 - Banking, Email and cooperative Chat keep their module menus and workspace state visible when premium access is required, with the access request shown in the content panel.

@@ -323,7 +323,8 @@ class TelegramDomain extends ChangeNotifier {
   bool get pollingExport => _pollingExport;
 
   // ===== Account Loading =====
-  Future<void> loadAccount({bool force = false}) async {
+  Future<void> loadAccount(
+      {bool force = false, bool preserveOnError = false}) async {
     if (_loadingAccount && !force) return;
 
     _loadingAccount = true;
@@ -340,8 +341,10 @@ class TelegramDomain extends ChangeNotifier {
       _accountError = null;
     } catch (e) {
       _accountError = e.toString();
-      _account = null;
-      _selectedChatId = null;
+      if (!preserveOnError) {
+        _account = null;
+        _selectedChatId = null;
+      }
     } finally {
       _loadingAccount = false;
       notifyListeners();
@@ -517,7 +520,8 @@ class TelegramDomain extends ChangeNotifier {
   }
 
   // ===== Chat Loading =====
-  Future<void> loadChats({bool refresh = false}) async {
+  Future<void> loadChats(
+      {bool refresh = false, bool preserveOnError = false}) async {
     if (_loadingChats || account == null) return;
 
     _loadingChats = true;
@@ -546,8 +550,10 @@ class TelegramDomain extends ChangeNotifier {
       _chatsError = null;
     } catch (e) {
       _chatsError = e.toString();
-      _chats = [];
-      _selectedChatId = null;
+      if (!preserveOnError) {
+        _chats = [];
+        _selectedChatId = null;
+      }
     } finally {
       _loadingChats = false;
       notifyListeners();

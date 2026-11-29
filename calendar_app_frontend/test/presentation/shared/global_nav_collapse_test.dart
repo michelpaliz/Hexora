@@ -199,7 +199,7 @@ void main() {
     expect(tester.getTopLeft(find.byType(WorkspaceTabBar)).dy, 0);
     expect(
       tester.getTopLeft(find.byType(WorkspaceTabBar)).dx,
-      NavigationTokens.sidebarWidth + NavigationTokens.workspaceNavigationGap,
+      NavigationTokens.sidebarWidth,
     );
 
     await tester.tap(header);

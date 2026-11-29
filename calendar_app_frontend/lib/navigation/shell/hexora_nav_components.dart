@@ -438,7 +438,7 @@ class _HexoraNotificationBadgeState extends State<HexoraNotificationBadge>
   }
 }
 
-/// Circular blue expand/collapse control shared by module side menus.
+/// Fixed bottom action shared by module side menus.
 class SidebarCollapseToggle extends StatelessWidget {
   const SidebarCollapseToggle({
     super.key,
@@ -455,53 +455,97 @@ class SidebarCollapseToggle extends StatelessWidget {
   final String? collapseTooltip;
   final double diameter;
 
+  /// Includes the one-pixel divider above the 40 px control.
+  static const double footerHeight = 41;
+
   @override
   Widget build(BuildContext context) {
     final es = Localizations.localeOf(context).languageCode == 'es';
     final tooltip = collapsed
-        ? expandTooltip ?? (es ? 'Expandir barra lateral' : 'Expand sidebar')
-        : collapseTooltip ??
-            (es ? 'Contraer barra lateral' : 'Collapse sidebar');
-    return SizedBox.square(
-      dimension: 44,
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: Container(
-          width: diameter,
-          height: diameter,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: onPressed == null
-                ? AppColors.primary.withValues(alpha: 0.35)
-                : AppColors.primary,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.18),
-                blurRadius: 2,
-                offset: const Offset(0, 1),
-              ),
-            ],
+        ? expandTooltip ?? (es ? 'Expandir menú' : 'Expand menu')
+        : collapseTooltip ?? (es ? 'Compactar menú' : 'Collapse menu');
+    final colors = NavigationColors(Theme.of(context).colorScheme);
+    final controlStyle = ButtonStyle(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+      padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+      foregroundColor: WidgetStatePropertyAll(colors.foreground),
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)) {
+          return colors.hover;
+        }
+        return Colors.transparent;
+      }),
+      overlayColor: WidgetStatePropertyAll(colors.pressed),
+      side: const WidgetStatePropertyAll(BorderSide.none),
+      shape: WidgetStatePropertyAll(RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+      )),
+    );
+
+    return SizedBox(
+      height: footerHeight,
+      width: double.infinity,
+      child: Column(
+        children: [
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: Theme.of(context)
+                .colorScheme
+                .outlineVariant
+                .withValues(alpha: 0.55),
           ),
-          child: Icon(
-            collapsed ? LucideIcons.chevronRight : LucideIcons.chevronLeft,
-            size: diameter * 0.61,
-            color: Colors.white,
+          Expanded(
+            child: collapsed
+                ? Center(
+                    child: Tooltip(
+                      message: tooltip,
+                      child: IconButton(
+                        onPressed: onPressed,
+                        icon: const Icon(LucideIcons.panelLeftOpen, size: 20),
+                        style: controlStyle.copyWith(
+                          minimumSize:
+                              const WidgetStatePropertyAll(Size.square(40)),
+                          fixedSize:
+                              const WidgetStatePropertyAll(Size.square(40)),
+                        ),
+                      ),
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Tooltip(
+                      message: tooltip,
+                      child: TextButton(
+                        onPressed: onPressed,
+                        style: controlStyle.copyWith(
+                          minimumSize:
+                              const WidgetStatePropertyAll(Size(0, 40)),
+                          padding: const WidgetStatePropertyAll(
+                            EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.panelLeftClose, size: 20),
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Text(
+                                es ? 'Compactar menú' : 'Collapse menu',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: NavigationTokens.label(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
           ),
-        ),
-        style: ButtonStyle(
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          visualDensity: VisualDensity.compact,
-          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-          minimumSize: const WidgetStatePropertyAll(Size.square(44)),
-          fixedSize: const WidgetStatePropertyAll(Size.square(44)),
-          overlayColor: WidgetStatePropertyAll(
-            AppColors.primary.withValues(alpha: 0.12),
-          ),
-          side: const WidgetStatePropertyAll(BorderSide.none),
-          shape: const WidgetStatePropertyAll(CircleBorder()),
-        ),
+        ],
       ),
     );
   }

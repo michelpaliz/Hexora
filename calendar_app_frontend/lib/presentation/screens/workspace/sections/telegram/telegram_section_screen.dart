@@ -1,5 +1,6 @@
 import 'package:hexora/presentation/shared/widgets/navigation_popup_menu_item.dart';
 import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
+import 'package:hexora/presentation/shared/widgets/collapsible_sidebar.dart';
 import 'package:hexora/presentation/shared/widgets/sidebar_item.dart';
 import 'package:hexora/theme/themes/navigation_theme.dart';
 import 'dart:async';
@@ -65,7 +66,8 @@ class _TelegramSectionScreenState extends State<TelegramSectionScreen> {
                 ),
               );
             }
-            final connectingContent = WorkspaceMainContent(
+            final connectingContent = _TelegramReloadWorkspace(
+              domain: telegramDomain,
               child: SingleChildScrollView(
                 padding: EdgeInsets.all(mobile ? 12 : 24),
                 child: _ConnectingFlow(domain: telegramDomain),
@@ -94,6 +96,112 @@ class _TelegramSectionScreenState extends State<TelegramSectionScreen> {
           }),
         );
       },
+    );
+  }
+}
+
+/// Reloads Telegram data inside the workspace without resetting its navigation.
+class _TelegramReloadWorkspace extends StatefulWidget {
+  const _TelegramReloadWorkspace({required this.domain, required this.child});
+
+  final TelegramDomain domain;
+  final Widget child;
+
+  @override
+  State<_TelegramReloadWorkspace> createState() =>
+      _TelegramReloadWorkspaceState();
+}
+
+class _TelegramReloadWorkspaceState extends State<_TelegramReloadWorkspace> {
+  bool _reloading = false;
+  String? _error;
+
+  Future<void> _reload() async {
+    final domain = widget.domain;
+    if (_reloading || domain.loadingAccount || domain.loadingChats) return;
+    setState(() {
+      _reloading = true;
+      _error = null;
+    });
+    try {
+      await domain.loadAccount(preserveOnError: true);
+      if (!mounted || widget.domain != domain) return;
+      if (domain.accountError != null) {
+        setState(() => _error = domain.accountError);
+        return;
+      }
+      if (domain.isConnected) {
+        final accountId = domain.account?.id;
+        await domain.loadChats(refresh: true, preserveOnError: true);
+        if (!mounted || domain.account?.id != accountId) return;
+        if (domain.chatsError != null) {
+          setState(() => _error = domain.chatsError);
+          return;
+        }
+        final chat = domain.selectedChat;
+        if (chat != null) {
+          final topicId = domain.selectedTopicIdForChat(chat.id);
+          await domain.refreshMessages(chat.id, forumTopicId: topicId);
+          if (!mounted || domain.account?.id != accountId) return;
+          _error = domain.messageErrorForChat(chat.id, forumTopicId: topicId);
+        }
+        final export = domain.currentExport;
+        if (export != null && export.isRunning) {
+          await domain.pollExportStatus(export.id);
+        }
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _reloading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final busy = _reloading ||
+        widget.domain.loadingAccount ||
+        widget.domain.loadingChats;
+    return WorkspaceMainContent(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            child: Row(
+              children: [
+                Expanded(
+                    child: Text('Telegram',
+                        style: Theme.of(context).textTheme.titleSmall)),
+                TextButton.icon(
+                  key: const ValueKey('telegram-reload-section'),
+                  onPressed: busy ? null : _reload,
+                  icon: _reloading
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(l.telegramRefresh),
+                ),
+              ],
+            ),
+          ),
+          if (_error != null)
+            MaterialBanner(
+              content:
+                  Text(_error!, maxLines: 3, overflow: TextOverflow.ellipsis),
+              leading: Icon(Icons.error_outline, color: cs.error),
+              actions: [
+                TextButton(
+                    onPressed: busy ? null : _reload,
+                    child: Text(l.telegramRetry))
+              ],
+            ),
+          Expanded(child: widget.child),
+        ],
+      ),
     );
   }
 }
@@ -623,7 +731,8 @@ class _ConnectedFlowState extends State<_ConnectedFlow> {
               _selectedSection != _TelegramConnectedSection.chats ||
                   domain.selectedChat == null;
           final inChat = !showTitle;
-          return WorkspaceMainContent(
+          return _TelegramReloadWorkspace(
+            domain: domain,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -787,7 +896,8 @@ class _ConnectedFlowState extends State<_ConnectedFlow> {
                   onDisconnect: () => _showDisconnectConfirm(context, domain),
                 )),
             Expanded(
-              child: WorkspaceMainContent(
+              child: _TelegramReloadWorkspace(
+                domain: domain,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                   child: contentCard,
@@ -796,7 +906,7 @@ class _ConnectedFlowState extends State<_ConnectedFlow> {
             ),
           ]);
         }
-        return WorkspaceMainContent(child: contentCard);
+        return _TelegramReloadWorkspace(domain: domain, child: contentCard);
       },
     );
   }
@@ -1033,9 +1143,6 @@ class _TelegramSideMenu extends StatelessWidget {
         final l = AppLocalizations.of(context)!;
         final cs = Theme.of(context).colorScheme;
         final sidebarHeaderScope = SidebarHeaderScope.maybeOf(context);
-        final sidebarHeader = sidebarHeaderScope?.enabled == true
-            ? sidebarHeaderScope!.builder(context, collapsed)
-            : null;
         Widget heading(String label) => collapsed
             ? const SizedBox(height: 10)
             : Padding(
@@ -1046,65 +1153,72 @@ class _TelegramSideMenu extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         color: cs.onSurfaceVariant)),
               );
-        return Column(children: [
-          if (sidebarHeader != null) sidebarHeader,
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              children: [
-                heading(es ? 'COMUNICACIÓN' : 'COMMUNICATION'),
-                _TelegramMenuItem(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  label: l.telegramMenuChats,
-                  badgeText: chatsCount > 0 ? '$chatsCount' : null,
-                  selected: selectedSection == _TelegramConnectedSection.chats,
-                  collapsed: collapsed,
-                  onTap: () =>
-                      onSectionSelected(_TelegramConnectedSection.chats),
-                ),
-                _TelegramMenuItem(
-                  icon: Icons.file_download_outlined,
-                  label: l.telegramMenuExports,
-                  badgeLive: hasActiveExport,
-                  selected:
-                      selectedSection == _TelegramConnectedSection.exports,
-                  collapsed: collapsed,
-                  onTap: () =>
-                      onSectionSelected(_TelegramConnectedSection.exports),
-                ),
-                const SizedBox(height: 16),
-                heading(es ? 'CONFIGURACIÓN' : 'SETTINGS'),
-                _TelegramMenuItem(
-                  icon: Icons.telegram,
-                  label: es ? 'Conexión Telegram' : 'Telegram connection',
-                  selected:
-                      selectedSection == _TelegramConnectedSection.account,
-                  collapsed: collapsed,
-                  onTap: () =>
-                      onSectionSelected(_TelegramConnectedSection.account),
-                ),
-                const SizedBox(height: 24),
-                Divider(color: cs.outlineVariant.withValues(alpha: .35)),
-                if (!collapsed)
-                  Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(account.fullName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall)),
-                if (!collapsed)
-                  TextButton.icon(
-                    onPressed: loadingAccount ? null : onDisconnect,
-                    icon: const Icon(Icons.link_off, size: 16),
-                    label: Text(es ? 'Desconectar' : 'Disconnect'),
-                    style: TextButton.styleFrom(
-                        foregroundColor: cs.onSurfaceVariant,
-                        alignment: Alignment.centerLeft),
+        return SidebarEdgeShell(
+          collapsed: collapsed,
+          onToggle: sidebarHeaderScope?.enabled == true
+              ? () =>
+                  toggleGlobalNavigationDisplayMode(context, fallback: () {})
+              : null,
+          child: Column(children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                children: [
+                  heading(es ? 'COMUNICACIÓN' : 'COMMUNICATION'),
+                  _TelegramMenuItem(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    label: l.telegramMenuChats,
+                    badgeText: chatsCount > 0 ? '$chatsCount' : null,
+                    selected:
+                        selectedSection == _TelegramConnectedSection.chats,
+                    collapsed: collapsed,
+                    onTap: () =>
+                        onSectionSelected(_TelegramConnectedSection.chats),
                   ),
-              ],
+                  _TelegramMenuItem(
+                    icon: Icons.file_download_outlined,
+                    label: l.telegramMenuExports,
+                    badgeLive: hasActiveExport,
+                    selected:
+                        selectedSection == _TelegramConnectedSection.exports,
+                    collapsed: collapsed,
+                    onTap: () =>
+                        onSectionSelected(_TelegramConnectedSection.exports),
+                  ),
+                  const SizedBox(height: 16),
+                  heading(es ? 'CONFIGURACIÓN' : 'SETTINGS'),
+                  _TelegramMenuItem(
+                    icon: Icons.telegram,
+                    label: es ? 'Conexión Telegram' : 'Telegram connection',
+                    selected:
+                        selectedSection == _TelegramConnectedSection.account,
+                    collapsed: collapsed,
+                    onTap: () =>
+                        onSectionSelected(_TelegramConnectedSection.account),
+                  ),
+                  const SizedBox(height: 24),
+                  Divider(color: cs.outlineVariant.withValues(alpha: .35)),
+                  if (!collapsed)
+                    Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(account.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall)),
+                  if (!collapsed)
+                    TextButton.icon(
+                      onPressed: loadingAccount ? null : onDisconnect,
+                      icon: const Icon(Icons.link_off, size: 16),
+                      label: Text(es ? 'Desconectar' : 'Disconnect'),
+                      style: TextButton.styleFrom(
+                          foregroundColor: cs.onSurfaceVariant,
+                          alignment: Alignment.centerLeft),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ]);
+          ]),
+        );
       });
 }
 

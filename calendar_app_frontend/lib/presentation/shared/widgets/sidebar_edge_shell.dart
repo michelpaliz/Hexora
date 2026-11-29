@@ -6,29 +6,9 @@ import 'package:hexora/presentation/utils/logo/hexora_brand.dart';
 import 'package:hexora/theme/colors/app_colors.dart';
 import 'package:hexora/theme/themes/navigation_tokens.dart';
 import 'package:hexora/theme/themes/theme_variant.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 abstract final class SidebarEdgeGeometry {
-  /// The painted circle is intentionally smaller than its interaction target.
-  static const double handleDiameter = 32;
-  static const double handleTapTarget = 44;
-  static const double notchSpan = 76;
-  static const double expandedNotchDepth = 18;
-  static const double collapsedNotchDepth = 14;
-
-  static double notchDepth(bool collapsed) =>
-      collapsed ? collapsedNotchDepth : expandedNotchDepth;
-
-  static double handleCenterInset(bool collapsed) {
-    final depth = notchDepth(collapsed);
-    const radius = handleDiameter / 2;
-    return depth < radius ? radius : depth;
-  }
-
-  static double contentSafeInset(bool collapsed) =>
-      collapsed ? 0 : expandedNotchDepth;
-
-  static double centerY(double viewportHeight) => viewportHeight / 2;
-
   /// Matches the Chrome-style workspace tab strip.
   static const double globalRestoreHeaderHeight = 36;
 }
@@ -75,18 +55,144 @@ class SidebarHeaderScope extends InheritedWidget {
     super.key,
     required this.builder,
     this.enabled = true,
+    this.integratesCollapseToggle = false,
     required super.child,
   });
 
   final SidebarHeaderBuilder builder;
   final bool enabled;
+  final bool integratesCollapseToggle;
 
   static SidebarHeaderScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SidebarHeaderScope>();
 
   @override
   bool updateShouldNotify(SidebarHeaderScope oldWidget) =>
-      oldWidget.builder != builder || oldWidget.enabled != enabled;
+      oldWidget.builder != builder ||
+      oldWidget.enabled != enabled ||
+      oldWidget.integratesCollapseToggle != integratesCollapseToggle;
+}
+
+/// Combines the workspace module selector and sidebar density control into one
+/// compact navigation surface while keeping both actions independently usable.
+class SidebarNavigationHeaderControl extends StatelessWidget {
+  const SidebarNavigationHeaderControl({
+    super.key,
+    required this.collapsed,
+    required this.onToggle,
+    required this.primaryAction,
+    this.expandTooltip,
+    this.collapseTooltip,
+    this.toggleKey,
+  });
+
+  final bool collapsed;
+  final VoidCallback? onToggle;
+  final Widget primaryAction;
+  final String? expandTooltip;
+  final String? collapseTooltip;
+  final Key? toggleKey;
+
+  static const double primaryHeight =
+      NavigationTokens.workspaceNavigationHeight;
+  static const double secondaryHeight = 32;
+  static const double dividerHeight = 1;
+  static const double height = primaryHeight + dividerHeight + secondaryHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    final tooltip = collapsed
+        ? expandTooltip ?? (isEs ? 'Expandir menú' : 'Expand menu')
+        : collapseTooltip ?? (isEs ? 'Compactar menú' : 'Collapse menu');
+    // This combined control is intentionally navy even in neutral-light
+    // navigation. Resolve its foreground from the same fixed color pair.
+    const foreground = HexoraGlobalNavColors.foreground;
+    final mutedForeground = foreground.withValues(alpha: .76);
+
+    return Padding(
+      padding: EdgeInsetsDirectional.symmetric(horizontal: collapsed ? 4 : 8),
+      child: DecoratedBox(
+        key: const ValueKey('sidebar-navigation-header-control'),
+        decoration: BoxDecoration(
+          color: HexoraGlobalNavColors.background,
+          borderRadius: BorderRadius.circular(NavigationTokens.radius),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(NavigationTokens.radius),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: primaryHeight, child: primaryAction),
+              Divider(
+                height: dividerHeight,
+                thickness: dividerHeight,
+                color: foreground.withValues(alpha: .14),
+              ),
+              SizedBox(
+                height: secondaryHeight,
+                child: Tooltip(
+                  message: tooltip,
+                  child: Semantics(
+                    button: true,
+                    label: tooltip,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        key: toggleKey,
+                        onTap: onToggle,
+                        hoverColor: foreground.withValues(alpha: .07),
+                        focusColor: foreground.withValues(alpha: .10),
+                        highlightColor: foreground.withValues(alpha: .10),
+                        splashColor: foreground.withValues(alpha: .14),
+                        child: collapsed
+                            ? Center(
+                                child: Icon(
+                                  LucideIcons.panelLeftOpen,
+                                  size: 18,
+                                  color: mutedForeground,
+                                ),
+                              )
+                            : Padding(
+                                padding: const EdgeInsetsDirectional.symmetric(
+                                  horizontal: 12,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      LucideIcons.panelLeftClose,
+                                      size: 18,
+                                      color: mutedForeground,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Flexible(
+                                      child: Text(
+                                        isEs
+                                            ? 'Compactar menú'
+                                            : 'Collapse menu',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: NavigationTokens.label(context)
+                                            .copyWith(
+                                          color: mutedForeground,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Publishes one workspace-level footer to every shared module sidebar.
@@ -107,8 +213,7 @@ class SidebarFooterScope extends InheritedWidget {
       oldWidget.builder != builder;
 }
 
-/// Full-height sidebar surface with a concave notch in its right boundary.
-/// The clipped background and the button share one geometry and stack.
+/// Full-height sidebar with a fixed, in-bounds navigation toggle footer.
 class SidebarEdgeShell extends StatelessWidget {
   const SidebarEdgeShell({
     super.key,
@@ -172,21 +277,26 @@ class SidebarEdgeShell extends StatelessWidget {
           neutralLight && backgroundColor == AppColors.dashboardTopBar
               ? theme.colorScheme.surface
               : backgroundColor;
-      final height = constraints.hasBoundedHeight
-          ? constraints.maxHeight
-          : MediaQuery.sizeOf(context).height;
-      final centerY = SidebarEdgeGeometry.centerY(height);
-      final usesEdgeHandle = showHandle && (collapsed || !collapseInHeader);
-      final notchDepth =
-          usesEdgeHandle ? SidebarEdgeGeometry.notchDepth(collapsed) : 0.0;
-      final handleCenterInset =
-          SidebarEdgeGeometry.handleCenterInset(collapsed);
       final footerScope = SidebarFooterScope.maybeOf(context);
       final footer = footerScope?.builder(context, collapsed);
       final sidebarHeaderScope = SidebarHeaderScope.maybeOf(context);
-      final sidebarHeader = sidebarHeaderScope?.enabled == true
+      final rawSidebarHeader = sidebarHeaderScope?.enabled == true
           ? sidebarHeaderScope!.builder(context, collapsed)
           : null;
+      final integratesCollapseToggle = rawSidebarHeader != null &&
+          sidebarHeaderScope!.integratesCollapseToggle &&
+          showHandle &&
+          onToggle != null;
+      final sidebarHeader = integratesCollapseToggle
+          ? SidebarNavigationHeaderControl(
+              collapsed: collapsed,
+              onToggle: onToggle,
+              primaryAction: rawSidebarHeader,
+              expandTooltip: expandTooltip,
+              collapseTooltip: collapseTooltip,
+              toggleKey: toggleKey,
+            )
+          : rawSidebarHeader;
       final globalHeaderExtent =
           SidebarEdgeGeometry.globalRestoreHeaderHeight * (1 - globalExpansion);
       final showGlobalRestoreHeader =
@@ -211,7 +321,9 @@ class SidebarEdgeShell extends StatelessWidget {
       // height, keeping their top and bottom boundaries aligned.
       final accountHeaderExtent = sidebarHeader == null
           ? 0.0
-          : NavigationTokens.workspaceNavigationHeight;
+          : integratesCollapseToggle
+              ? SidebarNavigationHeaderControl.height
+              : NavigationTokens.workspaceNavigationHeight;
       final headerExtent = globalHeaderExtent +
           accountHeaderExtent +
           secondaryHeaderExtent +
@@ -219,16 +331,10 @@ class SidebarEdgeShell extends StatelessWidget {
 
       return SizedBox.expand(
         child: Stack(
-          clipBehavior: Clip.none,
+          clipBehavior: Clip.hardEdge,
           children: [
             Positioned.fill(
-              child: ClipPath(
-                clipper: _SidebarNotchClipper(
-                  centerY: centerY,
-                  depth: notchDepth,
-                ),
-                child: ColoredBox(color: shellBackground),
-              ),
+              child: ColoredBox(color: shellBackground),
             ),
             // Content fills the space above an intrinsically sized footer, so a
             // footer that grows (e.g. the account menu expanding upward) pushes
@@ -236,11 +342,7 @@ class SidebarEdgeShell extends StatelessWidget {
             Positioned.fill(
               top: headerExtent,
               child: Padding(
-                padding: EdgeInsets.only(
-                  right: usesEdgeHandle
-                      ? SidebarEdgeGeometry.contentSafeInset(collapsed)
-                      : 0,
-                ),
+                padding: EdgeInsets.zero,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -268,6 +370,19 @@ class SidebarEdgeShell extends StatelessWidget {
                       ),
                     ),
                     if (footer != null) footer,
+                    if (showHandle &&
+                        onToggle != null &&
+                        !integratesCollapseToggle)
+                      SafeArea(
+                        top: false,
+                        child: SidebarCollapseToggle(
+                          key: toggleKey,
+                          collapsed: collapsed,
+                          onPressed: onToggle,
+                          expandTooltip: expandTooltip,
+                          collapseTooltip: collapseTooltip,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -275,24 +390,19 @@ class SidebarEdgeShell extends StatelessWidget {
             if (showHeader)
               PositionedDirectional(
                 start: 0,
-                end: usesEdgeHandle
-                    ? SidebarEdgeGeometry.contentSafeInset(false)
-                    : 0,
+                end: 0,
                 top: globalHeaderExtent + accountHeaderExtent,
                 height: secondaryHeaderExtent,
                 child: SecondarySidebarHeader(
                   title: headerTitle!,
                   onCollapse: onToggle!,
-                  toggleKey: collapseInHeader ? toggleKey : null,
-                  showCollapseAction: collapseInHeader,
+                  showCollapseAction: false,
                 ),
               ),
             if (showContextualTitle)
               PositionedDirectional(
                 start: 0,
-                end: usesEdgeHandle
-                    ? SidebarEdgeGeometry.contentSafeInset(false)
-                    : 0,
+                end: 0,
                 top: globalHeaderExtent +
                     accountHeaderExtent +
                     secondaryHeaderExtent,
@@ -308,9 +418,7 @@ class SidebarEdgeShell extends StatelessWidget {
             if (sidebarHeader != null)
               PositionedDirectional(
                 start: 0,
-                end: usesEdgeHandle
-                    ? SidebarEdgeGeometry.contentSafeInset(collapsed)
-                    : 0,
+                end: 0,
                 top: globalHeaderExtent,
                 height: accountHeaderExtent,
                 child: sidebarHeader,
@@ -341,20 +449,6 @@ class SidebarEdgeShell extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
-              ),
-            if (showHandle && onToggle != null && usesEdgeHandle)
-              Positioned(
-                right:
-                    handleCenterInset - SidebarEdgeGeometry.handleTapTarget / 2,
-                top: centerY - SidebarEdgeGeometry.handleTapTarget / 2,
-                child: SidebarCollapseToggle(
-                  key: toggleKey,
-                  collapsed: collapsed,
-                  onPressed: onToggle,
-                  diameter: SidebarEdgeGeometry.handleDiameter,
-                  expandTooltip: expandTooltip,
-                  collapseTooltip: collapseTooltip,
                 ),
               ),
           ],
@@ -458,37 +552,4 @@ class _HexoraGlobalNavigationRestoreHeader extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SidebarNotchClipper extends CustomClipper<Path> {
-  const _SidebarNotchClipper({
-    required this.centerY,
-    required this.depth,
-  });
-
-  final double centerY;
-  final double depth;
-
-  @override
-  Path getClip(Size size) {
-    final edge = size.width;
-    const halfSpan = SidebarEdgeGeometry.notchSpan / 2;
-    const shoulderControl = halfSpan * 0.64;
-
-    return Path()
-      ..moveTo(0, 0)
-      ..lineTo(edge, 0)
-      ..lineTo(edge, centerY - halfSpan)
-      ..cubicTo(edge, centerY - shoulderControl, edge - depth,
-          centerY - shoulderControl, edge - depth, centerY)
-      ..cubicTo(edge - depth, centerY + shoulderControl, edge,
-          centerY + shoulderControl, edge, centerY + halfSpan)
-      ..lineTo(edge, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(_SidebarNotchClipper oldClipper) =>
-      oldClipper.centerY != centerY || oldClipper.depth != depth;
 }

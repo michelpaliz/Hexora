@@ -59,7 +59,8 @@ void main() {
                     ),
                   ],
                 ),
-                const Expanded(child: SizedBox()),
+                const Expanded(
+                    child: SizedBox(key: ValueKey('workspace-body'))),
               ],
             ),
           ),
@@ -73,7 +74,12 @@ void main() {
     expect(find.byTooltip('Invoices'), findsOneWidget);
     expect(find.byTooltip('Expenses'), findsOneWidget);
     expect(find.text('Operations'), findsNothing);
-    expect(find.byType(Divider), findsOneWidget);
+    // One separator divides navigation groups; the other separates the fixed
+    // compact-menu action from the navigation list.
+    expect(find.byType(Divider), findsNWidgets(2));
+    expect(tester.getSize(find.byType(CollapsibleSidebar)).width, 52);
+    expect(tester.getSize(find.byKey(const ValueKey('workspace-body'))).width,
+        900 - 52);
 
     await tester.tap(
       find.byKey(const ValueKey('collapsible-sidebar-toggle')),
@@ -86,6 +92,9 @@ void main() {
     );
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Operations'), findsOneWidget);
+    expect(tester.getSize(find.byType(CollapsibleSidebar)).width, 220);
+    expect(tester.getSize(find.byKey(const ValueKey('workspace-body'))).width,
+        900 - 220);
   });
 
   testWidgets('compact groups ignore section collapse without changing it',

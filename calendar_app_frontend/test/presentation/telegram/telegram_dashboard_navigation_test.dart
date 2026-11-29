@@ -50,10 +50,12 @@ class _TelegramDomain extends TelegramDomain {
       selectedChatId == null ? null : _selectedChat;
 
   @override
-  Future<void> loadAccount({bool force = false}) async {}
+  Future<void> loadAccount(
+      {bool force = false, bool preserveOnError = false}) async {}
 
   @override
-  Future<void> loadChats({bool refresh = false}) async {}
+  Future<void> loadChats(
+      {bool refresh = false, bool preserveOnError = false}) async {}
 
   @override
   Future<void> openChat(String chatId, {bool forceMessages = false}) async {
