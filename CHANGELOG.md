@@ -27,6 +27,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Invoice lines now preserve explicit measurement units such as hours, items and metres through AI review, manual editing, saving and PDF output; ambiguous units remain unset for user confirmation. (`invoice-line-measurement-units`)
 - Invoice design settings now show the actual sample PDF for the selected format and colour, with a retry option when the preview cannot load. (`unified-commercial-document-design`)
 - Telegram now provides a visible section refresh action with loading feedback and retryable errors, keeping the current workspace data when a reload fails.
 - The main module selector and its compact/expand action now share one aligned navy navigation header across unified and contextual sidebars, with independent hover and click areas; 52 px compact rails release space to the workspace and preserve saved section preferences. (`independent-compact-navigation`)

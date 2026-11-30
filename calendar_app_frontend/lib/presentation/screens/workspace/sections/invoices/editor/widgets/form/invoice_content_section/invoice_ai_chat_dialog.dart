@@ -128,6 +128,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   Map<String, String> _fieldValues(LineDraft line) => {
         'description': line.description.text,
         'quantity': line.quantityCtrl.text,
+        'unit': line.unitCtrl.text,
         'unitPrice': line.unitPriceCtrl.text,
         'taxRate': line.taxRateCtrl.text,
         'conceptTitle': line.conceptTitleCtrl.text,
@@ -147,6 +148,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
     _mergeField(draft.description, before['description'], incoming.description);
     _mergeField(
         draft.quantityCtrl, before['quantity'], incoming.quantity.toString());
+    _mergeField(draft.unitCtrl, before['unit'],
+        incoming.unitLabel ?? incoming.unit ?? '');
+    draft.unit = incoming.unit;
     _mergeField(draft.unitPriceCtrl, before['unitPrice'],
         incoming.needsPrice ? '' : incoming.unitPrice.toStringAsFixed(2));
     _mergeField(
@@ -274,11 +278,14 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       conceptTitle: line.conceptTitle,
       conceptItems: line.conceptItems,
       serviceDate: line.serviceDate,
+      unit: line.unit,
+      unitLabel: line.unitLabel,
       isCompositeConcept: line.isCompositeConcept,
       parseMethod: line.parseMethod,
     );
     draft.description.text = line.description;
     draft.quantityCtrl.text = line.quantity.toString();
+    draft.unitCtrl.text = line.unitLabel ?? line.unit ?? '';
     draft.unitPriceCtrl.text =
         line.needsPrice ? '' : line.unitPrice.toStringAsFixed(2);
     draft.taxRateCtrl.text = line.taxRate.toString();
@@ -346,6 +353,8 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       position: draft.position,
       description: edited.description,
       quantity: quantity,
+      unit: edited.unit,
+      unitLabel: edited.unitLabel,
       unitPrice: unitPrice,
       taxRate: taxRate,
       lineSubtotal: subtotal,
@@ -1326,7 +1335,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         : line.description.trim();
     final details = <String>[
       if (line.quantity > 0)
-        '${isEs ? 'Cant.' : 'Qty'} ${_formatNumber(line.quantity)}',
+        '${isEs ? 'Cant.' : 'Qty'} ${_formatNumber(line.quantity)}${(line.unitLabel ?? line.unit ?? '').trim().isEmpty ? '' : ' ${(line.unitLabel ?? line.unit)!.trim()}'}',
       if (line.unitPrice > 0) '× ${_formatMoney(line.unitPrice)}',
       if (line.taxRate == 0)
         isEs ? 'Exento' : 'Exempt'

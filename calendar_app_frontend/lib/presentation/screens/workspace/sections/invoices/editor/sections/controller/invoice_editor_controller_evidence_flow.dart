@@ -127,6 +127,8 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
             position: index + 1,
             description: (line['description'] ?? '').toString(),
             quantity: quantity,
+            unit: line['unit']?.toString(),
+            unitLabel: line['unitLabel']?.toString() ?? line['unit']?.toString(),
             unitPrice: unitPrice,
             taxRate: taxRate,
             lineSubtotal: subtotal,
@@ -164,6 +166,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
           description: _optionalDetailText(line.description,
               conceptTitle: line.conceptTitle, conceptItems: line.conceptItems),
           qty: line.quantity.toString(),
+          unit: line.unitLabel ?? line.unit,
           unitPrice: line.unitPrice.toStringAsFixed(2),
           taxRate: line.taxRate.toStringAsFixed(2),
         ));
@@ -192,6 +195,8 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
         conceptItems: line.conceptItems,
         conceptTitle: line.conceptTitle,
         serviceDate: line.serviceDate,
+        unit: line.unit,
+        unitLabel: line.unitLabel,
         isCompositeConcept: line.isCompositeConcept,
         parseMethod: line.parseMethod,
       );
@@ -779,6 +784,8 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
         position: position++,
         description: description,
         quantity: block.qty ?? 1,
+        unit: block.unit,
+        unitLabel: block.unit,
         unitPrice: unitPrice,
         discountRate: block.discountRate ?? 0,
         taxRate: block.taxRate ?? 21,
@@ -828,6 +835,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
                 ? items!.first
                 : title,
         qty: line.quantity ?? 1,
+        unit: line.unitCtrl.text.trim().isEmpty ? null : line.unitCtrl.text.trim(),
         unitPrice: unitPrice,
         taxRate: line.taxRate ?? 21,
         isBillable: true,

@@ -81,6 +81,7 @@ class _LineRow extends StatelessWidget {
     final unit = line.unitPrice;
     final tax = line.taxRate;
     final subtotal = line.lineSubtotal ?? (qty * unit);
+    final unitLabel = (line.unitLabel ?? line.unit ?? '').trim();
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,7 +96,7 @@ class _LineRow extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                '${l.lineQuantity}: ${intFormat.format(qty)} × ${money.format(unit)}',
+                '${l.lineQuantity}: ${intFormat.format(qty)}${unitLabel.isEmpty ? '' : ' $unitLabel'} × ${money.format(unit)}',
                 style: t.bodySmall.copyWith(
                   color: cs.onSurfaceVariant,
                   fontWeight: FontWeight.w600,

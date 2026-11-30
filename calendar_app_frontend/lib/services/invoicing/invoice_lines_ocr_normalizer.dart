@@ -69,6 +69,8 @@ OcrExtractedLineDraft normalizeExtractedLine(
     position: position,
     description: description,
     quantity: quantity,
+    unit: cleanInvoiceText(source['unit']?.toString()),
+    unitLabel: cleanInvoiceText(source['unitLabel']?.toString()),
     unitPrice: unitPrice,
     taxRate: taxRate,
     lineSubtotal: subtotal,

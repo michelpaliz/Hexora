@@ -14,6 +14,7 @@ class LineDraft {
   List<String>? conceptItems;
   String? conceptTitle;
   String? serviceDate;
+  String? unit;
   bool? isCompositeConcept;
   String? parseMethod;
   late final TextEditingController conceptTitleCtrl;
@@ -21,6 +22,7 @@ class LineDraft {
   late final TextEditingController serviceDateCtrl;
   final TextEditingController description = TextEditingController();
   final TextEditingController quantityCtrl = TextEditingController(text: '1');
+  late final TextEditingController unitCtrl;
   final TextEditingController unitPriceCtrl = TextEditingController();
   final TextEditingController discountRateCtrl =
       TextEditingController(text: '0');
@@ -36,6 +38,8 @@ class LineDraft {
     this.conceptItems,
     this.conceptTitle,
     this.serviceDate,
+    this.unit,
+    String? unitLabel,
     this.isCompositeConcept,
     this.parseMethod,
   }) {
@@ -46,6 +50,7 @@ class LineDraft {
           : conceptItems!.join('\n'),
     );
     serviceDateCtrl = TextEditingController(text: serviceDate ?? '');
+    unitCtrl = TextEditingController(text: unitLabel ?? unit ?? '');
   }
 
   String _norm(String v) => v.trim().replaceAll(',', '.');
@@ -64,12 +69,15 @@ class LineDraft {
         : (items?.isNotEmpty ?? false)
             ? items!.first
             : title;
+    final unitText = unitCtrl.text.trim();
     return InvoiceLine(
       id: '',
       invoiceId: '',
       position: position,
       description: legacyDescription,
       quantity: qty,
+      unit: unitText.isEmpty ? null : unitText,
+      unitLabel: unitText.isEmpty ? null : unitText,
       unitPrice: price,
       discountRate: discount,
       taxRate: tax,
@@ -116,6 +124,7 @@ class LineDraft {
     conceptItemsCtrl.dispose();
     serviceDateCtrl.dispose();
     quantityCtrl.dispose();
+    unitCtrl.dispose();
     unitPriceCtrl.dispose();
     discountRateCtrl.dispose();
     taxRateCtrl.dispose();
@@ -516,6 +525,21 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
                         onChanged: (_) => widget.onChanged(),
                       );
 
+                      final unitField = TextFormField(
+                        controller: line.unitCtrl,
+                        style: t.bodyMedium,
+                        decoration: InputDecoration(
+                          labelText: isEs ? 'Unidad medida' : 'Unit',
+                          hintText: isEs ? 'horas, ud, m²…' : 'hours, items, m²…',
+                          labelStyle: labelStyle,
+                          enabledBorder: inputBorder,
+                          focusedBorder: inputBorder.copyWith(
+                            borderSide: BorderSide(color: cs.primary, width: 1.5),
+                          ),
+                        ),
+                        onChanged: (_) => widget.onChanged(),
+                      );
+
                       final unitPriceField = TextFormField(
                         controller: line.unitPriceCtrl,
                         focusNode: line.unitPriceFocus,
@@ -601,6 +625,8 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
                               children: [
                                 Expanded(child: quantityField),
                                 const SizedBox(width: 10),
+                                Expanded(child: unitField),
+                                const SizedBox(width: 10),
                                 Expanded(child: unitPriceField),
                               ],
                             ),
@@ -632,6 +658,8 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
                           Expanded(flex: 2, child: descriptionField),
                           const SizedBox(width: 12),
                           SizedBox(width: compactWidth, child: quantityField),
+                          const SizedBox(width: 12),
+                          SizedBox(width: 100, child: unitField),
                           const SizedBox(width: 12),
                           SizedBox(width: compactWidth, child: unitPriceField),
                           if (widget.showDiscount) ...[

@@ -6,6 +6,8 @@ class InvoiceLine {
   final int position;
   final String description;
   final num quantity;
+  final String? unit;
+  final String? unitLabel;
   final num unitPrice;
   final num discountRate;
   final num taxRate;
@@ -26,6 +28,8 @@ class InvoiceLine {
     required this.position,
     required this.description,
     this.quantity = 1,
+    this.unit,
+    this.unitLabel,
     required this.unitPrice,
     this.discountRate = 0,
     this.taxRate = 21,
@@ -47,6 +51,8 @@ class InvoiceLine {
     int? position,
     String? description,
     num? quantity,
+    String? unit,
+    String? unitLabel,
     num? unitPrice,
     num? discountRate,
     num? taxRate,
@@ -67,6 +73,8 @@ class InvoiceLine {
       position: position ?? this.position,
       description: description ?? this.description,
       quantity: quantity ?? this.quantity,
+      unit: unit ?? this.unit,
+      unitLabel: unitLabel ?? this.unitLabel,
       unitPrice: unitPrice ?? this.unitPrice,
       discountRate: discountRate ?? this.discountRate,
       taxRate: taxRate ?? this.taxRate,
@@ -91,6 +99,8 @@ class InvoiceLine {
       position: (json['position'] is num ? json['position'] as num : 0).toInt(),
       description: (json['description'] ?? '').toString(),
       quantity: json['quantity'] is num ? json['quantity'] as num : 1,
+      unit: json['unit']?.toString(),
+      unitLabel: json['unitLabel']?.toString(),
       unitPrice: json['unitPrice'] is num ? json['unitPrice'] as num : 0,
       discountRate: json['discountRate'] is num
           ? json['discountRate'] as num
@@ -138,6 +148,9 @@ class InvoiceLine {
       'position': position,
       'description': descriptionPayload,
       'quantity': quantity,
+      if (cleanInvoiceText(unit) != null) 'unit': cleanInvoiceText(unit),
+      if (cleanInvoiceText(unitLabel) != null)
+        'unitLabel': cleanInvoiceText(unitLabel),
       'unitPrice': unitPrice,
       'discountRate': discountRate,
       'taxRate': taxRate,

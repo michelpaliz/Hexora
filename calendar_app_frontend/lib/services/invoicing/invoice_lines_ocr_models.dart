@@ -29,6 +29,8 @@ class OcrExtractedLineDraft {
   final int position;
   final String description;
   final double quantity;
+  final String? unit;
+  final String? unitLabel;
   final double unitPrice;
   final double taxRate;
   final double lineSubtotal;
@@ -48,6 +50,8 @@ class OcrExtractedLineDraft {
     required this.position,
     required this.description,
     required this.quantity,
+    this.unit,
+    this.unitLabel,
     required this.unitPrice,
     required this.taxRate,
     required this.lineSubtotal,
@@ -68,6 +72,8 @@ class OcrExtractedLineDraft {
     int? position,
     String? description,
     double? quantity,
+    String? unit,
+    String? unitLabel,
     double? unitPrice,
     double? taxRate,
     double? lineSubtotal,
@@ -87,6 +93,8 @@ class OcrExtractedLineDraft {
       position: position ?? this.position,
       description: description ?? this.description,
       quantity: quantity ?? this.quantity,
+      unit: unit ?? this.unit,
+      unitLabel: unitLabel ?? this.unitLabel,
       unitPrice: unitPrice ?? this.unitPrice,
       taxRate: taxRate ?? this.taxRate,
       lineSubtotal: lineSubtotal ?? this.lineSubtotal,
@@ -108,6 +116,8 @@ class OcrExtractedLineDraft {
         'position': position,
         'description': description,
         'quantity': quantity,
+        if (unit != null) 'unit': unit,
+        if (unitLabel != null) 'unitLabel': unitLabel,
         'unitPrice': unitPrice,
         'taxRate': taxRate,
         'lineSubtotal': lineSubtotal,
