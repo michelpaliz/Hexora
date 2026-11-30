@@ -39,6 +39,7 @@ class InvoiceLinesOcrService {
     required String invoiceId,
     required String message,
     required List<OcrExtractedLineDraft> draftLines,
+    required String invoiceNote,
     required List<Map<String, String>> history,
     required String locale,
     OcrImageFile? file,
@@ -65,6 +66,7 @@ class InvoiceLinesOcrService {
     request.fields['locale'] = locale;
     request.fields['draftLines'] =
         jsonEncode(draftLines.map((e) => e.toJson()).toList());
+    request.fields['invoiceNote'] = invoiceNote;
     request.fields['history'] = jsonEncode(history);
     if (file != null) {
       request.files.add(http.MultipartFile.fromBytes(
@@ -121,6 +123,7 @@ class InvoiceLinesOcrService {
     }
     return InvoiceAiChatResponse(
       reply: data['reply']?.toString() ?? '',
+      invoiceNote: data['invoiceNote'] is String ? data['invoiceNote'] as String : null,
       requiresSingleInvoice: data['requiresSingleInvoice'] == true,
       hasMathCorrections: data['hasMathCorrections'] == true,
       outOfScope: data['outOfScope'] == true,

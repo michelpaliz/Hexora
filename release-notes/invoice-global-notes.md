@@ -1,0 +1,40 @@
+---
+announcement_key: invoice-global-notes
+status: draft
+verification: not_run
+release_status: unreleased
+category: improvement
+visibility: authenticated
+placements:
+  - news
+is_pinned: false
+notify_users: false
+---
+
+## English
+
+### Title
+
+Invoice-wide notes stay outside line items
+
+### Summary
+
+Add a note that applies to the whole invoice without repeating it under each billed concept.
+
+### Content
+
+The invoice AI can propose a separate invoice-wide note and show it for review before saving. New invoice PDFs display that note once beneath the line table. Audited revisions of issued invoices can also use the note section while retaining the previous appearance in version history.
+
+## Español
+
+### Título
+
+Notas generales fuera de las líneas de factura
+
+### Resumen
+
+Añade una nota para toda la factura sin repetirla bajo cada concepto facturado.
+
+### Contenido
+
+La IA de facturas puede proponer una nota general y mostrarla para revisión antes de guardar. Los nuevos PDF muestran la nota una sola vez debajo de la tabla de conceptos. Las revisiones auditadas de facturas emitidas también pueden usar esta sección y conservan la apariencia anterior en el historial de versiones.

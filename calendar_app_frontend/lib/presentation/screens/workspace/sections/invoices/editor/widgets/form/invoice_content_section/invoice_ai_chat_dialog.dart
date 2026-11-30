@@ -34,6 +34,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   final _conversationScroll = ScrollController();
   final _messages = <Map<String, String>>[];
   List<OcrExtractedLineDraft> _suggestedLines = [];
+  String? _suggestedInvoiceNote;
   final List<LineDraft> _editableLines = [];
   Set<LineDraft> _ownedLines = {};
   final Map<LineDraft, OcrExtractedLineDraft> _lineSources = {};
@@ -482,6 +483,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         invoiceId: draftId,
         message: text,
         draftLines: sentLines,
+        invoiceNote: _suggestedInvoiceNote ?? widget.controller.notes.text,
         history: _apiConversationHistory(),
         locale: _isSpanish ? 'es' : 'en',
         file: _file,
@@ -509,6 +511,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         });
         _requiresSingleInvoice = response.requiresSingleInvoice;
         if (!response.requiresSingleInvoice && !response.outOfScope) {
+          if (response.invoiceNote != null) {
+            _suggestedInvoiceNote = response.invoiceNote;
+          }
           _reconcileSuggestedLines(
               response.draftLines, sentDrafts, sentValues, sentIds, sentLines);
           _draftSaved = false;
@@ -587,6 +592,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       if (!mounted) return;
       if (!_appliedToEditor) {
         widget.controller.applyAiSuggestedLines(_suggestedLines);
+        if (_suggestedInvoiceNote != null) {
+          widget.controller.notes.text = _suggestedInvoiceNote!;
+        }
         _appliedToEditor = true;
       }
       final saved = await widget.controller.saveAiDraft(context);
@@ -1586,6 +1594,20 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
             ),
           ],
           const SizedBox(height: 10),
+          if (_suggestedInvoiceNote != null) ...[
+            Text(
+              isEs ? 'Nota general de la factura' : 'Invoice-wide note',
+              style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _suggestedInvoiceNote!.isEmpty
+                  ? (isEs ? 'Se eliminará la nota general.' : 'The invoice-wide note will be removed.')
+                  : _suggestedInvoiceNote!,
+              style: textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+            ),
+            const SizedBox(height: 10),
+          ],
           if (_suggestedLines.isEmpty && !_showEditor)
             SizedBox(
               height: 116,

@@ -176,6 +176,7 @@ class InvoiceAiChatResponse {
   const InvoiceAiChatResponse({
     required this.reply,
     required this.draftLines,
+    this.invoiceNote,
     this.requiresSingleInvoice = false,
     this.hasMathCorrections = false,
     this.outOfScope = false,
@@ -183,6 +184,7 @@ class InvoiceAiChatResponse {
 
   final String reply;
   final List<OcrExtractedLineDraft> draftLines;
+  final String? invoiceNote;
   final bool requiresSingleInvoice;
   final bool hasMathCorrections;
   final bool outOfScope;
