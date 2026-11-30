@@ -17,6 +17,42 @@ import 'package:hexora/theme/themes/navigation_theme.dart';
 import 'package:hexora/theme/themes/theme_variant.dart';
 
 void main() {
+  testWidgets('unified menu grid keeps its size during rapid reversals',
+      (tester) async {
+    final controller = AnimationController(
+      vsync: tester,
+      duration: const Duration(milliseconds: 280),
+      reverseDuration: const Duration(milliseconds: 280),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: HexoraAnimatedMenuGridIcon(animation: controller),
+      ),
+    ));
+    final icon = find.byKey(const ValueKey('unified-menu-grid-icon'));
+    final initialSize = tester.getSize(icon);
+
+    controller.forward();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    final openingValue = controller.value;
+    expect(openingValue, inExclusiveRange(0, 1));
+
+    controller.reverse();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(controller.value, lessThan(openingValue));
+    controller.forward();
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(controller.value, 1);
+    expect(tester.getSize(icon), initialSize);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final brightness in Brightness.values) {
     test('navigation theme preserves unrelated component themes ($brightness)',
         () {

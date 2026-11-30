@@ -6,11 +6,17 @@ import 'package:hexora/l10n/app_localizations.dart';
 class InsightsBarsCard extends StatelessWidget {
   final String title;
   final Map<String, int> minutesByKey;
+  final bool sortByValue;
+  final String? emptyTitle;
+  final String? emptyMessage;
 
   const InsightsBarsCard({
     super.key,
     required this.title,
     required this.minutesByKey,
+    this.sortByValue = true,
+    this.emptyTitle,
+    this.emptyMessage,
   });
 
   @override
@@ -19,8 +25,10 @@ class InsightsBarsCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
-    final entries = minutesByKey.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    final entries = minutesByKey.entries.toList();
+    if (sortByValue) {
+      entries.sort((a, b) => b.value.compareTo(a.value));
+    }
     final top = entries.take(10).toList();
     final maxVal = top.isEmpty ? 0 : top.map((e) => e.value).reduce(math.max);
 
@@ -52,9 +60,10 @@ class InsightsBarsCard extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                (l.localeName.startsWith('es'))
-                    ? 'Sin datos para este periodo'
-                    : 'No data for this period',
+                emptyTitle ??
+                    ((l.localeName.startsWith('es'))
+                        ? 'Sin datos para este periodo'
+                        : 'No data for this period'),
                 style: tt.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: cs.onSurface.withValues(alpha: 0.8),
@@ -63,9 +72,10 @@ class InsightsBarsCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                (l.localeName.startsWith('es'))
-                    ? 'Ajusta el rango de fechas para ver resultados.'
-                    : 'Adjust the date range to see results.',
+                emptyMessage ??
+                    ((l.localeName.startsWith('es'))
+                        ? 'Ajusta el rango de fechas para ver resultados.'
+                        : 'Adjust the date range to see results.'),
                 style: tt.bodySmall?.copyWith(
                     color: cs.onSurfaceVariant.withValues(alpha: 0.7)),
                 textAlign: TextAlign.center,
@@ -124,130 +134,134 @@ class InsightsBarsCard extends StatelessWidget {
           );
         }
 
-        return Padding(
-          padding: EdgeInsets.only(bottom: isMobile ? 8 : 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Rank number
-              SizedBox(
-                width: isMobile ? 18 : 22,
-                child: Text(
-                  '${i + 1}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isTop ? FontWeight.w800 : FontWeight.w600,
-                    color: isTop
-                        ? accentColor
-                        : cs.onSurfaceVariant.withValues(alpha: 0.5),
-                    height: 1,
+        return Tooltip(
+          message: '$label · ${fmt(minutes)} · $pct%',
+          child: Padding(
+            padding: EdgeInsets.only(bottom: isMobile ? 8 : 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Rank number
+                SizedBox(
+                  width: isMobile ? 18 : 22,
+                  child: Text(
+                    '${i + 1}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: isTop ? FontWeight.w800 : FontWeight.w600,
+                      color: isTop
+                          ? accentColor
+                          : cs.onSurfaceVariant.withValues(alpha: 0.5),
+                      height: 1,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 6),
+                const SizedBox(width: 6),
 
-              // Bar + label
-              Expanded(
-                child: Stack(
-                  children: [
-                    // Track
-                    Container(
-                      height: barHeight,
-                      decoration: BoxDecoration(
-                        color:
-                            cs.surfaceContainerHighest.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(barRadius),
-                      ),
-                    ),
-                    // Fill
-                    FractionallySizedBox(
-                      widthFactor: factor.clamp(0.04, 1.0),
-                      child: Container(
+                // Bar + label
+                Expanded(
+                  child: Stack(
+                    children: [
+                      // Track
+                      Container(
                         height: barHeight,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              accentColor,
-                              accentColor.withValues(alpha: 0.65),
-                            ],
-                          ),
+                          color:
+                              cs.surfaceContainerHighest.withValues(alpha: 0.5),
                           borderRadius: BorderRadius.circular(barRadius),
-                          boxShadow: isTop
-                              ? [
-                                  BoxShadow(
-                                    color: accentColor.withValues(alpha: 0.25),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 3),
-                                  )
-                                ]
-                              : null,
                         ),
                       ),
-                    ),
-                    // Label inside bar
-                    Positioned.fill(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: isMobile ? 11 : 12,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white.withValues(alpha: 0.95),
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black.withValues(alpha: 0.2),
-                                  blurRadius: 4,
-                                ),
+                      // Fill
+                      FractionallySizedBox(
+                        widthFactor: factor.clamp(0.04, 1.0),
+                        child: Container(
+                          height: barHeight,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                accentColor,
+                                accentColor.withValues(alpha: 0.65),
                               ],
+                            ),
+                            borderRadius: BorderRadius.circular(barRadius),
+                            boxShadow: isTop
+                                ? [
+                                    BoxShadow(
+                                      color:
+                                          accentColor.withValues(alpha: 0.25),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    )
+                                  ]
+                                : null,
+                          ),
+                        ),
+                      ),
+                      // Label inside bar
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: isMobile ? 11 : 12,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white.withValues(alpha: 0.95),
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black.withValues(alpha: 0.2),
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
 
-              // Duration
-              SizedBox(
-                width: isMobile ? 52 : 60,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      fmt(minutes),
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontSize: isMobile ? 11 : 12,
-                        fontWeight: FontWeight.w800,
-                        color: isTop
-                            ? accentColor
-                            : cs.onSurface.withValues(alpha: 0.85),
-                        height: 1.1,
+                // Duration
+                SizedBox(
+                  width: isMobile ? 52 : 60,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        fmt(minutes),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: isMobile ? 11 : 12,
+                          fontWeight: FontWeight.w800,
+                          color: isTop
+                              ? accentColor
+                              : cs.onSurface.withValues(alpha: 0.85),
+                          height: 1.1,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '$pct%',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.45),
-                        height: 1.2,
+                      Text(
+                        '$pct%',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurfaceVariant.withValues(alpha: 0.45),
+                          height: 1.2,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       });
@@ -256,8 +270,7 @@ class InsightsBarsCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: cs.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.28)),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {

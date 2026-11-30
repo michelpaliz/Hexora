@@ -1,3 +1,5 @@
+import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
+import 'package:hexora/theme/themes/navigation_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/models/documents/private_document.dart';
@@ -275,7 +277,8 @@ class _PrivateDocumentVaultScreenState
               Positioned.fill(
                 child: GestureDetector(
                   onTap: _closePreview,
-                  child: ColoredBox(color: Colors.black.withValues(alpha: 0.28)),
+                  child:
+                      ColoredBox(color: Colors.black.withValues(alpha: 0.28)),
                 ),
               ),
             if (hasSelection)
@@ -550,9 +553,11 @@ class _SearchToolbar extends StatelessWidget {
         onSelected: onSortChanged,
         itemBuilder: (_) => [
           PopupMenuItem(
-              value: true, child: Text(isEs ? 'Más recientes' : 'Newest first')),
+              value: true,
+              child: Text(isEs ? 'Más recientes' : 'Newest first')),
           PopupMenuItem(
-              value: false, child: Text(isEs ? 'Más antiguos' : 'Oldest first')),
+              value: false,
+              child: Text(isEs ? 'Más antiguos' : 'Oldest first')),
         ],
       ),
     );
@@ -618,78 +623,48 @@ class _CategoryRail extends StatelessWidget {
     return AnimatedContainer(
       duration: HexoraMotion.duration(context, HexoraMotion.standard),
       curve: HexoraMotion.emphasized,
-      width: collapsed ? 64 : 204,
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header: section label (expanded) + collapse toggle.
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 6),
-            child: Row(
-              children: [
-                if (!collapsed)
-                  Expanded(
-                    child: Text(
-                      (isEs ? 'Categorías' : 'Categories').toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: cs.onSurfaceVariant,
+      width: collapsed ? NavigationTokens.railWidth : 204,
+      child: SidebarEdgeShell(
+        collapsed: collapsed,
+        onToggle: onToggleCollapse,
+        backgroundColor: cs.surface,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!collapsed)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(isEs ? 'Categorías' : 'Categories'),
+              ),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final category in categories)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: SidebarItem(
+                          icon: _categoryIcon(category),
+                          label: category == 'all'
+                              ? (isEs ? 'Todos' : 'All')
+                              : (isEs
+                                  ? PrivateDocumentCategory.labelEs(category)
+                                  : PrivateDocumentCategory.labelEn(category)),
+                          isSelected: categoryFilter == category,
+                          collapsed: collapsed,
+                          count: collapsed ? null : countFor(category),
+                          rowHeight: 38,
+                          iconSize: 18,
+                          onTap: () => onCategoryChanged(category),
+                        ),
                       ),
-                    ),
-                  ),
-                IconButton(
-                  tooltip: collapsed
-                      ? (isEs ? 'Expandir' : 'Expand')
-                      : (isEs ? 'Contraer' : 'Collapse'),
-                  onPressed: onToggleCollapse,
-                  icon: Icon(
-                    collapsed
-                        ? Icons.chevron_right_rounded
-                        : Icons.chevron_left_rounded,
-                    size: 18,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  constraints:
-                      const BoxConstraints.tightFor(width: 32, height: 32),
-                  padding: EdgeInsets.zero,
-                  color: cs.onSurfaceVariant,
+                  ],
                 ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final category in categories)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: SidebarItem(
-                        icon: _categoryIcon(category),
-                        label: category == 'all'
-                            ? (isEs ? 'Todos' : 'All')
-                            : (isEs
-                                ? PrivateDocumentCategory.labelEs(category)
-                                : PrivateDocumentCategory.labelEn(category)),
-                        isSelected: categoryFilter == category,
-                        collapsed: collapsed,
-                        count: collapsed ? null : countFor(category),
-                        rowHeight: 38,
-                        iconSize: 18,
-                        onTap: () => onCategoryChanged(category),
-                      ),
-                    ),
-                ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -903,9 +878,7 @@ class _DocumentTableRow extends StatelessWidget {
         : '—';
 
     return Material(
-      color: selected
-          ? cs.primary.withValues(alpha: 0.08)
-          : Colors.transparent,
+      color: selected ? cs.primary.withValues(alpha: 0.08) : Colors.transparent,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),

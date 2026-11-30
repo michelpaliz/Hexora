@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/services/invoicing/billing_profile_api.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/presentation/utils/validation/email_validator.dart';
@@ -49,6 +50,7 @@ class BillingProfileControllers {
 
 class BillingProfileSheetForm extends StatelessWidget {
   final String groupId;
+  final BillingProfileApi previewApi;
   final GlobalKey<FormState> formKey;
   final BillingProfileControllers controllers;
   final bool saving;
@@ -60,6 +62,7 @@ class BillingProfileSheetForm extends StatelessWidget {
   const BillingProfileSheetForm({
     super.key,
     required this.groupId,
+    required this.previewApi,
     required this.formKey,
     required this.controllers,
     required this.saving,
@@ -676,9 +679,33 @@ class BillingProfileSheetForm extends StatelessWidget {
           const SizedBox(height: 4),
           InvoiceAppearanceFields(
             groupId: groupId,
+            previewApi: previewApi,
             colorController: controllers.invoiceAccentColor,
             layoutController: controllers.invoiceLayout,
             enabled: !saving,
+            issuer: DocumentPreviewIssuer(
+              legalName: controllers.legalName.text,
+              taxId: controllers.taxId.text,
+              addressLines: [
+                controllers.street.text,
+                [
+                  controllers.postal.text.trim(),
+                  controllers.city.text.trim(),
+                ].where((s) => s.isNotEmpty).join(' '),
+              ],
+              email: controllers.email.text,
+              iban: controllers.iban.text,
+              logoUrl: controllers.logoUrl.text.trim().isEmpty
+                  ? null
+                  : controllers.logoUrl.text.trim(),
+              currency: controllers.currency.text.trim().isEmpty
+                  ? 'EUR'
+                  : controllers.currency.text.trim(),
+              vatRate: num.tryParse(
+                      controllers.vatRate.text.trim().replaceAll(',', '.')) ??
+                  21,
+              language: controllers.language.text,
+            ),
           ),
         ],
       );

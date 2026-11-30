@@ -14,10 +14,11 @@ import 'package:provider/provider.dart';
 Future<void> openPremiumPlans(
   BuildContext context, {
   required Group group,
+  bool showFeatures = false,
 }) async {
   final dashboard = context.read<GroupDashboardState?>();
   if (dashboard != null && dashboard.group.id == group.id) {
-    dashboard.openPremiumPlans();
+    dashboard.openPremiumPlans(showFeatures: showFeatures);
     return;
   }
 
@@ -28,6 +29,7 @@ Future<void> openPremiumPlans(
     arguments: <String, Object>{
       'group': group,
       'initialSection': Sections.premiumPlans,
+      'initialPremiumFeatures': showFeatures,
     },
   );
 }

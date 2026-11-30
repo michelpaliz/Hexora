@@ -8,6 +8,7 @@ import 'package:hexora/presentation/shared/widgets/financial/hexora_financial_ta
 import 'package:hexora/presentation/shared/widgets/navigation_popup_menu_item.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/shared/delivery_status_badge.dart';
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/documents/document_detail_tabs.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/models/clients/client.dart';
@@ -88,7 +89,6 @@ class _PresupuestoDocumentActionsViewState
   Uint8List? _detailPdfBytes;
   String? _detailPdfError;
   bool _detailPdfLoading = false;
-  int _detailTabIndex = 0;
   final ValueNotifier<DocumentViewMode?> _splitModeNotifier =
       ValueNotifier<DocumentViewMode?>(null);
 
@@ -124,7 +124,6 @@ class _PresupuestoDocumentActionsViewState
       _detailPdfBytes = null;
       _detailPdfError = null;
       _detailPdfLoading = true;
-      _detailTabIndex = 0;
     });
     try {
       final response = await _api.previewTemplatePdf(id);
@@ -707,6 +706,7 @@ class _PresupuestoDocumentActionsViewState
   Widget _buildDetailPanel(List<Map<String, dynamic>> documents) {
     final document = _detailDocument;
     final cs = Theme.of(context).colorScheme;
+    final es = Localizations.localeOf(context).languageCode == 'es';
     if (document == null) {
       return Center(
         child: Text(
@@ -740,6 +740,8 @@ class _PresupuestoDocumentActionsViewState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             HexoraDocumentDetailHeader(
+              compact: true,
+              statusInline: true,
               title: _documentNumber(document).isEmpty
                   ? presupuestoDocumentTitle(document)
                   : _documentNumber(document),
@@ -791,41 +793,46 @@ class _PresupuestoDocumentActionsViewState
                 ],
               ),
             ),
-            Divider(height: 1, color: cs.outlineVariant),
-            SizedBox(
-              height: 38,
-              child: Row(
-                children: [
-                  for (final tab in [(0, 'Vista previa'), (1, 'Datos')])
-                    TextButton(
-                      onPressed: () => setState(() => _detailTabIndex = tab.$1),
-                      style: TextButton.styleFrom(
-                        foregroundColor: _detailTabIndex == tab.$1
-                            ? cs.primary
-                            : cs.onSurfaceVariant,
-                      ),
-                      child: Text(tab.$2),
-                    ),
-                ],
-              ),
-            ),
             Expanded(
-              child: _detailTabIndex == 0
-                  ? _buildDetailPreview(document)
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        _detailValue(
-                            'Propuesta', presupuestoDocumentTitle(document)),
-                        _detailValue('Referencia', _documentNumber(document)),
-                        _detailValue(
-                            'Cliente', presupuestoDocumentClientName(document)),
-                        _detailValue('Fecha', dateLabel),
-                        _detailValue('Estado', issued ? 'Emitida' : 'Borrador'),
-                        _detailValue('Importe', amountLabel),
-                      ],
-                    ),
-            ),
+                child: DocumentDetailTabs(
+              key: ValueKey(id),
+              dataLabel: es ? 'Datos del presupuesto' : 'Quote details',
+              linesLabel: es ? 'Líneas del presupuesto' : 'Quote lines',
+              data: ListView(padding: const EdgeInsets.all(16), children: [
+                DocumentSummaryRow(
+                    label: es ? 'Total presupuesto' : 'Quote total',
+                    value: amountLabel),
+                DocumentSummaryRow(
+                    label: es ? 'Cliente' : 'Customer',
+                    value: presupuestoDocumentClientName(document),
+                    icon: Icons.person_outline),
+                DocumentSummaryRow(
+                    label: es ? 'Fecha' : 'Date',
+                    value: dateLabel,
+                    icon: Icons.calendar_today_outlined),
+                DocumentSummaryRow(
+                    label: es ? 'Estado' : 'Status',
+                    value: issued
+                        ? (es ? 'Emitida' : 'Issued')
+                        : (es ? 'Borrador' : 'Draft')),
+              ]),
+              lines: ListView(padding: const EdgeInsets.all(16), children: [
+                for (final concept in presupuestoDocumentConcepts(document))
+                  DocumentSummaryRow(label: concept, value: ''),
+                DocumentSummaryRow(label: 'Total', value: amountLabel),
+              ]),
+              preview: _buildDetailPreview(document),
+              history: ListView(padding: const EdgeInsets.all(16), children: [
+                DocumentSummaryRow(
+                    label: issued
+                        ? (es ? 'Emitida' : 'Issued')
+                        : (es ? 'Borrador' : 'Draft'),
+                    value: dateLabel),
+                Text(es
+                    ? 'El historial de versiones no está disponible en esta vista.'
+                    : 'Version history is not available in this view.'),
+              ]),
+            )),
           ],
         ),
       ),
@@ -867,18 +874,6 @@ class _PresupuestoDocumentActionsViewState
       child: PdfInlinePreview(bytes: bytes, height: double.infinity),
     );
   }
-
-  Widget _detailValue(String label, String value) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.labelSmall),
-            const SizedBox(height: 3),
-            Text(value.trim().isEmpty ? '—' : value),
-          ],
-        ),
-      );
 
   Widget _documentTable(List<Map<String, dynamic>> documents) {
     final cs = Theme.of(context).colorScheme;

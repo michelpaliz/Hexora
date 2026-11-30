@@ -1,10 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/navigation/dashboard_sections.dart';
-import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/theme/themes/navigation_tokens.dart';
 import 'package:hexora/navigation/shell/hexora_nav_components.dart';
 
@@ -59,11 +60,17 @@ class WorkspaceTabBar extends StatefulWidget {
 }
 
 class _WorkspaceTabBarState extends State<WorkspaceTabBar> {
-  static const _tooltipExitSettleDuration = Duration(milliseconds: 120);
+  // Flutter fades a tooltip out in 75 ms. One small frame margin is enough to
+  // let its OverlayPortal detach before changing the active IndexedStack tab.
+  static const _tooltipExitSettleDuration = Duration(milliseconds: 80);
 
   final ScrollController _scrollController = ScrollController();
   final MenuController _allTabsMenu = MenuController();
+  final Map<String, double> _tabWidthCache = {};
   int _lastActivationRevision = -1;
+  WorkspaceTabIdentity? _lastActiveIdentity;
+  double? _lastViewportWidth;
+  bool _revealScheduled = false;
   bool _hasOverflow = false;
   bool _canScrollBack = false;
   bool _canScrollForward = false;
@@ -84,6 +91,13 @@ class _WorkspaceTabBarState extends State<WorkspaceTabBar> {
     _scrollController.removeListener(_scheduleScrollStateSync);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Locale, text scale and navigation typography all affect measured width.
+    _tabWidthCache.clear();
   }
 
   void _syncScrollState() {
@@ -184,26 +198,33 @@ class _WorkspaceTabBarState extends State<WorkspaceTabBar> {
     WorkspaceTabIdentity? active,
     int activationRevision,
   ) {
-    if (active == null || activationRevision == _lastActivationRevision) {
+    if (active == null ||
+        (activationRevision == _lastActivationRevision &&
+            active == _lastActiveIdentity)) {
       return;
     }
     _lastActivationRevision = activationRevision;
+    _lastActiveIdentity = active;
+    _scheduleActiveReveal();
+  }
+
+  void _scheduleActiveReveal() {
+    if (_revealScheduled) return;
+    _revealScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _revealScheduled = false;
       if (!mounted) return;
-      if (_revealTab(active)) return;
-      // ReorderableListView can publish its final scroll extent one frame
-      // after first layout. Retry once so a newly opened distant tab is also
-      // revealed, not only tabs selected after the strip has settled.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _revealTab(active);
-      });
+      final active = widget.manager.activeIdentity;
+      if (active != null) _revealTab(active);
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   bool _revealTab(WorkspaceTabIdentity active) {
     // Lazy horizontal lists do not reliably expose a BuildContext for a
     // distant item, so reveal it using the strip's exact tab geometry.
     if (!_scrollController.hasClients) return false;
+    if (!_scrollController.position.hasContentDimensions) return false;
     final tabs = widget.manager.tabs;
     final activeIndex = tabs.indexWhere((tab) => tab.identity == active);
     if (activeIndex < 0) return true;
@@ -219,22 +240,34 @@ class _WorkspaceTabBarState extends State<WorkspaceTabBar> {
     }
     final visibleLeading = position.pixels;
     final visibleTrailing = visibleLeading + position.viewportDimension;
+    // Cancel a previous activation's animation, including when the latest
+    // selected tab is already visible. User scrolling never schedules this.
+    if (position.isScrollingNotifier.value) {
+      _scrollController.jumpTo(position.pixels);
+    }
     if (leading >= visibleLeading && trailing <= visibleTrailing) return true;
+    const edgeMargin = 8.0;
     final target = (leading < visibleLeading
-            ? leading
-            : trailing - position.viewportDimension)
+            ? leading - edgeMargin
+            : trailing - position.viewportDimension + edgeMargin)
         .clamp(position.minScrollExtent, position.maxScrollExtent)
         .toDouble();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scrollController.jumpTo(target);
+      return true;
+    }
     _scrollController.animateTo(
       target,
-      duration: HexoraMotion.duration(context, HexoraMotion.tabNavigation),
-      curve: HexoraMotion.enter,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeInOutCubic,
     );
     return true;
   }
 
   double _tabWidth(BuildContext context, WorkspaceTab tab) {
     final title = _localizedWorkspaceTabTitle(context, tab);
+    final cached = _tabWidthCache[title];
+    if (cached != null) return cached;
     final labelPainter = TextPainter(
       text: TextSpan(
         text: title,
@@ -246,6 +279,7 @@ class _WorkspaceTabBarState extends State<WorkspaceTabBar> {
     )..layout();
     final width = (labelPainter.width + 62).clamp(140.0, 165.0).toDouble();
     labelPainter.dispose();
+    _tabWidthCache[title] = width;
     return width;
   }
 
@@ -287,11 +321,10 @@ class _WorkspaceTabBarState extends State<WorkspaceTabBar> {
                     const SizedBox(width: 4),
                     _AllTabsButton(
                       controller: _allTabsMenu,
-                      tabs: tabs,
-                      active: active,
-                      isDirty: manager.isDirty,
+                      manager: manager,
                       locale: locale,
                       showLabel: false,
+                      onClose: widget.onClose,
                       onSelected: (identity) {
                         _allTabsMenu.close();
                         _activateAfterPointerUpdate(identity);
@@ -317,7 +350,12 @@ class _WorkspaceTabBarState extends State<WorkspaceTabBar> {
                         }
                       },
                       child: NotificationListener<ScrollMetricsNotification>(
-                        onNotification: (_) {
+                        onNotification: (notification) {
+                          final width = notification.metrics.viewportDimension;
+                          if (_lastViewportWidth != width) {
+                            _lastViewportWidth = width;
+                            _scheduleActiveReveal();
+                          }
                           _scheduleScrollStateSync();
                           return false;
                         },
@@ -355,6 +393,8 @@ class _WorkspaceTabBarState extends State<WorkspaceTabBar> {
                               );
                             },
                             itemCount: tabs.length,
+                            itemExtentBuilder: (index, _) =>
+                                _tabWidth(context, tabs[index]),
                             itemBuilder: (context, index) {
                               final tab = tabs[index];
                               // Preserve readable names as tabs accumulate;
@@ -698,20 +738,18 @@ class _ChromeWorkspaceTabFocusPainter extends CustomPainter {
 class _AllTabsButton extends StatelessWidget {
   const _AllTabsButton({
     required this.controller,
-    required this.tabs,
-    required this.active,
-    required this.isDirty,
+    required this.manager,
     required this.locale,
     this.showLabel = false,
+    required this.onClose,
     required this.onSelected,
   });
 
   final MenuController controller;
-  final List<WorkspaceTab> tabs;
-  final WorkspaceTabIdentity? active;
-  final bool Function(WorkspaceTabIdentity identity) isDirty;
+  final WorkspaceTabManager manager;
   final String locale;
   final bool showLabel;
+  final Future<void> Function(WorkspaceTab tab) onClose;
   final ValueChanged<WorkspaceTabIdentity> onSelected;
 
   @override
@@ -749,11 +787,10 @@ class _AllTabsButton extends StatelessWidget {
         SizedBox(
           width: width,
           child: _AllTabsMenu(
-            tabs: tabs,
-            active: active,
-            isDirty: isDirty,
+            manager: manager,
             locale: locale,
             maxHeight: maxHeight,
+            onClose: onClose,
             onSelected: onSelected,
           ),
         ),
@@ -845,19 +882,17 @@ class _AllTabsButton extends StatelessWidget {
 
 class _AllTabsMenu extends StatefulWidget {
   const _AllTabsMenu({
-    required this.tabs,
-    required this.active,
-    required this.isDirty,
+    required this.manager,
     required this.locale,
     required this.maxHeight,
+    required this.onClose,
     required this.onSelected,
   });
 
-  final List<WorkspaceTab> tabs;
-  final WorkspaceTabIdentity? active;
-  final bool Function(WorkspaceTabIdentity identity) isDirty;
+  final WorkspaceTabManager manager;
   final String locale;
   final double maxHeight;
+  final Future<void> Function(WorkspaceTab tab) onClose;
   final ValueChanged<WorkspaceTabIdentity> onSelected;
 
   @override
@@ -866,46 +901,135 @@ class _AllTabsMenu extends StatefulWidget {
 
 class _AllTabsMenuState extends State<_AllTabsMenu> {
   final TextEditingController _search = TextEditingController();
+  final FocusNode _searchFocus = FocusNode(debugLabel: 'workspaceTabSearch');
   String _query = '';
+  int _keyboardIndex = 0;
 
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
-  List<WorkspaceTab> _filteredTabs(BuildContext context) {
+  bool _matches(BuildContext context, WorkspaceTab tab) {
     final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return widget.tabs;
-    return widget.tabs
-        .where((tab) => _localizedWorkspaceTabTitle(context, tab)
-            .toLowerCase()
-            .contains(query))
+    return query.isEmpty ||
+        _localizedWorkspaceTabTitle(context, tab).toLowerCase().contains(query);
+  }
+
+  List<_TabMenuSection> _sections(BuildContext context) {
+    final manager = widget.manager;
+    final recent = manager.recentlyUsedTabs
+        .where((tab) => _matches(context, tab))
+        .map((tab) => _TabMenuEntry.open(
+              tab,
+              timestamp: manager.lastActivatedAt(tab.identity),
+            ))
         .toList(growable: false);
+    final recentIdentities = recent.map((entry) => entry.tab.identity).toSet();
+    final other = manager.tabs
+        .where((tab) =>
+            !recentIdentities.contains(tab.identity) && _matches(context, tab))
+        .map(_TabMenuEntry.open)
+        .toList(growable: false);
+    final closed = manager.recentlyClosedTabs
+        .where((entry) => entry.tab != null && _matches(context, entry.tab!))
+        .map((entry) => _TabMenuEntry.closed(
+              entry.tab!,
+              timestamp: entry.closedAt,
+            ))
+        .toList(growable: false);
+    final es = widget.locale == 'es';
+    return [
+      if (recent.isNotEmpty)
+        _TabMenuSection(
+          es ? 'Usadas recientemente' : 'Recently used',
+          recent,
+        ),
+      if (other.isNotEmpty)
+        _TabMenuSection(
+          es ? 'Otras pestañas abiertas' : 'Other open tabs',
+          other,
+        ),
+      if (closed.isNotEmpty)
+        _TabMenuSection(
+          es ? 'Cerradas recientemente' : 'Recently closed',
+          closed,
+        ),
+    ];
   }
 
-  void _activateFirstResult(BuildContext context) {
-    final filtered = _filteredTabs(context);
-    if (filtered.isNotEmpty) widget.onSelected(filtered.first.identity);
+  List<_TabMenuEntry> _entries(List<_TabMenuSection> sections) =>
+      sections.expand((section) => section.entries).toList(growable: false);
+
+  void _moveSelection(int delta, List<_TabMenuEntry> entries) {
+    if (entries.isEmpty) return;
+    setState(() {
+      _keyboardIndex = (_keyboardIndex + delta) % entries.length;
+      if (_keyboardIndex < 0) _keyboardIndex += entries.length;
+    });
   }
 
-  @override
-  Widget build(BuildContext context) {
+  void _activate(_TabMenuEntry entry) {
+    if (entry.closed) {
+      final restored = widget.manager.reopenRecentlyClosed(entry.tab.identity);
+      if (restored != null) widget.onSelected(restored.identity);
+      return;
+    }
+    widget.onSelected(entry.tab.identity);
+  }
+
+  KeyEventResult _handleSearchKey(
+    KeyEvent event,
+    List<_TabMenuEntry> entries,
+  ) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      _moveSelection(1, entries);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      _moveSelection(-1, entries);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.enter) {
+      if (entries.isNotEmpty) {
+        _activate(entries[_keyboardIndex.clamp(0, entries.length - 1)]);
+      }
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      MenuController.maybeOf(context)?.close();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Widget _buildMenu(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final es = widget.locale == 'es';
-    final filtered = _filteredTabs(context);
-    final searchHeight = widget.tabs.length > 8 ? 46.0 : 0.0;
-    final availableListHeight =
-        (widget.maxHeight - 44 - searchHeight).clamp(40.0, 420.0).toDouble();
-    final listHeight = (filtered.isEmpty ? 42.0 : filtered.length * 38.0)
-        .clamp(38.0, availableListHeight)
+    final sections = _sections(context);
+    final entries = _entries(sections);
+    if (_keyboardIndex >= entries.length) _keyboardIndex = 0;
+    const headerHeight = 42.0;
+    const searchHeight = 44.0;
+    final naturalListHeight = sections.isEmpty
+        ? 52.0
+        : sections.fold<double>(
+            0,
+            (height, section) => height + 27 + section.entries.length * 40 + 5,
+          );
+    final availableListHeight = (widget.maxHeight - headerHeight - searchHeight)
+        .clamp(52.0, 460.0)
         .toDouble();
+    final listHeight = math.min(naturalListHeight, availableListHeight);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: 44,
+          height: headerHeight,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
@@ -926,7 +1050,7 @@ class _AllTabsMenuState extends State<_AllTabsMenu> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    '${widget.tabs.length}',
+                    '${widget.manager.tabs.length}',
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                 ),
@@ -934,15 +1058,27 @@ class _AllTabsMenuState extends State<_AllTabsMenu> {
             ),
           ),
         ),
-        if (widget.tabs.length > 8)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-            child: SizedBox(
-              height: 36,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+          child: SizedBox(
+            height: 36,
+            child: Focus(
+              onKeyEvent: (_, event) => _handleSearchKey(event, entries),
               child: TextField(
                 controller: _search,
-                onChanged: (value) => setState(() => _query = value),
-                onSubmitted: (_) => _activateFirstResult(context),
+                focusNode: _searchFocus,
+                autofocus: true,
+                onChanged: (value) => setState(() {
+                  _query = value;
+                  _keyboardIndex = 0;
+                }),
+                onSubmitted: (_) {
+                  if (entries.isNotEmpty) {
+                    _activate(
+                      entries[_keyboardIndex.clamp(0, entries.length - 1)],
+                    );
+                  }
+                },
                 textInputAction: TextInputAction.go,
                 style: Theme.of(context).textTheme.bodySmall,
                 decoration: InputDecoration(
@@ -959,7 +1095,11 @@ class _AllTabsMenuState extends State<_AllTabsMenu> {
                           tooltip: es ? 'Limpiar búsqueda' : 'Clear search',
                           onPressed: () {
                             _search.clear();
-                            setState(() => _query = '');
+                            setState(() {
+                              _query = '';
+                              _keyboardIndex = 0;
+                            });
+                            _searchFocus.requestFocus();
                           },
                           icon: const Icon(Icons.close_rounded, size: 15),
                         ),
@@ -979,9 +1119,10 @@ class _AllTabsMenuState extends State<_AllTabsMenu> {
               ),
             ),
           ),
+        ),
         SizedBox(
           height: listHeight,
-          child: filtered.isEmpty
+          child: sections.isEmpty
               ? Center(
                   child: Text(
                     es ? 'No hay resultados' : 'No matching tabs',
@@ -991,84 +1132,253 @@ class _AllTabsMenuState extends State<_AllTabsMenu> {
                         ?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 )
-              : ListView.builder(
+              : ListView(
                   primary: false,
                   padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-                  itemCount: filtered.length,
-                  itemBuilder: (context, index) {
-                    final tab = filtered[index];
-                    final title = _localizedWorkspaceTabTitle(context, tab);
-                    final selected = tab.identity == widget.active;
-                    return Tooltip(
-                      message: title,
-                      waitDuration: const Duration(milliseconds: 500),
-                      child: MenuItemButton(
-                        key: ValueKey(
-                          'workspace-all-tabs-${tab.identity.value}',
+                  children: [
+                    for (var sectionIndex = 0;
+                        sectionIndex < sections.length;
+                        sectionIndex++) ...[
+                      if (sectionIndex > 0)
+                        Divider(
+                          height: 5,
+                          thickness: 1,
+                          color: cs.outlineVariant.withValues(alpha: .55),
                         ),
-                        onPressed: () => widget.onSelected(tab.identity),
-                        style: ButtonStyle(
-                          minimumSize: const WidgetStatePropertyAll(
-                            Size.fromHeight(38),
+                      _TabSectionHeading(sections[sectionIndex].label),
+                      for (final entry in sections[sectionIndex].entries)
+                        _TabManagementRow(
+                          key: ValueKey(
+                            entry.closed
+                                ? 'workspace-closed-tab-${entry.tab.identity.value}'
+                                : 'workspace-all-tabs-${entry.tab.identity.value}',
                           ),
-                          maximumSize: const WidgetStatePropertyAll(
-                            Size(double.infinity, 38),
-                          ),
-                          padding: const WidgetStatePropertyAll(
-                            EdgeInsets.symmetric(horizontal: 9),
-                          ),
-                          shape: const WidgetStatePropertyAll(
-                            RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.all(Radius.circular(7)),
-                            ),
-                          ),
-                          backgroundColor: WidgetStateProperty.resolveWith(
-                            (states) {
-                              if (states.contains(WidgetState.hovered) ||
-                                  states.contains(WidgetState.focused)) {
-                                return NavigationColors(cs).hover;
-                              }
-                              return selected
-                                  ? NavigationColors(cs).selectedBackground
-                                  : Colors.transparent;
-                            },
-                          ),
+                          tab: entry.tab,
+                          active: !entry.closed &&
+                              entry.tab.identity ==
+                                  widget.manager.activeIdentity,
+                          dirty: !entry.closed &&
+                              widget.manager.isDirty(entry.tab.identity),
+                          restore: entry.closed,
+                          keyboardSelected:
+                              entries.indexOf(entry) == _keyboardIndex,
+                          timestamp: entry.timestamp,
+                          locale: widget.locale,
+                          onActivate: () => _activate(entry),
+                          onClose: entry.closed
+                              ? null
+                              : () => widget.onClose(entry.tab),
                         ),
-                        leadingIcon: Icon(
-                          tab.icon,
-                          size: 16,
-                          color: selected ? cs.primary : cs.onSurfaceVariant,
-                        ),
-                        trailingIcon: selected
-                            ? Icon(
-                                Icons.check_rounded,
-                                size: NavigationTokens.iconSize,
-                                color: cs.primary,
-                              )
-                            : widget.isDirty(tab.identity)
-                                ? Icon(Icons.circle, size: 7, color: cs.primary)
-                                : const SizedBox(
-                                    width: NavigationTokens.iconSize,
-                                  ),
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: NavigationTokens.label(
-                            context,
-                            selected: selected,
-                          ).copyWith(
-                            color: selected ? cs.primary : cs.onSurface,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                    ],
+                  ],
                 ),
         ),
       ],
     );
   }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: widget.manager,
+        builder: (context, _) => _buildMenu(context),
+      );
+}
+
+class _TabMenuSection {
+  const _TabMenuSection(this.label, this.entries);
+
+  final String label;
+  final List<_TabMenuEntry> entries;
+}
+
+class _TabMenuEntry {
+  const _TabMenuEntry.open(this.tab, {this.timestamp}) : closed = false;
+  const _TabMenuEntry.closed(this.tab, {this.timestamp}) : closed = true;
+
+  final WorkspaceTab tab;
+  final DateTime? timestamp;
+  final bool closed;
+}
+
+class _TabSectionHeading extends StatelessWidget {
+  const _TabSectionHeading(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 27,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(9, 7, 9, 3),
+          child: Text(
+            label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: NavigationTokens.section(context).copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 10,
+            ),
+          ),
+        ),
+      );
+}
+
+class _TabManagementRow extends StatefulWidget {
+  const _TabManagementRow({
+    super.key,
+    required this.tab,
+    required this.active,
+    required this.dirty,
+    required this.restore,
+    required this.keyboardSelected,
+    required this.timestamp,
+    required this.locale,
+    required this.onActivate,
+    required this.onClose,
+  });
+
+  final WorkspaceTab tab;
+  final bool active;
+  final bool dirty;
+  final bool restore;
+  final bool keyboardSelected;
+  final DateTime? timestamp;
+  final String locale;
+  final VoidCallback onActivate;
+  final Future<void> Function()? onClose;
+
+  @override
+  State<_TabManagementRow> createState() => _TabManagementRowState();
+}
+
+class _TabManagementRowState extends State<_TabManagementRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final navigationColors = NavigationColors(cs);
+    final title = _localizedWorkspaceTabTitle(context, widget.tab);
+    final highlighted = widget.active || widget.keyboardSelected;
+    final background = widget.active
+        ? navigationColors.selectedBackground
+        : (_hovered || widget.keyboardSelected)
+            ? navigationColors.hover
+            : Colors.transparent;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(7),
+        child: SizedBox(
+          height: 40,
+          child: Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: widget.onActivate,
+                  borderRadius: BorderRadius.circular(7),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 9),
+                    child: Row(
+                      children: [
+                        Icon(
+                          widget.tab.icon,
+                          size: 16,
+                          color:
+                              widget.active ? cs.primary : cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: NavigationTokens.label(
+                              context,
+                              selected: widget.active,
+                            ).copyWith(
+                              color: widget.active ? cs.primary : cs.onSurface,
+                            ),
+                          ),
+                        ),
+                        if (widget.dirty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                            child:
+                                Icon(Icons.circle, size: 7, color: cs.primary),
+                          ),
+                        if (widget.timestamp != null)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 5),
+                            child: Text(
+                              _relativeTabTime(
+                                  widget.timestamp!, widget.locale),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    color: cs.onSurfaceVariant,
+                                    fontSize: 10,
+                                  ),
+                            ),
+                          ),
+                        if (widget.active)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 5),
+                            child: Icon(
+                              Icons.check_rounded,
+                              size: 17,
+                              color: cs.primary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (widget.restore)
+                IconButton(
+                  tooltip:
+                      widget.locale == 'es' ? 'Reabrir pestaña' : 'Reopen tab',
+                  onPressed: widget.onActivate,
+                  icon: const Icon(Icons.restore_rounded, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints.tightFor(width: 30, height: 30),
+                )
+              else if (widget.onClose != null)
+                AnimatedOpacity(
+                  opacity: _hovered || highlighted ? 1 : .45,
+                  duration: const Duration(milliseconds: 100),
+                  child: IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).closeButtonTooltip,
+                    onPressed: widget.onClose,
+                    icon: const Icon(Icons.close_rounded, size: 15),
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 30, height: 30),
+                  ),
+                ),
+              const SizedBox(width: 4),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _relativeTabTime(DateTime timestamp, String locale) {
+  final difference = DateTime.now().toUtc().difference(timestamp.toUtc());
+  final es = locale == 'es';
+  if (difference.inMinutes < 1) return es ? 'Ahora' : 'Now';
+  if (difference.inMinutes < 60) return '${difference.inMinutes} min';
+  if (difference.inHours < 24) return '${difference.inHours} h';
+  if (difference.inDays == 1) return es ? 'Ayer' : 'Yesterday';
+  return '${difference.inDays} d';
 }

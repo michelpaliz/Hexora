@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/models/groups/group.dart';
@@ -146,7 +147,8 @@ class _WorkerMonthlyOverviewScreenState
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: theme.colorScheme.surface,
+        backgroundColor:
+            hexoraTopBarColor(context, desktop: theme.colorScheme.surface),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,

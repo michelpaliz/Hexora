@@ -160,71 +160,90 @@ class _InvoiceEditorView extends StatelessWidget {
                   : linesSection;
 
               var summaryUsesSavedInvoice = false;
-              List<Map<String, Object>> buildSummaryRows() {
-                final rows = <Map<String, Object>>[];
+              List<InvoiceReviewLine> buildSummaryRows() {
+                final rows = <InvoiceReviewLine>[];
 
-                String lineDescription({
+                // The concept title is the line's work concept; the
+                // description and concept items only support it. Without a
+                // concept, the first description line becomes the title.
+                ({String title, String? detail})? lineText({
                   required String description,
                   required String title,
                   required String items,
                 }) {
-                  final detail = description.trim();
-                  if (detail.isNotEmpty) return detail;
-                  final concepts = items
-                      .split(RegExp(r'[,;\n]'))
-                      .map((item) => item.trim())
-                      .where((item) => item.isNotEmpty)
-                      .join('\n');
-                  if (concepts.isNotEmpty) return concepts;
-                  return title.trim();
+                  List<String> split(String value, Pattern by) => value
+                      .split(by)
+                      .map((e) => e.trim())
+                      .where((e) => e.isNotEmpty)
+                      .toList();
+                  final concept = title.trim();
+                  final descriptionLines = split(description, '\n');
+                  final conceptItems = split(items, RegExp(r'[,;\n]'));
+                  final supporting = descriptionLines.isNotEmpty
+                      ? descriptionLines
+                      : conceptItems;
+                  if (concept.isNotEmpty) {
+                    final detail =
+                        supporting.where((e) => e != concept).join(' · ');
+                    return (
+                      title: concept,
+                      detail: detail.isEmpty ? null : detail,
+                    );
+                  }
+                  if (supporting.isEmpty) return null;
+                  final rest = supporting.skip(1).join(' · ');
+                  return (
+                    title: supporting.first,
+                    detail: rest.isEmpty ? null : rest,
+                  );
+                }
+
+                void add(
+                  ({String title, String? detail})? text, {
+                  required num qty,
+                  required num price,
+                  required num tax,
+                  num? total,
+                }) {
+                  if (text == null) return;
+                  rows.add(InvoiceReviewLine(
+                    title: text.title,
+                    detail: text.detail,
+                    quantity: qty,
+                    unitPrice: price,
+                    taxRate: tax,
+                    total: total ?? qty * price * (1 + (tax / 100)),
+                  ));
                 }
 
                 if (state._c.useBlocks) {
                   for (final block in state._c.blocks) {
                     if (!block.isBillableLine) continue;
-                    final desc = block.isSection || block.isChecklist
-                        ? lineDescription(
-                            description: block.title.text,
-                            title: block.conceptTitleCtrl.text,
-                            items: block.conceptItemsCtrl.text,
-                          )
-                        : lineDescription(
-                            description: block.description.text,
-                            title: block.conceptTitleCtrl.text,
-                            items: block.conceptItemsCtrl.text,
-                          );
-                    if (desc.isEmpty) continue;
-                    final qty = block.qty ?? 0;
-                    final price = block.unitPrice ?? 0;
-                    final tax = block.taxRate ?? 0;
-                    final total = qty * price * (1 + (tax / 100));
-                    rows.add({
-                      'desc': desc,
-                      'qty': qty,
-                      'price': price,
-                      'tax': tax,
-                      'total': total,
-                    });
+                    add(
+                      lineText(
+                        description: block.isSection || block.isChecklist
+                            ? block.title.text
+                            : block.description.text,
+                        title: block.conceptTitleCtrl.text,
+                        items: block.conceptItemsCtrl.text,
+                      ),
+                      qty: block.qty ?? 0,
+                      price: block.unitPrice ?? 0,
+                      tax: block.taxRate ?? 0,
+                    );
                   }
                 } else {
                   for (final line in state._c.lines) {
-                    final desc = lineDescription(
-                      description: line.description.text,
-                      title: line.conceptTitleCtrl.text,
-                      items: line.conceptItemsCtrl.text,
+                    add(
+                      lineText(
+                        description: line.description.text,
+                        title: line.conceptTitleCtrl.text,
+                        items: line.conceptItemsCtrl.text,
+                      ),
+                      qty: line.quantity ?? 0,
+                      price: line.unitPrice ?? 0,
+                      tax: line.taxRate ?? 0,
                     );
-                    if (desc.isEmpty) continue;
-                    final qty = line.quantity ?? 0;
-                    final price = line.unitPrice ?? 0;
-                    final tax = line.taxRate ?? 0;
-                    final total = qty * price * (1 + (tax / 100));
-                    rows.add({
-                      'desc': desc,
-                      'qty': qty,
-                      'price': price,
-                      'tax': tax,
-                      'total': total,
-                    });
                   }
                 }
 
@@ -236,26 +255,32 @@ class _InvoiceEditorView extends StatelessWidget {
                   final saved = state._c.savedInvoice;
                   if (saved != null) {
                     for (final line in saved.lines) {
-                      final desc = lineDescription(
-                        description: line.description,
-                        title: line.conceptTitle ?? line.sku ?? '',
-                        items:
-                            (line.conceptItems ?? const <String>[]).join('\n'),
-                      );
-                      if (desc.isEmpty) continue;
                       final qty = line.quantity;
                       final price = line.unitPrice;
                       final tax = line.taxRate;
                       final subtotal = line.lineSubtotal ?? (qty * price);
-                      final total = line.lineTotal ??
-                          (subtotal + (line.lineTax ?? (subtotal * tax / 100)));
-                      rows.add({
-                        'desc': desc,
-                        'qty': qty,
-                        'price': price,
-                        'tax': tax,
-                        'total': total,
-                      });
+                      add(
+                        lineText(
+                          description: line.description,
+                          title: invoiceConceptTitleFrom(
+                                conceptTitle: line.conceptTitle,
+                                sku: line.sku,
+                              ) ??
+                              '',
+                          items: (cleanInvoiceConceptItems(
+                                    line.conceptItems,
+                                    staleSku: line.sku,
+                                  ) ??
+                                  const <String>[])
+                              .join('\n'),
+                        ),
+                        qty: qty,
+                        price: price,
+                        tax: tax,
+                        total: line.lineTotal ??
+                            (subtotal +
+                                (line.lineTax ?? (subtotal * tax / 100))),
+                      );
                     }
                     summaryUsesSavedInvoice = rows.isNotEmpty;
                   }
@@ -275,7 +300,6 @@ class _InvoiceEditorView extends StatelessWidget {
                       .clamp(0, double.infinity);
               final summaryTax = summaryInvoice?.taxTotal ?? taxAfterDiscount;
               final summaryTotal = summaryInvoice?.total ?? state._c.total;
-              final summaryShowsDiscount = summaryDiscountAmount > 0;
 
               // ignore: unused_element
               Widget discountEditorCard() {
@@ -448,442 +472,26 @@ class _InvoiceEditorView extends StatelessWidget {
                 );
               }
 
-              Widget totalsSummary() {
-                if (summaryRows.isEmpty) {
-                  return Text(
-                    l.invoicePreviewNeedsLines,
-                    style: t.bodySmall.copyWith(color: cs.onSurfaceVariant),
-                  );
-                }
-                final currencyFmt = NumberFormat.currency(
-                  locale: l.localeName,
-                  symbol: 'EUR ',
-                );
-                const tabularFigures = [FontFeature.tabularFigures()];
-
-                Widget totalsBreakdownRow(
-                  String label,
-                  String value, {
-                  bool strong = false,
-                }) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            label,
-                            style:
-                                (strong ? t.bodyMedium : t.bodySmall).copyWith(
-                              color:
-                                  strong ? cs.onSurface : cs.onSurfaceVariant,
-                              fontWeight:
-                                  strong ? FontWeight.w800 : FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          value,
-                          textAlign: TextAlign.right,
-                          style: (strong ? t.bodyMedium : t.bodySmall).copyWith(
-                            fontWeight:
-                                strong ? FontWeight.w900 : FontWeight.w700,
-                            fontFeatures: tabularFigures,
-                            color: strong ? cs.primary : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return LayoutBuilder(
-                  builder: (context, linesConstraints) {
-                    final narrow = linesConstraints.maxWidth < 480;
-
-                    final headerStyle = t.bodySmall.copyWith(
-                      color: cs.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                    );
-                    final numericStyle = t.bodySmall.copyWith(
-                      fontFeatures: tabularFigures,
-                    );
-
-                    Widget linesSection;
-                    if (narrow) {
-                      linesSection = Column(
-                        children: [
-                          for (final row in summaryRows)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          (row['desc'] ?? '').toString(),
-                                          style: t.bodySmall.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${row['qty']} × ${currencyFmt.format(row['price'] ?? 0).trim()}  ·  ${row['tax']}% IVA',
-                                          style: t.bodySmall.copyWith(
-                                            color: cs.onSurfaceVariant,
-                                            fontSize: 11,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    currencyFmt
-                                        .format(row['total'] ?? 0)
-                                        .trim(),
-                                    style: t.bodySmall.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      fontFeatures: tabularFigures,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      );
-                    } else {
-                      linesSection = Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                flex: 5,
-                                child: Text(l.descriptionLabel,
-                                    style: headerStyle),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: Text(l.lineQuantity,
-                                    textAlign: TextAlign.right,
-                                    style: headerStyle),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: Text(l.lineUnitPrice,
-                                    textAlign: TextAlign.right,
-                                    style: headerStyle),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: Text(l.lineTaxRate,
-                                    textAlign: TextAlign.right,
-                                    style: headerStyle),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: Text(l.invoiceTotalLabel,
-                                    textAlign: TextAlign.right,
-                                    style: headerStyle),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Divider(
-                              height: 1,
-                              color: cs.outlineVariant.withValues(alpha: 0.5)),
-                          const SizedBox(height: 6),
-                          ...summaryRows.map((row) {
-                            final rawDesc = (row['desc'] ?? '').toString();
-                            final descParts = rawDesc
-                                .split('\n')
-                                .map((e) => e.trim())
-                                .where((e) => e.isNotEmpty)
-                                .toList();
-                            final descTitle =
-                                descParts.isEmpty ? rawDesc : descParts.first;
-                            final descList = descParts.length > 1
-                                ? descParts.sublist(1)
-                                : const <String>[];
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    flex: 5,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          descTitle,
-                                          style: t.bodySmall.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        if (descList.isNotEmpty) ...[
-                                          const SizedBox(height: 2),
-                                          for (final line in descList)
-                                            Text(
-                                              line,
-                                              style: t.bodySmall.copyWith(
-                                                color: cs.onSurfaceVariant
-                                                    .withValues(alpha: 0.85),
-                                                fontSize: 11,
-                                              ),
-                                            ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                  Expanded(
-                                    flex: 2,
-                                    child: Text(
-                                      (row['qty'] ?? 0).toString(),
-                                      textAlign: TextAlign.right,
-                                      style: numericStyle,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    flex: 2,
-                                    child: Text(
-                                      currencyFmt
-                                          .format(row['price'] ?? 0)
-                                          .trim(),
-                                      textAlign: TextAlign.right,
-                                      style: numericStyle,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    flex: 2,
-                                    child: Text(
-                                      '${row['tax'] ?? 0}%',
-                                      textAlign: TextAlign.right,
-                                      style: numericStyle,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    flex: 2,
-                                    child: Text(
-                                      currencyFmt
-                                          .format(row['total'] ?? 0)
-                                          .trim(),
-                                      textAlign: TextAlign.right,
-                                      style: numericStyle.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
-                        ],
-                      );
-                    }
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        linesSection,
-                        const SizedBox(height: 8),
-                        Divider(
-                            height: 1,
-                            color: cs.outlineVariant.withValues(alpha: 0.5)),
-                        const SizedBox(height: 8),
-                        totalsBreakdownRow(
-                          summaryShowsDiscount
-                              ? 'Total parcial'
-                              : l.invoiceSubtotalLabel,
-                          currencyFmt.format(summaryRawSubtotal).trim(),
-                        ),
-                        if (summaryShowsDiscount)
-                          totalsBreakdownRow(
-                            'Descuento',
-                            '-${currencyFmt.format(summaryDiscountAmount).trim()}',
-                          ),
-                        if (summaryShowsDiscount)
-                          totalsBreakdownRow(
-                            'Base imponible',
-                            currencyFmt.format(summaryBaseAfterDiscount).trim(),
-                          ),
-                        totalsBreakdownRow(
-                          'IVA',
-                          currencyFmt.format(summaryTax).trim(),
-                        ),
-                        const SizedBox(height: 4),
-                        totalsBreakdownRow(
-                          l.invoiceTotalLabel,
-                          currencyFmt.format(summaryTotal).trim(),
-                          strong: true,
-                        ),
-                      ],
-                    );
-                  },
-                );
-              }
-
+              final isEs = l.localeName.toLowerCase().startsWith('es');
               final previewBytes = state._c.previewPdfBytes;
               final isPreviewStepActive = state._tabController.index == 3;
-              // Refresh button shown only when PDF is loaded (spinner lives in Expanded)
-              final previewToolbar = Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  if (canPreview &&
-                      previewBytes != null &&
-                      !state._c.previewing)
-                    IconButton(
-                      tooltip: l.refreshAction,
-                      onPressed: () => state._c.previewPdf(context),
-                      icon: const Icon(Icons.refresh),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                ],
-              );
-
-              Widget previewSurface() => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      previewToolbar,
-                      Expanded(
-                        child: previewBytes != null &&
-                                (!kIsWeb || isPreviewStepActive)
-                            ? LayoutBuilder(
-                                builder: (ctx, constraints) => PdfInlinePreview(
-                                  bytes: previewBytes,
-                                  height: constraints.maxHeight,
-                                ),
-                              )
-                            : !canPreview && previewReason != null
-                                ? Center(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(24),
-                                      child: Text(
-                                        previewReason,
-                                        textAlign: TextAlign.center,
-                                        style: t.bodySmall.copyWith(
-                                          color: cs.onSurfaceVariant,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                : const Center(
-                                    child: CircularProgressIndicator(),
-                                  ),
-                      ),
-                    ],
-                  );
-
-              final isEs = l.localeName.toLowerCase().startsWith('es');
-              final isDraft = !state._c.editingIssued;
-              final invoiceNumberDisplay = isDraft
-                  ? (isEs ? 'Pendiente de numeración' : 'Pending numbering')
-                  : state._c.previewInvoiceNumber;
-              final statusLabel = isDraft
-                  ? (isEs ? 'Borrador' : 'Draft')
-                  : (isEs ? 'Emitida' : 'Issued');
-
-              final issuePanel = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // ── Compact summary header ─────────────────
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          selectedClientName,
-                          style:
-                              t.bodyLarge.copyWith(fontWeight: FontWeight.w900),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isDraft
-                              ? cs.surfaceContainerHighest
-                              : cs.secondaryContainer,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          statusLabel,
-                          style: t.bodySmall.copyWith(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 11,
-                            color: isDraft
-                                ? cs.onSurfaceVariant
-                                : cs.onSecondaryContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  // ── Metadata chips row ─────────────────────
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    children: [
-                      _SummaryMetaChip(
-                        label: l.invoiceNumberLabel,
-                        value: invoiceNumberDisplay,
-                        t: t,
-                        cs: cs,
-                      ),
-                      if (invoiceDate != null)
-                        _SummaryMetaChip(
-                          label: l.invoiceDateLabel,
-                          value: DateFormat.yMMMd(l.localeName)
-                              .format(invoiceDate),
-                          t: t,
-                          cs: cs,
-                        ),
-                      if (dueDate != null)
-                        _SummaryMetaChip(
-                          label: l.invoiceDueDateLabel,
-                          value: DateFormat.yMMMd(l.localeName).format(dueDate),
-                          t: t,
-                          cs: cs,
-                        ),
-                      _SummaryMetaChip(
-                        label: l.currencyLabel,
-                        value: currency,
-                        t: t,
-                        cs: cs,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Divider(
-                      height: 1,
-                      color: cs.outlineVariant.withValues(alpha: 0.4)),
-                  const SizedBox(height: 12),
-                  // ── Lines + totals ─────────────────────────
-                  totalsSummary(),
-                  if (!canCompleteDraft && draftCompletionReason != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      draftCompletionReason,
-                      style: t.bodySmall.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
+              final reviewData = InvoiceReviewData(
+                clientName: selectedClientName,
+                isDraft: !state._c.editingIssued,
+                invoiceNumber: state._c.editingIssued
+                    ? state._c.previewInvoiceNumber
+                    : null,
+                invoiceDate: invoiceDate,
+                dueDate: dueDate,
+                currency: currency,
+                lines: summaryRows,
+                grossSubtotal: summaryRawSubtotal,
+                discount: summaryDiscountAmount,
+                taxableBase: summaryBaseAfterDiscount,
+                tax: summaryTax,
+                total: summaryTotal,
+                note: canCompleteDraft ? null : draftCompletionReason,
+                emptyMessage: l.invoicePreviewNeedsLines,
               );
 
               final currentEditorStep = state._tabController.index;
@@ -996,50 +604,23 @@ class _InvoiceEditorView extends StatelessWidget {
                                 gatedLinesSection,
                                 Padding(
                                   padding:
-                                      const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                                  child: LayoutBuilder(
-                                    builder: (context, previewConstraints) {
-                                      if (previewConstraints.maxWidth < 860) {
-                                        final previewHeight =
-                                            (MediaQuery.sizeOf(context).height *
-                                                    .55)
-                                                .clamp(360.0, 620.0)
-                                                .toDouble();
-                                        return SingleChildScrollView(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              issuePanel,
-                                              const SizedBox(height: 16),
-                                              SizedBox(
-                                                height: previewHeight,
-                                                child: previewSurface(),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                      }
-                                      return Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          // ── Left: summary + actions ──────────────
-                                          Expanded(
-                                            flex: 4,
-                                            child: SingleChildScrollView(
-                                              child: issuePanel,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          // ── Right: PDF preview ───────────────────
-                                          Expanded(
-                                            flex: 6,
-                                            child: previewSurface(),
-                                          ),
-                                        ],
-                                      );
-                                    },
+                                      const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                                  child: InvoiceReviewLayout(
+                                    active: isPreviewStepActive,
+                                    data: reviewData,
+                                    previewBuilder: (context, chrome) =>
+                                        _InvoiceReviewPreview(
+                                      state: state,
+                                      bytes: previewBytes != null &&
+                                              (!kIsWeb || isPreviewStepActive)
+                                          ? previewBytes
+                                          : null,
+                                      unavailableReason:
+                                          !canPreview ? previewReason : null,
+                                      canRefresh:
+                                          canPreview && !state._c.previewing,
+                                      chrome: chrome,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1061,11 +642,11 @@ class _InvoiceEditorView extends StatelessWidget {
                                 ],
                               );
                             }
+                            // The full step menu is the default; only a
+                            // narrow editor forces the icon rail. Users can
+                            // still collapse it with the rail toggle.
                             final forceCollapsed =
-                                wizardConstraints.maxWidth < 980 ||
-                                    documentWizardUsesCompactNavigation(
-                                      context,
-                                    );
+                                wizardConstraints.maxWidth < 980;
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -1074,6 +655,7 @@ class _InvoiceEditorView extends StatelessWidget {
                                   DocumentWizardRail(
                                     keyPrefix: 'invoice-wizard',
                                     useInvoiceLegacyKeys: true,
+                                    toggleAtTop: true,
                                     steps: wizardSteps,
                                     currentStep: currentEditorStep,
                                     selectedSectionId: state._lineInputMode,
@@ -1085,6 +667,7 @@ class _InvoiceEditorView extends StatelessWidget {
                                     onToggleGroup: state._toggleLineMethods,
                                     onToggleCollapsed: state._toggleWizardRail,
                                     expandedWidth: 200,
+                                    followNavigationPreference: false,
                                     backgroundColor: Theme.of(context)
                                         .scaffoldBackgroundColor,
                                   )
@@ -2624,37 +2207,113 @@ class _InvoiceHistoryItem extends StatelessWidget {
   }
 }
 
-class _SummaryMetaChip extends StatelessWidget {
-  final String label;
-  final String value;
-  final AppTypography t;
-  final ColorScheme cs;
-
-  const _SummaryMetaChip({
-    required this.label,
-    required this.value,
-    required this.t,
-    required this.cs,
+/// PDF panel of the review step: the Hexora viewer once the PDF exists,
+/// otherwise why it is unavailable or that it is being generated.
+class _InvoiceReviewPreview extends StatelessWidget {
+  const _InvoiceReviewPreview({
+    required this.state,
+    required this.bytes,
+    required this.unavailableReason,
+    required this.canRefresh,
+    required this.chrome,
   });
+
+  final _InvoiceEditorScreenState state;
+  final Uint8List? bytes;
+  final String? unavailableReason;
+  final bool canRefresh;
+  final InvoiceReviewPreviewChrome chrome;
+
+  String _fileName(AppLocalizations l) {
+    final es = l.localeName.toLowerCase().startsWith('es');
+    final number =
+        state._c.editingIssued ? state._c.previewInvoiceNumber.trim() : '';
+    final slug = number.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
+    if (slug.isNotEmpty) return '${es ? 'factura' : 'invoice'}-$slug.pdf';
+    return es ? 'factura-borrador.pdf' : 'invoice-draft.pdf';
+  }
+
+  Future<void> _download(BuildContext context, Uint8List bytes) async {
+    final l = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await launchFileDownload(
+        bytes,
+        fileName: _fileName(l),
+        mimeType: 'application/pdf',
+      );
+    } catch (_) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l.pdfViewerDownloadFailed)),
+      );
+    }
+  }
+
+  Future<void> _print(BuildContext context, Uint8List bytes) async {
+    final l = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final printed = await printPdfBytes(bytes);
+    if (printed) return;
+    // Fall back to the browser's own viewer, which can print the file.
+    await pdf_launcher.launchPdfPreview(bytes, fileName: _fileName(l));
+    messenger?.showSnackBar(SnackBar(content: Text(l.pdfViewerPrintFailed)));
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    final l = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final onRefresh = canRefresh ? () => state._c.previewPdf(context) : null;
+    final pdf = bytes;
+    if (pdf != null) {
+      return HexoraPdfViewer(
+        key: const ValueKey('invoice-review-pdf'),
+        bytes: pdf,
+        leading: chrome.leading,
+        maximized: chrome.maximized,
+        onToggleMaximized: chrome.onToggleMaximized,
+        onRefresh: onRefresh,
+        onDownload: () => _download(context, pdf),
+        onPrint: canPrintPdfBytes ? () => _print(context, pdf) : null,
+      );
+    }
+
+    final reason = unavailableReason;
+    return Column(
+      key: const ValueKey('invoice-review-pdf-placeholder'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '$label: ',
-          style: t.bodySmall.copyWith(
-            color: cs.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
-            fontSize: 11,
-          ),
+        SizedBox(
+          height: 40,
+          child: Row(children: [
+            if (chrome.leading != null) chrome.leading!,
+            const Spacer(),
+            if (onRefresh != null)
+              IconButton(
+                tooltip: l.refreshAction,
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+          ]),
         ),
-        Text(
-          value,
-          style: t.bodySmall.copyWith(
-            fontWeight: FontWeight.w700,
-            fontSize: 11,
+        const SizedBox(height: 6),
+        Expanded(
+          child: Center(
+            child: reason != null && reason.isNotEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      reason,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
+                          ?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  )
+                : const CircularProgressIndicator(),
           ),
         ),
       ],

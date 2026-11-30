@@ -20,6 +20,7 @@ class WorkerDirectoryCard extends StatelessWidget {
       required this.onEdit,
       required this.onAddHours,
       required this.onOverview,
+      this.onTap,
       this.partnerRole,
       this.grid = false});
 
@@ -30,6 +31,7 @@ class WorkerDirectoryCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onAddHours;
   final VoidCallback onOverview;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -265,7 +267,7 @@ class WorkerDirectoryCard extends StatelessWidget {
     return HexoraListRow(
       selected: selected,
       separatorWidth: 0,
-      onTap: onEdit,
+      onTap: onTap ?? onEdit,
       child: LayoutBuilder(builder: (context, constraints) {
         final stacked = grid ||
             constraints.maxWidth < 480 ||

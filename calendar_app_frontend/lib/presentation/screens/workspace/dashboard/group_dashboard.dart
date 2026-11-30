@@ -15,11 +15,13 @@ class GroupDashboard extends StatefulWidget {
     required this.group,
     this.invitationOnboardingRole,
     this.initialSection,
+    this.initialPremiumFeatures = false,
   });
 
   final Group group;
   final String? invitationOnboardingRole;
   final String? initialSection;
+  final bool initialPremiumFeatures;
 
   @override
   State<GroupDashboard> createState() => _GroupDashboardState();
@@ -135,23 +137,34 @@ class _GroupDashboardState extends State<GroupDashboard> {
         context,
         widget.group,
         initialSection: widget.initialSection,
+        initialPremiumFeatures: widget.initialPremiumFeatures,
       ),
       builder: (context, _) {
         final state = context.watch<GroupDashboardState>();
 
-        return Scaffold(
-          backgroundColor: state.backdrop,
-          appBar: state.buildAppBar(),
-          body: LayoutBuilder(
-            builder: (_, constraints) {
-              final isWide = constraints.maxWidth >= state.wideBreakpoint;
-              return isWide
-                  ? WideLayout(state: state)
-                  : NarrowLayout(state: state);
-            },
+        // Phone back gesture follows the top-bar back button: bottom-bar
+        // destinations return to the workspace Home first.
+        return PopScope(
+          canPop: !state.mobileBackReturnsToWorkspaceHome,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && state.mobileBackReturnsToWorkspaceHome) {
+              state.backToWorkspaceHome();
+            }
+          },
+          child: Scaffold(
+            backgroundColor: state.backdrop,
+            appBar: state.buildAppBar(),
+            body: LayoutBuilder(
+              builder: (_, constraints) {
+                final isWide = constraints.maxWidth >= state.wideBreakpoint;
+                return isWide
+                    ? WideLayout(state: state)
+                    : NarrowLayout(state: state);
+              },
+            ),
+            bottomNavigationBar:
+                state.showBottomBar ? DashboardMobileNav(state: state) : null,
           ),
-          bottomNavigationBar:
-              state.showBottomBar ? DashboardMobileNav(state: state) : null,
         );
       },
     );

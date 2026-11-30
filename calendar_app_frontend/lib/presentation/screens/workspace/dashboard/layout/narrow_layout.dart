@@ -1,5 +1,5 @@
 import 'package:hexora/presentation/screens/agenda/agenda_screen.dart';
-import 'package:hexora/presentation/screens/home/dashboard_preview/dashboard_preview_screen.dart';
+import 'package:hexora/presentation/screens/workspace/dashboard/overview/mobile_home/mobile_business_home_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/layout/group_dashboard_content.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/panels/group_dashboard_right_panel.dart';
@@ -21,6 +21,13 @@ class NarrowLayout extends StatelessWidget {
   final GroupDashboardState state;
   const NarrowLayout({super.key, required this.state});
 
+  /// The single phone Home. Administrators get the unified business Home;
+  /// other roles keep their member overview.
+  Widget _home(BuildContext context) {
+    if (!state.canSeeAdmin) return state.dashboardBody;
+    return buildMobileBusinessHome(context, state);
+  }
+
   @override
   Widget build(BuildContext context) {
     // Avoid rendering permission-dependent navigation/content while the
@@ -34,16 +41,7 @@ class NarrowLayout extends StatelessWidget {
     Widget child;
     switch (state.activeSection) {
       case Sections.home:
-        child = DashboardPreviewScreen(
-          embedded: true,
-          onOpenSection: state.openSection,
-          onOpenBillingProfile: () =>
-              state.openInvoicesWorkspace(initialMenu: 'billing_profile'),
-          onOpenPremiumPlans: state.openPremiumPlans,
-          onAskHexora: state.canSeeAdmin ? state.askHexoraFromHome : null,
-          onOpenAssistant:
-              state.canSeeAdmin ? () => state.openSection(Sections.chat) : null,
-        );
+        child = _home(context);
         break;
       case Sections.agenda:
         child = AgendaScreen(
@@ -92,6 +90,8 @@ class NarrowLayout extends StatelessWidget {
       case Sections.premiumPlans:
         child = PremiumPlansScreen(
           group: state.group,
+          initialTab: state.premiumPlansInitialTab,
+          navigationRevision: state.premiumPlansNavigationRevision,
           embedded: true,
           onOpenFeature: state.openSection,
         );
@@ -134,7 +134,7 @@ class NarrowLayout extends StatelessWidget {
         );
         break;
       default:
-        child = state.dashboardBody;
+        child = _home(context);
     }
 
     return GroupDashboardContent(

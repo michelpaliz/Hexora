@@ -54,17 +54,14 @@ void main() {
                 )),
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(ChoiceChip).last);
+      await tester
+          .tap(find.byKey(const ValueKey('insights-dimension-services')));
       await tester.pumpAndSettle();
       expect(dimension, Dimension.services);
-      await tester.tap(find.byType(DropdownButton<RangePreset>));
-      await tester.pumpAndSettle();
-      final option = find.text('7d').last;
-      await tester.ensureVisible(option);
-      await tester.tap(option);
+      await tester.tap(find.byKey(const ValueKey('insights-period-d7')));
       await tester.pumpAndSettle();
       expect(preset, RangePreset.d7);
-      await tester.tap(find.text('11 jun 2026 – 11 sept 2026'));
+      await tester.tap(find.byKey(const ValueKey('insights-date-range')));
       expect(picked, isTrue);
       await tester.ensureVisible(find.text('MARÍA CONCEPCIÓN MONZÓN ARAMBURU'));
       expect(find.text('2h · 67%'), findsOneWidget);

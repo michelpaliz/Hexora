@@ -1,14 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hexora/theme/colors/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:hexora/models/calendar/events/event.dart';
 import 'package:hexora/services/auth/auth_service.dart';
-import 'package:hexora/services/clients/client_api.dart';
 import 'package:hexora/services/documents/private_documents_api.dart';
 import 'package:hexora/services/groups/domain/group_domain.dart';
 import 'package:hexora/services/groups/event/domain/event_domain.dart';
-import 'package:hexora/services/invoicing/invoice_api.dart';
+import 'package:hexora/presentation/screens/workspace/dashboard/overview/mobile_home/business_home_data.dart';
 import 'package:hexora/services/weather/weather_service.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/navigation/dashboard_sections.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_content.dart';
@@ -40,6 +41,7 @@ class DashboardPreviewScreen extends StatefulWidget {
     this.onOpenAssistant,
     this.onOpenBillingProfile,
     this.onOpenPremiumPlans,
+    this.onOpenPremiumFeatures,
   });
 
   /// When true the screen renders only the dashboard content (no Scaffold,
@@ -56,6 +58,7 @@ class DashboardPreviewScreen extends StatefulWidget {
 
   /// Opens plan and premium management for the selected business.
   final VoidCallback? onOpenPremiumPlans;
+  final VoidCallback? onOpenPremiumFeatures;
 
   @override
   State<DashboardPreviewScreen> createState() => _DashboardPreviewScreenState();
@@ -175,6 +178,7 @@ class _DocItem {
 
 class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
   final _weatherService = WeatherService();
+  final BusinessHomeDataSource _homeData = ApiBusinessHomeDataSource();
   final _dashboardScrollController = ScrollController();
   final _summaryKey = GlobalKey();
   final _businessKey = GlobalKey();
@@ -185,6 +189,8 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
   final _documentsKey = GlobalKey();
   final _newsKey = GlobalKey();
   late Future<_DashData> _future;
+  int _loadRevision = 0;
+  bool _showDeferredHomeModules = false;
   String? _loadedGroupId;
   Future<WeatherBundle>? _weather;
   final Map<String, Map<String, dynamic>> _selectedCharts = {};
@@ -249,8 +255,6 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
     }
   }
 
-  bool get _isEs => Localizations.localeOf(context).languageCode == 'es';
-
   void _openSection(String section) {
     final callback = widget.onOpenSection;
     if (callback != null) {
@@ -296,6 +300,7 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
     final groupId = context.watch<GroupDomain>().currentGroup?.id;
     if (groupId != _loadedGroupId) {
       _loadedGroupId = groupId;
+      _showDeferredHomeModules = false;
       _selectedCharts.clear();
       _selectedChartGroupId = null;
       _future = _load();
@@ -309,63 +314,48 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
   }
 
   Future<_DashData> _load() async {
+    final revision = ++_loadRevision;
     final groupDomain = context.read<GroupDomain>();
     final eventDomain = context.read<EventDomain?>();
     final groupId = groupDomain.currentGroup?.id;
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
 
     int facturas = 0, pagadas = 0, pendientes = 0, clientes = 0;
     final activity = <_ActivityItem>[];
     final docs = <_DocItem>[];
     if (groupId != null && groupId.isNotEmpty) {
-      // These datasets are independent. Load them together so entering Home
-      // takes one network round trip window instead of three in sequence.
-      await Future.wait([
-        () async {
-          try {
-            final invoices = await InvoicesApi().listByGroup(groupId);
-            facturas = invoices.length;
-            pagadas = invoices.where((i) {
-              final ps = (i.paymentStatus ?? '').toLowerCase();
-              return ps == 'paid' || ps == 'pagada' || (i.paidAmount ?? 0) > 0;
-            }).length;
-            pendientes = facturas - pagadas;
-            final recent = [...invoices]..sort((a, b) =>
-                (b.issueDate ?? DateTime(0))
-                    .compareTo(a.issueDate ?? DateTime(0)));
-            for (final inv in recent.take(4)) {
-              final number = inv.invoiceNumber.trim();
-              final client = (inv.clientName ?? '').trim();
-              activity.add(_ActivityItem(
-                _isEs ? 'Factura creada' : 'Invoice created',
-                [
-                  if (number.isNotEmpty) '#$number',
-                  if (client.isNotEmpty) client,
-                ].join(' · '),
-                inv.issueDate,
-                Icons.description_rounded,
-                _Palette.blue,
-              ));
-            }
-          } catch (_) {/* fall back below */}
-        }(),
-        () async {
-          try {
-            final list = await ClientsApi().list(groupId: groupId);
-            clientes = list.length;
-          } catch (_) {}
-        }(),
-        () async {
-          try {
-            final list = await PrivateDocumentsApi().list(groupId: groupId);
-            final sorted = [...list]..sort((a, b) =>
-                (b.createdAt ?? DateTime(0))
-                    .compareTo(a.createdAt ?? DateTime(0)));
-            for (final d in sorted.take(3)) {
-              docs.add(_DocItem(d.displayTitle, d.category, d.createdAt));
-            }
-          } catch (_) {}
-        }(),
-      ]);
+      // Invoice and client totals drive the visible summary. Resolve them
+      // first so a slower document vault cannot hold the whole Home dashboard
+      // in its loading state.
+      // Shared with the mobile Home so equivalent metrics use one definition
+      // (clients are active clients, matching the Clients list default).
+      final summary = await _homeData.loadSummary(groupId);
+      facturas = summary.invoices;
+      pagadas = summary.paid;
+      pendientes = summary.pending;
+      clientes = summary.activeClients;
+      for (final inv in summary.recentInvoices) {
+        final number = inv.invoiceNumber.trim();
+        final client = (inv.clientName ?? '').trim();
+        activity.add(_ActivityItem(
+          isEs ? 'Factura creada' : 'Invoice created',
+          [
+            if (number.isNotEmpty) '#$number',
+            if (client.isNotEmpty) client,
+          ].join(' · '),
+          inv.issueDate,
+          Icons.description_rounded,
+          _Palette.blue,
+        ));
+      }
+
+      // Supporting modules hydrate after the summary has resolved. They keep
+      // the same data object, so their completion updates only the relevant
+      // cards without replacing the dashboard or losing its scroll position.
+      if (mounted && revision == _loadRevision) {
+        unawaited(_loadRecentDocuments(groupId, docs, revision));
+        _scheduleDeferredHomeModules(revision);
+      }
     }
 
     // Upcoming calendar events (already loaded in the EventDomain, if any).
@@ -403,6 +393,43 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
     );
   }
 
+  Future<void> _loadRecentDocuments(
+    String groupId,
+    List<_DocItem> target,
+    int revision,
+  ) async {
+    try {
+      final list = await PrivateDocumentsApi().list(groupId: groupId);
+      final sorted = [...list]..sort(
+          (a, b) => (b.createdAt ?? DateTime(0))
+              .compareTo(a.createdAt ?? DateTime(0)),
+        );
+      if (!mounted || revision != _loadRevision) return;
+      target
+        ..clear()
+        ..addAll(
+          sorted.take(3).map(
+                (document) => _DocItem(
+                  document.displayTitle,
+                  document.category,
+                  document.createdAt,
+                ),
+              ),
+        );
+      setState(() {});
+    } catch (_) {
+      // The document card already has a useful empty state. A supporting
+      // request failure must not block or replace the Home dashboard.
+    }
+  }
+
+  void _scheduleDeferredHomeModules(int revision) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || revision != _loadRevision) return;
+      setState(() => _showDeferredHomeModules = true);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final es = Localizations.localeOf(context).languageCode == 'es';
@@ -433,6 +460,7 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
                 onOpenBillingProfile: widget.onOpenBillingProfile,
                 onOpenPremiumPlans: widget.onOpenPremiumPlans,
                 selectedCharts: _selectedCharts,
+                showDeferredModules: _showDeferredHomeModules,
                 onChartSelectionChanged: _updateChartSelection,
                 scrollController: _dashboardScrollController,
                 summaryKey: _summaryKey,
@@ -453,6 +481,7 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
                     isSpanish: es,
                     activeId: _activeDashboardSection,
                     showAssistant: widget.onAskHexora != null,
+                    onOpenPremiumFeatures: widget.onOpenPremiumFeatures,
                     onSelected: _selectDashboardSection,
                   ),
                   Expanded(child: content),
@@ -508,6 +537,8 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
                                         onOpenPremiumPlans:
                                             widget.onOpenPremiumPlans,
                                         selectedCharts: _selectedCharts,
+                                        showDeferredModules:
+                                            _showDeferredHomeModules,
                                         onChartSelectionChanged:
                                             _updateChartSelection),
                                   ),
@@ -534,6 +565,7 @@ class _DashboardPreviewScreenState extends State<DashboardPreviewScreen> {
                                     widget.onOpenBillingProfile,
                                 onOpenPremiumPlans: widget.onOpenPremiumPlans,
                                 selectedCharts: _selectedCharts,
+                                showDeferredModules: _showDeferredHomeModules,
                                 onChartSelectionChanged: _updateChartSelection),
                           ),
                         ],
@@ -689,12 +721,14 @@ class _HomeDashboardSidebar extends StatefulWidget {
     required this.activeId,
     required this.showAssistant,
     required this.onSelected,
+    this.onOpenPremiumFeatures,
   });
 
   final bool isSpanish;
   final String activeId;
   final bool showAssistant;
   final ValueChanged<String> onSelected;
+  final VoidCallback? onOpenPremiumFeatures;
 
   @override
   State<_HomeDashboardSidebar> createState() => _HomeDashboardSidebarState();
@@ -734,6 +768,14 @@ class _HomeDashboardSidebarState extends State<_HomeDashboardSidebar> {
             if (widget.showAssistant)
               _item('assistant', LucideIcons.sparkles,
                   es ? 'Pregunta a Hexora' : 'Ask Hexora'),
+            if (widget.onOpenPremiumFeatures != null)
+              CollapsibleSidebarItem(
+                key: const ValueKey('home-dashboard-nav-premium'),
+                icon: Icons.workspace_premium_outlined,
+                label: es ? 'Funciones Premium' : 'Premium features',
+                selected: false,
+                onTap: widget.onOpenPremiumFeatures!,
+              ),
           ],
         ),
         CollapsibleSidebarGroup(
@@ -1009,6 +1051,7 @@ class _Content extends StatelessWidget {
       required this.data,
       required this.loading,
       required this.selectedCharts,
+      required this.showDeferredModules,
       required this.onChartSelectionChanged,
       this.onOpenSection,
       this.onAskHexora,
@@ -1027,6 +1070,7 @@ class _Content extends StatelessWidget {
   final bool isEs;
   final _DashData? data;
   final bool loading;
+  final bool showDeferredModules;
   final ValueChanged<String>? onOpenSection;
   final ValueChanged<String>? onAskHexora;
   final VoidCallback? onOpenAssistant;
@@ -1053,7 +1097,7 @@ class _Content extends StatelessWidget {
     // visibility rule for bank data that already belongs to the business.
     // When the dashboard assistant is available, let the scoped statements
     // request decide whether there is anything to render.
-    final showBankingCharts = onAskHexora != null;
+    final canLoadBankingCharts = onAskHexora != null;
     var name = '';
     if (user != null) {
       if (user.name.trim().isNotEmpty) {
@@ -1139,17 +1183,19 @@ class _Content extends StatelessWidget {
             ),
           ],
           const SizedBox(height: gap),
-          if (showBankingCharts && group != null) ...[
+          if (canLoadBankingCharts && group != null) ...[
             KeyedSubtree(
               key: financialKey,
-              child: HomeBankingCharts(
-                key: ValueKey('home-banking-charts-${group.id}'),
-                groupId: group.id,
-                onOpenBanking: () =>
-                    onOpenSection?.call(Sections.enableBanking),
-                selectedChartIds: selectedCharts.keys.toSet(),
-                onSelectionChanged: onChartSelectionChanged,
-              ),
+              child: showDeferredModules
+                  ? HomeBankingCharts(
+                      key: ValueKey('home-banking-charts-${group.id}'),
+                      groupId: group.id,
+                      onOpenBanking: () =>
+                          onOpenSection?.call(Sections.enableBanking),
+                      selectedChartIds: selectedCharts.keys.toSet(),
+                      onSelectionChanged: onChartSelectionChanged,
+                    )
+                  : _DeferredHomeModulePlaceholder(isEs: isEs),
             ),
             const SizedBox(height: gap),
           ],
@@ -1879,6 +1925,65 @@ class _HoverSurfaceState extends State<_HoverSurface> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DeferredHomeModulePlaceholder extends StatelessWidget {
+  const _DeferredHomeModulePlaceholder({required this.isEs});
+
+  final bool isEs;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = _Tone.of(context);
+    return Container(
+      height: 104,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: tone.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tone.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: _Palette.blue.withValues(alpha: .1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.bar_chart_rounded,
+              color: _Palette.blue,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isEs ? 'Resumen financiero' : 'Financial overview',
+                  style: TextStyle(
+                    color: tone.ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: const LinearProgressIndicator(minHeight: 3),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

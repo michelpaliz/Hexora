@@ -21,6 +21,7 @@ class InsightsAssistantSidebar extends StatelessWidget {
     required this.onModeChanged,
     required this.onVisitGuide,
     required this.onInformation,
+    this.enabled = true,
   });
 
   final bool isSpanish;
@@ -37,6 +38,7 @@ class InsightsAssistantSidebar extends StatelessWidget {
   final ValueChanged<InsightsResponseMode> onModeChanged;
   final VoidCallback onVisitGuide;
   final VoidCallback onInformation;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +67,7 @@ class InsightsAssistantSidebar extends StatelessWidget {
         key: const ValueKey('assistant-new-conversation'),
         icon: Icons.add_comment_outlined,
         label: isSpanish ? 'Nueva conversación' : 'New conversation',
-        onTap: sending ? null : onNewConversation,
+        onTap: sending || !enabled ? null : onNewConversation,
       ),
       groups: [
         CollapsibleSidebarGroup(
@@ -76,20 +78,20 @@ class InsightsAssistantSidebar extends StatelessWidget {
               icon: Icons.chat_bubble_outline_rounded,
               label: isSpanish ? 'Conversación actual' : 'Current conversation',
               selected: true,
-              onTap: onCurrentConversation,
+              onTap: enabled ? onCurrentConversation : null,
             ),
             CollapsibleSidebarItem(
               key: const ValueKey('assistant-conversation-history'),
               icon: Icons.history_rounded,
               label: isSpanish ? 'Historial' : 'History',
-              onTap: onHistory,
+              onTap: enabled ? onHistory : null,
             ),
             CollapsibleSidebarItem(
               key: const ValueKey('assistant-reset-conversation'),
               icon: Icons.restart_alt_rounded,
               label:
                   isSpanish ? 'Reiniciar conversación' : 'Reset conversation',
-              onTap: sending ? null : onResetConversation,
+              onTap: sending || !enabled ? null : onResetConversation,
             ),
           ],
         ),
@@ -107,7 +109,7 @@ class InsightsAssistantSidebar extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
               ),
-              onTap: onContext,
+              onTap: enabled ? onContext : null,
             ),
             CollapsibleSidebarItem(
               key: const ValueKey('assistant-mode-auto'),
@@ -115,7 +117,9 @@ class InsightsAssistantSidebar extends StatelessWidget {
               label: 'Auto',
               selected: mode == InsightsResponseMode.auto,
               trailing: selectedMark(mode == InsightsResponseMode.auto),
-              onTap: () => onModeChanged(InsightsResponseMode.auto),
+              onTap: enabled
+                  ? () => onModeChanged(InsightsResponseMode.auto)
+                  : null,
             ),
             CollapsibleSidebarItem(
               key: const ValueKey('assistant-mode-stream'),
@@ -123,7 +127,9 @@ class InsightsAssistantSidebar extends StatelessWidget {
               label: 'Stream',
               selected: mode == InsightsResponseMode.stream,
               trailing: selectedMark(mode == InsightsResponseMode.stream),
-              onTap: () => onModeChanged(InsightsResponseMode.stream),
+              onTap: enabled
+                  ? () => onModeChanged(InsightsResponseMode.stream)
+                  : null,
             ),
           ],
         ),
@@ -134,13 +140,13 @@ class InsightsAssistantSidebar extends StatelessWidget {
               key: const ValueKey('assistant-visit-guide'),
               icon: Icons.event_note_outlined,
               label: isSpanish ? 'Guía de visitas' : 'Visit guide',
-              onTap: onVisitGuide,
+              onTap: enabled ? onVisitGuide : null,
             ),
             CollapsibleSidebarItem(
               key: const ValueKey('assistant-information'),
               icon: Icons.info_outline_rounded,
               label: isSpanish ? 'Información' : 'Information',
-              onTap: onInformation,
+              onTap: enabled ? onInformation : null,
             ),
           ],
         ),

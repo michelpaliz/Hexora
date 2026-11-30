@@ -23,7 +23,7 @@ Receipts and proposals now open their details in the shared right-side workspace
 
 ### Content
 
-Clicking a receipt or proposal keeps the list visible and opens its detail panel, matching the invoice workflow. Editing, PDF preview, issuing and other actions remain available as explicit actions, so selecting a document is predictable and does not unexpectedly leave the list.
+Clicking a receipt or proposal keeps the list visible and opens a summary-first detail panel, matching the invoice workflow. Separate data and line sections make information easier to scan, with PDF preview in its own tab and history showing the information available for each document. Editing, issuing and other actions remain explicit, so selecting a document does not unexpectedly leave the list.
 
 ## Español
 
@@ -37,10 +37,11 @@ Los recibos y presupuestos ahora abren sus detalles en el panel lateral comparti
 
 ### Contenido
 
-Al pulsar un recibo o un presupuesto, la lista permanece visible y se abre su panel de detalle, igual que en el flujo de facturas. Editar, previsualizar el PDF, emitir y el resto de acciones siguen disponibles como acciones explícitas, para que seleccionar un documento sea predecible y no abandone la lista inesperadamente.
+Al pulsar un recibo o un presupuesto, la lista permanece visible y se abre un panel de detalle con el resumen como vista inicial, igual que en el flujo de facturas. Los datos y las líneas se consultan en secciones separadas, con el PDF en su propia pestaña y un historial que muestra la información disponible para cada documento. Editar, emitir y el resto de acciones siguen siendo explícitas, sin abandonar la lista inesperadamente.
 
 ## Internal validation
 
-- Existing proposal table and document preview tests remain covered.
+- 30 focused widget tests passed for proposal selection, summary/preview navigation, receipt refresh and delivery status, and shared panel layouts at 320 and 560 dp.
+- Focused static analysis passed for the shared tabs and receipt/proposal panels.
 - The primary proposal row action now selects the shared detail panel; explicit PDF preview continues using its dedicated action.
 - Not yet verified on a physical device or against production data.

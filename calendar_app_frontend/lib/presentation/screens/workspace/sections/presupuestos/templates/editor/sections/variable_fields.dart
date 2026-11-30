@@ -210,42 +210,77 @@ extension _TemplateVariableFields on _PresupuestoTemplateEditorScreenState {
     return _card(
       title: 'Datos del presupuesto',
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _field(
-            _name,
-            widget.templateOnly
-                ? 'Nombre de plantilla'
-                : 'Nombre del presupuesto',
-            dense: true,
-            hint: widget.templateOnly
-                ? 'Ej. Mantenimiento mensual comunidades'
-                : 'Ej. Mantenimiento anual Las Alondras',
+          if (widget.templateOnly)
+            _field(
+              _name,
+              'Nombre de plantilla',
+              dense: true,
+              hint: 'Ej. Mantenimiento mensual comunidades',
+            ),
+          if (clientField != null) ...[
+            _dataGroupHeader(
+              icon: Icons.person_outline_rounded,
+              title: 'Cliente',
+              subtitle: _selectedClientId == null
+                  ? 'Busca un cliente o escribe un nombre manual.'
+                  : 'Cliente seleccionado para esta propuesta.',
+            ),
+            clientField,
+          ],
+          _dataGroupHeader(
+            icon: Icons.description_outlined,
+            title: 'Detalles de la propuesta',
+            subtitle: 'Servicio, alcance, importe y condiciones.',
           ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final primaryFields = <Widget>[
-                if (clientField != null) clientField,
-                if (priceField != null) priceField,
-              ];
-              if (primaryFields.isEmpty) return const SizedBox.shrink();
-              if (primaryFields.length == 1 || constraints.maxWidth < 620) {
-                return Column(
-                  children: primaryFields,
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: primaryFields[0]),
-                  const SizedBox(width: 12),
-                  Expanded(child: primaryFields[1]),
-                ],
-              );
-            },
-          ),
+          if (!widget.templateOnly)
+            _field(
+              _name,
+              'Nombre del presupuesto',
+              dense: true,
+              hint: 'Ej. Mantenimiento anual Las Alondras',
+            ),
+          if (priceField != null) priceField,
           if (_hasSeasons) _buildMaintenanceSeasons(),
           _buildTagFields(),
+        ],
+      ),
+    );
+  }
+
+  Widget _dataGroupHeader({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: theme.colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -261,14 +296,14 @@ extension _TemplateVariableFields on _PresupuestoTemplateEditorScreenState {
           _field(
             _title,
             'Titulo del PDF',
-            maxLines: 2,
+            maxLines: 1,
             hint: 'Ej. Presupuesto para [CLIENTE]',
             markdown: true,
           ),
           _field(
             _subtitle,
             'Subtitulo',
-            maxLines: 2,
+            maxLines: 1,
             hint: 'Ej. [MES] de [ANO]',
             markdown: true,
           ),

@@ -9,6 +9,7 @@ import 'package:hexora/services/groups/domain/group_domain.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/state/group_dashboard_actions.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/layout/download_jobs_top_menu.dart';
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/panels/settings/sections/settings_generated_files_section.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/overview/group_dashboard_body_admin.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/overview/group_dashboard_body_member.dart';
@@ -17,7 +18,6 @@ import 'package:hexora/presentation/screens/workspace/sections/members/presentat
 import 'package:hexora/presentation/screens/calendar/screens/calendar/screen/main_calendar_view.dart';
 import 'package:hexora/presentation/utils/roles/group_role.dart';
 import 'package:hexora/theme/colors/theme_colors.dart';
-import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/theme/components/themed_buttons.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/navigation/horizontal_nav/components/avatar_icon.dart';
@@ -62,10 +62,13 @@ class MailBarActions {
 }
 
 class GroupDashboardState extends ChangeNotifier {
+  static const _sectionPersistenceDebounce = Duration(milliseconds: 180);
+
   GroupDashboardState(
     this.context,
     this.group, {
     String? initialSection,
+    this.initialPremiumFeatures = false,
   }) : _requestedInitialSection = initialSection {
     workspaceTabs = WorkspaceTabManager(businessId: group.id)
       ..addListener(_onWorkspaceTabChanged);
@@ -90,6 +93,12 @@ class GroupDashboardState extends ChangeNotifier {
   @override
   void dispose() {
     PremiumRequiredHandler.invalidatePending('dashboard-disposed');
+    final pendingSection = _pendingRememberedSection;
+    _rememberSectionTimer?.cancel();
+    _rememberSectionTimer = null;
+    if (pendingSection != null) {
+      unawaited(_rememberSection(pendingSection.$1, pendingSection.$2));
+    }
     _gm.removeListener(_onGroupUpdated);
     workspaceTabs.removeListener(_onWorkspaceTabChanged);
     workspaceTabs.dispose();
@@ -101,6 +110,7 @@ class GroupDashboardState extends ChangeNotifier {
   late final GroupDomain _gm;
   late final UserDomain _ud;
   final String? _requestedInitialSection;
+  final bool initialPremiumFeatures;
 
   // Data
   Group group;
@@ -119,6 +129,8 @@ class GroupDashboardState extends ChangeNotifier {
   int calendarNavigationRevision = 0;
   int settingsNavigationRevision = 0;
   bool _sectionChosenSinceOpen = false;
+  Timer? _rememberSectionTimer;
+  (String, String)? _pendingRememberedSection;
 
   static const _adminOnlySections = {
     Sections.services,
@@ -170,13 +182,26 @@ class GroupDashboardState extends ChangeNotifier {
     }
   }
 
+  void _scheduleRememberSection(String userId, String section) {
+    _pendingRememberedSection = (userId, section);
+    _rememberSectionTimer?.cancel();
+    _rememberSectionTimer = Timer(_sectionPersistenceDebounce, () {
+      _rememberSectionTimer = null;
+      final pending = _pendingRememberedSection;
+      _pendingRememberedSection = null;
+      if (pending != null) {
+        unawaited(_rememberSection(pending.$1, pending.$2));
+      }
+    });
+  }
+
   void _onWorkspaceTabChanged() {
     PremiumRequiredHandler.invalidatePending('workspace-tab-changed');
     final active = workspaceTabs.activeTab;
     activeSection = active?.section ?? '';
     final userId = user?.id;
     if (userId != null && active != null) {
-      unawaited(_rememberSection(userId, active.section));
+      _scheduleRememberSection(userId, active.section);
     }
     // Desktop workspace consumers listen to workspaceTabs directly. Notifying
     // the root dashboard provider here rebuilt the complete Scaffold whenever
@@ -192,7 +217,7 @@ class GroupDashboardState extends ChangeNotifier {
     PremiumRequiredHandler.invalidatePending('select-section:$section');
     _sectionChosenSinceOpen = true;
     if (isWide) {
-      workspaceTabs.openOrActivateTab(_tabForSection(section));
+      workspaceTabs.resumeOrOpenTab(_tabForSection(section));
       return;
     }
     if (activeSection == section) return;
@@ -205,7 +230,7 @@ class GroupDashboardState extends ChangeNotifier {
     }
     activeSection = section;
     final userId = user?.id;
-    if (userId != null) unawaited(_rememberSection(userId, section));
+    if (userId != null) _scheduleRememberSection(userId, section);
     notifyListeners();
   }
 
@@ -238,13 +263,22 @@ class GroupDashboardState extends ChangeNotifier {
     openSection(Sections.settings);
   }
 
-  void openPremiumPlans() {
+  int premiumPlansInitialTab = 0;
+  int premiumPlansNavigationRevision = 0;
+
+  void openPremiumPlans({bool showFeatures = false}) {
+    premiumPlansInitialTab = showFeatures ? 1 : 0;
+    premiumPlansNavigationRevision += 1;
     _sectionChosenSinceOpen = true;
     if (isWide) {
       workspaceTabs.openOrActivateTab(
         _tabForSection(
           Sections.premiumPlans,
           identity: '${Sections.premiumPlans}:${group.id}',
+          arguments: {
+            'initialTab': premiumPlansInitialTab.toString(),
+            'navigationRevision': premiumPlansNavigationRevision.toString(),
+          },
         ),
       );
       return;
@@ -252,7 +286,7 @@ class GroupDashboardState extends ChangeNotifier {
     activeSection = Sections.premiumPlans;
     final userId = user?.id;
     if (userId != null) {
-      unawaited(_rememberSection(userId, Sections.premiumPlans));
+      _scheduleRememberSection(userId, Sections.premiumPlans);
     }
     notifyListeners();
   }
@@ -308,7 +342,7 @@ class GroupDashboardState extends ChangeNotifier {
     activeSection = Sections.invoices;
     final userId = user?.id;
     if (userId != null) {
-      unawaited(_rememberSection(userId, Sections.invoices));
+      _scheduleRememberSection(userId, Sections.invoices);
     }
     notifyListeners();
   }
@@ -346,7 +380,7 @@ class GroupDashboardState extends ChangeNotifier {
     activeSection = Sections.calendar;
     final userId = user?.id;
     if (userId != null) {
-      unawaited(_rememberSection(userId, Sections.calendar));
+      _scheduleRememberSection(userId, Sections.calendar);
     }
     notifyListeners();
   }
@@ -463,7 +497,7 @@ class GroupDashboardState extends ChangeNotifier {
     if (refreshed != null) group = refreshed;
 
     if (_requestedInitialSection == Sections.premiumPlans && canSeeAdmin) {
-      openPremiumPlans();
+      openPremiumPlans(showFeatures: initialPremiumFeatures);
     }
 
     notifyListeners();
@@ -672,13 +706,35 @@ class GroupDashboardState extends ChangeNotifier {
 
   bool get showBottomBar => !isWide;
 
+  /// Bottom-bar destinations on phones. Back from them returns to the
+  /// workspace Home instead of leaving the business.
+  static const _mobileReturnToHomeSections = {
+    Sections.workers,
+    Sections.chat,
+    Sections.businessChat,
+  };
+
+  bool get mobileBackReturnsToWorkspaceHome =>
+      !isWide && _mobileReturnToHomeSections.contains(activeSection);
+
+  /// Bottom-bar destinations get a focused top bar without workspace-wide
+  /// actions.
+  bool get _mobileFocusedChat => mobileBackReturnsToWorkspaceHome;
+
+  void backToWorkspaceHome() => selectSection(Sections.home);
+
+  /// Phones render the unified Home for both the Home destination and the
+  /// default dashboard section.
+  bool get _isMobileHome =>
+      !isWide &&
+      (activeSection == Sections.home || activeSection == Sections.calendar);
+
   Color get backdrop => Theme.of(context).brightness == Brightness.light
       ? Theme.of(context).scaffoldBackgroundColor
       : ThemeColors.containerBg(context);
 
   // Builds the top app bar (previously inside build())
-  AppBar buildAppBar() {
-    final t = AppTypography.of(context);
+  PreferredSizeWidget buildAppBar() {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final topBarColor = backdrop;
@@ -689,34 +745,15 @@ class GroupDashboardState extends ChangeNotifier {
         (!isWide && activeSection == Sections.emails) ? _mailBarActions : null;
 
     if (ma != null) {
-      return AppBar(
-        backgroundColor: topBarColor,
-        elevation: 0.5,
-        surfaceTintColor: Colors.transparent,
-        iconTheme: IconThemeData(color: onTopBar),
-        actionsIconTheme: IconThemeData(color: onTopBar),
-        // Back arrow: detail view → back to thread list; list view → back to dashboard
-        leading: IconButton(
-          style: iconButtonStyle,
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: ma.isDetailView
-              ? ma.onBack
-              : () {
-                  activeSection = Sections.calendar;
-                  notifyListeners();
-                },
-        ),
-        title: Text(
-          ma.title,
-          style: t.bodyLarge.copyWith(
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-            color: onTopBar,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+      return HexoraMobileAppBar(
+        // Detail view → back to thread list; list view → back to dashboard.
+        onBack: ma.isDetailView
+            ? ma.onBack
+            : () {
+                activeSection = Sections.calendar;
+                notifyListeners();
+              },
+        title: ma.title,
         actions: [
           if (!ma.isDetailView) ...[
             if (ma.onRefresh != null)
@@ -794,136 +831,107 @@ class GroupDashboardState extends ChangeNotifier {
       );
     }
 
-    return AppBar(
-      backgroundColor: topBarColor,
-      elevation: 0.5,
-      surfaceTintColor: Colors.transparent,
-      iconTheme: IconThemeData(color: onTopBar),
-      actionsIconTheme: IconThemeData(color: onTopBar),
-      toolbarHeight:
-          isWide ? 0 : (activeSection == Sections.calendar ? 62 : null),
-      titleSpacing: isWide ? 0 : null,
-      automaticallyImplyLeading: !isWide,
-      leadingWidth: isWide ? 0 : null,
-      leading: isWide
-          ? const SizedBox.shrink()
-          : IconButton(
-              style: iconButtonStyle,
-              icon: const Icon(Icons.arrow_back_ios_new_rounded),
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-      title: isWide
-          ? null
-          : activeSection == Sections.calendar
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l.localeName.startsWith('es')
-                          ? 'Resumen del negocio'
-                          : 'Business overview',
-                      style: t.bodyLarge.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: onTopBar,
+    if (isWide) {
+      // Desktop uses the workspace tab bar; keep a zero-height bar.
+      return AppBar(
+        backgroundColor: topBarColor,
+        elevation: 0.5,
+        surfaceTintColor: Colors.transparent,
+        toolbarHeight: 0,
+        titleSpacing: 0,
+        automaticallyImplyLeading: false,
+        leadingWidth: 0,
+        leading: const SizedBox.shrink(),
+      );
+    }
+
+    final String title;
+    String? subtitle;
+    if (_mobileFocusedChat) {
+      title = switch (activeSection) {
+        Sections.chat =>
+          l.localeName.startsWith('es') ? 'Asistente IA' : 'AI assistant',
+        Sections.workers =>
+          l.localeName.startsWith('es') ? 'Trabajadores' : 'Workers',
+        _ => l.localeName.startsWith('es') ? 'Chat del equipo' : 'Team chat',
+      };
+      subtitle = group.name;
+    } else if (_isMobileHome) {
+      // Unified phone Home: business name with today's date underneath.
+      title = group.name;
+      final today = DateFormat.MMMMEEEEd(l.localeName).format(DateTime.now());
+      subtitle = toBeginningOfSentenceCase(today, l.localeName) ?? today;
+    } else {
+      title = group.name;
+    }
+
+    return HexoraMobileAppBar(
+      key: _mobileFocusedChat
+          ? const ValueKey('dashboard-mobile-chat-title')
+          : null,
+      leading: HexoraBackButton(
+        key: const ValueKey('dashboard-mobile-back'),
+        onPressed: mobileBackReturnsToWorkspaceHome
+            ? backToWorkspaceHome
+            : () => Navigator.of(context).maybePop(),
+      ),
+      title: title,
+      subtitle: subtitle,
+      actions: _mobileFocusedChat
+          ? const <Widget>[SizedBox(width: 8)]
+          : [
+              if (!isWide && !_isMobileHome)
+                DownloadJobsTopMenu(
+                  groupId: group.id,
+                  onViewAllDownloads: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (routeContext) => Scaffold(
+                        appBar: AppBar(
+                          title: Text(
+                            Localizations.localeOf(routeContext).languageCode ==
+                                    'es'
+                                ? 'Descargas'
+                                : 'Downloads',
+                          ),
+                        ),
+                        body: SingleChildScrollView(
+                          padding: const EdgeInsets.all(16),
+                          child: SettingsGeneratedFilesSection(group: group),
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                    Text(
-                      DateFormat.yMMMd(l.localeName).format(DateTime.now()),
-                      style: t.bodySmall.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                )
-              : Text(
-                  group.name,
-                  style: t.bodyLarge.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.2,
-                    color: onTopBar,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  compact: true,
+                  openInNotifications: false,
                 ),
-      actions: [
-        if (!isWide && activeSection != Sections.calendar)
-          DownloadJobsTopMenu(
-            groupId: group.id,
-            onViewAllDownloads: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (routeContext) => Scaffold(
-                  appBar: AppBar(
-                    title: Text(
-                      Localizations.localeOf(routeContext).languageCode == 'es'
-                          ? 'Descargas'
-                          : 'Downloads',
-                    ),
-                  ),
-                  body: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: SettingsGeneratedFilesSection(group: group),
+              if (!isWide)
+                IconButton(
+                  style: iconButtonStyle,
+                  tooltip: l.groupNotificationsSectionTitle,
+                  icon: const Icon(Icons.notifications_none_rounded),
+                  onPressed: () => openSection(Sections.notifications),
+                ),
+              if (!isWide && canSeeAdmin)
+                IconButton(
+                  style: iconButtonStyle,
+                  tooltip: l.groupSettingsTitle,
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => openSection(Sections.settings),
+                ),
+              if (!isWide)
+                IconButton(
+                  key: const ValueKey('dashboard-mobile-profile-action'),
+                  style: iconButtonStyle,
+                  tooltip: l.profile,
+                  onPressed: () => selectSection(Sections.profile),
+                  icon: AvatarIcon(
+                    photoUrl: user?.photoUrl,
+                    isSelected: activeSection == Sections.profile,
+                    activeColor: theme.colorScheme.primary,
+                    inactiveColor: onTopBar,
                   ),
                 ),
-              ),
-            ),
-            compact: true,
-            openInNotifications: false,
-          ),
-        if (!isWide)
-          DownloadJobsTopMenu(
-            groupId: group.id,
-            onViewAllDownloads: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (routeContext) => Scaffold(
-                  appBar: AppBar(
-                    title: Text(
-                      Localizations.localeOf(routeContext).languageCode == 'es'
-                          ? 'Descargas'
-                          : 'Downloads',
-                    ),
-                  ),
-                  body: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: SettingsGeneratedFilesSection(group: group),
-                  ),
-                ),
-              ),
-            ),
-            compact: true,
-            openInNotifications: false,
-          ),
-        if (!isWide)
-          IconButton(
-            style: iconButtonStyle,
-            tooltip: l.groupNotificationsSectionTitle,
-            icon: const Icon(Icons.notifications_none_rounded),
-            onPressed: () => openSection(Sections.notifications),
-          ),
-        if (!isWide && canSeeAdmin)
-          IconButton(
-            style: iconButtonStyle,
-            tooltip: l.groupSettingsTitle,
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => openSection(Sections.settings),
-          ),
-        if (!isWide)
-          IconButton(
-            key: const ValueKey('dashboard-mobile-profile-action'),
-            style: iconButtonStyle,
-            tooltip: l.profile,
-            onPressed: () => selectSection(Sections.profile),
-            icon: AvatarIcon(
-              photoUrl: user?.photoUrl,
-              isSelected: activeSection == Sections.profile,
-              activeColor: theme.colorScheme.primary,
-              inactiveColor: onTopBar,
-            ),
-          ),
-      ],
+            ],
       bottom: null,
     );
   }

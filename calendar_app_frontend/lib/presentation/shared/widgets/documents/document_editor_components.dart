@@ -272,7 +272,7 @@ class HexoraDocumentStepper extends StatelessWidget {
     }
 
     return LayoutBuilder(builder: (context, constraints) {
-      final compact = constraints.maxWidth < 620;
+      final compact = constraints.maxWidth < 720;
       final row = Row(mainAxisSize: MainAxisSize.min, children: [
         for (var index = 0; index < steps.length; index++) ...[
           if (index > 0)

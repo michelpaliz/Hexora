@@ -14,21 +14,21 @@ notify_users: false
 ## English
 
 ### Title
-Issue selected draft invoices
+Work faster with selected financial documents
 
 ### Summary
-Choose the drafts you want to issue together from the invoice list.
+Select invoice, receipt, and proposal ranges with familiar desktop controls.
 
 ### Content
-Planned for the next release: use Ctrl-click (Cmd-click on Mac) to toggle individual drafts or Shift-click to select a range. The issue button shows the selected count and opens confirmation before issuance. Hidden drafts are removed from the selection when filters change.
+Planned for the next release: use Ctrl-click (Cmd-click on Mac) to toggle individual documents or Shift-click to select a range in Invoices, Receipts, and Proposals. Invoice and receipt drafts can be issued with one counted confirmation, while selected proposal drafts can be removed together. Successful receipt issues leave the draft list immediately, and any failed drafts remain available to retry.
 
 ## Español
 
 ### Título
-Emite los borradores seleccionados
+Trabaja más rápido con documentos seleccionados
 
 ### Resumen
-Elige desde la lista las facturas en borrador que quieres emitir juntas.
+Selecciona intervalos de facturas, recibos y presupuestos con controles habituales de escritorio.
 
 ### Contenido
-Previsto para la próxima versión: usa Ctrl-clic (Cmd-clic en Mac) para seleccionar borradores individuales o Mayús-clic para seleccionar un intervalo. El botón de emisión muestra la cantidad seleccionada y solicita confirmación antes de emitir. Los borradores ocultos se eliminan de la selección al cambiar los filtros.
+Previsto para la próxima versión: usa Ctrl-clic (Cmd-clic en Mac) para alternar documentos individuales o Mayús-clic para seleccionar un intervalo en Facturas, Recibos y Presupuestos. Los borradores de facturas y recibos se pueden emitir con una única confirmación que muestra la cantidad, mientras que los borradores de presupuestos seleccionados se pueden eliminar juntos. Los recibos emitidos correctamente salen de la lista de borradores y los que fallen permanecen disponibles para reintentarlos.

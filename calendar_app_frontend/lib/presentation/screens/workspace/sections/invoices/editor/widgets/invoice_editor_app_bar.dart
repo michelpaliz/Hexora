@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
@@ -30,7 +31,9 @@ class InvoiceEditorAppBar extends StatelessWidget
 
     return AppBar(
       title: Text(l.invoiceEditorTitle, style: titleStyle),
-      backgroundColor: cs.surface,
+      backgroundColor: hexoraTopBarColor(context, desktop: cs.surface),
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
       iconTheme: IconThemeData(color: cs.onSurface),
       automaticallyImplyLeading: !showClose,
       leading: showClose

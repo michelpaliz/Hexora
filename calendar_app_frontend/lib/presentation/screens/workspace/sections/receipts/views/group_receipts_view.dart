@@ -4,9 +4,8 @@ import 'package:hexora/presentation/shared/widgets/documents/document_split_view
 import 'package:hexora/presentation/shared/widgets/documents/document_workspace_chrome.dart';
 import 'package:hexora/presentation/shared/widgets/financial/hexora_compact_financial_summary.dart';
 import 'package:hexora/presentation/shared/widgets/financial/hexora_financial_table.dart';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hexora/models/clients/client.dart';
 import 'package:hexora/models/invoice/billing_profile.dart';
 import 'package:hexora/models/receipt/receipt.dart';
@@ -89,7 +88,11 @@ class _GroupedReceiptList extends StatefulWidget {
     Receipt,
     GroupClient,
     Set<HexoraFinancialColumn>,
+    bool,
+    VoidCallback,
   ) itemBuilder;
+  final ValueChanged<Receipt> onOpen;
+  final Future<void> Function(List<Receipt>)? onIssueSelected;
 
   const _GroupedReceiptList({
     required this.receipts,
@@ -97,6 +100,8 @@ class _GroupedReceiptList extends StatefulWidget {
     required this.unknownClientLabel,
     required this.padding,
     required this.itemBuilder,
+    required this.onOpen,
+    this.onIssueSelected,
     this.toolbarLeading,
     this.toolbarActions,
   });
@@ -123,6 +128,19 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
   _ReceiptRange _totalRange = const _ReceiptRange();
   _ReceiptSortColumn? _sort;
   bool _ascending = false;
+  final Set<String> _selectedIds = {};
+  String? _selectionAnchorId;
+  bool _bulkActionBusy = false;
+
+  @override
+  void didUpdateWidget(covariant _GroupedReceiptList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final currentIds = widget.receipts.map((receipt) => receipt.id).toSet();
+    _selectedIds.removeWhere((id) => !currentIds.contains(id));
+    if (!_selectedIds.contains(_selectionAnchorId)) {
+      _selectionAnchorId = null;
+    }
+  }
 
   @override
   void initState() {
@@ -181,6 +199,64 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
         _sort = column;
         _ascending = ascending;
       });
+
+  void _toggleSelection(
+    Receipt receipt,
+    List<Receipt> visible, {
+    bool? selected,
+  }) {
+    if (widget.onIssueSelected == null || _bulkActionBusy) return;
+    final keyboard = HardwareKeyboard.instance;
+    final toggle = keyboard.isControlPressed || keyboard.isMetaPressed;
+    final range = keyboard.isShiftPressed;
+    final anchor = visible.indexWhere((item) => item.id == _selectionAnchorId);
+    final target = visible.indexWhere((item) => item.id == receipt.id);
+    setState(() {
+      if (range && anchor >= 0 && target >= 0) {
+        if (!toggle) _selectedIds.clear();
+        final start = anchor < target ? anchor : target;
+        final end = anchor > target ? anchor : target;
+        _selectedIds.addAll(
+          visible.sublist(start, end + 1).map((item) => item.id),
+        );
+        return;
+      }
+      final shouldSelect = selected ?? !_selectedIds.contains(receipt.id);
+      if (!toggle && selected == null) _selectedIds.clear();
+      if (shouldSelect) {
+        _selectedIds.add(receipt.id);
+      } else {
+        _selectedIds.remove(receipt.id);
+      }
+      _selectionAnchorId = receipt.id;
+    });
+  }
+
+  bool _selectWithKeyboard(Receipt receipt, List<Receipt> visible) {
+    final keyboard = HardwareKeyboard.instance;
+    if (!keyboard.isControlPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isShiftPressed) {
+      return false;
+    }
+    _toggleSelection(receipt, visible);
+    return true;
+  }
+
+  Future<void> _runBulkIssue(List<Receipt> visible) async {
+    final action = widget.onIssueSelected;
+    if (action == null || _bulkActionBusy) return;
+    final selected = visible
+        .where((receipt) => _selectedIds.contains(receipt.id))
+        .toList(growable: false);
+    if (selected.isEmpty) return;
+    setState(() => _bulkActionBusy = true);
+    try {
+      await action(selected);
+    } finally {
+      if (mounted) setState(() => _bulkActionBusy = false);
+    }
+  }
 
   void _clearAll() => setState(() {
         _globalQuery = '';
@@ -452,6 +528,7 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
           null => (_date(b) ?? DateTime(0)).compareTo(_date(a) ?? DateTime(0)),
         };
     final items = <Object>[];
+    final visibleRows = <Receipt>[];
     final groups = <String, List<Receipt>>{};
     final groupDates = <String, DateTime?>{};
     for (final r in filtered) {
@@ -478,6 +555,7 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
       final date = groupDates[key];
       items.add(date == null ? '—' : _receiptMonthLabel(date, locale));
       items.addAll(rows);
+      visibleRows.addAll(rows);
     }
 
     final filteredBase = filtered.fold<num>(
@@ -576,6 +654,41 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
                         actions: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (_selectedIds.isNotEmpty) ...[
+                              FilledButton.tonalIcon(
+                                onPressed: _bulkActionBusy
+                                    ? null
+                                    : () => _runBulkIssue(visibleRows),
+                                icon: _bulkActionBusy
+                                    ? const SizedBox.square(
+                                        dimension: 15,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.fact_check_outlined,
+                                        size: 17,
+                                      ),
+                                label: Text(
+                                  isEs
+                                      ? 'Emitir (${_selectedIds.length})'
+                                      : 'Issue (${_selectedIds.length})',
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: isEs
+                                    ? 'Cancelar selección'
+                                    : 'Clear selection',
+                                onPressed: _bulkActionBusy
+                                    ? null
+                                    : () => setState(() {
+                                          _selectedIds.clear();
+                                          _selectionAnchorId = null;
+                                        }),
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                              ),
+                            ],
                             if (_hasFilters)
                               IconButton(
                                 tooltip:
@@ -605,13 +718,51 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
                         ),
                       ),
                     ),
-                    CompactDocumentTableHeader(
-                      identityLabel: 'Recibo',
-                      visibleFinancialColumns: _visible,
-                      actionsWidth: 128,
-                      showDeliveryColumn: true,
-                      headerBuilder: _header,
-                    ),
+                    if (widget.onIssueSelected == null)
+                      CompactDocumentTableHeader(
+                        identityLabel: 'Recibo',
+                        visibleFinancialColumns: _visible,
+                        actionsWidth: 128,
+                        showDeliveryColumn: true,
+                        headerBuilder: _header,
+                      )
+                    else
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 40,
+                            child: Checkbox(
+                              value: visibleRows.isNotEmpty &&
+                                  visibleRows.every(
+                                    (receipt) =>
+                                        _selectedIds.contains(receipt.id),
+                                  ),
+                              onChanged: _bulkActionBusy
+                                  ? null
+                                  : (value) => setState(() {
+                                        for (final receipt in visibleRows) {
+                                          if (value == true) {
+                                            _selectedIds.add(receipt.id);
+                                          } else {
+                                            _selectedIds.remove(receipt.id);
+                                          }
+                                        }
+                                        _selectionAnchorId =
+                                            visibleRows.firstOrNull?.id;
+                                      }),
+                            ),
+                          ),
+                          Expanded(
+                            child: CompactDocumentTableHeader(
+                              identityLabel: 'Recibo',
+                              visibleFinancialColumns: _visible,
+                              actionsWidth: 128,
+                              showDeliveryColumn: true,
+                              headerBuilder: _header,
+                            ),
+                          ),
+                        ],
+                      ),
                   ],
                 );
               }
@@ -625,11 +776,43 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
                 widget.clients,
                 widget.unknownClientLabel,
               );
+              final batchSelected = _selectedIds.contains(r.id);
+              void open() {
+                if (_selectWithKeyboard(r, visibleRows)) return;
+                widget.onOpen(r);
+              }
+
+              final row = widget.itemBuilder(
+                r,
+                client,
+                _visible,
+                batchSelected,
+                open,
+              );
               return Padding(
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.sizeOf(context).width < 650 ? 8 : 0,
                 ),
-                child: widget.itemBuilder(r, client, _visible),
+                child: widget.onIssueSelected == null
+                    ? row
+                    : Row(
+                        children: [
+                          SizedBox(
+                            width: 40,
+                            child: Checkbox(
+                              value: batchSelected,
+                              onChanged: _bulkActionBusy
+                                  ? null
+                                  : (value) => _toggleSelection(
+                                        r,
+                                        visibleRows,
+                                        selected: value,
+                                      ),
+                            ),
+                          ),
+                          Expanded(child: row),
+                        ],
+                      ),
               );
             },
           ),
@@ -694,14 +877,22 @@ class _IssuedReceiptsTabState extends State<_IssuedReceiptsTab> {
       clients: widget.clients,
       unknownClientLabel: widget.unknownClientLabel,
       padding: const EdgeInsets.all(10),
+      onOpen: widget.onSelect,
       toolbarLeading: widget.toolbarLeading,
       toolbarActions: widget.toolbarActions,
-      itemBuilder: (receipt, client, visibleColumns) => ReceiptListItem(
+      itemBuilder: (
+        receipt,
+        client,
+        visibleColumns,
+        batchSelected,
+        open,
+      ) =>
+          ReceiptListItem(
         receipt: receipt,
         client: client,
-        selected: receipt.id == widget.selectedId,
+        selected: batchSelected || receipt.id == widget.selectedId,
         visibleFinancialColumns: visibleColumns,
-        onTap: () => widget.onSelect(receipt),
+        onTap: open,
         onEdit: () => widget.onEdit(receipt),
         onPreview: () => widget.onPreview(receipt),
         onDownload: () => widget.onDownload(receipt),
@@ -727,6 +918,7 @@ class GroupReceiptsView extends StatelessWidget {
   final VoidCallback? onRefresh;
   final ValueChanged<Receipt> onEditReceipt;
   final ValueChanged<Receipt> onIssueReceipt;
+  final Future<void> Function(List<Receipt>)? onIssueSelectedReceipts;
   final ValueChanged<Receipt> onMarkReceiptSent;
   final ValueChanged<Receipt> onMarkReceiptUnsent;
   final ValueChanged<Receipt> onDeleteReceipt;
@@ -753,6 +945,7 @@ class GroupReceiptsView extends StatelessWidget {
     this.onRefresh,
     required this.onEditReceipt,
     required this.onIssueReceipt,
+    this.onIssueSelectedReceipts,
     required this.onMarkReceiptSent,
     required this.onMarkReceiptUnsent,
     required this.onDeleteReceipt,
@@ -990,15 +1183,24 @@ class GroupReceiptsView extends StatelessWidget {
                         clients: clients,
                         unknownClientLabel: l.unknownClient,
                         padding: const EdgeInsets.all(10),
+                        onOpen: onSelectReceipt,
+                        onIssueSelected: onIssueSelectedReceipts,
                         toolbarLeading: compactToolbarTabs,
                         toolbarActions: compactToolbarActions,
-                        itemBuilder: (r, client, visibleColumns) =>
+                        itemBuilder: (
+                          r,
+                          client,
+                          visibleColumns,
+                          batchSelected,
+                          open,
+                        ) =>
                             ReceiptListItem(
                           receipt: r,
                           client: client,
-                          selected: r.id == selectedReceipt?.id,
+                          selected:
+                              batchSelected || r.id == selectedReceipt?.id,
                           visibleFinancialColumns: visibleColumns,
-                          onTap: () => onSelectReceipt(r),
+                          onTap: open,
                           // List preview uses the shared right-side document
                           // panel. The detail panel still owns opening the
                           // PDF externally when that is explicitly requested.

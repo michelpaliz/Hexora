@@ -2270,6 +2270,13 @@ class _PreparedInvoiceSend {
 
 enum _ReviewFilter { all, single, multiple, attention }
 
+/// Maximum width of the review dialog when the batch has a single email.
+const double kInvoiceSendReviewSingleMaxWidth = 900;
+
+/// Dialog content width from which several emails show the customer list
+/// beside the preview instead of switching between them.
+const double kInvoiceSendReviewSplitMinWidth = 820;
+
 class _InvoiceSendReviewDialog extends StatefulWidget {
   const _InvoiceSendReviewDialog({
     required this.items,
@@ -2297,6 +2304,9 @@ class _InvoiceSendReviewDialogState extends State<_InvoiceSendReviewDialog> {
   _ReviewFilter _filter = _ReviewFilter.all;
   bool _mobilePreview = false;
   bool _signatureExpanded = false;
+
+  /// Whether the last layout showed the list beside the preview.
+  bool _splitLayout = true;
   final ScrollController _previewScrollController = ScrollController();
 
   bool get _isSpanish => widget.isSpanish;
@@ -2320,7 +2330,7 @@ class _InvoiceSendReviewDialogState extends State<_InvoiceSendReviewDialog> {
   void _selectPreview(String clientId) {
     setState(() {
       _selectedId = clientId;
-      if (MediaQuery.sizeOf(context).width < 820) _mobilePreview = true;
+      if (!_splitLayout) _mobilePreview = true;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_previewScrollController.hasClients) {
@@ -2383,54 +2393,102 @@ class _InvoiceSendReviewDialogState extends State<_InvoiceSendReviewDialog> {
   int get _attentionCount =>
       widget.items.where((item) => _blockingReason(item) != null).length;
 
+  /// One prepared email gets a compact single-preview dialog; two or more
+  /// keep the customer list beside the preview. Decided from the original
+  /// batch, so excluding or filtering customers never changes the layout.
+  bool get _singleEmail => widget.items.length == 1;
+
+  Widget _header(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = AppTypography.of(context);
+    final title = _singleEmail
+        ? (_isSpanish ? 'Revisar envío' : 'Review email')
+        : (_isSpanish ? 'Revisar envíos' : 'Review sending');
+    return Container(
+      height: 52,
+      padding: const EdgeInsets.fromLTRB(18, 4, 8, 4),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              key: const ValueKey('invoice-send-review-title'),
+              style: t.titleLarge.copyWith(fontWeight: FontWeight.w800),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).closeButtonLabel,
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final t = AppTypography.of(context);
     final media = MediaQuery.sizeOf(context);
-    final width = media.width * .88;
-    final height = media.height * .88;
+    final narrow = media.width < 600;
+    final inset = narrow
+        ? const EdgeInsets.symmetric(horizontal: 8, vertical: 12)
+        : const EdgeInsets.all(24);
+
+    if (_singleEmail) {
+      // Compact and centred: as wide as the email needs (up to 900 px) and
+      // only as tall as its content, within the viewport.
+      return Dialog(
+        key: const ValueKey('invoice-send-review-single'),
+        insetPadding: inset,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: kInvoiceSendReviewSingleMaxWidth,
+            maxHeight: media.height - inset.vertical,
+          ),
+          child: SizedBox(
+            width: kInvoiceSendReviewSingleMaxWidth,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _header(context),
+                Flexible(child: _previewPanel(context)),
+                _footer(context),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Dialog(
-      insetPadding: const EdgeInsets.all(16),
+      key: const ValueKey('invoice-send-review-multiple'),
+      insetPadding: narrow ? inset : const EdgeInsets.all(16),
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
-        width: width,
-        height: height,
+        width: narrow ? media.width : media.width * .88,
+        height: narrow ? media.height : media.height * .88,
         child: Column(
           children: [
-            Container(
-              height: 52,
-              padding: const EdgeInsets.fromLTRB(18, 4, 8, 4),
-              decoration: BoxDecoration(
-                color: cs.surface,
-                border: Border(
-                  bottom: BorderSide(color: cs.outlineVariant),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _isSpanish ? 'Revisar envíos' : 'Review sending',
-                      style: t.titleLarge.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: MaterialLocalizations.of(context).closeButtonLabel,
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-            ),
+            _header(context),
             _summaryBar(context),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 820;
+                  final wide =
+                      constraints.maxWidth >= kInvoiceSendReviewSplitMinWidth;
+                  _splitLayout = wide;
                   if (!wide) {
                     return _mobilePreview
                         ? _previewPanel(context, showBack: true)
@@ -2439,13 +2497,22 @@ class _InvoiceSendReviewDialogState extends State<_InvoiceSendReviewDialog> {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(flex: 10, child: _customerPanel(context)),
+                      Expanded(
+                        key: const ValueKey('invoice-send-review-list-panel'),
+                        flex: 3,
+                        child: _customerPanel(context),
+                      ),
                       VerticalDivider(
                         width: 1,
                         thickness: 1,
                         color: cs.outlineVariant,
                       ),
-                      Expanded(flex: 21, child: _previewPanel(context)),
+                      Expanded(
+                        key:
+                            const ValueKey('invoice-send-review-preview-panel'),
+                        flex: 7,
+                        child: _previewPanel(context),
+                      ),
                     ],
                   );
                 },
@@ -2681,6 +2748,8 @@ class _InvoiceSendReviewDialogState extends State<_InvoiceSendReviewDialog> {
     );
   }
 
+  /// The one email preview, used by the single-email dialog, the split
+  /// layout and the narrow list/preview switch alike.
   Widget _previewPanel(BuildContext context, {bool showBack = false}) {
     final item = _selectedItem;
     final cs = Theme.of(context).colorScheme;
@@ -2690,196 +2759,234 @@ class _InvoiceSendReviewDialogState extends State<_InvoiceSendReviewDialog> {
     final showFooter = footer != null &&
         footer.isNotEmpty &&
         !(item.message.html?.contains(footer) ?? false);
+    final blocking = _blockingReason(item);
+    final ready = blocking == null;
+    final readyColor = ready ? Colors.green.shade700 : cs.error;
+    final muted = t.bodySmall.copyWith(color: cs.onSurfaceVariant);
+    Map<String, String>? imageStyles(dynamic element) =>
+        element.localName == 'img'
+            ? {'max-width': '100%', 'height': 'auto'}
+            : null;
 
-    Widget field(String label, Widget content) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
+    Widget metaRow(String key, String label, Widget value) => Padding(
+          key: ValueKey('invoice-send-meta-$key'),
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                label.toUpperCase(),
-                style: t.caption.copyWith(
-                  color: cs.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .4,
-                ),
-              ),
-              const SizedBox(height: 4),
-              content,
+              SizedBox(width: 76, child: Text(label, style: muted)),
+              Expanded(child: value),
             ],
           ),
         );
 
+    final readiness = Container(
+      key: const ValueKey('invoice-send-readiness'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: readyColor.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(
+          ready
+              ? Icons.check_circle_outline_rounded
+              : Icons.warning_amber_rounded,
+          size: 14,
+          color: readyColor,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          blocking ?? (_isSpanish ? 'Listo para enviar' : 'Ready to send'),
+          style: t.caption.copyWith(
+            color: readyColor,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ]),
+    );
+
+    Widget? navigation;
+    if (!_singleEmail && !showBack) {
+      final index = widget.items.indexOf(item);
+      navigation = Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(
+          key: const ValueKey('invoice-send-review-previous'),
+          tooltip: _isSpanish ? 'Anterior' : 'Previous',
+          visualDensity: VisualDensity.compact,
+          onPressed: index > 0
+              ? () => _selectPreview(widget.items[index - 1].clientId)
+              : null,
+          icon: const Icon(Icons.chevron_left_rounded),
+        ),
+        Text('${index + 1} / ${widget.items.length}', style: t.caption),
+        IconButton(
+          key: const ValueKey('invoice-send-review-next'),
+          tooltip: _isSpanish ? 'Siguiente' : 'Next',
+          visualDensity: VisualDensity.compact,
+          onPressed: index < widget.items.length - 1
+              ? () => _selectPreview(widget.items[index + 1].clientId)
+              : null,
+          icon: const Icon(Icons.chevron_right_rounded),
+        ),
+      ]);
+    }
+
     return ColoredBox(
       color: cs.surface,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (showBack)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => setState(() => _mobilePreview = false),
-                icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                label:
-                    Text(_isSpanish ? 'Volver a los envíos' : 'Back to emails'),
-              ),
+          if (showBack || navigation != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+              child: Row(children: [
+                if (showBack)
+                  TextButton.icon(
+                    onPressed: () => setState(() => _mobilePreview = false),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: Text(
+                        _isSpanish ? 'Volver a los envíos' : 'Back to emails'),
+                  ),
+                const Spacer(),
+                if (navigation != null) navigation,
+              ]),
             ),
-          if (!showBack)
-            Align(
-              alignment: Alignment.centerRight,
-              child: Builder(builder: (context) {
-                final index = widget.items.indexOf(item);
-                return Row(mainAxisSize: MainAxisSize.min, children: [
-                  IconButton(
-                      tooltip: _isSpanish ? 'Anterior' : 'Previous',
-                      onPressed: index > 0
-                          ? () =>
-                              _selectPreview(widget.items[index - 1].clientId)
-                          : null,
-                      icon: const Icon(Icons.chevron_left_rounded)),
-                  Text('${index + 1} / ${widget.items.length}',
-                      style: t.caption),
-                  IconButton(
-                      tooltip: _isSpanish ? 'Siguiente' : 'Next',
-                      onPressed: index < widget.items.length - 1
-                          ? () =>
-                              _selectPreview(widget.items[index + 1].clientId)
-                          : null,
-                      icon: const Icon(Icons.chevron_right_rounded)),
-                ]);
-              }),
-            ),
-          Expanded(
+          Flexible(
             child: SingleChildScrollView(
               key: ValueKey('invoice-send-preview-${item.clientId}'),
               controller: _previewScrollController,
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  field(
-                    _isSpanish ? 'Asunto' : 'Subject',
-                    SelectableText(item.message.subject,
-                        style:
-                            t.bodyMedium.copyWith(fontWeight: FontWeight.w700)),
+                  // Subject first, with the readiness next to it.
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SelectableText(
+                        item.message.subject,
+                        key: const ValueKey('invoice-send-subject'),
+                        style: t.bodyLarge.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      readiness,
+                    ],
                   ),
-                  field(
-                    _isSpanish ? 'Estado de envío' : 'Sending readiness',
+                  const SizedBox(height: 10),
+                  metaRow(
+                    'from',
+                    _isSpanish ? 'De' : 'From',
+                    SelectableText(widget.sender, style: t.bodySmall),
+                  ),
+                  metaRow(
+                    'to',
+                    _isSpanish ? 'Para' : 'To',
+                    SelectableText(
+                      '${item.clientName} <${item.email}>',
+                      style: t.bodySmall,
+                    ),
+                  ),
+                  metaRow(
+                    'template',
+                    _isSpanish ? 'Plantilla' : 'Template',
                     Row(children: [
-                      Icon(
-                          _blockingReason(item) == null
-                              ? Icons.check_circle_outline_rounded
-                              : Icons.warning_amber_rounded,
-                          size: 16,
-                          color: _blockingReason(item) == null
-                              ? Colors.green.shade700
-                              : cs.error),
-                      const SizedBox(width: 6),
-                      Text(_blockingReason(item) ??
-                          (_isSpanish ? 'Listo para enviar' : 'Ready to send')),
+                      Icon(Icons.auto_awesome_outlined,
+                          size: 14, color: cs.primary),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(item.message.name, style: t.bodySmall),
+                      ),
                     ]),
                   ),
-                  field(_isSpanish ? 'Remitente' : 'Sender',
-                      SelectableText(widget.sender)),
-                  field(
-                    _isSpanish ? 'Destinatario' : 'Recipient',
-                    SelectableText('${item.clientName} <${item.email}>'),
-                  ),
-                  field(
-                    _isSpanish ? 'Plantilla seleccionada' : 'Selected template',
-                    Row(
-                      children: [
-                        Icon(Icons.auto_awesome_outlined,
-                            size: 16, color: cs.primary),
-                        const SizedBox(width: 6),
-                        Expanded(child: Text(item.message.name)),
-                      ],
+                  const SizedBox(height: 12),
+                  // Attachments stay above the message.
+                  for (final invoice in item.invoices)
+                    Container(
+                      key: ValueKey('invoice-send-attachment-${invoice.id}'),
+                      height: 36,
+                      margin: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.only(left: 10),
+                      decoration: BoxDecoration(
+                        color: cs.primary.withValues(alpha: .04),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.picture_as_pdf_outlined,
+                              size: 16, color: cs.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              invoice.invoiceNumber.trim().isEmpty
+                                  ? '${invoice.id}.pdf'
+                                  : invoice.invoiceNumber,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.bodySmall,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: _isSpanish
+                                ? 'Vista previa del PDF'
+                                : 'Preview PDF',
+                            onPressed: () => widget.onPreviewInvoice(invoice),
+                            visualDensity: VisualDensity.compact,
+                            icon:
+                                const Icon(Icons.open_in_new_rounded, size: 16),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const Divider(),
-                  field(
-                    _isSpanish ? 'Facturas adjuntas' : 'Attached invoices',
-                    Column(
-                      children: item.invoices
-                          .map((invoice) => Container(
-                                height: 38,
-                                margin: const EdgeInsets.only(bottom: 5),
-                                padding: const EdgeInsets.only(left: 9),
-                                decoration: BoxDecoration(
-                                  color: cs.surfaceContainerLowest,
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: cs.outlineVariant),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.picture_as_pdf_outlined,
-                                        size: 17, color: cs.primary),
-                                    const SizedBox(width: 7),
-                                    Expanded(
-                                      child: Text(
-                                        invoice.invoiceNumber,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: t.bodySmall,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      tooltip: _isSpanish
-                                          ? 'Vista previa del PDF'
-                                          : 'Preview PDF',
-                                      onPressed: () =>
-                                          widget.onPreviewInvoice(invoice),
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(
-                                          Icons.open_in_new_rounded,
-                                          size: 16),
-                                    ),
-                                  ],
-                                ),
-                              ))
-                          .toList(growable: false),
-                    ),
-                  ),
-                  const Divider(),
-                  field(
-                      _isSpanish ? 'Mensaje' : 'Message',
-                      item.message.html != null
-                          ? HtmlWidget(item.message.html!,
-                              customStylesBuilder: (element) =>
-                                  element.localName == 'img'
-                                      ? {'max-width': '100%', 'height': 'auto'}
-                                      : null)
-                          : SelectableText(item.message.text ?? '')),
-                  if (showFooter)
-                    ExpansionTile(
-                      key: const ValueKey('invoice-send-business-signature'),
-                      initiallyExpanded: _signatureExpanded,
-                      onExpansionChanged: (value) =>
-                          setState(() => _signatureExpanded = value),
-                      leading: const Icon(Icons.draw_outlined),
-                      title: Text(
+                  const SizedBox(height: 8),
+                  Divider(height: 1, color: cs.outlineVariant),
+                  const SizedBox(height: 14),
+                  item.message.html != null
+                      ? HtmlWidget(
+                          item.message.html!,
+                          customStylesBuilder: imageStyles,
+                        )
+                      : SelectableText(item.message.text ?? ''),
+                  // Collapsing only affects this preview; the signature is
+                  // always added to the outgoing email.
+                  if (showFooter) ...[
+                    const SizedBox(height: 12),
+                    Theme(
+                      data: Theme.of(context)
+                          .copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        key: const ValueKey('invoice-send-business-signature'),
+                        initiallyExpanded: _signatureExpanded,
+                        onExpansionChanged: (value) =>
+                            setState(() => _signatureExpanded = value),
+                        dense: true,
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding:
+                            const EdgeInsets.only(left: 4, bottom: 8),
+                        leading: Icon(Icons.draw_outlined,
+                            size: 18, color: cs.onSurfaceVariant),
+                        title: Text(
                           _isSpanish
                               ? 'Firma del negocio'
                               : 'Business signature',
-                          style: t.bodySmall),
-                      subtitle: Text(
+                          style: t.bodySmall,
+                        ),
+                        subtitle: Text(
                           _isSpanish
                               ? 'Se incluirá automáticamente'
                               : 'Included automatically',
-                          style: t.caption),
-                      children: [
-                        Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: HtmlWidget(footer,
-                                customStylesBuilder: (element) =>
-                                    element.localName == 'img'
-                                        ? {
-                                            'max-width': '100%',
-                                            'height': 'auto'
-                                          }
-                                        : null))
-                      ],
+                          style: t.caption.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                        children: [
+                          HtmlWidget(footer, customStylesBuilder: imageStyles),
+                        ],
+                      ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -2893,45 +3000,60 @@ class _InvoiceSendReviewDialogState extends State<_InvoiceSendReviewDialog> {
     final cs = Theme.of(context).colorScheme;
     final t = AppTypography.of(context);
     final count = _includedIds.length;
-    final sendLabel = _isSpanish
-        ? count == 1
-            ? 'Enviar 1 correo'
-            : 'Enviar $count correos'
-        : count == 1
-            ? 'Send 1 email'
-            : 'Send $count emails';
+    final sendLabel = _singleEmail
+        ? (_isSpanish ? 'Enviar correo' : 'Send email')
+        : _isSpanish
+            ? count == 1
+                ? 'Enviar 1 correo'
+                : 'Enviar $count correos'
+            : count == 1
+                ? 'Send 1 email'
+                : 'Send $count emails';
     final totalsLabel = _isSpanish
         ? '${count == 1 ? '1 correo' : '$count correos'} · '
             '${_includedInvoiceCount == 1 ? '1 factura' : '$_includedInvoiceCount facturas'}'
         : '${count == 1 ? '1 email' : '$count emails'} · '
             '${_includedInvoiceCount == 1 ? '1 invoice' : '$_includedInvoiceCount invoices'}';
     return Container(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: cs.surface,
         border: Border(top: BorderSide(color: cs.outlineVariant)),
       ),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 6,
+        spacing: 12,
         children: [
-          Expanded(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
               totalsLabel,
+              key: const ValueKey('invoice-send-review-totals'),
               style: t.bodySmall.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(_isSpanish ? 'Cancelar' : 'Cancel'),
-          ),
-          const SizedBox(width: 6),
-          FilledButton.icon(
-            key: const ValueKey('invoice-send-review-confirm'),
-            onPressed: count == 0
-                ? null
-                : () => Navigator.pop(context, Set<String>.from(_includedIds)),
-            icon: const Icon(Icons.send_rounded, size: 17),
-            label: Text(sendLabel),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(_isSpanish ? 'Cancelar' : 'Cancel'),
+              ),
+              const SizedBox(width: 6),
+              FilledButton.icon(
+                key: const ValueKey('invoice-send-review-confirm'),
+                onPressed: count == 0
+                    ? null
+                    : () =>
+                        Navigator.pop(context, Set<String>.from(_includedIds)),
+                icon: const Icon(Icons.send_rounded, size: 17),
+                label: Text(sendLabel),
+              ),
+            ],
           ),
         ],
       ),

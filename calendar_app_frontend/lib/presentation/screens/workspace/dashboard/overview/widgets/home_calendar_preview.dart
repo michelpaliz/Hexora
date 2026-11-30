@@ -16,11 +16,20 @@ class HomeCalendarPreview extends StatefulWidget {
     required this.groupId,
     required this.role,
     required this.currentUserId,
+    this.compact = false,
+    this.onOpenCalendar,
   });
 
   final String groupId;
   final GroupRole role;
   final String currentUserId;
+
+  /// Compact week strip for the unified mobile Home: no month header or
+  /// month expansion, a one-line empty state and upcoming tasks.
+  final bool compact;
+
+  /// Overrides the default calendar route for "View calendar".
+  final VoidCallback? onOpenCalendar;
 
   @override
   State<HomeCalendarPreview> createState() => _HomeCalendarPreviewState();
@@ -58,31 +67,173 @@ class _HomeCalendarPreviewState extends State<HomeCalendarPreview> {
 
   bool _sameDay(DateTime a, DateTime b) => _day(a) == _day(b);
 
-  DateTime _monday(DateTime value) {
+  /// First weekday for the current locale as a [DateTime.weekday] value.
+  int _firstWeekday = DateTime.monday;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final index = MaterialLocalizations.of(context).firstDayOfWeekIndex;
+    _firstWeekday = index == 0 ? DateTime.sunday : index;
+  }
+
+  DateTime _weekStart(DateTime value) {
     final date = _day(value);
-    return date.subtract(Duration(days: date.weekday - DateTime.monday));
+    final offset = (date.weekday - _firstWeekday + 7) % 7;
+    return DateTime(date.year, date.month, date.day - offset);
   }
 
   List<DateTime> _weekDays() {
-    final start = _monday(_selected);
-    return List.generate(7, (index) => start.add(Duration(days: index)));
+    final start = _weekStart(_selected);
+    return List.generate(
+      7,
+      (index) => DateTime(start.year, start.month, start.day + index),
+    );
   }
 
   List<DateTime> _monthDays() {
     final first = DateTime(_selected.year, _selected.month, 1);
-    final start =
-        first.subtract(Duration(days: first.weekday - DateTime.monday));
-    final rowCount = ((first.day -
-                1 +
-                DateTime(_selected.year, _selected.month + 1, 0).day) /
-            7)
-        .ceil();
+    final start = _weekStart(first);
+    final leading = first.difference(start).inDays;
+    final rowCount =
+        ((leading + DateTime(_selected.year, _selected.month + 1, 0).day) / 7)
+            .ceil();
     return List.generate(
-        rowCount * 7, (index) => start.add(Duration(days: index)));
+      rowCount * 7,
+      (index) => DateTime(start.year, start.month, start.day + index),
+    );
+  }
+
+  void _openCalendar() {
+    final open = widget.onOpenCalendar;
+    if (open != null) {
+      open();
+      return;
+    }
+    Navigator.pushNamed(context, AppRoutes.groupCalendar,
+        arguments: widget.groupId);
+  }
+
+  Widget _buildCompact(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final locale = l.localeName;
+    final es = locale.startsWith('es');
+    return FutureBuilder<List<Event>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final events = snapshot.data ?? const <Event>[];
+        final selectedEvents = events
+            .where((event) => _sameDay(event.startDate, _selected))
+            .take(3)
+            .toList();
+        final eventDays = events.map((event) => _day(event.startDate)).toSet();
+        final now = DateTime.now();
+        final upcoming = events
+            .where((event) =>
+                !event.isCompleted &&
+                _day(event.startDate).isAfter(_selected) &&
+                event.startDate.isAfter(now))
+            .take(3)
+            .toList();
+        final waiting = snapshot.connectionState == ConnectionState.waiting;
+        final muted = theme.textTheme.bodySmall?.copyWith(
+          color: cs.onSurfaceVariant,
+        );
+        return Column(
+          key: const ValueKey('home-calendar-preview-compact'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _CalendarGrid(
+              days: _weekDays(),
+              selected: _selected,
+              today: _day(DateTime.now()),
+              eventDays: eventDays,
+              monthView: false,
+              onSelect: (date) => setState(() => _selected = date),
+              locale: locale,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              toBeginningOfSentenceCase(
+                    DateFormat.MMMMEEEEd(locale).format(_selected),
+                    locale,
+                  ) ??
+                  '',
+              style: theme.textTheme.labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            if (waiting)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              )
+            else if (snapshot.hasError)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  es
+                      ? 'No se pudo cargar la agenda.'
+                      : 'The agenda could not be loaded.',
+                  style: muted,
+                ),
+              )
+            else if (selectedEvents.isEmpty)
+              Padding(
+                key: const ValueKey('home-calendar-preview-empty'),
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Icon(Icons.event_available_outlined,
+                        size: 16, color: cs.onSurfaceVariant),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        es
+                            ? 'No hay eventos ni visitas programados.'
+                            : 'No events or visits scheduled.',
+                        style: muted,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ...selectedEvents
+                  .map((event) => _AgendaRow(event: event, locale: locale)),
+            if (!waiting && upcoming.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                es ? 'Próximas tareas' : 'Upcoming tasks',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              ...upcoming.map(
+                (event) => _AgendaRow(
+                  event: event,
+                  locale: locale,
+                  showDate: true,
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) return _buildCompact(context);
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
@@ -160,9 +311,7 @@ class _HomeCalendarPreviewState extends State<HomeCalendarPreview> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => Navigator.pushNamed(
-                        context, AppRoutes.groupCalendar,
-                        arguments: widget.groupId),
+                    onPressed: _openCalendar,
                     child: Text(l.localeName.startsWith('es')
                         ? 'Ver calendario'
                         : 'View calendar'),
@@ -215,17 +364,18 @@ class _CalendarGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final weekdays = List.generate(
-      7,
-      (index) => DateFormat.E(locale).format(DateTime(2024, 1, index + 1)),
-    );
+    // Label each column from the real date it shows, so weekday names always
+    // match the dates and follow the locale's first day of the week.
+    final weekdays = [
+      for (final date in days.take(7)) DateFormat.E(locale).format(date),
+    ];
     return Column(
       children: [
         Row(children: [
           for (var index = 0; index < 7; index++)
             Expanded(
                 child: Center(
-                    child: Text(weekdays[(index + 1) % 7],
+                    child: Text(weekdays[index],
                         style: tt.labelSmall?.copyWith(
                             color: cs.onSurfaceVariant,
                             fontWeight: FontWeight.w600))))
@@ -288,9 +438,14 @@ class _CalendarGrid extends StatelessWidget {
 }
 
 class _AgendaRow extends StatelessWidget {
-  const _AgendaRow({required this.event, required this.locale});
+  const _AgendaRow({
+    required this.event,
+    required this.locale,
+    this.showDate = false,
+  });
   final Event event;
   final String locale;
+  final bool showDate;
 
   @override
   Widget build(BuildContext context) {
@@ -300,8 +455,14 @@ class _AgendaRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-              width: 45,
-              child: Text(DateFormat.Hm(locale).format(event.startDate),
+              width: showDate ? 92 : 45,
+              child: Text(
+                  showDate
+                      ? '${DateFormat.MMMd(locale).format(event.startDate)} · '
+                          '${DateFormat.Hm(locale).format(event.startDate)}'
+                      : DateFormat.Hm(locale).format(event.startDate),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: cs.primary, fontWeight: FontWeight.w700))),
           Expanded(

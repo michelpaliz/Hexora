@@ -208,3 +208,21 @@ String _formatCalculatedValue(
       ? value.toInt().toString()
       : value.toStringAsFixed(2);
 }
+
+class _TemplatePickerHeading extends StatelessWidget {
+  const _TemplatePickerHeading(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w800,
+              ),
+        ),
+      );
+}

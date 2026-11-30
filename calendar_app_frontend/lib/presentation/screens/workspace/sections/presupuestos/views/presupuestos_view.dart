@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/documents/document_detail_tabs.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/models/clients/client.dart';
@@ -2992,6 +2993,8 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             HexoraDocumentDetailHeader(
+              compact: true,
+              statusInline: true,
               title: _budgetNumber(selected).trim().isEmpty
                   ? (_isSpanishLocale ? 'Presupuesto' : 'Budget')
                   : _budgetNumber(selected),
@@ -3042,115 +3045,170 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
                 ],
               ),
             ),
-            if (!_isDraftBudget(selected) &&
-                widget.onEditDraftBudget != null) ...[
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.tonalIcon(
-                  onPressed: () => widget.onEditDraftBudget!.call(budgetId),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: Text(
-                    _isSpanishLocale
-                        ? 'Modificar presupuesto emitido'
-                        : 'Edit issued presupuesto',
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            const Divider(height: 1),
-            if (_loadingDetailPreview)
-              const Expanded(
-                child: Center(
-                  child: SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  ),
-                ),
-              )
-            else if (_detailPreviewError != null &&
-                _detailPreviewError!.isNotEmpty)
-              Expanded(
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.error_outline,
-                          size: 32, color: cs.error.withValues(alpha: 0.7)),
-                      const SizedBox(height: 8),
-                      Text(
-                        _detailPreviewError!,
-                        style: TextStyle(color: cs.error, fontSize: 12),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: () => _loadDetailPreviewPdf(budgetId),
-                        icon: const Icon(Icons.refresh, size: 16),
-                        label: Text(l.tryAgain),
-                        style: OutlinedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else if (_detailPreviewPdfBytes != null)
-              Expanded(
-                child: Column(
+            Expanded(
+                child: DocumentDetailTabs(
+              key: ValueKey(budgetId),
+              dataLabel:
+                  _isSpanishLocale ? 'Datos del presupuesto' : 'Quote details',
+              linesLabel:
+                  _isSpanishLocale ? 'Líneas del presupuesto' : 'Quote lines',
+              data: ListView(padding: const EdgeInsets.all(16), children: [
+                DocumentSummaryRow(
+                    label:
+                        _isSpanishLocale ? 'Total presupuesto' : 'Quote total',
+                    value:
+                        NumberFormat.currency(locale: l.localeName, symbol: '€')
+                            .format(_budgetTotal(selected))),
+                DocumentSummaryRow(
+                    label: _isSpanishLocale ? 'Cliente' : 'Customer',
+                    value: _budgetClientName(selected, l),
+                    icon: Icons.person_outline),
+                DocumentSummaryRow(
+                    label: _isSpanishLocale ? 'Fecha' : 'Date',
+                    value: dateLabel,
+                    icon: Icons.calendar_today_outlined),
+                DocumentSummaryRow(
+                    label: _isSpanishLocale ? 'Estado' : 'Status',
+                    value: statusLabel),
+              ]),
+              lines: ListView(padding: const EdgeInsets.all(16), children: [
+                for (final line
+                    in ((selected['lines'] ?? selected['blocks']) is List
+                            ? (selected['lines'] ?? selected['blocks']) as List
+                            : const [])
+                        .whereType<Map>())
+                  DocumentSummaryRow(
+                      label: (line['description'] ??
+                              line['title'] ??
+                              line['concept'] ??
+                              '—')
+                          .toString(),
+                      value: NumberFormat.currency(
+                              locale: l.localeName, symbol: '€')
+                          .format(_budgetTotal({
+                        'total': line['lineTotal'] ?? line['total'],
+                        'lines': [line],
+                      }))),
+                DocumentSummaryRow(
+                    label: 'Total',
+                    value:
+                        NumberFormat.currency(locale: l.localeName, symbol: '€')
+                            .format(_budgetTotal(selected))),
+              ]),
+              history: ListView(padding: const EdgeInsets.all(16), children: [
+                DocumentSummaryRow(
+                    label: _isSpanishLocale ? 'Estado' : 'Status',
+                    value: statusLabel),
+                OutlinedButton.icon(
+                    onPressed: () => _showBudgetHistoryDialog(selected),
+                    icon: const Icon(Icons.history),
+                    label: Text(_isSpanishLocale
+                        ? 'Ver historial de versiones'
+                        : 'View version history')),
+              ]),
+              preview: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: PdfInlinePreview(
-                        bytes: Uint8List.fromList(_detailPreviewPdfBytes!),
-                        height: double.infinity,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final fileName = budgetId.isEmpty
-                            ? 'presupuesto-preview.pdf'
-                            : 'presupuesto-$budgetId-preview.pdf';
-                        await pdf_launcher.launchPdfPreview(
-                          Uint8List.fromList(_detailPreviewPdfBytes!),
-                          fileName: fileName,
-                        );
-                      },
-                      icon: const Icon(Icons.open_in_new_outlined, size: 16),
-                      label: Text(l.budgetPreviewOpenCta),
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Expanded(
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.picture_as_pdf_outlined,
-                          size: 48,
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () => _loadDetailPreviewPdf(budgetId),
-                        icon: const Icon(Icons.visibility_outlined, size: 16),
-                        label: Text(l.budgetPreviewOpenCta),
-                        style: OutlinedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
+                    if (_loadingDetailPreview)
+                      const Expanded(
+                        child: Center(
+                          child: SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          ),
+                        ),
+                      )
+                    else if (_detailPreviewError != null &&
+                        _detailPreviewError!.isNotEmpty)
+                      Expanded(
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.error_outline,
+                                  size: 32,
+                                  color: cs.error.withValues(alpha: 0.7)),
+                              const SizedBox(height: 8),
+                              Text(
+                                _detailPreviewError!,
+                                style: TextStyle(color: cs.error, fontSize: 12),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _loadDetailPreviewPdf(budgetId),
+                                icon: const Icon(Icons.refresh, size: 16),
+                                label: Text(l.tryAgain),
+                                style: OutlinedButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else if (_detailPreviewPdfBytes != null)
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: PdfInlinePreview(
+                                bytes:
+                                    Uint8List.fromList(_detailPreviewPdfBytes!),
+                                height: double.infinity,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final fileName = budgetId.isEmpty
+                                    ? 'presupuesto-preview.pdf'
+                                    : 'presupuesto-$budgetId-preview.pdf';
+                                await pdf_launcher.launchPdfPreview(
+                                  Uint8List.fromList(_detailPreviewPdfBytes!),
+                                  fileName: fileName,
+                                );
+                              },
+                              icon: const Icon(Icons.open_in_new_outlined,
+                                  size: 16),
+                              label: Text(l.budgetPreviewOpenCta),
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.picture_as_pdf_outlined,
+                                  size: 48,
+                                  color: cs.onSurfaceVariant
+                                      .withValues(alpha: 0.5)),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _loadDetailPreviewPdf(budgetId),
+                                icon: const Icon(Icons.visibility_outlined,
+                                    size: 16),
+                                label: Text(l.budgetPreviewOpenCta),
+                                style: OutlinedButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
+                  ]),
+            )),
           ],
         ),
       );

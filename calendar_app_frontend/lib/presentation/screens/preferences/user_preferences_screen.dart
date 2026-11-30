@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/presentation/screens/preferences/preference_controls.dart';
@@ -17,17 +18,10 @@ class UserPreferencesScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: colors.surface,
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        title: Text(l.preferencesTitle),
+      appBar: HexoraMobileAppBar(
+        title: l.preferencesTitle,
+        onBack: () => Navigator.of(context).maybePop(),
+        desktopBackgroundColor: colors.surface,
       ),
       body: const SafeArea(child: UserPreferencesView()),
     );

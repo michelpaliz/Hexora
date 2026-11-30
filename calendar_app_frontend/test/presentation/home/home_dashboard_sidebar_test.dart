@@ -29,6 +29,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    var premiumOpened = false;
 
     await tester.pumpWidget(
       MultiProvider(
@@ -52,6 +53,7 @@ void main() {
                 child: DashboardPreviewScreen(
                   embedded: true,
                   onAskHexora: (_, __) {},
+                  onOpenPremiumFeatures: () => premiumOpened = true,
                 ),
               ),
             ),
@@ -84,6 +86,13 @@ void main() {
     expect(find.text('INICIO'), findsOneWidget);
     expect(find.text('ACTIVIDAD'), findsOneWidget);
     expect(find.text('HEXORA'), findsOneWidget);
+    final premium = find.byKey(const ValueKey('home-dashboard-nav-premium'));
+    final assistant =
+        find.byKey(const ValueKey('home-dashboard-nav-assistant'));
+    expect(tester.getTopLeft(premium).dy,
+        greaterThan(tester.getTopLeft(assistant).dy));
+    await tester.tap(premium);
+    expect(premiumOpened, isTrue);
 
     final summary = find.byKey(const ValueKey('home-dashboard-nav-summary'));
     expect(tester.widget<SidebarItem>(summary).isSelected, isTrue);

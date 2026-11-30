@@ -140,6 +140,9 @@ class InvoiceLinesEditor extends StatefulWidget {
   final bool initiallyCollapsed;
   final bool showTax;
   final bool showDiscount;
+  final bool showHeader;
+  final bool denseLayout;
+  final String currencyCode;
   final ValueChanged<LineDraft>? onMoveUp;
   final ValueChanged<LineDraft>? onMoveDown;
   final bool reorderEnabled;
@@ -152,6 +155,9 @@ class InvoiceLinesEditor extends StatefulWidget {
     this.initiallyCollapsed = false,
     this.showTax = true,
     this.showDiscount = true,
+    this.showHeader = true,
+    this.denseLayout = false,
+    this.currencyCode = 'EUR',
     this.onMoveUp,
     this.onMoveDown,
     this.reorderEnabled = true,
@@ -170,7 +176,10 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
     if (raw.isEmpty) return;
     final parsed = double.tryParse(raw.replaceAll(',', '.'));
     if (parsed == null) return;
-    final formatted = parsed.toStringAsFixed(decimals);
+    final formatted = NumberFormat(
+      '0.${List.filled(decimals, '0').join()}',
+      Localizations.localeOf(context).toLanguageTag(),
+    ).format(parsed);
     if (formatted == ctrl.text) return;
     ctrl.text = formatted;
     ctrl.selection = TextSelection.collapsed(offset: formatted.length);
@@ -215,39 +224,42 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
     final priceLabelStyle =
         labelStyle.copyWith(color: cs.primary, fontWeight: FontWeight.w800);
     final priceFill = cs.primaryContainer.withValues(alpha: 0.18);
-    final currencySymbol = NumberFormat.simpleCurrency().currencySymbol;
-    final currencyFormatter = NumberFormat.simpleCurrency(name: '');
     final isEs = l.localeName.toLowerCase().startsWith('es');
+    final currencyCode = widget.currencyCode.trim().toUpperCase().isEmpty
+        ? 'EUR'
+        : widget.currencyCode.trim().toUpperCase();
+    final currencyFormatter = NumberFormat.simpleCurrency(
+      locale: l.localeName,
+      name: currencyCode,
+    );
+    final currencySymbol = currencyFormatter.currencySymbol;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              l.invoiceLinesTitle,
-              style: t.bodyLarge.copyWith(fontWeight: FontWeight.w800),
-            ),
-            Row(
-              children: [
-                TextButton.icon(
-                  onPressed: () {
-                    final nextPos = widget.lines.length + 1;
-                    widget.lines.add(LineDraft(position: nextPos));
-                    if (widget.initiallyCollapsed) {
-                      _collapsedLines[nextPos] = true;
-                    }
-                    widget.onChanged();
-                    setState(() {});
-                  },
-                  icon: const Icon(Icons.add),
-                  label: Text(l.invoiceAddLine, style: t.bodyMedium),
-                ),
-              ],
-            ),
-          ],
-        ),
+        if (widget.showHeader)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                l.invoiceLinesTitle,
+                style: t.bodyLarge.copyWith(fontWeight: FontWeight.w800),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  final nextPos = widget.lines.length + 1;
+                  widget.lines.add(LineDraft(position: nextPos));
+                  if (widget.initiallyCollapsed) {
+                    _collapsedLines[nextPos] = true;
+                  }
+                  widget.onChanged();
+                  setState(() {});
+                },
+                icon: const Icon(Icons.add),
+                label: Text(l.invoiceAddLine, style: t.bodyMedium),
+              ),
+            ],
+          ),
         if (widget.lines.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -271,8 +283,8 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
               widget.showTax ? subtotal + (subtotal * (vat / 100)) : subtotal;
           return Container(
             key: ObjectKey(line),
-            margin: const EdgeInsets.only(top: 8),
-            padding: const EdgeInsets.all(12),
+            margin: EdgeInsets.only(top: widget.denseLayout ? 6 : 8),
+            padding: EdgeInsets.all(widget.denseLayout ? 10 : 12),
             decoration: BoxDecoration(
               color: Colors.transparent,
               borderRadius: BorderRadius.circular(12),
@@ -315,7 +327,9 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        currencyFormatter.format(total),
+                        widget.denseLayout
+                            ? '${isEs ? 'Base' : 'Net'} ${currencyFormatter.format(subtotal)} · Total ${currencyFormatter.format(total)}'
+                            : currencyFormatter.format(total),
                         style: t.bodySmall.copyWith(
                           color: cs.onPrimaryContainer,
                           fontWeight: FontWeight.w800,
@@ -604,6 +618,79 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
                         ],
                         onChanged: (_) => widget.onChanged(),
                       );
+
+                      if (widget.denseLayout) {
+                        final conceptRow = constraints.maxWidth >= 620
+                            ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(flex: 3, child: conceptItemsField),
+                                  const SizedBox(width: 10),
+                                  Expanded(flex: 2, child: descriptionField),
+                                ],
+                              )
+                            : Column(
+                                children: [
+                                  conceptItemsField,
+                                  const SizedBox(height: 8),
+                                  descriptionField,
+                                ],
+                              );
+                        final amountFields = <Widget>[
+                          Expanded(child: quantityField),
+                          const SizedBox(width: 10),
+                          Expanded(child: unitPriceField),
+                          if (widget.showDiscount) ...[
+                            const SizedBox(width: 10),
+                            Expanded(child: discountField),
+                          ],
+                          if (widget.showTax) ...[
+                            const SizedBox(width: 10),
+                            Expanded(child: taxField),
+                          ],
+                        ];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: unitCodeField),
+                                const SizedBox(width: 10),
+                                Expanded(child: serviceDateField),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            conceptRow,
+                            const SizedBox(height: 8),
+                            unitField,
+                            const SizedBox(height: 8),
+                            if (constraints.maxWidth >= 520)
+                              Row(children: amountFields)
+                            else ...[
+                              Row(
+                                children: [
+                                  Expanded(child: quantityField),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: unitPriceField),
+                                ],
+                              ),
+                              if (widget.showTax || widget.showDiscount) ...[
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    if (widget.showDiscount)
+                                      Expanded(child: discountField),
+                                    if (widget.showDiscount && widget.showTax)
+                                      const SizedBox(width: 10),
+                                    if (widget.showTax)
+                                      Expanded(child: taxField),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ],
+                        );
+                      }
 
                       if (!wide) {
                         return Column(

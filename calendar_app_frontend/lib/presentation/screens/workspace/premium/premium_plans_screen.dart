@@ -16,10 +16,14 @@ class PremiumPlansScreen extends StatefulWidget {
     this.group,
     this.embedded = false,
     this.onOpenFeature,
+    this.initialTab = 0,
+    this.navigationRevision = 0,
   });
 
   final Group? group;
   final bool embedded;
+  final int initialTab;
+  final int navigationRevision;
   final ValueChanged<String>? onOpenFeature;
 
   @override
@@ -27,7 +31,16 @@ class PremiumPlansScreen extends StatefulWidget {
 }
 
 class _PremiumPlansScreenState extends State<PremiumPlansScreen> {
-  int _tab = 0;
+  late int _tab = widget.initialTab;
+
+  @override
+  void didUpdateWidget(covariant PremiumPlansScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab ||
+        oldWidget.navigationRevision != widget.navigationRevision) {
+      _tab = widget.initialTab;
+    }
+  }
 
   /// Requests sent in this session, kept per business so switching the
   /// selected business never shows another business's pending state.

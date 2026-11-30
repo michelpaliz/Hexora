@@ -13,7 +13,9 @@ import 'package:hexora/services/auth/token/token_store.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/receipts/views/group_receipts_view.dart';
 import 'package:hexora/presentation/screens/workspace/sections/receipts/editor/receipt_editor_wizard_screen.dart';
+import 'package:hexora/state/user_preferences_provider.dart';
 import 'package:hexora/theme/themes/app_theme.dart';
+import 'package:provider/provider.dart';
 
 class _Tokens implements TokenStore {
   @override
@@ -117,25 +119,28 @@ void main() {
     addTearDown(() => TokenService.configureStore(SecureTokenStore()));
     var current = 302.0;
     await http.runWithClient(() async {
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.forPlatform(Brightness.light,
-            platform: TargetPlatform.windows),
-        locale: const Locale('es'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-            body: GroupInvoicesScreen(
-          group: Group(
-              id: 'group',
-              name: 'Team',
-              ownerId: 'owner',
-              userRoles: {},
-              userIds: [],
-              createdTime: DateTime(2026),
-              description: ''),
-          initialMenu: 'receipts',
-          embedded: true,
-        )),
+      await tester.pumpWidget(ChangeNotifierProvider(
+        create: (_) => UserPreferencesProvider(),
+        child: MaterialApp(
+          theme: AppTheme.forPlatform(Brightness.light,
+              platform: TargetPlatform.windows),
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+              body: GroupInvoicesScreen(
+            group: Group(
+                id: 'group',
+                name: 'Team',
+                ownerId: 'owner',
+                userRoles: {},
+                userIds: [],
+                createdTime: DateTime(2026),
+                description: ''),
+            initialMenu: 'receipts',
+            embedded: true,
+          )),
+        ),
       ));
       await tester.pumpAndSettle();
       GroupReceiptsView view() =>

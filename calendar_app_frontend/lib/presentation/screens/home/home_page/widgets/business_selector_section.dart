@@ -32,12 +32,18 @@ class BusinessSelectorSection extends StatefulWidget {
       _BusinessSelectorSectionState();
 }
 
+/// Below this section width the selector switches to its phone layout.
+const double kBusinessSelectorCompactWidth = 600;
+
 enum _BusinessFilter { todos, activos, favoritos }
 
 class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
   final _searchCtrl = TextEditingController();
   _BusinessFilter _filter = _BusinessFilter.todos;
   String _query = '';
+
+  /// Phone-width layout: denser header, one-row toolbar and horizontal cards.
+  bool _compact = false;
 
   @override
   void initState() {
@@ -81,51 +87,58 @@ class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: ValueListenableBuilder<User?>(
-        valueListenable: userDomain.currentUserNotifier,
-        builder: (context, user, _) {
-          if (user == null) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
+      child: LayoutBuilder(builder: (context, constraints) {
+        _compact = constraints.maxWidth < kBusinessSelectorCompactWidth;
+        return _body(userDomain, groupDomain);
+      }),
+    );
+  }
 
-          return StreamBuilder<List<Group>>(
-            key: ValueKey('business-selector-${user.id}'),
-            stream: groupDomain.watchGroupsForUser(user.id),
-            builder: (context, snapshot) {
-              final all = snapshot.data ?? const <Group>[];
-              final hasCached = all.isNotEmpty;
-
-              Widget content;
-              if (groupDomain.groupsLoadError != null && !hasCached) {
-                content = _errorState(userDomain, groupDomain);
-              } else if (!hasCached &&
-                  (groupDomain.groupsLoading ||
-                      snapshot.connectionState == ConnectionState.waiting)) {
-                content = const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              } else if (snapshot.hasError) {
-                content = ErrorText('Error: ${snapshot.error}');
-              } else {
-                content = _loaded(all, user, groupDomain);
-              }
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _header(),
-                  const SizedBox(height: 14),
-                  content,
-                ],
-              );
-            },
+  Widget _body(UserDomain userDomain, GroupDomain groupDomain) {
+    return ValueListenableBuilder<User?>(
+      valueListenable: userDomain.currentUserNotifier,
+      builder: (context, user, _) {
+        if (user == null) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: CircularProgressIndicator()),
           );
-        },
-      ),
+        }
+
+        return StreamBuilder<List<Group>>(
+          key: ValueKey('business-selector-${user.id}'),
+          stream: groupDomain.watchGroupsForUser(user.id),
+          builder: (context, snapshot) {
+            final all = snapshot.data ?? const <Group>[];
+            final hasCached = all.isNotEmpty;
+
+            Widget content;
+            if (groupDomain.groupsLoadError != null && !hasCached) {
+              content = _errorState(userDomain, groupDomain);
+            } else if (!hasCached &&
+                (groupDomain.groupsLoading ||
+                    snapshot.connectionState == ConnectionState.waiting)) {
+              content = const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            } else if (snapshot.hasError) {
+              content = ErrorText('Error: ${snapshot.error}');
+            } else {
+              content = _loaded(all, user, groupDomain);
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _header(),
+                SizedBox(height: _compact ? 10 : 14),
+                content,
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
@@ -172,7 +185,7 @@ class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _toolbar(all.length, activosCount, favCount, ownedCount),
-        const SizedBox(height: 16),
+        SizedBox(height: _compact ? 12 : 16),
         if (groups.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 28),
@@ -191,7 +204,7 @@ class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
             builder: (context, constraints) {
               final w = constraints.maxWidth;
               final columns = w >= 1000 ? 3 : (w >= 640 ? 2 : 1);
-              const spacing = 14.0;
+              final spacing = _compact ? 10.0 : 14.0;
               final cardWidth = (w - (columns - 1) * spacing) / columns;
               return Wrap(
                 spacing: spacing,
@@ -206,6 +219,7 @@ class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
                         isFavorite: _favorites.contains(group.id),
                         isPrincipal: group.ownerId == user.id,
                         isSpanish: _isSpanish,
+                        compact: _compact,
                         onToggleFavorite: () => _toggleFavorite(group.id),
                         onOpen: () => _openGroup(groupDomain, group),
                       ),
@@ -230,15 +244,16 @@ class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
-          width: 42,
-          height: 42,
+          width: _compact ? 36 : 42,
+          height: _compact ? 36 : 42,
           decoration: BoxDecoration(
             color: cs.primary.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(_compact ? 10 : 12),
           ),
-          child: Icon(Icons.layers_rounded, size: 22, color: cs.primary),
+          child: Icon(Icons.layers_rounded,
+              size: _compact ? 20 : 22, color: cs.primary),
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: _compact ? 10 : 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,21 +263,21 @@ class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
                 _isSpanish ? 'Selecciona un negocio' : 'Select a business',
                 style: t.titleLarge.copyWith(
                   fontWeight: FontWeight.w800,
-                  fontSize: 22,
+                  fontSize: _compact ? 19 : 22,
                   letterSpacing: -0.4,
                   color: cs.onSurface,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 1),
               Text(
                 _isSpanish
                     ? 'Elige el negocio con el que quieres trabajar.'
                     : 'Choose the business you want to work with.',
                 style: t.bodySmall.copyWith(
                   color: cs.onSurfaceVariant,
-                  fontSize: 13,
+                  fontSize: _compact ? 12.5 : 13,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -286,8 +301,11 @@ class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
     final reachedOwnedLimit = ownedCount >= ownedLimit;
 
     final search = ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 220, maxWidth: 420),
+      constraints: _compact
+          ? const BoxConstraints()
+          : const BoxConstraints(minWidth: 220, maxWidth: 420),
       child: TextField(
+        key: const ValueKey('business-selector-search'),
         controller: _searchCtrl,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
@@ -298,8 +316,8 @@ class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
               : 'Search business by name…',
           filled: true,
           fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.4),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          contentPadding: EdgeInsets.symmetric(
+              horizontal: 12, vertical: _compact ? 11 : 12),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(
@@ -323,47 +341,93 @@ class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
       ),
     );
 
-    final filters = Wrap(
-      spacing: 8,
-      children: [
-        _filterChip(
-          label: _isSpanish ? 'Todos' : 'All',
-          count: totalCount,
-          value: _BusinessFilter.todos,
-          icon: Icons.layers_outlined,
-        ),
-        _filterChip(
-          label: _isSpanish ? 'Activos' : 'Active',
-          count: activosCount,
-          value: _BusinessFilter.activos,
-          icon: Icons.bolt_outlined,
-        ),
-        _filterChip(
-          label: _isSpanish ? 'Favoritos' : 'Favorites',
-          count: favCount,
-          value: _BusinessFilter.favoritos,
-          icon: Icons.star_border_rounded,
-        ),
-      ],
-    );
+    final filterChips = [
+      _filterChip(
+        label: _isSpanish ? 'Todos' : 'All',
+        count: totalCount,
+        value: _BusinessFilter.todos,
+        icon: Icons.layers_outlined,
+      ),
+      _filterChip(
+        label: _isSpanish ? 'Activos' : 'Active',
+        count: activosCount,
+        value: _BusinessFilter.activos,
+        icon: Icons.bolt_outlined,
+      ),
+      _filterChip(
+        label: _isSpanish ? 'Favoritos' : 'Favorites',
+        count: favCount,
+        value: _BusinessFilter.favoritos,
+        icon: Icons.star_border_rounded,
+      ),
+    ];
+    final filters = Wrap(spacing: 8, children: filterChips);
+
+    final createTooltip = reachedOwnedLimit
+        ? (_isSpanish
+            ? 'Has alcanzado el límite de $ownedLimit negocios propios.'
+            : 'You have reached the limit of $ownedLimit owned businesses.')
+        : (_isSpanish
+            ? '$ownedCount de $ownedLimit negocios propios'
+            : '$ownedCount of $ownedLimit owned businesses');
+    final createLabel = reachedOwnedLimit
+        ? (_isSpanish ? 'Límite 3/3' : 'Limit 3/3')
+        : (_isSpanish ? 'Crear negocio' : 'Create business');
+
+    if (_compact) {
+      // Phones: search and a compact create button share one row, and the
+      // filters stay on a single line that scrolls if the screen is tiny.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Expanded(child: search),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: createTooltip,
+              child: Semantics(
+                button: true,
+                label: createLabel,
+                excludeSemantics: true,
+                child: IconButton.filled(
+                  key: const ValueKey('business-selector-create'),
+                  onPressed: reachedOwnedLimit ? null : _openCreateGroup,
+                  icon: Icon(reachedOwnedLimit
+                      ? Icons.lock_outline_rounded
+                      : Icons.add_rounded),
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size(46, 46),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            key: const ValueKey('business-selector-filters'),
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (var i = 0; i < filterChips.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                filterChips[i],
+              ],
+            ]),
+          ),
+        ],
+      );
+    }
 
     final createBtn = Tooltip(
-      message: reachedOwnedLimit
-          ? (_isSpanish
-              ? 'Has alcanzado el límite de $ownedLimit negocios propios.'
-              : 'You have reached the limit of $ownedLimit owned businesses.')
-          : (_isSpanish
-              ? '$ownedCount de $ownedLimit negocios propios'
-              : '$ownedCount of $ownedLimit owned businesses'),
+      message: createTooltip,
       child: FilledButton.icon(
         onPressed: reachedOwnedLimit ? null : _openCreateGroup,
         icon: Icon(
           reachedOwnedLimit ? Icons.lock_outline_rounded : Icons.add_rounded,
           size: 18,
         ),
-        label: Text(reachedOwnedLimit
-            ? (_isSpanish ? 'Límite 3/3' : 'Limit 3/3')
-            : (_isSpanish ? 'Crear negocio' : 'Create business')),
+        label: Text(createLabel),
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           shape:
@@ -403,12 +467,16 @@ class _BusinessSelectorSectionState extends State<BusinessSelectorSection> {
       showCheckmark: false,
       avatar: Icon(
         icon,
-        size: 16,
+        size: _compact ? 14 : 16,
         color: selected ? cs.onPrimary : cs.onSurfaceVariant,
       ),
       label: Text('$label ($count)'),
+      // Compact chips keep the 48px tap target through materialTapTargetSize.
+      visualDensity: _compact ? VisualDensity.compact : null,
+      padding: _compact ? const EdgeInsets.symmetric(horizontal: 6) : null,
+      labelPadding: _compact ? const EdgeInsets.only(left: 2, right: 4) : null,
       labelStyle: TextStyle(
-        fontSize: 13,
+        fontSize: _compact ? 12 : 13,
         fontWeight: FontWeight.w600,
         color: selected ? cs.onPrimary : cs.onSurfaceVariant,
       ),
@@ -498,10 +566,12 @@ class _BusinessCard extends StatefulWidget {
     required this.isFavorite,
     required this.isPrincipal,
     required this.isSpanish,
+    this.compact = false,
     required this.onToggleFavorite,
     required this.onOpen,
   });
 
+  final bool compact;
   final Group group;
   final bool isSelected;
   final bool isFavorite;
@@ -572,9 +642,10 @@ class _BusinessCardState extends State<_BusinessCard> {
               : null,
           boxShadow: [
             BoxShadow(
-              color: cs.shadow.withValues(alpha: _hovering ? 0.10 : 0.04),
-              blurRadius: _hovering ? 14 : 10,
-              offset: Offset(0, _hovering ? 5 : 3),
+              color: cs.shadow.withValues(
+                  alpha: _hovering ? 0.10 : (widget.compact ? 0.025 : 0.04)),
+              blurRadius: _hovering ? 14 : (widget.compact ? 6 : 10),
+              offset: Offset(0, _hovering ? 5 : (widget.compact ? 2 : 3)),
             ),
           ],
         ),
@@ -583,173 +654,339 @@ class _BusinessCardState extends State<_BusinessCard> {
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: _opening ? null : _handleOpen,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Thumbnail + favourite star
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: cs.shadow.withValues(alpha: 0.12),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
+            child: widget.compact
+                ? _compactContent(context, cs, t)
+                : Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Thumbnail + favourite star
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: cs.shadow.withValues(alpha: 0.12),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: SizedBox(
+                                  width: 56,
+                                  height: 56,
+                                  child: AvatarUtils.groupAvatar(
+                                    context,
+                                    group.displayPhotoUrl,
+                                    radius: 28,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: widget.isFavorite
+                                  ? (es
+                                      ? 'Quitar de favoritos'
+                                      : 'Remove favourite')
+                                  : (es ? 'Marcar favorito' : 'Mark favourite'),
+                              onPressed: widget.onToggleFavorite,
+                              icon: Icon(
+                                widget.isFavorite
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                                size: 22,
+                                color: widget.isFavorite
+                                    ? const Color(0xFFF5B301)
+                                    : cs.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: SizedBox(
-                            width: 56,
-                            height: 56,
-                            child: AvatarUtils.groupAvatar(
-                              context,
-                              group.displayPhotoUrl,
-                              radius: 28,
+                        const SizedBox(height: 12),
+                        // Name + selected check
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                group.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.bodyLarge.copyWith(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.15,
+                                  letterSpacing: -0.2,
+                                  color: cs.onSurface,
+                                ),
+                              ),
+                            ),
+                            if (selected) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                    color: cs.primary, shape: BoxShape.circle),
+                                child: Icon(Icons.check_rounded,
+                                    size: 16, color: cs.onPrimary),
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (services.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            services,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.bodySmall.copyWith(
+                              color:
+                                  cs.onSurfaceVariant.withValues(alpha: 0.85),
                             ),
                           ),
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: widget.isFavorite
-                            ? (es ? 'Quitar de favoritos' : 'Remove favourite')
-                            : (es ? 'Marcar favorito' : 'Mark favourite'),
-                        onPressed: widget.onToggleFavorite,
-                        icon: Icon(
-                          widget.isFavorite
-                              ? Icons.star_rounded
-                              : Icons.star_border_rounded,
-                          size: 22,
-                          color: widget.isFavorite
-                              ? const Color(0xFFF5B301)
-                              : cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Name + selected check
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          group.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.bodyLarge.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            height: 1.15,
-                            letterSpacing: -0.2,
-                            color: cs.onSurface,
+                        ],
+                        if (widget.isPrincipal) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: cs.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              es ? 'Principal' : 'Primary',
+                              style: t.caption.copyWith(
+                                color: cs.primary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11,
+                              ),
+                            ),
                           ),
+                        ],
+                        const SizedBox(height: 12),
+                        Divider(
+                          height: 1,
+                          color: cs.outlineVariant.withValues(alpha: 0.4),
                         ),
-                      ),
-                      if (selected) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                              color: cs.primary, shape: BoxShape.circle),
-                          child: Icon(Icons.check_rounded,
-                              size: 16, color: cs.onPrimary),
+                        const SizedBox(height: 12),
+                        // Meta rows
+                        _metaRow(
+                          cs,
+                          t,
+                          Icons.people_outline_rounded,
+                          '${group.userIds.length} ${es ? 'miembros' : 'members'}',
+                        ),
+                        const SizedBox(height: 8),
+                        _metaRow(
+                          cs,
+                          t,
+                          Icons.event_outlined,
+                          group.hasCalendar
+                              ? (es ? 'Calendario activo' : 'Calendar active')
+                              : (es
+                                  ? 'Sin tareas programadas'
+                                  : 'No scheduled tasks'),
+                        ),
+                        const SizedBox(height: 8),
+                        _metaRow(
+                          cs,
+                          t,
+                          Icons.folder_outlined,
+                          '${es ? 'Documentos' : 'Documents'} ($_docCountPlaceholder)',
+                        ),
+                        const SizedBox(height: 8),
+                        _metaRow(
+                          cs,
+                          t,
+                          Icons.verified_outlined,
+                          es ? 'Contrato vigente' : 'Active contract',
                         ),
                       ],
-                    ],
-                  ),
-                  if (services.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      services,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.bodySmall.copyWith(
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.85),
-                      ),
                     ),
-                  ],
-                  if (widget.isPrincipal) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: cs.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        es ? 'Principal' : 'Primary',
-                        style: t.caption.copyWith(
-                          color: cs.primary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Divider(
-                    height: 1,
-                    color: cs.outlineVariant.withValues(alpha: 0.4),
                   ),
-                  const SizedBox(height: 12),
-                  // Meta rows
-                  _metaRow(
-                    cs,
-                    t,
-                    Icons.people_outline_rounded,
-                    '${group.userIds.length} ${es ? 'miembros' : 'members'}',
-                  ),
-                  const SizedBox(height: 8),
-                  _metaRow(
-                    cs,
-                    t,
-                    Icons.event_outlined,
-                    group.hasCalendar
-                        ? (es ? 'Calendario activo' : 'Calendar active')
-                        : (es
-                            ? 'Sin tareas programadas'
-                            : 'No scheduled tasks'),
-                  ),
-                  const SizedBox(height: 8),
-                  _metaRow(
-                    cs,
-                    t,
-                    Icons.folder_outlined,
-                    '${es ? 'Documentos' : 'Documents'} ($_docCountPlaceholder)',
-                  ),
-                  const SizedBox(height: 8),
-                  _metaRow(
-                    cs,
-                    t,
-                    Icons.verified_outlined,
-                    es ? 'Contrato vigente' : 'Active contract',
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _metaRow(ColorScheme cs, AppTypography t, IconData icon, String text) {
+  Widget _favoriteButton(ColorScheme cs, {double size = 22}) {
+    final es = widget.isSpanish;
+    return IconButton(
+      key: ValueKey('business-favorite-${widget.group.id}'),
+      visualDensity: VisualDensity.compact,
+      tooltip: widget.isFavorite
+          ? (es ? 'Quitar de favoritos' : 'Remove favourite')
+          : (es ? 'Marcar favorito' : 'Mark favourite'),
+      onPressed: widget.onToggleFavorite,
+      icon: Icon(
+        widget.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+        size: size,
+        color:
+            widget.isFavorite ? const Color(0xFFF5B301) : cs.onSurfaceVariant,
+      ),
+    );
+  }
+
+  /// Phone card: image on the left, identity on the right, and the four
+  /// facts in a two-column grid so more businesses fit on screen.
+  Widget _compactContent(
+      BuildContext context, ColorScheme cs, AppTypography t) {
+    final group = widget.group;
+    final es = widget.isSpanish;
+    final description = group.description.trim();
+    Widget cell(IconData icon, String text) =>
+        Expanded(child: _metaRow(cs, t, icon, text, compact: true));
+    return Padding(
+      key: ValueKey('business-card-compact-${group.id}'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: 58,
+                    height: 58,
+                    child: AvatarUtils.groupAvatar(
+                      context,
+                      group.displayPhotoUrl,
+                      radius: 29,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(children: [
+                        Flexible(
+                          child: Text(
+                            group.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.bodyLarge.copyWith(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                              letterSpacing: -0.2,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                        ),
+                        if (widget.isSelected) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                                color: cs.primary, shape: BoxShape.circle),
+                            child: Icon(Icons.check_rounded,
+                                size: 13, color: cs.onPrimary),
+                          ),
+                        ],
+                      ]),
+                      if (description.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          description,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.bodySmall.copyWith(
+                            fontSize: 12.5,
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ],
+                      if (widget.isPrincipal) ...[
+                        const SizedBox(height: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: cs.primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            es ? 'Principal' : 'Primary',
+                            style: t.caption.copyWith(
+                              color: cs.primary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              _favoriteButton(cs, size: 21),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Column(
+              key: ValueKey('business-card-meta-${group.id}'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(children: [
+                  cell(Icons.people_outline_rounded,
+                      '${group.userIds.length} ${es ? 'miembros' : 'members'}'),
+                  const SizedBox(width: 10),
+                  cell(
+                      Icons.event_outlined,
+                      group.hasCalendar
+                          ? (es ? 'Calendario activo' : 'Calendar active')
+                          : (es ? 'Sin tareas' : 'No tasks')),
+                ]),
+                const SizedBox(height: 6),
+                Row(children: [
+                  cell(Icons.folder_outlined,
+                      '${es ? 'Documentos' : 'Documents'} ($_docCountPlaceholder)'),
+                  const SizedBox(width: 10),
+                  cell(Icons.verified_outlined,
+                      es ? 'Contrato vigente' : 'Active contract'),
+                ]),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _metaRow(ColorScheme cs, AppTypography t, IconData icon, String text,
+      {bool compact = false}) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: cs.onSurfaceVariant.withValues(alpha: 0.7)),
-        const SizedBox(width: 8),
+        Icon(icon,
+            size: compact ? 14 : 16,
+            color: cs.onSurfaceVariant.withValues(alpha: 0.7)),
+        SizedBox(width: compact ? 6 : 8),
         Expanded(
           child: Text(
             text,
@@ -758,6 +995,7 @@ class _BusinessCardState extends State<_BusinessCard> {
             style: t.bodySmall.copyWith(
               color: cs.onSurfaceVariant,
               fontWeight: FontWeight.w500,
+              fontSize: compact ? 12 : null,
             ),
           ),
         ),

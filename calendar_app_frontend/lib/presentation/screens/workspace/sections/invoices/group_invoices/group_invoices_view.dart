@@ -8,7 +8,6 @@ class _GroupInvoicesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final t = AppTypography.of(context);
     final cs = Theme.of(context).colorScheme;
     final isMobile = MediaQuery.sizeOf(context).width < 700;
     final isEs = Localizations.localeOf(context)
@@ -44,11 +43,7 @@ class _GroupInvoicesView extends StatelessWidget {
     );
 
     Widget body;
-    if (state._loading) {
-      body = const Center(child: CircularProgressIndicator());
-    } else if (state._error != null) {
-      body = ErrorView(message: state._error!, onRetry: state._loadAll);
-    } else {
+    {
       final visibleInvoices = state._selectedClient == null
           ? state._invoices
           : state._invoices
@@ -160,24 +155,7 @@ class _GroupInvoicesView extends StatelessWidget {
           : null;
       final List<Widget>? classificationActions =
           activeMenu == 'client_classifications'
-              ? [
-                  FilledButton.icon(
-                    onPressed: state._openClientClassificationManager,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(
-                        Localizations.localeOf(context).languageCode == 'es'
-                            ? 'Gestionar categorías'
-                            : 'Manage categories'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 30),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                      textStyle: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                  )
-                ]
+              ? const []
               : activeMenu == 'client_invoice_stats'
                   ? const []
                   : null;
@@ -265,19 +243,27 @@ class _GroupInvoicesView extends StatelessWidget {
             )
           : null;
 
-      final content = HexoraMenuContentTransition.submenu(
-        transitionKey: activeMenu,
-        preserveState: true,
-        child: _GroupInvoicesContent(
-          state: state,
-          menu: menu,
-          showInlineEditor: showInlineEditor,
-          visibleInvoices: visibleInvoices,
-          draftInvoices: draftInvoices,
-          invoiceToolbarLeading: invoiceToolbarLeading,
-          invoiceToolbarOptions: invoiceToolbarOptions,
-        ),
-      );
+      // Loading and retry states replace only the content, never navigation.
+      // Billing profile depends on supporting data and can take longer to load.
+      final Widget content = state._loading ||
+              (state._supportingDataLoading &&
+                  !state._canRenderWhileSupportingDataLoads(activeMenu))
+          ? const Center(child: CircularProgressIndicator())
+          : state._error != null
+              ? ErrorView(message: state._error!, onRetry: state._loadAll)
+              : HexoraMenuContentTransition.submenu(
+                  transitionKey: activeMenu,
+                  preserveState: true,
+                  child: _GroupInvoicesContent(
+                    state: state,
+                    menu: menu,
+                    showInlineEditor: showInlineEditor,
+                    visibleInvoices: visibleInvoices,
+                    draftInvoices: draftInvoices,
+                    invoiceToolbarLeading: invoiceToolbarLeading,
+                    invoiceToolbarOptions: invoiceToolbarOptions,
+                  ),
+                );
       body = LayoutBuilder(
         builder: (context, constraints) {
           final viewport = MediaQuery.sizeOf(context);
@@ -474,13 +460,9 @@ class _GroupInvoicesView extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          l.invoicesTitle(state.widget.group.name),
-          style: t.titleLarge.copyWith(fontWeight: FontWeight.w800),
-        ),
-        backgroundColor: cs.surface,
-        iconTheme: IconThemeData(color: cs.onSurface),
+      appBar: HexoraMobileAppBar(
+        title: l.invoicesTitle(state.widget.group.name),
+        desktopBackgroundColor: cs.surface,
       ),
       body: SizedBox.expand(child: body),
       floatingActionButton: hideFab

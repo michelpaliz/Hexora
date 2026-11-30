@@ -1,160 +1,106 @@
 import 'package:flutter/material.dart';
-import 'package:hexora/presentation/screens/workspace/sections/graphs/enum/insights_types.dart';
-import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/l10n/app_localizations.dart';
+import 'package:hexora/presentation/screens/workspace/sections/graphs/enum/insights_types.dart';
 
 class DimensionTabs extends StatelessWidget {
+  const DimensionTabs({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
   final Dimension value;
   final ValueChanged<Dimension> onChanged;
-  const DimensionTabs(
-      {super.key, required this.value, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final typo = AppTypography.of(context);
-    final isMobile = MediaQuery.sizeOf(context).width < 700;
 
-    if (isMobile) {
-      return Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final dimension in [Dimension.clients, Dimension.services])
-            ChoiceChip(
-              avatar: Icon(
-                  dimension == Dimension.clients
-                      ? Icons.people_alt_outlined
-                      : Icons.build_circle_outlined,
-                  size: 20,
-                  color: value == dimension
-                      ? cs.onSecondaryContainer
-                      : cs.onSurfaceVariant),
-              label: Text(dimension == Dimension.clients
-                  ? l.filterDimensionClients
-                  : l.filterDimensionServices),
-              labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: value == dimension
-                      ? cs.onSecondaryContainer
-                      : cs.onSurface),
-              selected: value == dimension,
-              showCheckmark: false,
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              onSelected: (_) => onChanged(dimension),
-            ),
-        ],
-      );
-    }
-
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        height: isMobile ? 46 : 38,
-        padding: EdgeInsets.all(isMobile ? 4 : 3),
-        decoration: BoxDecoration(
-          color: isMobile
-              ? cs.surfaceContainerHighest.withValues(alpha: 0.28)
-              : cs.surfaceContainerHighest.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(isMobile ? 18 : 12),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: isMobile ? 0.42 : 0.35),
-          ),
-        ),
-        child: Row(
-          children: [
-            _DimTab(
-              icon: Icons.people_alt_outlined,
-              label: l.filterDimensionClients,
-              selected: value == Dimension.clients,
-              onTap: () => onChanged(Dimension.clients),
-              cs: cs,
-              typo: typo,
-              isMobile: isMobile,
-            ),
-            SizedBox(width: isMobile ? 6 : 3),
-            _DimTab(
-              icon: Icons.build_circle_outlined,
-              label: l.filterDimensionServices,
-              selected: value == Dimension.services,
-              onTap: () => onChanged(Dimension.services),
-              cs: cs,
-              typo: typo,
-              isMobile: isMobile,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DimTab extends StatelessWidget {
-  const _DimTab({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    required this.cs,
-    required this.typo,
-    required this.isMobile,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final ColorScheme cs;
-  final AppTypography typo;
-  final bool isMobile;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        onTap: selected ? null : onTap,
-        borderRadius: BorderRadius.circular(isMobile ? 14 : 9),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOut,
+    Widget tab(
+      Dimension dimension,
+      IconData icon,
+      String label, {
+      bool fill = false,
+    }) {
+      final selected = value == dimension;
+      return InkWell(
+        key: ValueKey('insights-dimension-${dimension.name}'),
+        onTap: selected ? null : () => onChanged(dimension),
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: selected ? cs.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(isMobile ? 14 : 9),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: cs.primary.withValues(alpha: 0.22),
-                      blurRadius: isMobile ? 10 : 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
+            color: selected
+                ? cs.primaryContainer.withValues(alpha: .42)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: Border(
+              bottom: BorderSide(
+                color: selected ? cs.primary : Colors.transparent,
+                width: 2,
+              ),
+            ),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment:
+                fill ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
-              Icon(
-                icon,
-                size: isMobile ? 16 : 14,
-                color: selected
-                    ? cs.onPrimary
-                    : cs.onSurfaceVariant.withValues(alpha: 0.72),
-              ),
-              SizedBox(width: isMobile ? 7 : 5),
-              Text(
-                label,
-                style: typo.bodySmall.copyWith(
-                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
-                  color: selected
-                      ? cs.onPrimary
-                      : cs.onSurfaceVariant.withValues(alpha: 0.8),
-                  letterSpacing: 0.1,
+              Icon(icon,
+                  size: 17, color: selected ? cs.primary : cs.onSurfaceVariant),
+              const SizedBox(width: 7),
+              if (fill)
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: selected ? cs.primary : cs.onSurfaceVariant,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w600,
+                        ),
+                  ),
+                )
+              else
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: selected ? cs.primary : cs.onSurfaceVariant,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w600,
+                      ),
                 ),
-              ),
             ],
           ),
         ),
-      ),
-    );
+      );
+    }
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final fill = constraints.hasBoundedWidth && constraints.maxWidth < 440;
+      final clients = tab(
+        Dimension.clients,
+        Icons.people_outline_rounded,
+        l.filterDimensionClients,
+        fill: fill,
+      );
+      final services = tab(
+        Dimension.services,
+        Icons.home_repair_service_outlined,
+        l.filterDimensionServices,
+        fill: fill,
+      );
+      return Row(
+        mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          if (fill) Expanded(child: clients) else clients,
+          const SizedBox(width: 4),
+          if (fill) Expanded(child: services) else services,
+        ],
+      );
+    });
   }
 }

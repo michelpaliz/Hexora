@@ -52,16 +52,30 @@ class CompactNavigationGroup extends StatelessWidget {
   const CompactNavigationGroup({
     super.key,
     required this.children,
+    this.color,
+    this.borderColor,
   });
 
   final List<Widget> children;
 
+  /// Surface colour; defaults to the tonal low container.
+  final Color? color;
+
+  /// Optional subtle outline for white Home surfaces.
+  final Color? borderColor;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(12);
     return Material(
-      color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(12),
+      color: color ?? cs.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: borderColor == null
+            ? BorderSide.none
+            : BorderSide(color: borderColor!),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [

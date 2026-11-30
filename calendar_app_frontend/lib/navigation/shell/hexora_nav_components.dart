@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -55,6 +56,94 @@ abstract final class HexoraGlobalNavColors {
   static Color get focusRing => active.withValues(alpha: 0.85);
 }
 
+/// Four-square menu glyph used by the unified navigation trigger.
+///
+/// The icon keeps the same footprint while its squares subtly move away from
+/// the centre and the complete glyph rotates by a quarter turn.
+class HexoraAnimatedMenuGridIcon extends StatelessWidget {
+  const HexoraAnimatedMenuGridIcon({
+    super.key,
+    required this.animation,
+    this.size = NavigationTokens.iconSize,
+    this.color = Colors.white,
+  });
+
+  final Animation<double> animation;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: size,
+        child: AnimatedBuilder(
+          animation: animation,
+          builder: (context, _) => CustomPaint(
+            key: const ValueKey('unified-menu-grid-icon'),
+            painter: _HexoraMenuGridPainter(
+              progress: animation.value,
+              color: color,
+            ),
+          ),
+        ),
+      );
+}
+
+class _HexoraMenuGridPainter extends CustomPainter {
+  const _HexoraMenuGridPainter({
+    required this.progress,
+    required this.color,
+  });
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    final scale = size.shortestSide / 20;
+    final squareSize = 5.5 * scale;
+    final centreOffset = 4.25 * scale;
+    final separation = 1.25 * scale * progress;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8 * scale
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.save();
+    canvas.translate(centre.dx, centre.dy);
+    canvas.rotate(math.pi * .5 * progress);
+    for (final direction in const <Offset>[
+      Offset(-1, -1),
+      Offset(1, -1),
+      Offset(-1, 1),
+      Offset(1, 1),
+    ]) {
+      final squareCentre = Offset(
+        direction.dx * (centreOffset + separation),
+        direction.dy * (centreOffset + separation),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: squareCentre,
+            width: squareSize,
+            height: squareSize,
+          ),
+          Radius.circular(1.1 * scale),
+        ),
+        paint,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HexoraMenuGridPainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.color != color;
+}
+
 /// Shared compact style for the global-bar dropdowns (group switcher and worker
 /// status). Keeps the two menus visually consistent across light/dark themes.
 MenuStyle hexoraDropdownMenuStyle() => const MenuStyle(
@@ -98,7 +187,10 @@ class HexoraNavTile extends StatefulWidget {
 }
 
 class _HexoraNavTileState extends State<HexoraNavTile> {
-  static const _tooltipExitSettleDuration = Duration(milliseconds: 120);
+  // Flutter's tooltip reverse animation is 75 ms. Keep only a tiny margin so
+  // module changes remain safe around OverlayPortal teardown without feeling
+  // delayed.
+  static const _tooltipExitSettleDuration = Duration(milliseconds: 80);
 
   bool _hovered = false;
   bool _focused = false;

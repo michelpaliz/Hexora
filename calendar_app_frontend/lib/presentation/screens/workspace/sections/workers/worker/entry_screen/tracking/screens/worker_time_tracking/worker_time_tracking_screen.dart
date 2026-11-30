@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -509,6 +510,7 @@ class _WorkerTimeTrackingViewState extends State<_WorkerTimeTrackingView> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final isSpanish = context.isSpanishLocale;
+    final compactEmbeddedHeader = MediaQuery.sizeOf(context).width < 430;
     return Consumer<WorkerTimeTrackingController>(
       builder: (context, c, _) {
         final completedDuration = c.entries.fold<Duration>(
@@ -521,55 +523,71 @@ class _WorkerTimeTrackingViewState extends State<_WorkerTimeTrackingView> {
         final durationLabel = durationHours == durationHours.roundToDouble()
             ? durationHours.toStringAsFixed(0)
             : durationHours.toStringAsFixed(1).replaceAll('.', ',');
+        final entriesSummary = Row(
+          children: [
+            Icon(
+              Icons.calendar_month_outlined,
+              size: 20,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: isSpanish
+                          ? '${c.entries.length} registros · '
+                          : '${c.entries.length} entries · ',
+                    ),
+                    TextSpan(
+                      text: isSpanish
+                          ? '$durationLabel h totales'
+                          : '$durationLabel total hours',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ),
+          ],
+        );
+        final addEntryButton = FilledButton.icon(
+          onPressed: () => _addEntry(context),
+          icon: const Icon(Icons.add, size: 18),
+          label: Text(l.addTimeEntryCta),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 38),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+          ),
+        );
         final entriesFooter = Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-          child: Row(
-            children: [
-              Icon(
-                Icons.calendar_month_outlined,
-                size: 20,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: isSpanish
-                            ? '${c.entries.length} registros · '
-                            : '${c.entries.length} entries · ',
-                      ),
-                      TextSpan(
-                        text: isSpanish
-                            ? '$durationLabel h totales'
-                            : '$durationLabel total hours',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                ),
-              ),
+          child: LayoutBuilder(builder: (context, constraints) {
+            if (constraints.maxWidth < 380) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  entriesSummary,
+                  const SizedBox(height: 8),
+                  addEntryButton,
+                ],
+              );
+            }
+            return Row(children: [
+              Expanded(child: entriesSummary),
               const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: () => _addEntry(context),
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(l.addTimeEntryCta),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                ),
-              ),
-            ],
-          ),
+              addEntryButton,
+            ]);
+          }),
         );
 
         final content = _showCreateEntry
@@ -640,32 +658,44 @@ class _WorkerTimeTrackingViewState extends State<_WorkerTimeTrackingView> {
                 child: Row(
                   children: [
                     if (_showCreateEntry) ...[
-                      TextButton.icon(
-                        key: const ValueKey('embedded-time-entry-back'),
-                        onPressed: () =>
-                            setState(() => _showCreateEntry = false),
-                        icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                        label: Text(l.back),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        l.addTimeEntryCta,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(width: 4),
-                      Tooltip(
-                        message: isSpanish
-                            ? 'Selecciona el horario que quieres registrar para este trabajador.'
-                            : 'Select the schedule to register for this worker.',
-                        child: Icon(Icons.info_outline_rounded,
+                      if (compactEmbeddedHeader)
+                        IconButton(
+                          key: const ValueKey('embedded-time-entry-back'),
+                          tooltip: l.back,
+                          onPressed: () =>
+                              setState(() => _showCreateEntry = false),
+                          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                        )
+                      else ...[
+                        TextButton.icon(
+                          key: const ValueKey('embedded-time-entry-back'),
+                          onPressed: () =>
+                              setState(() => _showCreateEntry = false),
+                          icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                          label: Text(l.back),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          l.addTimeEntryCta,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(width: 4),
+                        Tooltip(
+                          message: isSpanish
+                              ? 'Selecciona el horario que quieres registrar para este trabajador.'
+                              : 'Select the schedule to register for this worker.',
+                          child: Icon(
+                            Icons.info_outline_rounded,
                             size: 18,
                             color:
-                                Theme.of(context).colorScheme.onSurfaceVariant),
-                      ),
-                      const SizedBox(width: 12),
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
                     ],
                     if (_showCreateEntry)
                       Expanded(
@@ -755,6 +785,15 @@ class _WorkerTimeTrackingViewState extends State<_WorkerTimeTrackingView> {
                               compact: narrow,
                             );
                             if (narrow) {
+                              if (constraints.maxWidth < 420) {
+                                return Row(
+                                  children: [
+                                    Expanded(child: identity),
+                                    const SizedBox(width: 8),
+                                    options,
+                                  ],
+                                );
+                              }
                               return Row(
                                 children: [
                                   Expanded(child: identity),
@@ -796,7 +835,8 @@ class _WorkerTimeTrackingViewState extends State<_WorkerTimeTrackingView> {
 
         return Scaffold(
           appBar: AppBar(
-            backgroundColor: Theme.of(context).colorScheme.surface,
+            backgroundColor: hexoraTopBarColor(context,
+                desktop: Theme.of(context).colorScheme.surface),
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,

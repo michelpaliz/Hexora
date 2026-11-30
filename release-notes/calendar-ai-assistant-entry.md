@@ -24,7 +24,7 @@ Open Hexora's AI assistant from the calendar to describe visits by typing or dic
 
 ### Content
 
-Choose **Plan with AI** in the calendar. Type your request or tap the microphone to dictate it when speech recognition is available on your device or browser. Hexora uses saved clients, service locations, services, members, and calendar events to prepare a preview.
+Choose **Plan with AI** beneath **New event** in the expanded calendar menu, or use the sparkle shortcut in the calendar toolbar. Type your request or tap the microphone to dictate it when speech recognition is available on your device or browser. Hexora uses saved clients, service locations, services, members, and calendar events to prepare a preview.
 
 When the same worker or team has several visits on one day, the preview shows numbered locations, the road route, estimated driving time and distance, and working time for each visit. Drag visits to change their order; Hexora recalculates the route and schedule and checks for conflicts. Missing locations can be opened for correction. If route estimates are unavailable, the ordered proposal remains visible without invented distances or travel times. Session, permission, validation, connectivity, and routing failures include clear recovery guidance in English or Spanish.
 
@@ -42,7 +42,7 @@ Abre el asistente de IA de Hexora desde el calendario para describir visitas por
 
 ### Contenido
 
-Selecciona **Planificar con IA** en el calendario. Escribe tu solicitud o toca el micrófono para dictarla cuando el reconocimiento de voz esté disponible en tu dispositivo o navegador. Hexora utiliza los clientes, ubicaciones de servicio, servicios, miembros y eventos guardados en tu negocio para preparar una vista previa.
+Selecciona **Planificar con IA** debajo de **Nuevo evento** en el menú ampliado del calendario o utiliza el acceso rápido con destellos de la barra del calendario. Escribe tu solicitud o toca el micrófono para dictarla cuando el reconocimiento de voz esté disponible en tu dispositivo o navegador. Hexora utiliza los clientes, ubicaciones de servicio, servicios, miembros y eventos guardados en tu negocio para preparar una vista previa.
 
 Cuando un mismo trabajador o equipo tiene varias visitas en un día, la vista previa muestra ubicaciones numeradas, la ruta por carretera, el tiempo y la distancia estimados de conducción y el tiempo de trabajo de cada visita. Arrastra las visitas para cambiar el orden; Hexora recalcula la ruta y el horario y comprueba los conflictos. Las ubicaciones que falten se pueden abrir para corregirlas. Si las estimaciones no están disponibles, la propuesta ordenada permanece visible sin inventar distancias ni tiempos de traslado. Los errores de sesión, permisos, validación, conexión y rutas incluyen instrucciones claras para continuar en español o inglés.
 

@@ -13,6 +13,7 @@ import 'package:hexora/presentation/screens/workspace/sections/workers/worker/mo
 import 'package:hexora/presentation/screens/workspace/sections/workers/worker/entry_screen/tracking/screens/create_time_entry/create_time_entry_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/workers/worker/entry_screen/tracking/screens/create_time_entry/sections/worker_selection_section.dart';
 import 'package:hexora/presentation/screens/workspace/sections/workers/worker/entry_screen/tracking/screens/worker_time_tracking/worker_time_tracking_screen.dart';
+import 'package:hexora/presentation/screens/workspace/sections/workers/worker/entry_screen/tracking/screens/worker_time_tracking/widgets/stats_header.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/panels/workers/widgets/status_filter_chips.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/panels/workers/widgets/worker_directory_view.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/panels/workers/widgets/workers_form_panel.dart';
@@ -41,6 +42,9 @@ class _User extends ChangeNotifier implements UserDomain {
 }
 
 class _Repository implements ITimeTrackingRepository {
+  _Repository({this.withEntries = false});
+
+  final bool withEntries;
   String? createdWorkerId;
   Worker? createdWorker;
 
@@ -84,15 +88,36 @@ class _Repository implements ITimeTrackingRepository {
             status: WorkerStatus.archived),
       ].where((worker) => status == null || worker.status == status).toList());
     }
-    if (invocation.memberName == #getActiveWorkersTotals ||
-        invocation.memberName == #getWorkerTotals) {
-      return Future.value(<String, dynamic>{});
+    if (invocation.memberName == #getActiveWorkersTotals) {
+      return Future.value(<String, dynamic>{
+        'totalHours': withEntries ? 8.0 : 0.0,
+        'totalPay': withEntries ? 160.0 : 0.0,
+        'currency': 'EUR',
+      });
+    }
+    if (invocation.memberName == #getWorkerTotals) {
+      return Future.value(<String, dynamic>{
+        'totalHours': withEntries ? '8.00' : '0.00',
+        'totalPay': withEntries ? '160.00' : '0.00',
+        'netPay': withEntries ? '160.00' : '0.00',
+        'currency': 'EUR',
+      });
     }
     if (invocation.memberName == #getWorkingTimeHistory) {
       return Future.value(WorkingTimeHistoryResponse.fromJson({}));
     }
     if (invocation.memberName == #getTimeEntries) {
-      return Future.value(<TimeEntry>[]);
+      final now = DateTime.now();
+      return Future.value(withEntries
+          ? <TimeEntry>[
+              TimeEntry(
+                id: 'entry',
+                workerId: 'worker',
+                start: DateTime(now.year, now.month, 3, 8),
+                end: DateTime(now.year, now.month, 3, 16),
+              ),
+            ]
+          : <TimeEntry>[]);
     }
     return super.noSuchMethod(invocation);
   }
@@ -145,6 +170,152 @@ void main() {
     expect(find.text('Resumen del mes'), findsOneWidget);
     expect(find.text('Importar Telegram'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('worker list and detail remain usable at supported phone widths',
+      (tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+
+    for (final populated in [false, true]) {
+      for (final width in [320.0, 360.0, 375.0, 390.0, 430.0]) {
+        tester.view.physicalSize = Size(width, 800);
+        await tester.pumpWidget(MultiProvider(
+          key: ValueKey('workers-$width-$populated'),
+          providers: [
+            ChangeNotifierProvider<UserDomain>(create: (_) => _User()),
+            Provider<ITimeTrackingRepository>(
+              create: (_) => _Repository(withEntries: populated),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.fromBrightness(Brightness.light),
+            locale: const Locale('es'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: WorkersInlinePanel(
+                group: Group(
+                  id: 'group',
+                  name: 'Team',
+                  ownerId: 'owner',
+                  userRoles: const {'owner': 'owner'},
+                  userIds: const ['owner'],
+                  createdTime: DateTime(2026),
+                  description: '',
+                ),
+              ),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(WorkerDirectoryView), findsOneWidget,
+            reason: 'worker list at $width dp');
+        if (!populated && width == 320) {
+          await tester.enterText(find.byType(TextField).first, 'Trejo');
+          await tester.pumpAndSettle();
+        }
+
+        final trejoRow = find.descendant(
+          of: find.byType(WorkerListSection),
+          matching: find.text('Trejo'),
+        );
+        await tester.tap(trejoRow.first);
+        await tester.pumpAndSettle();
+
+        expect(
+            find.byKey(const ValueKey('worker-mobile-detail')), findsOneWidget,
+            reason: 'worker detail at $width dp');
+        expect(find.byKey(const ValueKey('worker-mobile-selector')),
+            findsOneWidget);
+        expect(find.byKey(const ValueKey('worker-previous-month')),
+            findsOneWidget);
+        expect(find.text('Registrar horas'), findsWidgets);
+        expect(
+            find.byType(StatsHeader), populated ? findsOneWidget : findsNothing,
+            reason: 'populated state at $width dp');
+        int? changedMonth;
+        if (!populated && width == 320) {
+          await tester.tap(find.byKey(const ValueKey('worker-next-month')));
+          await tester.pumpAndSettle();
+          changedMonth = tester
+              .widget<WorkerTimeTrackingScreen>(
+                find.byType(WorkerTimeTrackingScreen),
+              )
+              .initialMonth;
+          await tester.tap(find.descendant(
+            of: find.byType(WorkerTimeTrackingScreen),
+            matching: find.text('Registrar horas'),
+          ));
+          await tester.pumpAndSettle();
+          expect(find.byType(CreateTimeEntryScreen), findsOneWidget);
+          await tester
+              .tap(find.byKey(const ValueKey('embedded-time-entry-back')));
+          await tester.pumpAndSettle();
+          expect(find.byType(CreateTimeEntryScreen), findsNothing);
+          expect(
+            tester
+                .widget<WorkerTimeTrackingScreen>(
+                  find.byType(WorkerTimeTrackingScreen),
+                )
+                .initialMonth,
+            changedMonth,
+          );
+        }
+        await tester.tap(find.byKey(const ValueKey('worker-mobile-selector')));
+        await tester.pumpAndSettle();
+        expect(find.text('Seleccionar trabajador'), findsOneWidget);
+        if (!populated && width == 320) {
+          await tester.tap(find.text('Zoe').last);
+        } else {
+          Navigator.of(tester.element(find.text('Seleccionar trabajador')))
+              .pop();
+        }
+        await tester.pumpAndSettle();
+        if (!populated && width == 320) {
+          expect(
+            tester
+                .widget<WorkerMonthlyOverviewInline>(
+                  find.byType(WorkerMonthlyOverviewInline),
+                )
+                .worker
+                .id,
+            'owner-worker',
+          );
+        }
+
+        await tester
+            .tap(find.byKey(const ValueKey('worker-mobile-detail-back')));
+        await tester.pumpAndSettle();
+        expect(find.byType(WorkerDirectoryView), findsOneWidget);
+        if (!populated && width == 320) {
+          expect(
+            tester
+                .widget<TextField>(find.byType(TextField).first)
+                .controller
+                ?.text,
+            'Trejo',
+          );
+          await tester.tap(trejoRow.first);
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<WorkerTimeTrackingScreen>(
+                  find.byType(WorkerTimeTrackingScreen),
+                )
+                .initialMonth,
+            changedMonth,
+          );
+          await tester
+              .tap(find.byKey(const ValueKey('worker-mobile-detail-back')));
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull,
+            reason: 'layout at $width dp (populated: $populated)');
+      }
+    }
   });
 
   testWidgets(
@@ -334,7 +505,7 @@ void main() {
     expect(visibleIds(), ['co-admin-worker']);
     await tester.tap(find.byKey(const ValueKey('directory-workers')));
     await tester.pumpAndSettle();
-    expect(find.text('No hay trabajadores con este estado.'), findsOneWidget);
+    expect(find.text('No hay resultados coincidentes'), findsOneWidget);
     await tester.tap(find.text('Añadir trabajador'));
     await tester.pumpAndSettle();
     final form = tester.widget<WorkersFormPanel>(find.byType(WorkersFormPanel));

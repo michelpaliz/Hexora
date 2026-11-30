@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/models/time_tracking/time_entry.dart';
@@ -287,7 +288,9 @@ class _CreateTimeEntryScreenState extends State<CreateTimeEntryScreen> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: widget.fixedWorker == null,
-        backgroundColor: cs.surface,
+        backgroundColor: hexoraTopBarColor(context, desktop: cs.surface),
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         iconTheme: IconThemeData(color: ThemeColors.textPrimary(context)),
         titleSpacing: widget.fixedWorker == null ? null : 8,
         title: widget.fixedWorker != null

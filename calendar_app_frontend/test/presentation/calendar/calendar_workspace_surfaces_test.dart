@@ -64,6 +64,7 @@ Widget _sideMenu({String selected = 'tasks'}) => SizedBox(
           onMenuChanged: (_) {},
           canAddEvents: true,
           onAddEvent: () {},
+          onPlanWithAi: () {},
           dateNavigator: const SizedBox(height: 240),
         ),
         const Expanded(child: SizedBox()),
@@ -105,6 +106,11 @@ void main() {
           .first);
       expect(rowMaterial.color, cs.surface);
       expect(tester.takeException(), isNull);
+      expect(find.text('Planificar con IA'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('calendar-ai-sidebar-button')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('dark keeps the navy sidebar', (tester) async {

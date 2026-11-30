@@ -58,13 +58,20 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Opciones de selección'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Seleccionar todos'));
       await tester.pumpAndSettle();
       expect(selected, {'one'});
+      await tester.tap(find.byTooltip('Opciones de selección'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Limpiar selección'));
       await tester.pumpAndSettle();
       expect(selected, isEmpty);
-      final save = find.byWidgetPredicate((widget) => widget is FilledButton);
+      final save = find.descendant(
+        of: find.byType(ActionsSection),
+        matching: find.text('Registrar horas'),
+      );
       await tester.ensureVisible(save);
       await tester.tap(save);
       expect(saved, isTrue);

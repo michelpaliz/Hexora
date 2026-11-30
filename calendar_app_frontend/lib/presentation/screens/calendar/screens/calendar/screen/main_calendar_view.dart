@@ -252,7 +252,8 @@ class _MainCalendarViewState extends State<MainCalendarView> {
 
   Future<void> _openCalendarChat(Group group) async {
     final userId = context.read<UserDomain>().user?.id;
-    final allowed = canManagePremiumFeature(group, userId, PremiumFeature.aiChat);
+    final allowed =
+        canManagePremiumFeature(group, userId, PremiumFeature.aiChat);
     final runtime = InsightsChatRuntime.instanceFor('panel::${group.id}');
     await showModalBottomSheet<void>(
       sheetAnimationStyle: HexoraMotion.sheetStyle(context),
@@ -261,7 +262,8 @@ class _MainCalendarViewState extends State<MainCalendarView> {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => allowed
-          ? InsightsChatSheet(groupId: group.id, runtime: runtime, voiceEnabled: true)
+          ? InsightsChatSheet(
+              groupId: group.id, runtime: runtime, voiceEnabled: true)
           : PremiumFeatureRequestScreen(
               group: group,
               feature: PremiumFeatureRequest.aiChat,
@@ -759,7 +761,8 @@ class _MainCalendarViewState extends State<MainCalendarView> {
               key: const ValueKey('calendar-ai-chat-button'),
               tooltip: isEs ? 'Planificar con IA' : 'Plan with AI',
               onPressed: () => _openCalendarChat(currentGroup),
-              icon: Icon(Icons.auto_awesome_rounded, size: 18, color: cs.primary),
+              icon:
+                  Icon(Icons.auto_awesome_rounded, size: 18, color: cs.primary),
             ))
             ..add(detailsToggle);
           return actions;
@@ -960,6 +963,7 @@ class _MainCalendarViewState extends State<MainCalendarView> {
                   ),
             onMenuChanged: _onSideMenuChanged,
             onAddEvent: canAddEvents ? () => _openAddEvent(currentGroup) : null,
+            onPlanWithAi: () => _openCalendarChat(currentGroup),
             canAddEvents: canAddEvents,
             canEditBusinessHours: canEditBusinessHours,
             onEditBusinessHours: canEditBusinessHours
@@ -1932,9 +1936,11 @@ class _MainCalendarViewState extends State<MainCalendarView> {
                       : [
                           IconButton(
                             key: const ValueKey('calendar-ai-chat-button'),
-                            tooltip: Localizations.localeOf(context).languageCode == 'es'
-                                ? 'Planificar con IA'
-                                : 'Plan with AI',
+                            tooltip:
+                                Localizations.localeOf(context).languageCode ==
+                                        'es'
+                                    ? 'Planificar con IA'
+                                    : 'Plan with AI',
                             onPressed: () => _openCalendarChat(currentGroup),
                             icon: const Icon(Icons.auto_awesome_rounded),
                           ),

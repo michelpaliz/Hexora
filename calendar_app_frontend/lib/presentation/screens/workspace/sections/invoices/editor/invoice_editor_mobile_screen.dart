@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/models/clients/client.dart';
@@ -512,23 +513,16 @@ class _InvoiceEditorMobileScreenState extends State<InvoiceEditorMobileScreen> {
             backgroundColor: cs.surface,
 
             // ── app bar ─────────────────────────────────────────────────────
-            appBar: AppBar(
-              backgroundColor: cs.surface,
-              elevation: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-                onPressed: () {
-                  if (_step > 0) {
-                    _goTo(_step - 1);
-                  } else {
-                    Navigator.of(context).pop(_changed);
-                  }
-                },
-              ),
-              title: Text(
-                _stepTitle(l),
-                style: t.bodyLarge.copyWith(fontWeight: FontWeight.w800),
-              ),
+            appBar: HexoraMobileAppBar(
+              desktopBackgroundColor: cs.surface,
+              onBack: () {
+                if (_step > 0) {
+                  _goTo(_step - 1);
+                } else {
+                  Navigator.of(context).pop(_changed);
+                }
+              },
+              title: _stepTitle(l),
               actions: [
                 if (_step < _totalSteps - 1)
                   Padding(

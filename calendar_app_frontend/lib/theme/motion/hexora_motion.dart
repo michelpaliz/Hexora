@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 /// must respect the platform reduced-motion preference.
 abstract final class HexoraMotion {
   /// Short feedback such as tabs and small controls.
-  static const Duration fast = Duration(milliseconds: 120);
+  static const Duration fast = Duration(milliseconds: 100);
 
   /// General content transitions.
   static const Duration normal = Duration(milliseconds: 180);
@@ -16,16 +16,16 @@ abstract final class HexoraMotion {
 
   /// Backwards-compatible default for existing components.
   static const Duration standard = normal;
-  static const Duration navigation = Duration(milliseconds: 150);
+  static const Duration navigation = Duration(milliseconds: 120);
   static const Duration chart = Duration(milliseconds: 750);
 
   /// Motion profiles for navigation surfaces. These intentionally remain
   /// separate from wizard/page timings so changing one does not affect the
   /// other workflows.
-  static const Duration moduleNavigation = Duration(milliseconds: 150);
-  static const Duration submenuNavigation = Duration(milliseconds: 180);
-  static const Duration tabNavigation = Duration(milliseconds: 100);
-  static const Duration tabIndicator = Duration(milliseconds: 120);
+  static const Duration moduleNavigation = Duration(milliseconds: 100);
+  static const Duration submenuNavigation = Duration(milliseconds: 120);
+  static const Duration tabNavigation = Duration(milliseconds: 80);
+  static const Duration tabIndicator = Duration(milliseconds: 100);
   static const Duration sidePanel = layout;
   static const Duration popup = Duration(milliseconds: 150);
   static const Duration dialog = Duration(milliseconds: 180);

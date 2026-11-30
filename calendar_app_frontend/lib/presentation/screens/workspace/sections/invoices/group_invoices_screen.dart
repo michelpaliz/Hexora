@@ -104,6 +104,15 @@ typedef InvoicesWorkspaceOpener = void Function({
   String? tabTitle,
 });
 
+class _IncomeLoadAttempt<T> {
+  const _IncomeLoadAttempt.success(this.value) : error = null;
+  const _IncomeLoadAttempt.failure(this.error) : value = null;
+
+  final T? value;
+  final Object? error;
+  bool get succeeded => error == null;
+}
+
 class GroupInvoicesRouteArgs {
   const GroupInvoicesRouteArgs({
     required this.group,
@@ -224,6 +233,7 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
       _expensesListKey ??= GlobalKey<ExpenseUploadScreenState>();
 
   bool _loading = true;
+  bool _supportingDataLoading = true;
   String? _error;
   final bool _busyProfile = false;
   bool _disableReceiptPreviewInteraction = false;
@@ -367,6 +377,10 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
         menu == 'invoices_drafts';
   }
 
+  bool _canRenderWhileSupportingDataLoads(String menu) {
+    return _isInvoiceMenu(menu) || menu == 'receipts';
+  }
+
   void _openExpenseForEdit(String expenseId) {
     final trimmedId = expenseId.trim();
     if (trimmedId.isEmpty) return;
@@ -493,12 +507,44 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
     } else {
       setState(() {
         _loading = true;
+        _supportingDataLoading = true;
         _error = null;
       });
     }
+    var supportingDataContinuesInBackground = false;
     try {
       final (sortBy, sortDir) = _invoiceSortParams();
       final previousSelectedClientId = _selectedClient?.id;
+      final canRevealInvoiceLandingEarly = !sortingInvoices &&
+          _isInvoiceMenu(_selectedMenu) &&
+          _pendingInitialInvoiceId == null &&
+          _pendingInitialReceiptId == null;
+      if (canRevealInvoiceLandingEarly) {
+        await _loadInvoiceLandingProgressively(
+          groupId: groupId,
+          loadRevision: loadRevision,
+          sortBy: sortBy,
+          sortDir: sortDir,
+          previousSelectedClientId: previousSelectedClientId,
+        );
+        supportingDataContinuesInBackground = true;
+        return;
+      }
+      final canRevealReceiptLandingEarly = !sortingInvoices &&
+          _selectedMenu == 'receipts' &&
+          _pendingInitialInvoiceId == null &&
+          _pendingInitialReceiptId == null;
+      if (canRevealReceiptLandingEarly) {
+        await _loadReceiptLandingProgressively(
+          groupId: groupId,
+          loadRevision: loadRevision,
+          sortBy: sortBy,
+          sortDir: sortDir,
+          previousSelectedClientId: previousSelectedClientId,
+        );
+        supportingDataContinuesInBackground = true;
+        return;
+      }
       // The compatibility lookup is independent from the primary invoice,
       // receipt, client, and billing requests. Start it at the same time so
       // it does not add another serial network wait to the first render.
@@ -662,7 +708,7 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
     } catch (e) {
       if (!_isCurrentInvoiceLoad(groupId, loadRevision)) return;
       final message = e.toString();
-      if (emitErrorSnack) {
+      if (emitErrorSnack && mounted) {
         showErrorSnack(context, message);
       }
       if (!sortingInvoices) {
@@ -673,9 +719,354 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
         if (sortingInvoices) {
           setState(() => _sortingInvoices = false);
         } else {
-          setState(() => _loading = false);
+          setState(() {
+            _loading = false;
+            if (!supportingDataContinuesInBackground) {
+              _supportingDataLoading = false;
+            }
+          });
         }
       }
+    }
+  }
+
+  Future<_IncomeLoadAttempt<T>> _captureIncomeLoad<T>(Future<T> future) async {
+    try {
+      return _IncomeLoadAttempt<T>.success(await future);
+    } catch (error) {
+      return _IncomeLoadAttempt<T>.failure(error);
+    }
+  }
+
+  Future<void> _loadInvoiceLandingProgressively({
+    required String groupId,
+    required int loadRevision,
+    required String? sortBy,
+    required String? sortDir,
+    required String? previousSelectedClientId,
+  }) async {
+    // Fetch only the requested collection before first paint. Starting every
+    // Income request here made the primary list compete for browser and server
+    // capacity with data that is not needed to render the landing page.
+    final primaryShowsDrafts = _selectedMenu == 'invoices_drafts';
+    final primaryInvoices = await _invoicesApi.listByGroup(
+      groupId,
+      status: primaryShowsDrafts ? 'draft' : 'issued',
+      sortBy: sortBy,
+      sortDir: sortDir,
+    );
+    if (!_isCurrentInvoiceLoad(groupId, loadRevision)) return;
+    setState(() {
+      if (primaryShowsDrafts) {
+        _drafts = List<Invoice>.from(primaryInvoices, growable: true);
+      } else {
+        _invoices = List<Invoice>.from(primaryInvoices, growable: true);
+      }
+      final selectedId = _selectedInvoice?.id;
+      if (selectedId != null &&
+          !_invoices.any((invoice) => invoice.id == selectedId) &&
+          !_drafts.any((invoice) => invoice.id == selectedId)) {
+        _selectedInvoice = null;
+      }
+      _selectedInvoice ??= _selectedMenu == 'invoices_drafts'
+          ? (_drafts.isNotEmpty ? _drafts.first : null)
+          : (_invoices.isNotEmpty
+              ? _invoices.first
+              : (_drafts.isNotEmpty ? _drafts.first : null));
+      _loading = false;
+    });
+
+    // Let the usable invoice workspace paint before starting lower-priority
+    // requests. They remain guarded by the same business/load revision.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_isCurrentInvoiceLoad(groupId, loadRevision)) return;
+      unawaited(_hydrateIncomeSupportingData(
+        groupId: groupId,
+        loadRevision: loadRevision,
+        previousSelectedClientId: previousSelectedClientId,
+        primaryShowsDrafts: primaryShowsDrafts,
+        sortBy: sortBy,
+        sortDir: sortDir,
+      ));
+    });
+  }
+
+  Future<void> _hydrateIncomeSupportingData({
+    required String groupId,
+    required int loadRevision,
+    required String? previousSelectedClientId,
+    required bool primaryShowsDrafts,
+    required String? sortBy,
+    required String? sortDir,
+  }) async {
+    final clientsFuture = _clientsApi.list(
+      groupId: groupId,
+      active: null,
+      includeCurrentMonthInvoiceFlag: true,
+    );
+    final inactiveInvoicesFuture = _invoicesApi.listByGroup(
+      groupId,
+      status: primaryShowsDrafts ? 'issued' : 'draft',
+      sortBy: sortBy,
+      sortDir: sortDir,
+    );
+    final issuedReceiptsFuture = _receiptsApi.list(
+      groupId: groupId,
+      status: 'issued',
+    );
+    final draftReceiptsFuture = _receiptsApi.list(
+      groupId: groupId,
+      status: 'draft',
+    );
+    final billingProfileFuture = _billingApi.getByGroup(groupId);
+    final unnumberedDraftFuture = () async {
+      try {
+        final lookup = await _receiptsApi.lookupUnnumberedDraft(
+          groupId: groupId,
+        );
+        var receipt = lookup.receipt;
+        final lookupId = (lookup.existingReceiptId ?? '').trim();
+        if (lookup.exists && receipt == null && lookupId.isNotEmpty) {
+          receipt = await _receiptsApi.getById(lookupId);
+        }
+        return receipt;
+      } catch (_) {
+        return null;
+      }
+    }();
+
+    final inactiveInvoices = await _captureIncomeLoad(inactiveInvoicesFuture);
+    final clients = await _captureIncomeLoad(clientsFuture);
+    final issuedReceipts = await _captureIncomeLoad(issuedReceiptsFuture);
+    final draftReceipts = await _captureIncomeLoad(draftReceiptsFuture);
+    final billingProfile = await _captureIncomeLoad(billingProfileFuture);
+    final unnumberedDraft = await unnumberedDraftFuture;
+    if (!_isCurrentInvoiceLoad(groupId, loadRevision)) return;
+
+    final errors = <Object>[
+      if (!inactiveInvoices.succeeded) inactiveInvoices.error!,
+      if (!clients.succeeded) clients.error!,
+      if (!issuedReceipts.succeeded) issuedReceipts.error!,
+      if (!draftReceipts.succeeded) draftReceipts.error!,
+      if (!billingProfile.succeeded) billingProfile.error!,
+    ];
+    setState(() {
+      if (inactiveInvoices.succeeded) {
+        final loaded = List<Invoice>.from(
+          inactiveInvoices.value!,
+          growable: true,
+        );
+        if (primaryShowsDrafts) {
+          _invoices = loaded;
+        } else {
+          _drafts = loaded;
+        }
+      }
+      if (clients.succeeded) {
+        _clients = List<GroupClient>.from(
+          clients.value!.where((client) => client.groupId == groupId),
+          growable: true,
+        );
+        _selectedClient = _defaultClient(
+          _clients,
+          preferredId: previousSelectedClientId,
+        );
+      }
+      if (issuedReceipts.succeeded) {
+        _receipts = List<Receipt>.from(
+          issuedReceipts.value!,
+          growable: true,
+        );
+      }
+      if (draftReceipts.succeeded) {
+        _receiptDrafts = List<Receipt>.from(
+          draftReceipts.value!,
+          growable: true,
+        );
+      }
+      if (unnumberedDraft != null &&
+          !_receiptDrafts.any((receipt) => receipt.id == unnumberedDraft.id)) {
+        _receiptDrafts.insert(0, unnumberedDraft);
+      }
+      final draftIds = _receiptDrafts.map((receipt) => receipt.id).toSet();
+      _receipts.removeWhere((receipt) => draftIds.contains(receipt.id));
+      if (billingProfile.succeeded) {
+        final loaded = billingProfile.value;
+        _billingProfile = loaded?.groupId == groupId ? loaded : null;
+      }
+      _selectedReceipt ??= _receipts.isNotEmpty
+          ? _receipts.first
+          : (_receiptDrafts.isNotEmpty ? _receiptDrafts.first : null);
+      _supportingDataLoading = false;
+    });
+    if (errors.isNotEmpty && mounted) {
+      showErrorSnack(context, errors.first.toString());
+    }
+  }
+
+  Future<void> _loadReceiptLandingProgressively({
+    required String groupId,
+    required int loadRevision,
+    required String? sortBy,
+    required String? sortDir,
+    required String? previousSelectedClientId,
+  }) async {
+    final primaryShowsDrafts = _receiptListTabIndex == 0;
+    final primaryReceipts = await _receiptsApi.list(
+      groupId: groupId,
+      status: primaryShowsDrafts ? 'draft' : 'issued',
+    );
+    if (!_isCurrentInvoiceLoad(groupId, loadRevision)) return;
+    setState(() {
+      if (primaryShowsDrafts) {
+        _receiptDrafts = List<Receipt>.from(primaryReceipts, growable: true);
+      } else {
+        _receipts = List<Receipt>.from(primaryReceipts, growable: true);
+      }
+      final selectedId = _selectedReceipt?.id;
+      if (selectedId != null &&
+          !_receipts.any((receipt) => receipt.id == selectedId) &&
+          !_receiptDrafts.any((receipt) => receipt.id == selectedId)) {
+        _selectedReceipt = null;
+      }
+      _selectedReceipt ??=
+          primaryReceipts.isNotEmpty ? primaryReceipts.first : null;
+      _loading = false;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_isCurrentInvoiceLoad(groupId, loadRevision)) return;
+      unawaited(_hydrateReceiptSupportingData(
+        groupId: groupId,
+        loadRevision: loadRevision,
+        previousSelectedClientId: previousSelectedClientId,
+        primaryShowsDrafts: primaryShowsDrafts,
+        sortBy: sortBy,
+        sortDir: sortDir,
+      ));
+    });
+  }
+
+  Future<void> _hydrateReceiptSupportingData({
+    required String groupId,
+    required int loadRevision,
+    required String? previousSelectedClientId,
+    required bool primaryShowsDrafts,
+    required String? sortBy,
+    required String? sortDir,
+  }) async {
+    final clientsFuture = _clientsApi.list(
+      groupId: groupId,
+      active: null,
+      includeCurrentMonthInvoiceFlag: true,
+    );
+    final issuedInvoicesFuture = _invoicesApi.listByGroup(
+      groupId,
+      status: 'issued',
+      sortBy: sortBy,
+      sortDir: sortDir,
+    );
+    final draftInvoicesFuture = _invoicesApi.listByGroup(
+      groupId,
+      status: 'draft',
+      sortBy: sortBy,
+      sortDir: sortDir,
+    );
+    final inactiveReceiptsFuture = _receiptsApi.list(
+      groupId: groupId,
+      status: primaryShowsDrafts ? 'issued' : 'draft',
+    );
+    final billingProfileFuture = _billingApi.getByGroup(groupId);
+    final unnumberedDraftFuture = () async {
+      try {
+        final lookup = await _receiptsApi.lookupUnnumberedDraft(
+          groupId: groupId,
+        );
+        var receipt = lookup.receipt;
+        final lookupId = (lookup.existingReceiptId ?? '').trim();
+        if (lookup.exists && receipt == null && lookupId.isNotEmpty) {
+          receipt = await _receiptsApi.getById(lookupId);
+        }
+        return receipt;
+      } catch (_) {
+        return null;
+      }
+    }();
+
+    final inactiveReceipts = await _captureIncomeLoad(inactiveReceiptsFuture);
+    final clients = await _captureIncomeLoad(clientsFuture);
+    final issuedInvoices = await _captureIncomeLoad(issuedInvoicesFuture);
+    final draftInvoices = await _captureIncomeLoad(draftInvoicesFuture);
+    final billingProfile = await _captureIncomeLoad(billingProfileFuture);
+    final unnumberedDraft = await unnumberedDraftFuture;
+    if (!_isCurrentInvoiceLoad(groupId, loadRevision)) return;
+
+    final errors = <Object>[
+      if (!inactiveReceipts.succeeded) inactiveReceipts.error!,
+      if (!clients.succeeded) clients.error!,
+      if (!issuedInvoices.succeeded) issuedInvoices.error!,
+      if (!draftInvoices.succeeded) draftInvoices.error!,
+      if (!billingProfile.succeeded) billingProfile.error!,
+    ];
+    setState(() {
+      if (inactiveReceipts.succeeded) {
+        final loaded = List<Receipt>.from(
+          inactiveReceipts.value!,
+          growable: true,
+        );
+        if (primaryShowsDrafts) {
+          _receipts = loaded;
+        } else {
+          _receiptDrafts = loaded;
+        }
+      }
+      if (unnumberedDraft != null &&
+          !_receiptDrafts.any((receipt) => receipt.id == unnumberedDraft.id)) {
+        _receiptDrafts.insert(0, unnumberedDraft);
+      }
+      final draftIds = _receiptDrafts.map((receipt) => receipt.id).toSet();
+      _receipts.removeWhere((receipt) => draftIds.contains(receipt.id));
+      if (clients.succeeded) {
+        _clients = List<GroupClient>.from(
+          clients.value!.where((client) => client.groupId == groupId),
+          growable: true,
+        );
+        _selectedClient = _defaultClient(
+          _clients,
+          preferredId: previousSelectedClientId,
+        );
+      }
+      if (issuedInvoices.succeeded) {
+        _invoices = List<Invoice>.from(issuedInvoices.value!, growable: true);
+      }
+      if (draftInvoices.succeeded) {
+        _drafts = List<Invoice>.from(draftInvoices.value!, growable: true);
+      }
+      if (billingProfile.succeeded) {
+        final loaded = billingProfile.value;
+        _billingProfile = loaded?.groupId == groupId ? loaded : null;
+      }
+      if (_selectedReceipt != null) {
+        final selectedId = _selectedReceipt!.id;
+        _selectedReceipt = null;
+        for (final receipt in [..._receipts, ..._receiptDrafts]) {
+          if (receipt.id == selectedId) {
+            _selectedReceipt = receipt;
+            break;
+          }
+        }
+      }
+      _selectedReceipt ??= _receiptListTabIndex == 0
+          ? (_receiptDrafts.isNotEmpty
+              ? _receiptDrafts.first
+              : (_receipts.isNotEmpty ? _receipts.first : null))
+          : (_receipts.isNotEmpty
+              ? _receipts.first
+              : (_receiptDrafts.isNotEmpty ? _receiptDrafts.first : null));
+      _supportingDataLoading = false;
+    });
+    if (errors.isNotEmpty && mounted) {
+      showErrorSnack(context, errors.first.toString());
     }
   }
 
@@ -1980,6 +2371,89 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
       if (!mounted) return;
       final msg = e.toString().replaceFirst('Exception: ', '').trim();
       showErrorSnack(context, msg.isEmpty ? l.receiptIssueFailed : msg);
+    }
+  }
+
+  Future<void> _issueSelectedReceipts(List<Receipt> receipts) async {
+    if (receipts.isEmpty) return;
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    final confirmed = await showHexoraDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          isEs
+              ? 'Emitir ${receipts.length} recibos'
+              : 'Issue ${receipts.length} receipts',
+        ),
+        content: Text(
+          isEs
+              ? 'Los borradores seleccionados recibirán un número definitivo y ya no se podrán editar.'
+              : 'The selected drafts will receive a final number and can no longer be edited.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(
+              dialogContext,
+              rootNavigator: true,
+            ).pop(false),
+            child: Text(
+              MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+            ),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(
+              dialogContext,
+              rootNavigator: true,
+            ).pop(true),
+            icon: const Icon(Icons.fact_check_outlined, size: 18),
+            label: Text(isEs ? 'Emitir recibos' : 'Issue receipts'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final issued = <Receipt>[];
+    final failures = <Object>[];
+    setState(() => _disableReceiptPreviewInteraction = true);
+    try {
+      for (final receipt in receipts) {
+        try {
+          issued.add(await _receiptsApi.issue(receipt.id));
+        } catch (error) {
+          failures.add(error);
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        final issuedIds = issued.map((receipt) => receipt.id).toSet();
+        _receiptDrafts.removeWhere((receipt) => issuedIds.contains(receipt.id));
+        for (final receipt in issued) {
+          _receipts.removeWhere((item) => item.id == receipt.id);
+          _receipts.insert(0, receipt);
+        }
+        if (issued.isNotEmpty) _selectedReceipt = issued.last;
+      });
+      if (failures.isEmpty) {
+        showSuccessSnack(
+          context,
+          isEs
+              ? '${issued.length} recibos emitidos correctamente.'
+              : '${issued.length} receipts issued successfully.',
+        );
+      } else {
+        showErrorSnack(
+          context,
+          isEs
+              ? '${issued.length} emitidos · ${failures.length} con error. Los borradores con error siguen seleccionables.'
+              : '${issued.length} issued · ${failures.length} failed. Failed drafts remain available.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _disableReceiptPreviewInteraction = false);
+      }
     }
   }
 

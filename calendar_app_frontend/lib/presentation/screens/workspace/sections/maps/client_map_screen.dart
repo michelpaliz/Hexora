@@ -206,63 +206,39 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
     // and can pile up orphaned renderer processes under repeated taps.
     final needsFreshMap = !_mapReady || _mapError != null;
     setState(() {
-      _loading = true;
+      // Keep an already-mounted map visible during refreshes. On first entry,
+      // only the Azure credential request gates the map surface.
+      _loading = _mapToken == null;
       _error = null;
       _mapError = null;
       if (needsFreshMap) _mapReady = false;
     });
     try {
-      final userDomain = context.read<UserDomain>();
-      final timeTrackingApi = context.read<ITimeTrackingApiClient>();
-      // These requests do not depend on the user-domain token. Start them
-      // immediately so token retrieval does not add a serial delay to map
-      // startup.
-      final mapTokenFuture = _mapsApi.getToken(forceRefresh: true);
-      final clientsFuture = widget.canEdit
-          ? _clientsApi
-              .list(groupId: groupId, active: true)
-              .catchError((_) => <GroupClient>[])
-          : Future<List<GroupClient>>.value(const <GroupClient>[]);
-      final authToken = await userDomain.getAuthToken();
-      final workerLocationsFuture =
-          widget.canEdit && (widget.group.features?.premiumRoutes ?? false)
-              ? timeTrackingApi
-                  .getActiveWorkerLocations(groupId, authToken)
-                  .catchError((_) => <WorkerLiveLocation>[])
-              : Future<List<WorkerLiveLocation>>.value(
-                  const <WorkerLiveLocation>[]);
-      final results = await Future.wait<dynamic>(<Future<dynamic>>[
-        mapTokenFuture,
-        clientsFuture,
-        timeTrackingApi.getClientLocations(groupId, authToken),
-        workerLocationsFuture,
-      ]);
+      final mapToken = await _mapsApi.getToken(forceRefresh: true);
       if (!mounted || revision != _loadRevision || widget.group.id != groupId) {
         return;
       }
-      final mapToken = results[0] as AzureMapsToken;
-      final clients = results[1] as List<GroupClient>;
-      final locations = results[2] as List<ClientServiceLocation>;
-      final workerLocs = results[3] as List<WorkerLiveLocation>;
       setState(() {
         _mapToken = mapToken;
-        _clients = clients;
-        _locations = _mergeLocations(clients, locations);
-        _workerLocations = workerLocs;
+        _loading = false;
         if (needsFreshMap) _mapGeneration++;
       });
-      _startWorkerLocationPolling();
       _scheduleTokenRefresh(mapToken);
       if (needsFreshMap) _startMapReadyTimeout();
       if (!_autoLocationRequested) {
         _autoLocationRequested = true;
         unawaited(_loadUserLocation(showErrors: false));
       }
-      final initialClientId = widget.initialClientId;
-      if (!_initialClientFocused && initialClientId != null) {
-        _initialClientFocused = true;
-        _selectClient(initialClientId);
-      }
+      // Give the iframe/WebView a frame to start loading tiles before client,
+      // pin and live-worker requests consume network and parsing capacity.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            revision != _loadRevision ||
+            widget.group.id != groupId) {
+          return;
+        }
+        unawaited(_loadMapSupportingData(groupId, revision));
+      });
     } catch (error) {
       if (!mounted || revision != _loadRevision || widget.group.id != groupId) {
         return;
@@ -270,7 +246,8 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
       setState(() {
         _error = _messageFromError(
           error,
-          esFallback: 'No se pudo cargar el mapa del negocio. Inténtalo de nuevo.',
+          esFallback:
+              'No se pudo cargar el mapa del negocio. Inténtalo de nuevo.',
           enFallback: 'The business map could not be loaded. Please try again.',
         );
       });
@@ -278,6 +255,74 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
       if (mounted && revision == _loadRevision && widget.group.id == groupId) {
         setState(() => _loading = false);
       }
+    }
+  }
+
+  Future<T?> _captureMapSupport<T>(Future<T> request) async {
+    try {
+      return await request;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _loadMapSupportingData(String groupId, int revision) async {
+    final userDomain = context.read<UserDomain>();
+    final timeTrackingApi = context.read<ITimeTrackingApiClient>();
+    final clientsFuture = widget.canEdit
+        ? _captureMapSupport(
+            _clientsApi.list(groupId: groupId, active: true),
+          )
+        : Future<List<GroupClient>?>.value(const <GroupClient>[]);
+    final authToken = await _captureMapSupport(userDomain.getAuthToken());
+    if (!mounted || revision != _loadRevision || widget.group.id != groupId) {
+      return;
+    }
+    final locationsFuture = authToken == null
+        ? Future<List<ClientServiceLocation>?>.value(null)
+        : _captureMapSupport(
+            timeTrackingApi.getClientLocations(groupId, authToken),
+          );
+    final workerLocationsFuture = authToken != null &&
+            widget.canEdit &&
+            (widget.group.features?.premiumRoutes ?? false)
+        ? _captureMapSupport(
+            timeTrackingApi.getActiveWorkerLocations(groupId, authToken),
+          )
+        : Future<List<WorkerLiveLocation>?>.value(
+            const <WorkerLiveLocation>[],
+          );
+    final results = await Future.wait<dynamic>([
+      clientsFuture,
+      locationsFuture,
+    ]);
+    if (!mounted || revision != _loadRevision || widget.group.id != groupId) {
+      return;
+    }
+    final clients = results[0] as List<GroupClient>?;
+    final locations = results[1] as List<ClientServiceLocation>?;
+    setState(() {
+      if (clients != null) _clients = clients;
+      if (locations != null) {
+        _locations = _mergeLocations(clients ?? _clients, locations);
+      } else if (clients != null) {
+        _locations = _mergeLocations(clients, _locations);
+      }
+    });
+    _startWorkerLocationPolling();
+    unawaited(workerLocationsFuture.then((workerLocations) {
+      if (workerLocations == null ||
+          !mounted ||
+          revision != _loadRevision ||
+          widget.group.id != groupId) {
+        return;
+      }
+      setState(() => _workerLocations = workerLocations);
+    }));
+    final initialClientId = widget.initialClientId;
+    if (!_initialClientFocused && initialClientId != null) {
+      _initialClientFocused = true;
+      _selectClient(initialClientId);
     }
   }
 
@@ -882,7 +927,9 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
   }) {
     final raw = error
         .toString()
-        .replaceFirst(RegExp(r'^(Exception|MapsApiException|BackendApiException):\s*'), '')
+        .replaceFirst(
+            RegExp(r'^(Exception|MapsApiException|BackendApiException):\s*'),
+            '')
         .trim();
     final lower = raw.toLowerCase();
     if (lower.contains('network') ||
@@ -1209,7 +1256,11 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
     } catch (error) {
       if (mounted && widget.group.id == groupId) {
         setState(() => _routesLoaded = true);
-        _showMessage(_messageFromError(error));
+        _showMessage(_messageFromError(
+          error,
+          esFallback: 'No se pudieron cargar las rutas. Inténtalo de nuevo.',
+          enFallback: 'The routes could not be loaded. Please try again.',
+        ));
       }
     } finally {
       if (mounted && widget.group.id == groupId) {
@@ -1309,7 +1360,13 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
         await _reloadManualRoutes();
       }
     } catch (error) {
-      if (mounted) _showMessage(_messageFromError(error));
+      if (mounted) {
+        _showMessage(_messageFromError(
+          error,
+          esFallback: 'No se pudo guardar la ruta. Inténtalo de nuevo.',
+          enFallback: 'The route could not be saved. Please try again.',
+        ));
+      }
     } finally {
       name.dispose();
     }
@@ -1344,7 +1401,13 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
           .where((candidate) => candidate.id != route.id)
           .toList(growable: false));
     } catch (error) {
-      if (mounted) _showMessage(_messageFromError(error));
+      if (mounted) {
+        _showMessage(_messageFromError(
+          error,
+          esFallback: 'No se pudo eliminar la ruta. Inténtalo de nuevo.',
+          enFallback: 'The route could not be deleted. Please try again.',
+        ));
+      }
     }
   }
 

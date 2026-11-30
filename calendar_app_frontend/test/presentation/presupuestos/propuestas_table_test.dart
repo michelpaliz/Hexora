@@ -1,6 +1,7 @@
 import 'package:hexora/theme/themes/app_theme.dart';
 import 'package:hexora/theme/typography/hexora_design_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:http/http.dart' as http;
@@ -86,8 +87,44 @@ class _Api extends PresupuestosApi {
 }
 
 void main() {
+  testWidgets('proposal rows support modifier range selection', (tester) async {
+    await initializeDateFormatting('es');
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.forPlatform(
+        Brightness.light,
+        platform: TargetPlatform.windows,
+      ),
+      home: Scaffold(
+        body: PresupuestoDocumentActionsView(
+          groupId: 'group',
+          clients: const [],
+          api: _Api(),
+          mode: PresupuestoDocumentActionMode.all,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    Future<void> click(String label, LogicalKeyboardKey modifier) async {
+      await tester.sendKeyDownEvent(modifier);
+      await tester.tap(find.text(label).last);
+      await tester.sendKeyUpEvent(modifier);
+      await tester.pumpAndSettle();
+    }
+
+    await click('P-1', LogicalKeyboardKey.controlLeft);
+    await click('P-5', LogicalKeyboardKey.shiftLeft);
+    expect(find.text('Eliminar borradores (3)'), findsOneWidget);
+    expect(find.byType(PresupuestoTemplateEditorScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [600.0, 1600.0]) {
-    testWidgets('opens proposal inside workspace and returns to list: $width',
+    testWidgets('opens proposal detail panel and returns to list: $width',
         (tester) async {
       await initializeDateFormatting('es');
       tester.view.physicalSize = Size(width, 1200);
@@ -112,19 +149,17 @@ void main() {
       // Narrow rows lead with the client name (the mobile hierarchy), while the
       // wide table still shows the proposal number cell.
       final rowLabel = width >= 1150 ? 'P-1' : 'Client 0';
-      await tester.tap(find.text(rowLabel, findRichText: false).last);
+      await tester.tap(
+        find.text(rowLabel, findRichText: false).hitTestable().last,
+      );
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);
-      expect(find.byType(PresupuestoTemplateEditorScreen), findsOneWidget);
-      expect(
-          find.descendant(
-              of: find.byType(PresupuestoDocumentActionsView),
-              matching: find.byType(PresupuestoTemplateEditorScreen)),
-          findsOneWidget);
-      expect(find.text('Workspace sidebar').hitTestable(), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('back_to_proposals')));
-      await tester.pumpAndSettle();
+      expect(find.byType(HexoraDocumentDetailHeader), findsOneWidget);
       expect(find.byType(PresupuestoTemplateEditorScreen), findsNothing);
+      expect(find.text('Workspace sidebar').hitTestable(), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close_rounded).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(HexoraDocumentDetailHeader), findsNothing);
       expect(find.text(rowLabel), findsWidgets);
       expect(find.text(width >= 1150 ? 'P-2' : 'Proposal 1'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -156,7 +191,10 @@ void main() {
         ));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.byType(HexoraDocumentStatusTabs), findsOneWidget);
+        expect(
+          find.byType(HexoraDocumentStatusTabs),
+          width >= 760 ? findsOneWidget : findsNothing,
+        );
       });
     }
   }
@@ -251,8 +289,8 @@ void main() {
     expect(find.text('Base imponible'), findsNothing);
     expect(find.text('IVA'), findsNothing);
     expect(find.text('Sin enviar'), findsWidgets);
-    expect(find.text('Enviada'), findsWidgets);
-    expect(find.text('Error de envío'), findsWidgets);
+    expect(find.text('Sent'), findsWidgets);
+    expect(find.text('Delivery failed'), findsWidgets);
     await tester.tap(find.byTooltip('Columnas visibles'));
     await tester.pumpAndSettle();
     expect(find.text('Base imponible'), findsOneWidget);
@@ -315,7 +353,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Vista previa del PDF').first);
+    await tester.tap(find.text('P-1').hitTestable().last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -323,7 +361,11 @@ void main() {
       find.byKey(const ValueKey('document-preview-drawer')),
       findsOneWidget,
     );
-    expect(find.text('Vista previa'), findsOneWidget);
+    expect(find.text('Summary'), findsOneWidget);
+    expect(find.text('Quote details'), findsOneWidget);
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    expect(find.text('History'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

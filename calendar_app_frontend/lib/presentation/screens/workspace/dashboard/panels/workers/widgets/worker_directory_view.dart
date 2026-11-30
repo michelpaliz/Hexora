@@ -24,6 +24,7 @@ class WorkerDirectoryView extends StatefulWidget {
     required this.onEdit,
     required this.onAddHours,
     required this.onOverview,
+    this.onSelect,
     this.selectedWorkerId,
   });
 
@@ -38,6 +39,7 @@ class WorkerDirectoryView extends StatefulWidget {
   final ValueChanged<Worker> onEdit;
   final ValueChanged<Worker> onAddHours;
   final ValueChanged<Worker> onOverview;
+  final ValueChanged<Worker>? onSelect;
   final String? selectedWorkerId;
 
   @override
@@ -335,7 +337,7 @@ class _WorkerDirectoryViewState extends State<WorkerDirectoryView> {
                 },
                 selectedWorkerId: widget.selectedWorkerId,
                 tapSelects: true,
-                onSelect: widget.onEdit,
+                onSelect: widget.onSelect ?? widget.onEdit,
                 onEdit: widget.onEdit,
                 onAddHours: widget.onAddHours,
                 onOpenOverview: widget.onOverview,

@@ -92,3 +92,26 @@ class WorkspaceTabSnapshot {
     );
   }
 }
+
+/// A recently closed workspace destination. Only [snapshot] and [closedAt]
+/// are persisted; [tab] is the currently authorized, resolved presentation
+/// used for icons and localized navigation metadata.
+@immutable
+class RecentlyClosedWorkspaceTab {
+  const RecentlyClosedWorkspaceTab({
+    required this.snapshot,
+    required this.closedAt,
+    this.tab,
+  });
+
+  final WorkspaceTabSnapshot snapshot;
+  final DateTime closedAt;
+  final WorkspaceTab? tab;
+
+  WorkspaceTabIdentity get identity => WorkspaceTabIdentity(snapshot.identity);
+
+  Map<String, Object> toJson() => <String, Object>{
+        'tab': snapshot.toJson(),
+        'closedAt': closedAt.toUtc().toIso8601String(),
+      };
+}

@@ -810,119 +810,176 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
     );
   }
 
-  Widget _buildFacturasTab() {
+  /// Logo URL to display: the signed preview URL while the stored logo is
+  /// unchanged, otherwise the URL in the field.
+  String _displayLogoUrl(String url) =>
+      url == _logoPreviewSourceUrl ? (_logoPreviewUrl ?? url) : url;
+
+  DocumentPreviewIssuer _previewIssuer() {
+    final cityLine = [_postal.text.trim(), _city.text.trim()]
+        .where((s) => s.isNotEmpty)
+        .join(' ');
+    final logo = _logoUrl.text.trim();
+    return DocumentPreviewIssuer(
+      legalName: _legalName.text,
+      taxId: _taxId.text,
+      addressLines: [
+        [_street.text.trim(), _extra.text.trim()]
+            .where((s) => s.isNotEmpty)
+            .join(', '),
+        [cityLine, _province.text.trim()].where((s) => s.isNotEmpty).join(', '),
+      ],
+      email: _email.text,
+      iban: _iban.text,
+      logoUrl: logo.isEmpty ? null : _displayLogoUrl(logo),
+      currency: _currency.text.trim().isEmpty ? 'EUR' : _currency.text.trim(),
+      vatRate: _parsedVatRate() ?? 21,
+      language: _language.text,
+    );
+  }
+
+  /// Compact logo thumbnail with upload, expand and delete actions beside it.
+  Widget _buildLogoSection() {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final t = AppTypography.of(context);
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final subtleTint =
-        isLight ? cs.primary.withValues(alpha: 0.035) : cs.primaryContainer;
+    final canUpload = !_logoBusy && widget.initial != null;
+
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _logoUrl,
+      builder: (_, v, __) {
+        final url = v.text.trim();
+        final displayUrl = _displayLogoUrl(url);
+        final thumbnail = Semantics(
+          button: true,
+          label: url.isEmpty ? l.invoiceLogoUploadCta : l.invoiceLogoTitle,
+          child: InkWell(
+            key: const ValueKey('billing-logo-thumbnail'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: url.isEmpty
+                ? (canUpload ? _pickLogo : null)
+                : () => _showLogoDialog(displayUrl),
+            child: Container(
+              width: 96,
+              height: 64,
+              decoration: BoxDecoration(
+                color: url.isEmpty
+                    ? cs.surfaceContainerHighest
+                        .withValues(alpha: isLight ? 0.38 : 0.18)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: url.isEmpty
+                      ? cs.outlineVariant.withValues(alpha: 0.7)
+                      : cs.primary.withValues(alpha: 0.32),
+                ),
+              ),
+              padding: const EdgeInsets.all(6),
+              child: url.isEmpty
+                  ? Icon(Icons.add_photo_alternate_outlined,
+                      size: 24, color: cs.onSurfaceVariant)
+                  : Image.network(
+                      displayUrl,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => Icon(
+                          Icons.broken_image_outlined,
+                          size: 24,
+                          color: cs.onSurfaceVariant),
+                    ),
+            ),
+          ),
+        );
+
+        return Column(
+          key: const ValueKey('billing-logo-section'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _sectionLabel(l.invoiceLogoTitle, icon: Icons.image_outlined),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                thumbnail,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.initial == null
+                            ? (l.localeName.startsWith('es')
+                                ? 'Guarda el perfil para subir un logo'
+                                : 'Save the profile to upload a logo')
+                            : (url.isEmpty
+                                ? l.invoiceLogoEmpty
+                                : l.invoiceLogoSubtitle),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.caption.copyWith(color: cs.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          HexoraButton(
+                            key: const ValueKey('billing-logo-upload'),
+                            onPressed: canUpload ? _pickLogo : null,
+                            label: l.invoiceLogoUploadCta,
+                            icon: Icons.cloud_upload_outlined,
+                            loading: _logoBusy,
+                            variant: HexoraButtonVariant.secondary,
+                            size: HexoraButtonSize.compact,
+                          ),
+                          if (url.isNotEmpty) ...[
+                            HexoraButton.iconOnly(
+                              key: const ValueKey('billing-logo-expand'),
+                              onPressed: () => _showLogoDialog(displayUrl),
+                              icon: Icons.open_in_full_rounded,
+                              tooltip: l.localeName.startsWith('es')
+                                  ? 'Ver a tamaño completo'
+                                  : 'View full size',
+                              size: HexoraButtonSize.compact,
+                            ),
+                            HexoraButton.iconOnly(
+                              key: const ValueKey('billing-logo-delete'),
+                              onPressed:
+                                  _saving ? null : () => _logoUrl.text = '',
+                              icon: Icons.delete_outline_rounded,
+                              tooltip: MaterialLocalizations.of(context)
+                                  .deleteButtonTooltip,
+                              variant: HexoraButtonVariant.danger,
+                              size: HexoraButtonSize.compact,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildDocumentsTab() {
+    final l = AppLocalizations.of(context)!;
+    final t = AppTypography.of(context);
 
     return _tabCard(
       children: [
-        // Logo section
-        _sectionLabel(l.invoiceLogoTitle, icon: Icons.image_outlined),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _logoUrl,
-          builder: (_, v, __) {
-            final url = v.text.trim();
-            final displayUrl =
-                url == _logoPreviewSourceUrl ? (_logoPreviewUrl ?? url) : url;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GestureDetector(
-                  onTap: url.isEmpty
-                      ? (_logoBusy || widget.initial == null ? null : _pickLogo)
-                      : () => _showLogoDialog(displayUrl),
-                  child: Container(
-                    height: 100,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: url.isEmpty
-                          ? cs.surfaceContainerHighest
-                              .withValues(alpha: isLight ? 0.38 : 0.18)
-                          : subtleTint,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: url.isEmpty
-                            ? cs.outlineVariant.withValues(alpha: 0.55)
-                            : cs.primary.withValues(alpha: 0.32),
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: url.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.add_photo_alternate_outlined,
-                                    size: 28,
-                                    color: cs.onSurfaceVariant
-                                        .withValues(alpha: 0.45)),
-                                const SizedBox(height: 4),
-                                Text(
-                                    widget.initial == null
-                                        ? 'Guarda el perfil para subir un logo'
-                                        : 'Toca para subir logo',
-                                    style: t.caption.copyWith(
-                                        color: cs.onSurfaceVariant
-                                            .withValues(alpha: 0.55))),
-                              ],
-                            ),
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Image.network(displayUrl,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => Center(
-                                    child: Icon(Icons.broken_image_outlined,
-                                        size: 28, color: cs.onSurfaceVariant))),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    HexoraButton(
-                      onPressed: _logoBusy ? null : _pickLogo,
-                      label: l.invoiceLogoUploadCta,
-                      icon: Icons.cloud_upload_outlined,
-                      loading: _logoBusy,
-                      size: HexoraButtonSize.compact,
-                    ),
-                    if (url.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      HexoraButton.iconOnly(
-                        onPressed: () => _showLogoDialog(displayUrl),
-                        icon: Icons.open_in_full_rounded,
-                        tooltip: 'Ver a tamaño completo',
-                        size: HexoraButtonSize.compact,
-                      ),
-                      const SizedBox(width: 4),
-                      HexoraButton.iconOnly(
-                        onPressed: _saving ? null : () => _logoUrl.text = '',
-                        icon: Icons.delete_outline_rounded,
-                        tooltip: MaterialLocalizations.of(context)
-                            .deleteButtonTooltip,
-                        variant: HexoraButtonVariant.danger,
-                        size: HexoraButtonSize.compact,
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
-
-        const SizedBox(height: 18),
-
         InvoiceAppearanceFields(
           groupId: widget.groupId,
+          previewApi: widget.api,
           colorController: _invoiceAccentColor,
           layoutController: _invoiceLayout,
           enabled: !_saving,
+          logo: _buildLogoSection(),
+          issuer: _previewIssuer(),
         ),
 
         const SizedBox(height: 18),
@@ -1149,7 +1206,7 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
             tabs: [
               const Tab(text: 'General'),
               Tab(text: es ? 'Contacto' : 'Contact'),
-              Tab(text: es ? 'Facturas' : 'Invoices'),
+              Tab(text: es ? 'Documentos' : 'Documents'),
               Tab(text: es ? 'Región' : 'Region'),
             ],
           ),
@@ -1164,7 +1221,7 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
                   children: [
                     _buildGeneralTab(wide),
                     _buildContactoTab(),
-                    _buildFacturasTab(),
+                    _buildDocumentsTab(),
                     _buildRegionTab(),
                   ],
                 );

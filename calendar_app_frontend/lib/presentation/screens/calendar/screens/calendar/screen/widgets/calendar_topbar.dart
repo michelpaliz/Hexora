@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:hexora/presentation/shared/widgets/mobile_navigation_components.dart';
-import 'package:hexora/theme/typography/typography_extension.dart';
 
 class CalendarTopBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -36,7 +35,6 @@ class CalendarTopBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final typo = AppTypography.of(context);
     final trailing = <Widget>[
       if (actions != null) ...actions!,
       if (onToggleLeftPanel != null)
@@ -65,20 +63,9 @@ class CalendarTopBar extends StatelessWidget implements PreferredSizeWidget {
         ),
     ];
 
-    return AppBar(
-      backgroundColor: cs.surface,
-      elevation: 0.5,
-      iconTheme: IconThemeData(color: cs.onSurface),
-      title: Text(
-        title,
-        style: typo.bodyMedium.copyWith(
-          fontWeight: FontWeight.w800,
-          letterSpacing: .2,
-          color: cs.onSurface,
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+    return HexoraMobileAppBar(
+      desktopBackgroundColor: cs.surface,
+      title: title,
       actions: trailing,
       bottom: showTabs && tabs.isNotEmpty
           ? PreferredSize(

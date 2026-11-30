@@ -7,11 +7,11 @@ import 'package:hexora/theme/motion/hexora_motion.dart';
 
 void main() {
   test('navigation motion profile stays compact and consistent', () {
-    expect(HexoraMotion.moduleNavigation, const Duration(milliseconds: 150));
-    expect(HexoraMotion.submenuNavigation, const Duration(milliseconds: 180));
+    expect(HexoraMotion.moduleNavigation, const Duration(milliseconds: 100));
+    expect(HexoraMotion.submenuNavigation, const Duration(milliseconds: 120));
     expect(HexoraMotion.popup, const Duration(milliseconds: 150));
-    expect(HexoraMotion.tabNavigation, const Duration(milliseconds: 100));
-    expect(HexoraMotion.tabIndicator, const Duration(milliseconds: 120));
+    expect(HexoraMotion.tabNavigation, const Duration(milliseconds: 80));
+    expect(HexoraMotion.tabIndicator, const Duration(milliseconds: 100));
     expect(HexoraMotion.navigationCurve, Curves.easeOutCubic);
   });
 

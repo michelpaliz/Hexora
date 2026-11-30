@@ -25,7 +25,7 @@ class _PresupuestoTemplateEditorScreenState
     });
   }
 
-  final _previewHorizontalScrollController = ScrollController();
+  final _previewPageController = PageController();
   final Map<String, TextEditingController> _variables = {};
   final List<_TemplateSectionState> _sections = [];
   final Map<String, bool> _sectionExpansionState = <String, bool>{};
@@ -54,6 +54,10 @@ class _PresupuestoTemplateEditorScreenState
   bool _creatingDocumentFromTemplate = false;
   bool _downloading = false;
   bool _previewing = false;
+  bool _startedBlank = false;
+  double _previewZoom = 0.86;
+  int _previewPage = 0;
+  String? _selectedPreviewSectionKey;
   String? _loadErrorMessage;
   String? _creatingDefaultKey;
   String? _deletingTemplateId;
@@ -85,7 +89,7 @@ class _PresupuestoTemplateEditorScreenState
     _intro.dispose();
     _highSeasonFrequency.dispose();
     _lowSeasonFrequency.dispose();
-    _previewHorizontalScrollController.dispose();
+    _previewPageController.dispose();
     for (final controller in _variables.values) {
       controller.dispose();
     }
@@ -242,6 +246,7 @@ class _PresupuestoTemplateEditorScreenState
     if (!mounted) return;
     setState(() {
       _templateId = id;
+      _startedBlank = false;
       _selectedDefaultKey = null;
       _selectedDefaultTemplate = null;
       _hydrate(template);
@@ -271,6 +276,7 @@ class _PresupuestoTemplateEditorScreenState
     }
     setState(() {
       _selectedDefaultKey = key;
+      _startedBlank = false;
       _selectedDefaultTemplate = Map<String, dynamic>.from(template);
       _variableSchemaKey = 'default:$key';
       _templateId = null;
@@ -718,6 +724,7 @@ class _PresupuestoTemplateEditorScreenState
       } else {
         final creating = _documentFlow.presupuestoId == null;
         if (creating &&
+            !_startedBlank &&
             _selectedDefaultKey == null &&
             (_templateId ?? '').trim().isEmpty) {
           throw Exception('Selecciona un tipo de presupuesto para continuar.');
@@ -1531,6 +1538,7 @@ class _PresupuestoTemplateEditorScreenState
     if (!mounted) return;
     setState(() {
       _templateId = null;
+      _startedBlank = true;
       _selectedDefaultKey = null;
       _selectedDefaultTemplate = null;
       _hydrate(_newTemplateSource());
@@ -1612,10 +1620,12 @@ class _PresupuestoTemplateEditorScreenState
       !widget.templateOnly &&
       widget.createDocumentDraft &&
       _documentFlow.presupuestoId == null &&
+      !_startedBlank &&
       _selectedDefaultKey == null &&
       (_templateId ?? '').trim().isEmpty;
 
   String? get _selectedTemplateName {
+    if (_startedBlank) return 'En blanco';
     final defaultName = _string(_selectedDefaultTemplate?['name']);
     if (defaultName != null && defaultName.isNotEmpty) return defaultName;
     final saved = _templateById(_templateId);
@@ -1806,6 +1816,44 @@ class _PresupuestoTemplateEditorScreenState
       );
     }
     setState(() {});
+  }
+
+  void _insertVariableToken(
+    TextEditingController controller,
+    String variableKey,
+  ) {
+    final text = controller.text;
+    final selection = controller.selection;
+    final hasSelection = selection.isValid &&
+        selection.start >= 0 &&
+        selection.end <= text.length;
+    final start = hasSelection ? selection.start : text.length;
+    final end = hasSelection ? selection.end : text.length;
+    final token = '[$variableKey]';
+    controller.value = TextEditingValue(
+      text: text.replaceRange(start, end, token),
+      selection: TextSelection.collapsed(offset: start + token.length),
+    );
+    setState(() {});
+  }
+
+  void _focusPreviewSection(String sectionKey) {
+    final enabled = _sections.where((section) => section.enabled).toList();
+    final index = enabled.indexWhere((section) => section.key == sectionKey);
+    if (index < 0) return;
+    final targetPage = 1 + (index ~/ 3);
+    setState(() {
+      _selectedPreviewSectionKey = sectionKey;
+      _previewPage = targetPage;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_previewPageController.hasClients) return;
+      _previewPageController.animateToPage(
+        targetPage,
+        duration: HexoraMotion.duration(context, HexoraMotion.normal),
+        curve: HexoraMotion.enter,
+      );
+    });
   }
 
   void _insertLineBreak(TextEditingController controller) {

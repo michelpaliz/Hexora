@@ -1,5 +1,8 @@
 import 'dart:ui' show FontFeature;
 
+import 'package:flutter/widgets.dart' show IconData;
+import 'package:flutter/material.dart' show Icons;
+
 abstract final class HexoraTypography {
   static const fontFamily = 'Inter';
   static const numericFeatures = [FontFeature.tabularFigures()];
@@ -84,3 +87,10 @@ abstract final class HexoraDocumentTokens {
   static const double tabsHeight = 36;
   static const double filterHeight = 34;
 }
+
+/// Shared mobile top bar metrics, used by the mobile theme and by
+/// `HexoraMobileAppBar` so every screen gets the same bar.
+const double kHexoraMobileToolbarHeight = 56;
+const double kHexoraMobileTitleSize = 18;
+const IconData kHexoraMobileBackIcon = Icons.arrow_back_ios_new_rounded;
+const double kHexoraMobileBackIconSize = 20;

@@ -74,6 +74,7 @@ class WorkerListSection extends StatelessWidget {
                   onAddHours: () => onAddHours(worker),
                   onOverview: () =>
                       (onOpenOverviewIcon ?? onOpenOverview)?.call(worker),
+                  onTap: onSelect == null ? null : () => onSelect!(worker),
                 )),
         ]);
       });

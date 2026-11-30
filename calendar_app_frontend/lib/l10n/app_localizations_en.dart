@@ -2067,6 +2067,81 @@ class AppLocalizationsEn extends AppLocalizations {
       'Showing upcoming data only. For past ranges, please enable server-side range fetch.';
 
   @override
+  String get activityAnalyticsTitle => 'Activity analytics';
+
+  @override
+  String get activityAnalyticsSubtitle =>
+      'Recorded and planned work by client or service';
+
+  @override
+  String get activityHistorical => 'Historical';
+
+  @override
+  String get activityPlanned => 'Planned';
+
+  @override
+  String get activityTotalTime => 'Total time';
+
+  @override
+  String get activityActiveDays => 'Days with activity';
+
+  @override
+  String get activityDailyAverage => 'Daily average';
+
+  @override
+  String get activityTopClient => 'Top client';
+
+  @override
+  String get activityTopService => 'Top service';
+
+  @override
+  String get activityBreakdown => 'Detailed breakdown';
+
+  @override
+  String get activityClient => 'Client';
+
+  @override
+  String get activityService => 'Service';
+
+  @override
+  String get activityEvents => 'Events / visits';
+
+  @override
+  String get activityAverageDuration => 'Average duration';
+
+  @override
+  String get activityPercentTotal => '% of total time';
+
+  @override
+  String get activitySearchClients => 'Search clients...';
+
+  @override
+  String get activitySearchServices => 'Search services...';
+
+  @override
+  String get activityNoRecordedTitle => 'No recorded activity';
+
+  @override
+  String get activityNoRecordedBody =>
+      'There is no completed or recorded work in this period.';
+
+  @override
+  String get activityNoPlannedTitle => 'No planned activity';
+
+  @override
+  String get activityNoPlannedBody =>
+      'There is no scheduled work in this period.';
+
+  @override
+  String get activityNoResultsTitle => 'No matching results';
+
+  @override
+  String get activityNoResultsBody => 'Try another search or date range.';
+
+  @override
+  String get activityLoadError => 'Activity analytics could not be loaded.';
+
+  @override
   String get logoutConfirmTitle => 'Log out';
 
   @override
@@ -4110,10 +4185,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get invoiceLogoTitle => 'Invoice logo';
+  String get invoiceLogoTitle => 'Document logo';
 
   @override
-  String get invoiceLogoSubtitle => 'Shown on invoices and PDFs.';
+  String get invoiceLogoSubtitle =>
+      'Shown on invoices, receipts and quotations.';
 
   @override
   String get invoiceLogoUploadCta => 'Upload';
@@ -8263,4 +8339,96 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agendaRefresh => 'Refresh';
+
+  @override
+  String get pdfViewerPreviousPage => 'Previous page';
+
+  @override
+  String get pdfViewerNextPage => 'Next page';
+
+  @override
+  String pdfViewerPageIndicator(int page, int count) {
+    return 'Page $page of $count';
+  }
+
+  @override
+  String get pdfViewerZoomIn => 'Zoom in';
+
+  @override
+  String get pdfViewerZoomOut => 'Zoom out';
+
+  @override
+  String get pdfViewerFitWidth => 'Fit to width';
+
+  @override
+  String get pdfViewerFitPage => 'Fit to page';
+
+  @override
+  String get pdfViewerMaximize => 'Expand preview';
+
+  @override
+  String get pdfViewerRestore => 'Exit expanded preview';
+
+  @override
+  String get pdfViewerPrint => 'Print';
+
+  @override
+  String get pdfViewerPrintFailed =>
+      'Printing could not be opened, so the PDF opened in a new tab.';
+
+  @override
+  String get pdfViewerDownloadFailed => 'The PDF could not be downloaded.';
+
+  @override
+  String get invoiceReviewTitle => 'Review invoice';
+
+  @override
+  String get invoiceReviewPdfTab => 'PDF view';
+
+  @override
+  String invoiceReviewSummaryTab(int count) {
+    return 'Summary ($count)';
+  }
+
+  @override
+  String get invoiceReviewHideSummary => 'Hide summary';
+
+  @override
+  String get invoiceReviewShowSummary => 'Show summary';
+
+  @override
+  String get invoiceReviewResizeSummary =>
+      'Drag to resize the summary. Double-click to reset.';
+
+  @override
+  String get invoiceReviewDocumentSection => 'Document';
+
+  @override
+  String get invoiceReviewLinesSection => 'Items';
+
+  @override
+  String get invoiceReviewTotalsSection => 'Totals';
+
+  @override
+  String get invoiceReviewTaxableBase => 'Taxable base';
+
+  @override
+  String get invoiceReviewDiscount => 'Discount';
+
+  @override
+  String get invoiceReviewGrossSubtotal => 'Subtotal before discount';
+
+  @override
+  String invoiceReviewLineTax(String rate) {
+    return 'VAT $rate%';
+  }
+
+  @override
+  String get invoiceReviewPendingNumber => 'Pending numbering';
+
+  @override
+  String get invoiceReviewStatusDraft => 'Draft';
+
+  @override
+  String get invoiceReviewStatusIssued => 'Issued';
 }

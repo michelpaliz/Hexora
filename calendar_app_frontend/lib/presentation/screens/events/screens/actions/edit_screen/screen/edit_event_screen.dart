@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
@@ -18,7 +19,6 @@ import 'package:hexora/presentation/screens/events/screens/actions/shared/form/e
 import 'package:hexora/presentation/screens/events/screens/actions/shared/form/type/event_types/work/widgets/work_visit_style.dart';
 import 'package:hexora/presentation/screens/events/screens/repetition_dialog/dialog/repetition_dialog.dart';
 import 'package:hexora/theme/colors/theme_colors.dart';
-import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
@@ -106,9 +106,7 @@ class _EditEventScreenState extends EditEventLogic<EditEventScreen>
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final typo = AppTypography.of(context);
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final isEmbeddedWeb = widget.embedded && kIsWeb;
 
@@ -159,15 +157,9 @@ class _EditEventScreenState extends EditEventLogic<EditEventScreen>
 
     return Scaffold(
       backgroundColor: theme.canvasColor,
-      appBar: AppBar(
-        automaticallyImplyLeading: Navigator.of(context).canPop(),
-        title: Text(
-          l.editEvent,
-          style: typo.titleLarge.copyWith(fontWeight: FontWeight.w800),
-        ),
-        iconTheme: IconThemeData(color: cs.onSurface),
-        backgroundColor: ThemeColors.cardBg(context),
-        elevation: 0,
+      appBar: HexoraMobileAppBar(
+        title: l.editEvent,
+        desktopBackgroundColor: ThemeColors.cardBg(context),
       ),
       body: body,
     );

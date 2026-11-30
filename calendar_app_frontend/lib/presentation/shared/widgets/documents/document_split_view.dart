@@ -181,6 +181,7 @@ class _DocumentSplitViewState extends State<DocumentSplitView> {
     if (widget.selectionKey != null &&
         widget.selectionKey != oldWidget.selectionKey) {
       _overlayOpen = true;
+      _previewDrawerOpen = true;
     }
     if (widget.selectionKey == null) _overlayOpen = false;
     if (widget.selectionKey == null) _previewDrawerOpen = false;

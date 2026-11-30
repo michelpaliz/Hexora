@@ -30,12 +30,20 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Invoice-wide notes now have a consistent editable field in the invoice form and AI review, with customer visibility guidance, removal with undo, and an unsaved-change indicator. (`invoice-global-notes`)
 - Invoice AI now offers an unsaved PDF preview beside the line editor, using the current invoice template and proposed lines, totals, discounts, and invoice-wide note. (`invoice-ai-live-preview`)
 - Invoice AI chat now displays its written reply beside each proposed draft and flags units left unresolved when users ask for a unit review. (`invoice-global-notes`, `invoice-line-measurement-units`)
+- Invoice measurement units remain editable in the compact invoice line editor when integrating the unit workflow. (`invoice-line-measurement-units`)
 - Invoice, receipt, quotation and expense tables now keep document counts on the left while aligning taxable base, VAT and final totals with the monetary columns on the right, with a compact responsive layout on narrower workspaces. (`aligned-financial-table-summaries`)
 - Invoice AI now proposes a separate invoice-wide note and shows it for review before saving, so shared context does not repeat under individual concepts. (`invoice-global-notes`)
 - Invoice lines now preserve explicit measurement units such as hours, items and metres through AI review, manual editing, saving and PDF output; ambiguous units remain unset for user confirmation. (`invoice-line-measurement-units`)
 - Invoice design settings now show the actual sample PDF for the selected format and colour, with a retry option when the preview cannot load. (`unified-commercial-document-design`)
+- Open workspace tabs can now be searched and managed from one compact panel, grouped by recent use and tab order, with keyboard navigation plus permission-safe restoration of recently closed tabs per user and business. (`workspace-tab-search-management`)
+- Premium features can be opened directly below the AI assistant in the main navigation and Home, including when the Plans workspace tab is already open. The duplicate Settings shortcut has been removed. (`workspace-premium-plan-management`)
+- Invoice design settings now render the actual sample PDF for the selected format and colour, with clear loading, permission and retry states when the preview cannot be loaded. (`custom-invoice-appearance`)
+
+- Document design settings now show logo, style and colour beside a realistic A4 sample of an invoice, receipt or quotation on wide screens and stack on phones, with a compact logo block, clearer selected style, checked preset colours, a full-screen preview and the settings tab renamed to Documents. The preview uses sample data and never creates or numbers documents. (`custom-invoice-appearance`)
+- Calendar AI planning now has a clearly labelled action beneath New event in the expanded calendar menu, while retaining the compact toolbar shortcut. (`calendar-ai-assistant-entry`)
+- Selecting a receipt or proposal opens a summary-first right-side panel matching the invoice workflow, with data and line sections, separate PDF preview and history access where supported, while keeping the document list visible and editing actions explicit. (`unified-document-detail-panel`)
 - Telegram now provides a visible section refresh action with loading feedback and retryable errors, keeping the current workspace data when a reload fails.
-- The main module selector and its compact/expand action now share one aligned navy navigation header across unified and contextual sidebars, with independent hover and click areas; 52 px compact rails release space to the workspace and preserve saved section preferences. (`independent-compact-navigation`)
+- The main module selector and its compact/expand action now share one aligned navy navigation header across unified and contextual sidebars, with independent hover and click areas; 52 px compact rails release space to the workspace and preserve saved section preferences. Opening and closing the selector now synchronizes a subtle four-square rotation, chevron turn, fade and vertical reveal, including smooth reversal and reduced-motion support. (`independent-compact-navigation`)
 
 - Business creation and settings now let owners optionally set a primary sector and add multiple activities, which Hexora AI uses to tailor examples and suggestions. (`business-profile-ai-context`)
 - Document settings now apply one Classic, Modern, or Compact design and business colour to invoices, receipts, and quotations, with document-specific previews, a clear historical preservation notice, and localized save and connection fallbacks. (`unified-commercial-document-design`)
@@ -98,6 +106,18 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Invoice date fields now distinguish an unchanged value from an explicit removal when copying, saving and reopening blocks. (`invoice-global-notes`)
 - Removing service dates in invoice AI revisions no longer leaves old date headings that reapply the removed date. Empty date fields are saved explicitly as cleared. (`invoice-global-notes`)
 - Invoice AI can save a global note by itself, keeps existing draft lines during chat, and replaces reviewed line changes without duplicating invoice concepts. (`invoice-global-notes`, `invoice-line-measurement-units`)
+- Opening the invoice AI preview safely initializes preview state in an already-open editor. (`invoice-ai-live-preview`)
+- Invoice AI chat stays editable after saving, and further line edits or reordering enable saving the updated invoice again. (`ai-invoice-line-workspace`)
+- Active workspace tabs now scroll fully into view after activation or viewport resizing, with smooth motion and preserved manual scrolling. (`workspace-tab-search-management`)
+- The expanded main menu stays aligned beneath its Menu button during animation, and longer destination labels fit within the panel without horizontal overflow.
+- Switching workspace tabs to sections outside the main menu no longer recreates open editors or loses unsaved invoice changes. (`workspace-editor-state-retention`)
+- Reopening an existing section from the main menu preserves its navigation state, while changing workspaces clears old cached forms to keep business data separate. (`workspace-editor-state-retention`)
+
+- The expanded main navigation dropdown now matches the width of its dark-blue Menu button instead of extending past the sidebar.
+
+- The document design preview no longer shows a bottom overflow error; it scales with the available space while keeping A4 proportions. (`custom-invoice-appearance`)
+- The left navigation remains available when opening Plans and Premium or waiting for the billing profile to load, so users can switch sections without returning Home.
+
 - Restored the visible Menu selector in Telegram and ensured contextual menu actions keep a readable background across workspace sections.
 - The main Menu icon and label remain visible in the light theme, with the combined menu and collapse control retaining its navy background. (`independent-compact-navigation`)
 - AI revisions made in the line editor now persist correctly when an issued presupuesto is saved, and invoice, receipt, and presupuesto chats require a relevant AI revision before Apply is enabled. (`issued-invoice-ai-editing`)

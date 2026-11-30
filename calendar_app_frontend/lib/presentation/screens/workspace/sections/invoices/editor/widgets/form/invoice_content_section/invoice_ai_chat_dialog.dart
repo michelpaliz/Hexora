@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/invoice_note_editor.dart';
@@ -58,18 +56,20 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   bool _draftCollapsed = false;
   bool _draftHasUnseenUpdate = false;
   bool _wideWorkspace = false;
-  int _rightPanelTab = 0;
+  // An editor retained by web hot reload may predate the preview fields.
+  // Default them at use sites without resetting the conversation or lines.
+  int? _rightPanelTab;
   Uint8List? _proposalPdfBytes;
   String? _proposalPreviewError;
-  bool _loadingProposalPdf = false;
-  int _proposalPreviewRequestId = 0;
+  bool? _loadingProposalPdf;
+  int? _proposalPreviewRequestId;
   bool _hasApplicableAiRevision = false;
   String? _previewingInvoiceId;
   late final TabController _compactTabs;
 
   bool get _isSpanish => Localizations.localeOf(context).languageCode == 'es';
   bool get _editingIssued => widget.controller.editingIssued;
-  bool get _chatLocked => _sending || _savingDraft || _appliedToEditor;
+  bool get _chatLocked => _sending || _savingDraft;
 
   @override
   void initState() {
@@ -334,7 +334,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   }
 
   void _moveEditableLine(LineDraft line, int offset) {
-    if (_chatLocked || _draftSaved) return;
+    if (_chatLocked) return;
     final currentIndex = _editableLines.indexOf(line);
     final nextIndex = currentIndex + offset;
     if (currentIndex < 0 ||
@@ -1605,10 +1605,10 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                   icon: Icon(tabs[index].$1, size: 17),
                   label: Text(tabs[index].$2),
                   style: TextButton.styleFrom(
-                    foregroundColor: _rightPanelTab == index
+                    foregroundColor: (_rightPanelTab ?? 0) == index
                         ? colors.primary
                         : colors.onSurfaceVariant,
-                    backgroundColor: _rightPanelTab == index
+                    backgroundColor: (_rightPanelTab ?? 0) == index
                         ? colors.primaryContainer.withValues(alpha: .42)
                         : null,
                     shape: const RoundedRectangleBorder(
@@ -1627,7 +1627,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
           ],
         ),
         Expanded(
-          child: _rightPanelTab == 0
+          child: (_rightPanelTab ?? 0) == 0
               ? _buildInvoicePreview(context, isEs)
               : _buildProposalPreview(context, isEs),
         ),
@@ -1636,7 +1636,8 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   }
 
   Future<void> _loadProposalPdf() async {
-    final requestId = ++_proposalPreviewRequestId;
+    final requestId = (_proposalPreviewRequestId ?? 0) + 1;
+    _proposalPreviewRequestId = requestId;
     final invoiceId = _draftId;
     if (invoiceId == null || _suggestedLines.isEmpty ||
         _suggestedLines.any((line) => line.description.trim().isEmpty ||
@@ -1683,7 +1684,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
 
   Widget _buildProposalPreview(BuildContext context, bool isEs) {
     final colors = Theme.of(context).colorScheme;
-    if (_loadingProposalPdf) {
+    if (_loadingProposalPdf == true) {
       return const Center(child: CircularProgressIndicator());
     }
     final bytes = _proposalPdfBytes;
@@ -1883,7 +1884,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
               _suggestedInvoiceNote = value;
               _hasApplicableAiRevision = true;
               _draftSaved = false;
-              _proposalPreviewRequestId++;
+              _proposalPreviewRequestId = (_proposalPreviewRequestId ?? 0) + 1;
               _proposalPdfBytes = null;
               _proposalPreviewError = null;
               _loadingProposalPdf = false;
@@ -1973,7 +1974,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                       onChanged: _syncEditedLines,
                       onMoveUp: (line) => _moveEditableLine(line, -1),
                       onMoveDown: (line) => _moveEditableLine(line, 1),
-                      reorderEnabled: !_chatLocked && !_draftSaved,
+                      reorderEnabled: !_chatLocked,
                       showDiscount: false,
                     ),
                     for (final line in _suggestedLines)

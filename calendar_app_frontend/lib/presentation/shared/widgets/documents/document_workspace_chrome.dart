@@ -435,8 +435,12 @@ class HexoraDocumentDetailHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppTypography.of(context);
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final t = theme.extension<AppTypography>() ??
+        (theme.brightness == Brightness.dark
+            ? AppTypography.dark()
+            : AppTypography.light());
+    final cs = theme.colorScheme;
     final isEs = Localizations.localeOf(context).languageCode == 'es';
     final subtitle = dateLabel.trim().isEmpty
         ? clientName

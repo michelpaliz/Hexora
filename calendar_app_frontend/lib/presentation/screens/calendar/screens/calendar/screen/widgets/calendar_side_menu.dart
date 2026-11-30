@@ -25,6 +25,7 @@ class CalendarSideMenu extends StatelessWidget {
   final String selectedMenu;
   final ValueChanged<String> onMenuChanged;
   final VoidCallback? onAddEvent;
+  final VoidCallback? onPlanWithAi;
   final VoidCallback? onEditBusinessHours;
   final bool canAddEvents;
   final bool canEditBusinessHours;
@@ -48,6 +49,7 @@ class CalendarSideMenu extends StatelessWidget {
     required this.selectedMenu,
     required this.onMenuChanged,
     this.onAddEvent,
+    this.onPlanWithAi,
     this.onEditBusinessHours,
     required this.canAddEvents,
     this.canEditBusinessHours = false,
@@ -177,6 +179,28 @@ class CalendarSideMenu extends StatelessWidget {
                           visualDensity: VisualDensity.compact,
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(9)),
+                        ),
+                      ),
+                    if (canAddEvents && onPlanWithAi != null)
+                      const SizedBox(height: 6),
+                    if (onPlanWithAi != null)
+                      OutlinedButton.icon(
+                        key: const ValueKey('calendar-ai-sidebar-button'),
+                        onPressed: onPlanWithAi,
+                        icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+                        label: Text(
+                          isEs ? 'Planificar con IA' : 'Plan with AI',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(34),
+                          visualDensity: VisualDensity.compact,
+                          foregroundColor: colors.primary,
+                          side: BorderSide(
+                            color: colors.primary.withValues(alpha: 0.45),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(9),
+                          ),
                         ),
                       ),
                     if (dateNavigator != null) ...[

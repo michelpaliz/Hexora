@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,17 +48,24 @@ class _Clients extends ClientsApi {
 }
 
 class _Visits implements ITimeTrackingApiClient {
+  _Visits({this.locationsGate});
+
+  final Future<void>? locationsGate;
+
   @override
   dynamic noSuchMethod(Invocation invocation) {
     if (invocation.memberName == #getClientLocations) {
-      return Future.value(<ClientServiceLocation>[
-        const ClientServiceLocation(
-            clientId: 'located',
-            latitude: 38.8,
-            longitude: .1,
-            radiusMeters: 75,
-            label: 'Calle principal'),
-      ]);
+      return () async {
+        await locationsGate;
+        return <ClientServiceLocation>[
+          const ClientServiceLocation(
+              clientId: 'located',
+              latitude: 38.8,
+              longitude: .1,
+              radiusMeters: 75,
+              label: 'Calle principal'),
+        ];
+      }();
     }
     if (invocation.memberName == #getActiveWorkerLocations) {
       return Future.value(<WorkerLiveLocation>[]);
@@ -66,6 +75,54 @@ class _Visits implements ITimeTrackingApiClient {
 }
 
 void main() {
+  testWidgets('map mounts before client locations finish loading',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1500, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final locationsGate = Completer<void>();
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<UserDomain>(create: (_) => _User()),
+        Provider<ITimeTrackingApiClient>(
+          create: (_) => _Visits(locationsGate: locationsGate.future),
+        ),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.dark,
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ClientMapScreen(
+          group: Group(
+            id: 'g',
+            name: 'Group',
+            ownerId: 'u',
+            userRoles: const {},
+            userIds: const [],
+            createdTime: DateTime(2026),
+            description: '',
+          ),
+          mapsApi: _Maps(),
+          clientsApi: _Clients(),
+        ),
+      ),
+    ));
+
+    await tester.pump();
+    await tester.pump();
+    expect(locationsGate.isCompleted, isFalse);
+    expect(find.byType(AzureMapsView), findsOneWidget);
+
+    locationsGate.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final width in [390.0, 1500.0]) {
     testWidgets('map selection, filters and panel at $width', (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -107,10 +164,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(map().selectedPinId, 'located');
       expect(map().cameraTarget?.latitude, 38.8);
-      await tester.tap(find.byTooltip('Clientes'));
-      await tester.pumpAndSettle();
-      expect(find.byType(DropdownButton<String>), findsNothing);
-      await tester.tap(find.byTooltip('Clientes'));
+      await tester
+          .tap(find.byTooltip(width < 900 ? 'Clientes' : 'Mostrar clientes'));
       await tester.pumpAndSettle();
       expect(find.byType(DropdownButton<String>), findsOneWidget);
       tester

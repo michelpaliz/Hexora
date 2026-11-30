@@ -10,7 +10,6 @@ import 'package:provider/provider.dart';
 import 'package:hexora/presentation/screens/workspace/sections/undone_events/group_undone_events/group_undone_events_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices_screen.dart';
 import 'package:hexora/presentation/screens/profile/view/profile_view_screen.dart';
-import 'package:hexora/presentation/screens/home/dashboard_preview/dashboard_preview_screen.dart';
 import 'package:hexora/app/premium/premium_required_handler.dart';
 
 import '../navigation/dashboard_sections.dart';
@@ -18,6 +17,10 @@ import 'group_dashboard_state.dart';
 
 class DashboardActions {
   static void openSection(GroupDashboardState state, String section) {
+    if (section == Sections.premiumPlans) {
+      if (state.canSeeAdmin) state.openPremiumPlans(showFeatures: true);
+      return;
+    }
     if (section == Sections.chat && !state.canSeeAdmin) return;
     if (section == Sections.services && !state.canSeeAdmin) return;
     if (section == Sections.workers && !state.canSeeAdmin) return;
@@ -31,28 +34,8 @@ class DashboardActions {
 
     switch (section) {
       case Sections.home:
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (routeContext) => DashboardPreviewScreen(
-              onOpenBillingProfile: () {
-                Navigator.of(routeContext).pop();
-                state.openInvoicesWorkspace(initialMenu: 'billing_profile');
-              },
-              onOpenPremiumPlans: () {
-                Navigator.of(routeContext).pop();
-                state.openPremiumPlans();
-              },
-              onOpenAssistant: () {
-                Navigator.of(routeContext).pop();
-                state.openSection(Sections.chat);
-              },
-              onAskHexora: (text, selectedCharts) {
-                state.askHexoraFromHome(text, selectedCharts);
-                Navigator.of(routeContext).pop();
-              },
-            ),
-          ),
-        );
+        // Phones have one Home: the unified workspace Home.
+        state.selectSection(Sections.home);
         break;
       case Sections.agenda:
         Navigator.pushNamed(context, AppRoutes.agenda, arguments: state.group);

@@ -186,6 +186,27 @@ class TimeEntryCard extends StatelessWidget {
         ),
       ],
     );
+    final compactTimeRange = Row(
+      children: [
+        Icon(Icons.schedule_rounded, size: 15, color: colors.onSurfaceVariant),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(
+            end != null
+                ? '${time.format(start)}–${time.format(end)}'
+                : l.ongoing,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1,
+              fontWeight: FontWeight.w500,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
     final actions = PopupMenuButton<_EntryAction>(
       tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
       icon: const Icon(Icons.more_vert_rounded),
@@ -252,6 +273,37 @@ class TimeEntryCard extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final compact = constraints.maxWidth < 620;
+                if (constraints.maxWidth < 300) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      dateBlock,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            dateLabel,
+                            const SizedBox(height: 4),
+                            compactTimeRange,
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 5,
+                              runSpacing: 4,
+                              children: [
+                                statusChip,
+                                if (durationChip != null) durationChip,
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      actions,
+                    ],
+                  );
+                }
                 if (compact) {
                   return Row(
                     children: [

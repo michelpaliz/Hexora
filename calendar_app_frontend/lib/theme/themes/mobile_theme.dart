@@ -126,15 +126,27 @@ class MobileTheme {
           warning: cs.tertiary,
         ),
       ],
+      // One back arrow everywhere on mobile, including plain AppBars.
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const Icon(
+          kHexoraMobileBackIcon,
+          size: kHexoraMobileBackIconSize,
+        ),
+      ),
+      // Mobile top bars share the page canvas so the bar and the content read
+      // as one surface. See HexoraMobileAppBar for the shared component.
       appBarTheme: AppBarTheme(
         toolbarHeight: 56,
         titleSpacing: 16,
-        backgroundColor: card,
+        backgroundColor: background,
         foregroundColor: text,
         surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        shape: const Border(),
         centerTitle: false,
+        actionsPadding: const EdgeInsets.only(right: 4),
         titleTextStyle: textTheme.titleLarge
             ?.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
         iconTheme: IconThemeData(color: text, size: HexoraIconTokens.appBar),

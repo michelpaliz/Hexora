@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/navigation/shell/hexora_app_shell.dart';
 import 'package:hexora/navigation/shell/hexora_nav_components.dart';
 import 'package:hexora/theme/themes/navigation_tokens.dart';
 
@@ -6,6 +7,27 @@ import 'workspace_tab.dart';
 import 'workspace_tab_bar.dart';
 import 'workspace_tab_manager.dart';
 import 'workspace_tab_scope.dart';
+
+/// Keeps the workspace's ancestry stable for sections outside the main menu.
+/// Removing a navigation scope when its label is absent discards all tab state.
+class WorkspaceModuleContext extends StatelessWidget {
+  const WorkspaceModuleContext({
+    super.key,
+    required this.moduleLabel,
+    required this.fallbackTitle,
+    required this.child,
+  });
+
+  final String? moduleLabel;
+  final String? fallbackTitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => HexoraNavContext(
+        moduleLabel: moduleLabel ?? fallbackTitle ?? '',
+        child: child,
+      );
+}
 
 class WorkspaceContent extends StatefulWidget {
   const WorkspaceContent({
@@ -31,6 +53,15 @@ class _CachedWorkspaceTab {
 class _WorkspaceContentState extends State<WorkspaceContent> {
   final Map<WorkspaceTabIdentity, _CachedWorkspaceTab> _cache = {};
   final Set<WorkspaceTabIdentity> _layoutsToRefresh = {};
+
+  @override
+  void didUpdateWidget(covariant WorkspaceContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.manager != widget.manager) {
+      _cache.clear();
+      _layoutsToRefresh.clear();
+    }
+  }
 
   @override
   void reassemble() {
@@ -158,7 +189,7 @@ class _WorkspaceContentState extends State<WorkspaceContent> {
           children: [
             for (final tab in tabs)
               KeyedSubtree(
-                key: ValueKey<String>(tab.identity.value),
+                key: ValueKey((manager, tab.identity)),
                 child: TickerMode(
                   enabled: tab.identity == active,
                   // Restored tabs can include several data-heavy modules.
@@ -228,9 +259,9 @@ class WorkspaceMainContent extends StatelessWidget {
 
 /// Gives the shared tab strip and its workspace body one horizontal geometry.
 ///
-/// Keeping the inset here prevents individual modules from drifting a few
-/// pixels away from the tab strip when sidebars appear, collapse, or switch
-/// between unified and separated navigation.
+/// The leading edge stays flush with module sidebars so the tab strip and
+/// workspace read as one continuous surface. Only the outer trailing gutter
+/// is retained.
 class WorkspaceChromeFrame extends StatelessWidget {
   const WorkspaceChromeFrame({
     super.key,
@@ -245,8 +276,8 @@ class WorkspaceChromeFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const horizontalInset = EdgeInsetsDirectional.symmetric(
-      horizontal: NavigationTokens.workspaceNavigationGap,
+    const workspaceInset = EdgeInsetsDirectional.only(
+      end: NavigationTokens.workspaceNavigationGap,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -256,13 +287,13 @@ class WorkspaceChromeFrame extends StatelessWidget {
             // Paint the side gutters as part of the navigation strip too.
             color: HexoraGlobalNavColors.backgroundFor(context),
             child: Padding(
-              padding: horizontalInset,
+              padding: workspaceInset,
               child: tabBar!,
             ),
           ),
         Expanded(
           child: Padding(
-            padding: horizontalInset,
+            padding: workspaceInset,
             child: Padding(
               padding: bodyPadding,
               child: child,

@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/models/workers/worker.dart';
@@ -9,8 +10,6 @@ import 'package:hexora/presentation/screens/workspace/sections/services_clients/
 import 'package:hexora/presentation/screens/workspace/sections/services_clients/sheets/add_client_sheet/widgets/client_form_fields.dart';
 import 'package:hexora/presentation/screens/workspace/sections/services_clients/sheets/add_client_sheet/widgets/input_border.dart';
 import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
-import 'package:hexora/theme/colors/theme_colors.dart';
-import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
@@ -139,17 +138,12 @@ class _CreateWorkerScreenState extends State<CreateWorkerScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final t = AppTypography.of(context);
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: cs.surface,
-        iconTheme: IconThemeData(color: ThemeColors.textPrimary(context)),
-        title: Text(
-          l.createWorkerTitle,
-          style: t.titleLarge.copyWith(fontWeight: FontWeight.w800),
-        ),
+      appBar: HexoraMobileAppBar(
+        title: l.createWorkerTitle,
+        desktopBackgroundColor: cs.surface,
       ),
       body: Theme(
         data: clientEditorThemeOf(context),
@@ -203,8 +197,8 @@ class _CreateWorkerScreenState extends State<CreateWorkerScreen> {
                             decoration: buildInputDecoration(
                               context,
                               label: 'Rol de trabajador',
-                              prefixIcon:
-                                  const Icon(Icons.admin_panel_settings_outlined),
+                              prefixIcon: const Icon(
+                                  Icons.admin_panel_settings_outlined),
                               isFilled: true,
                             ),
                             items: const [
@@ -365,8 +359,7 @@ class _LinkUserToggle extends StatelessWidget {
               Text(title,
                   style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
               Text(subtitle,
-                  style:
-                      text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             ],
           ),
         ),

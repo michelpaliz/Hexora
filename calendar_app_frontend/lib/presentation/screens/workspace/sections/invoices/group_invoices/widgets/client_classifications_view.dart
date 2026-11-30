@@ -595,15 +595,31 @@ class _ClientClassificationsViewState extends State<ClientClassificationsView> {
                                       fontSize: 12,
                                       color: cs.onSurfaceVariant)),
                         ]),
-                    OutlinedButton.icon(
-                        onPressed: !_busy &&
-                                (_category ?? '').isNotEmpty &&
-                                widget.onUpdateClient != null
-                            ? () => _reclassify(rename: true)
-                            : null,
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: Text(
-                            tr('Editar clasificación', 'Edit classification'))),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                            onPressed: !_busy &&
+                                    (_category ?? '').isNotEmpty &&
+                                    widget.onUpdateClient != null
+                                ? () => _reclassify(rename: true)
+                                : null,
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            label: Text(tr('Editar clasificación',
+                                'Edit classification'))),
+                        if (widget.showCreateAction)
+                          FilledButton.icon(
+                            key: const ValueKey(
+                                'client-classification-manage-categories'),
+                            onPressed: _busy ? null : _manage,
+                            icon: const Icon(Icons.add_rounded, size: 17),
+                            label: Text(tr(
+                                'Gestionar categorías', 'Manage categories')),
+                          ),
+                      ],
+                    ),
                   ])),
           const Divider(height: 1),
           Padding(
@@ -1069,21 +1085,12 @@ class _ClientClassificationsViewState extends State<ClientClassificationsView> {
       final wide = constraints.maxWidth >= 1000;
       final body =
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-              child: Text(
-                  '${tr('Organizar clientes', 'Organize clients')} · ${_clients.length}',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700))),
-          if (widget.showCreateAction)
-            FilledButton.icon(
-              onPressed: _busy ? null : _manage,
-              icon: const Icon(Icons.tune_rounded, size: 18),
-              label: Text(tr('Gestionar categorías', 'Manage categories')),
-            ),
-        ]),
+        Text(
+            '${tr('Organizar clientes', 'Organize clients')} · ${_clients.length}',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         if (duplicates.isNotEmpty)
           Padding(

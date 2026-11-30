@@ -2084,6 +2084,81 @@ class AppLocalizationsEs extends AppLocalizations {
       'Mostrando solo datos futuros. Para rangos pasados, habilita la búsqueda por rango en el servidor.';
 
   @override
+  String get activityAnalyticsTitle => 'Análisis de actividad';
+
+  @override
+  String get activityAnalyticsSubtitle =>
+      'Trabajo registrado y planificado por cliente o servicio';
+
+  @override
+  String get activityHistorical => 'Histórico';
+
+  @override
+  String get activityPlanned => 'Planificado';
+
+  @override
+  String get activityTotalTime => 'Tiempo total';
+
+  @override
+  String get activityActiveDays => 'Días con actividad';
+
+  @override
+  String get activityDailyAverage => 'Promedio diario';
+
+  @override
+  String get activityTopClient => 'Cliente destacado';
+
+  @override
+  String get activityTopService => 'Servicio destacado';
+
+  @override
+  String get activityBreakdown => 'Desglose detallado';
+
+  @override
+  String get activityClient => 'Cliente';
+
+  @override
+  String get activityService => 'Servicio';
+
+  @override
+  String get activityEvents => 'Eventos / visitas';
+
+  @override
+  String get activityAverageDuration => 'Duración media';
+
+  @override
+  String get activityPercentTotal => '% del tiempo total';
+
+  @override
+  String get activitySearchClients => 'Buscar clientes...';
+
+  @override
+  String get activitySearchServices => 'Buscar servicios...';
+
+  @override
+  String get activityNoRecordedTitle => 'Sin actividad registrada';
+
+  @override
+  String get activityNoRecordedBody =>
+      'No hay trabajo completado o registrado en este periodo.';
+
+  @override
+  String get activityNoPlannedTitle => 'Sin actividad planificada';
+
+  @override
+  String get activityNoPlannedBody =>
+      'No hay trabajo programado en este periodo.';
+
+  @override
+  String get activityNoResultsTitle => 'Sin resultados coincidentes';
+
+  @override
+  String get activityNoResultsBody => 'Prueba otra búsqueda o rango de fechas.';
+
+  @override
+  String get activityLoadError => 'No se pudo cargar el análisis de actividad.';
+
+  @override
   String get logoutConfirmTitle => 'Cerrar sesión';
 
   @override
@@ -4156,10 +4231,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get invoiceLogoTitle => 'Logo de factura';
+  String get invoiceLogoTitle => 'Logo de documentos';
 
   @override
-  String get invoiceLogoSubtitle => 'Se muestra en facturas y PDFs.';
+  String get invoiceLogoSubtitle =>
+      'Se muestra en facturas, recibos y presupuestos.';
 
   @override
   String get invoiceLogoUploadCta => 'Subir';
@@ -8350,4 +8426,96 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get agendaRefresh => 'Actualizar';
+
+  @override
+  String get pdfViewerPreviousPage => 'Página anterior';
+
+  @override
+  String get pdfViewerNextPage => 'Página siguiente';
+
+  @override
+  String pdfViewerPageIndicator(int page, int count) {
+    return 'Página $page de $count';
+  }
+
+  @override
+  String get pdfViewerZoomIn => 'Acercar';
+
+  @override
+  String get pdfViewerZoomOut => 'Alejar';
+
+  @override
+  String get pdfViewerFitWidth => 'Ajustar al ancho';
+
+  @override
+  String get pdfViewerFitPage => 'Ajustar a la página';
+
+  @override
+  String get pdfViewerMaximize => 'Ampliar vista previa';
+
+  @override
+  String get pdfViewerRestore => 'Salir de la vista ampliada';
+
+  @override
+  String get pdfViewerPrint => 'Imprimir';
+
+  @override
+  String get pdfViewerPrintFailed =>
+      'No se pudo abrir la impresión; el PDF se ha abierto en una pestaña nueva.';
+
+  @override
+  String get pdfViewerDownloadFailed => 'No se pudo descargar el PDF.';
+
+  @override
+  String get invoiceReviewTitle => 'Revisar factura';
+
+  @override
+  String get invoiceReviewPdfTab => 'Vista PDF';
+
+  @override
+  String invoiceReviewSummaryTab(int count) {
+    return 'Resumen ($count)';
+  }
+
+  @override
+  String get invoiceReviewHideSummary => 'Ocultar resumen';
+
+  @override
+  String get invoiceReviewShowSummary => 'Mostrar resumen';
+
+  @override
+  String get invoiceReviewResizeSummary =>
+      'Arrastra para cambiar el ancho del resumen. Doble clic para restablecerlo.';
+
+  @override
+  String get invoiceReviewDocumentSection => 'Documento';
+
+  @override
+  String get invoiceReviewLinesSection => 'Conceptos';
+
+  @override
+  String get invoiceReviewTotalsSection => 'Totales';
+
+  @override
+  String get invoiceReviewTaxableBase => 'Base imponible';
+
+  @override
+  String get invoiceReviewDiscount => 'Descuento';
+
+  @override
+  String get invoiceReviewGrossSubtotal => 'Total parcial';
+
+  @override
+  String invoiceReviewLineTax(String rate) {
+    return 'IVA $rate%';
+  }
+
+  @override
+  String get invoiceReviewPendingNumber => 'Pendiente de numeración';
+
+  @override
+  String get invoiceReviewStatusDraft => 'Borrador';
+
+  @override
+  String get invoiceReviewStatusIssued => 'Emitida';
 }

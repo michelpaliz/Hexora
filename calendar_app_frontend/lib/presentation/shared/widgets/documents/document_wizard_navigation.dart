@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hexora/models/user/user_preferences.dart';
-import 'package:hexora/presentation/shared/widgets/secondary_sidebar_header.dart';
+import 'package:hexora/navigation/shell/hexora_nav_components.dart';
 import 'package:hexora/state/user_preferences_provider.dart';
 import 'package:hexora/theme/typography/hexora_design_tokens.dart';
 import 'package:provider/provider.dart';
@@ -64,6 +64,8 @@ class DocumentWizardRail extends StatelessWidget {
     this.title,
     this.backgroundColor,
     this.afterStepBuilder,
+    this.followNavigationPreference = true,
+    this.toggleAtTop = false,
   });
 
   final List<DocumentWizardStep> steps;
@@ -85,14 +87,31 @@ class DocumentWizardRail extends StatelessWidget {
   final Color? backgroundColor;
   final Widget? Function(int index)? afterStepBuilder;
 
+  /// When true, a unified or icons-only workspace menu forces this rail into
+  /// its compact form. Workflows that should open expanded by default (and
+  /// stay user-collapsible) pass false.
+  final bool followNavigationPreference;
+
+  /// Keeps the density control above the independently scrolling steps.
+  final bool toggleAtTop;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final isEs = Localizations.localeOf(context).languageCode == 'es';
-    final preferenceForcesCompact =
+    final preferenceForcesCompact = followNavigationPreference &&
         documentWizardUsesCompactNavigation(context);
     final effectiveCollapsed = collapsed || preferenceForcesCompact;
+    final toggle = allowCollapse && !preferenceForcesCompact
+        ? SidebarCollapseToggle(
+            key: Key(useInvoiceLegacyKeys
+                ? 'invoice-wizard-rail-toggle'
+                : '$keyPrefix-rail-toggle'),
+            collapsed: effectiveCollapsed,
+            onPressed: onToggleCollapsed,
+          )
+        : null;
     var railTitle = title ?? steps[currentStep].label;
     if (title == null) {
       for (final section in steps[currentStep].sections) {
@@ -234,107 +253,90 @@ class DocumentWizardRail extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (allowCollapse && effectiveCollapsed && !preferenceForcesCompact)
-            Align(
-              alignment: Alignment.center,
-              child: IconButton(
-                key: Key(useInvoiceLegacyKeys
-                    ? 'invoice-wizard-rail-toggle'
-                    : '$keyPrefix-rail-toggle'),
-                tooltip: effectiveCollapsed
-                    ? (isEs ? 'Expandir navegación' : 'Expand navigation')
-                    : (isEs ? 'Contraer navegación' : 'Collapse navigation'),
-                onPressed: onToggleCollapsed,
-                icon: Icon(
-                  effectiveCollapsed
-                      ? Icons.keyboard_double_arrow_right_rounded
-                      : Icons.keyboard_double_arrow_left_rounded,
-                  size: HexoraIconTokens.standard,
-                ),
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 32,
-                ),
-              ),
+          if (toggleAtTop && toggle != null) toggle,
+          if (!effectiveCollapsed)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(railTitle),
             ),
-          if (allowCollapse && !effectiveCollapsed)
-            SecondarySidebarHeader(
-              title: railTitle,
-              onCollapse: onToggleCollapsed,
-              toggleKey: Key(useInvoiceLegacyKeys
-                  ? 'invoice-wizard-rail-toggle'
-                  : '$keyPrefix-rail-toggle'),
-            ),
-          if (!effectiveCollapsed && header != null) header!,
-          for (var index = 0; index < steps.length; index++) ...[
-            mainStep(index),
-            ...extrasAfterStep(index),
-            if (!effectiveCollapsed &&
-                currentStep == index &&
-                groupExpanded &&
-                steps[index].sections.isNotEmpty)
-              for (final section in steps[index].sections)
-                Semantics(
-                  button: true,
-                  selected: section.id == selectedSectionId,
-                  child: InkWell(
-                    key: Key(useInvoiceLegacyKeys
-                        ? 'invoice-line-mode-${section.id}'
-                        : '$keyPrefix-section-${section.id}'),
-                    onTap: () => onSectionSelected(section.id),
-                    child: Container(
-                      height: 32,
-                      padding: const EdgeInsets.only(left: 36, right: 10),
-                      decoration: BoxDecoration(
-                        color: section.id == selectedSectionId
-                            ? colors.primary.withValues(alpha: .07)
-                            : colors.surfaceContainerHighest
-                                .withValues(alpha: .22),
-                        border: Border(
-                          left: BorderSide(
-                            width: 2,
-                            color: section.id == selectedSectionId
-                                ? colors.primary
-                                : Colors.transparent,
+          Expanded(
+              child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!effectiveCollapsed && header != null) header!,
+                for (var index = 0; index < steps.length; index++) ...[
+                  mainStep(index),
+                  ...extrasAfterStep(index),
+                  if (!effectiveCollapsed &&
+                      currentStep == index &&
+                      groupExpanded &&
+                      steps[index].sections.isNotEmpty)
+                    for (final section in steps[index].sections)
+                      Semantics(
+                        button: true,
+                        selected: section.id == selectedSectionId,
+                        child: InkWell(
+                          key: Key(useInvoiceLegacyKeys
+                              ? 'invoice-line-mode-${section.id}'
+                              : '$keyPrefix-section-${section.id}'),
+                          onTap: () => onSectionSelected(section.id),
+                          child: Container(
+                            height: 32,
+                            padding: const EdgeInsets.only(left: 36, right: 10),
+                            decoration: BoxDecoration(
+                              color: section.id == selectedSectionId
+                                  ? colors.primary.withValues(alpha: .07)
+                                  : colors.surfaceContainerHighest
+                                      .withValues(alpha: .22),
+                              border: Border(
+                                left: BorderSide(
+                                  width: 2,
+                                  color: section.id == selectedSectionId
+                                      ? colors.primary
+                                      : Colors.transparent,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  section.icon,
+                                  size: 14,
+                                  color: section.id == selectedSectionId
+                                      ? colors.primary
+                                      : colors.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    section.label,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      fontSize: 10.5,
+                                      color: section.id == selectedSectionId
+                                          ? colors.primary
+                                          : colors.onSurfaceVariant,
+                                      fontWeight:
+                                          section.id == selectedSectionId
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            section.icon,
-                            size: 14,
-                            color: section.id == selectedSectionId
-                                ? colors.primary
-                                : colors.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 7),
-                          Expanded(
-                            child: Text(
-                              section.label,
-                              style: textTheme.bodySmall?.copyWith(
-                                fontSize: 10.5,
-                                color: section.id == selectedSectionId
-                                    ? colors.primary
-                                    : colors.onSurfaceVariant,
-                                fontWeight: section.id == selectedSectionId
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-          ],
-          if (!effectiveCollapsed && footer != null)
-            Expanded(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: footer!,
-              ),
+                ],
+                if (!effectiveCollapsed && footer != null) footer!,
+              ],
+            ),
+          )),
+          if (!toggleAtTop && toggle != null)
+            SafeArea(
+              top: false,
+              child: toggle,
             ),
         ],
       ),

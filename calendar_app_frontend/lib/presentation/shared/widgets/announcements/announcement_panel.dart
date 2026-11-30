@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/models/announcements/announcement.dart';
 import 'package:hexora/services/announcements/announcements_api.dart';
@@ -108,6 +109,43 @@ class _AnnouncementPanelState extends State<AnnouncementPanel> {
                     : constraints.maxWidth >= 480
                         ? 2
                         : 1;
+                if (columns == 1 && items.length > 1) {
+                  // Phones: a horizontal row keeps Home short; the next
+                  // card peeks in to show there is more to swipe.
+                  final cardWidth = constraints.maxWidth * .84;
+                  return ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context).copyWith(
+                      dragDevices: {
+                        PointerDeviceKind.touch,
+                        PointerDeviceKind.mouse,
+                        PointerDeviceKind.trackpad,
+                        PointerDeviceKind.stylus,
+                      },
+                      scrollbars: false,
+                    ),
+                    child: SingleChildScrollView(
+                      key: const ValueKey('announcement-carousel'),
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.hardEdge,
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < items.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 12),
+                              SizedBox(
+                                  width: cardWidth,
+                                  child: _AnnouncementTile(
+                                      announcement: items[i],
+                                      isSpanish: isEs,
+                                      onOpen: () => _open(items[i]))),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }
                 final width =
                     (constraints.maxWidth - (columns - 1) * 12) / columns;
                 return Wrap(spacing: 12, runSpacing: 12, children: [

@@ -42,8 +42,6 @@ class _PresupuestosModuleScreenState extends State<PresupuestosModuleScreen> {
   String _menu = 'budgets_document_all';
   int _documentRefreshRevision = 0;
   bool _sideMenuCollapsed = false;
-  bool _loading = true;
-  String? _error;
 
   @override
   void initState() {
@@ -52,19 +50,13 @@ class _PresupuestosModuleScreenState extends State<PresupuestosModuleScreen> {
   }
 
   Future<void> _loadClients() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
     try {
       final clients = await _clientsApi.list(groupId: widget.group.id);
       if (!mounted) return;
       setState(() => _clients = clients);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    } catch (_) {
+      // Customer metadata enriches proposal rows but is not required to load
+      // or operate the proposal workspace itself.
     }
   }
 
@@ -102,11 +94,10 @@ class _PresupuestosModuleScreenState extends State<PresupuestosModuleScreen> {
       preserveState: true,
       child: _content(),
     );
-    final bodyContent = _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-            ? _ErrorState(message: _error!, onRetry: _loadClients)
-            : menuContent;
+    // The proposal list owns its primary request and can render without the
+    // customer directory. Keep that supporting request in the background so
+    // opening Proposals never waits on unrelated customer metadata.
+    final bodyContent = menuContent;
     final content = isNarrow
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -569,28 +560,3 @@ const _resourceMenuItems = <_PresupuestosMenuEntry>[
     mobileLabelEn: 'Images',
   ),
 ];
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(message, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Reintentar'),
-          ),
-        ],
-      ),
-    );
-  }
-}

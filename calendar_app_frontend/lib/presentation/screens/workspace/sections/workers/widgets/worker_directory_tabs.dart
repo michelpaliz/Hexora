@@ -44,21 +44,28 @@ class WorkerDirectoryTabs extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isEs = context.isSpanishLocale;
     if (decorated) {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        for (final partners in [false, true])
-          _buildTab(
-            key:
-                ValueKey(partners ? 'directory-partners' : 'directory-workers'),
-            selected: showPartners == partners,
-            icon: partners ? Icons.groups_outlined : Icons.people_outline,
-            label: partners
-                ? (isEs ? 'Socios' : 'Partners')
-                : (isEs ? 'Trabajadores' : 'Workers'),
-            count: partners ? partnerCount : workerCount,
-            onTap: () => onChanged(partners),
-            cs: cs,
-          ),
-      ]);
+      return LayoutBuilder(builder: (context, constraints) {
+        final fillWidth = constraints.maxWidth < 420;
+        Widget tab(bool partners) => _buildTab(
+              key: ValueKey(
+                  partners ? 'directory-partners' : 'directory-workers'),
+              selected: showPartners == partners,
+              icon: partners ? Icons.groups_outlined : Icons.people_outline,
+              label: partners
+                  ? (isEs ? 'Socios' : 'Partners')
+                  : (isEs ? 'Trabajadores' : 'Workers'),
+              count: partners ? partnerCount : workerCount,
+              onTap: () => onChanged(partners),
+              cs: cs,
+            );
+        return Row(
+          mainAxisSize: fillWidth ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            if (fillWidth) Expanded(child: tab(false)) else tab(false),
+            if (fillWidth) Expanded(child: tab(true)) else tab(true),
+          ],
+        );
+      });
     }
     return Align(
       alignment: Alignment.centerLeft,
@@ -126,13 +133,17 @@ class WorkerDirectoryTabs extends StatelessWidget {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(icon, size: 16, color: fg),
                     const SizedBox(width: 6),
-                    Text(
-                      '$label  $count',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                        color: fg,
+                    Flexible(
+                      child: Text(
+                        '$label  $count',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          color: fg,
+                        ),
                       ),
                     ),
                   ]),

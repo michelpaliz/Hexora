@@ -24,7 +24,6 @@ import 'package:hexora/presentation/screens/workspace/dashboard/panels/settings/
 import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices/widgets/billing_profile_inline_editor.dart';
 import 'package:hexora/presentation/screens/workspace/sections/members/presentation/domain/models/members_vm.dart';
 import 'package:hexora/presentation/screens/workspace/sections/private_documents/private_document_vault_screen.dart';
-import 'package:hexora/presentation/screens/workspace/premium/premium_plans_navigation.dart';
 import 'package:hexora/presentation/viewmodels/notifications/notification_view_model.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/l10n/app_localizations.dart';
@@ -360,20 +359,6 @@ class _SettingsInlinePanelState extends State<SettingsInlinePanel> {
                     selected: _selectedSection == 'billing',
                     collapsed: collapsed,
                     onTap: () => _selectSection('billing'),
-                  ),
-                  const SizedBox(height: 4),
-                  _buildMenuItem(
-                    context,
-                    icon: Icons.workspace_premium_outlined,
-                    label: Localizations.localeOf(context).languageCode == 'es'
-                        ? 'Planes y Premium'
-                        : 'Plans and Premium',
-                    selected: false,
-                    collapsed: collapsed,
-                    onTap: () => openPremiumPlans(
-                      context,
-                      group: widget.group,
-                    ),
                   ),
                   SizedBox(height: collapsed ? 8 : 18),
                   if (!collapsed) ...[

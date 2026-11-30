@@ -49,7 +49,11 @@ class MainScaffold extends StatelessWidget {
       extendBody: false,
       appBar: showAppBar
           ? AppBar(
-              backgroundColor: appBarBackgroundColor ?? bg,
+              // Phones: the bar continues the page surface (shared mobile
+              // top bar rule); desktop keeps any screen-specific colour.
+              backgroundColor: MobileTheme.isActive(context)
+                  ? bg
+                  : appBarBackgroundColor ?? bg,
               surfaceTintColor: Colors.transparent,
               elevation: 0,
               scrolledUnderElevation: 0,

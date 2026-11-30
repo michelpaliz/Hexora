@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_content.dart';
@@ -9,7 +10,6 @@ import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_t
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_tab_bar.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_tab_manager.dart';
 import 'package:hexora/navigation/shell/hexora_nav_components.dart';
-import 'package:hexora/theme/themes/navigation_tokens.dart';
 import 'package:hexora/theme/themes/app_theme.dart';
 import 'package:hexora/theme/theme_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +25,51 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('menu navigation resumes existing arguments and dirty state', () {
+    final manager = WorkspaceTabManager(businessId: 'business-1');
+    addTearDown(manager.dispose);
+    final editor = _tab('invoices').copyWith(
+      title: 'Editing invoice',
+      arguments: {'initialMenu': 'invoice_editor', 'navigationRevision': '3'},
+    );
+    manager.openOrActivateTab(editor);
+    manager.setDirty(editor.identity, dirty: true);
+    manager.resumeOrOpenTab(_tab('bank'));
+    manager.resumeOrOpenTab(_tab('invoices'));
+    expect(manager.activeTab!.arguments, editor.arguments);
+    expect(manager.activeTab!.title, editor.title);
+    expect(manager.isDirty(editor.identity), isTrue);
+    expect(manager.tabs.length, 2);
+  });
+
+  testWidgets('a replacement workspace cannot reuse another workspace forms',
+      (tester) async {
+    final first = WorkspaceTabManager(businessId: 'first');
+    final second = WorkspaceTabManager(businessId: 'second');
+    addTearDown(first.dispose);
+    addTearDown(second.dispose);
+    first.openOrActivateTab(_tab('invoices'));
+    second.openOrActivateTab(_tab('invoices'));
+    Widget app(WorkspaceTabManager manager) => MaterialApp(
+          home: Scaffold(
+              body: WorkspaceContent(
+            manager: manager,
+            builder: (_, tab) => Column(children: [
+              Text(manager.businessId),
+              const TextField(key: ValueKey('workspace-field')),
+            ]),
+          )),
+        );
+    await tester.pumpWidget(app(first));
+    await tester.enterText(find.byType(TextField), 'First business draft');
+    await tester.pumpWidget(app(second));
+    expect(find.text('second'), findsOneWidget);
+    expect(find.text('first'), findsNothing);
+    expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        isEmpty);
+  });
 
   test('openOrActivateTab prevents duplicate logical tabs', () {
     final manager = WorkspaceTabManager(businessId: 'business-1');
@@ -80,6 +125,118 @@ void main() {
     expect(manager.activeIdentity, const WorkspaceTabIdentity('calendar'));
   });
 
+  test('recently used tabs follow activation rather than strip order', () {
+    final manager = WorkspaceTabManager(businessId: 'business-1');
+    addTearDown(manager.dispose);
+    manager.openOrActivateTab(_tab('home'));
+    manager.openOrActivateTab(_tab('invoices'));
+    manager.openOrActivateTab(_tab('calendar'));
+    manager.activateTab(const WorkspaceTabIdentity('home'));
+    manager.activateTab(const WorkspaceTabIdentity('invoices'));
+
+    expect(
+      manager.recentlyUsedTabs.map((tab) => tab.identity.value),
+      ['invoices', 'home', 'calendar'],
+    );
+    expect(
+      manager.lastActivatedAt(const WorkspaceTabIdentity('invoices')),
+      isNotNull,
+    );
+    expect(
+      manager.tabs.map((tab) => tab.identity.value),
+      ['home', 'invoices', 'calendar'],
+      reason: 'recency must not reorder the Chrome tab strip',
+    );
+  });
+
+  test('recently closed tabs are limited, deduplicated and restorable', () {
+    final manager = WorkspaceTabManager(businessId: 'business-1');
+    addTearDown(manager.dispose);
+    for (var index = 0;
+        index < WorkspaceTabManager.recentlyClosedLimit + 2;
+        index++) {
+      final tab = _tab('tab-$index');
+      manager.openOrActivateTab(tab);
+      manager.closeTab(tab.identity);
+    }
+
+    expect(
+      manager.recentlyClosedTabs,
+      hasLength(WorkspaceTabManager.recentlyClosedLimit),
+    );
+    expect(manager.recentlyClosedTabs.first.identity.value, 'tab-11');
+    expect(manager.recentlyClosedTabs.last.identity.value, 'tab-2');
+
+    final restored = manager.reopenRecentlyClosed(
+      const WorkspaceTabIdentity('tab-11'),
+    );
+    expect(restored?.identity.value, 'tab-11');
+    expect(manager.activeIdentity, const WorkspaceTabIdentity('tab-11'));
+    expect(
+      manager.tabs.where((tab) => tab.identity.value == 'tab-11'),
+      hasLength(1),
+    );
+    expect(
+      manager.recentlyClosedTabs
+          .where((entry) => entry.identity.value == 'tab-11'),
+      isEmpty,
+    );
+  });
+
+  test('restoring a closed tab revalidates the current resolver', () async {
+    final manager = WorkspaceTabManager(businessId: 'business-1');
+    addTearDown(manager.dispose);
+    await manager.configureSession('user-1');
+    var allowed = true;
+    await manager.restore(
+      resolver: (snapshot) => allowed ? _tab(snapshot.identity) : null,
+    );
+    final tab = _tab('bank');
+    manager.openOrActivateTab(tab);
+    manager.closeTab(tab.identity);
+    allowed = false;
+
+    expect(manager.reopenRecentlyClosed(tab.identity), isNull);
+    expect(manager.tabs, isEmpty);
+    expect(manager.recentlyClosedTabs, isEmpty);
+  });
+
+  test('recent tab metadata persists per user and business', () async {
+    final manager = WorkspaceTabManager(businessId: 'business-1');
+    addTearDown(manager.dispose);
+    await manager.configureSession('user-1');
+    manager.openOrActivateTab(_tab('home'));
+    manager.openOrActivateTab(_tab('bank'));
+    manager.closeTab(const WorkspaceTabIdentity('bank'));
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+
+    final restored = WorkspaceTabManager(businessId: 'business-1');
+    addTearDown(restored.dispose);
+    await restored.configureSession('user-1');
+    expect(
+      await restored.restore(
+        resolver: (snapshot) => _tab(snapshot.identity),
+      ),
+      isTrue,
+    );
+    expect(restored.recentlyClosedTabs.single.identity.value, 'bank');
+    expect(
+      restored.lastActivatedAt(const WorkspaceTabIdentity('home')),
+      isNotNull,
+    );
+
+    final otherBusiness = WorkspaceTabManager(businessId: 'business-2');
+    addTearDown(otherBusiness.dispose);
+    await otherBusiness.configureSession('user-1');
+    expect(
+      await otherBusiness.restore(
+        resolver: (snapshot) => _tab(snapshot.identity),
+      ),
+      isFalse,
+    );
+    expect(otherBusiness.recentlyClosedTabs, isEmpty);
+  });
+
   test('tabs can be reordered without changing the active tab', () {
     final manager = WorkspaceTabManager(businessId: 'business-1');
     manager.openOrActivateTab(_tab('home'));
@@ -117,7 +274,7 @@ void main() {
     manager.openOrActivateTab(_tab('invoices'));
     manager.openOrActivateTab(_tab('chat'));
     manager.reorderTab(const WorkspaceTabIdentity('chat'), 0);
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
 
     final restored = WorkspaceTabManager(businessId: 'business-1');
     await restored.configureSession('user-1');
@@ -207,6 +364,11 @@ void main() {
     );
     final controller = tabList.scrollController!;
     expect(controller.position.maxScrollExtent, greaterThan(0));
+    expect(controller.offset, greaterThan(0));
+
+    // Manual browsing must not snap back to the selected tab.
+    controller.jumpTo(0);
+    await tester.pumpAndSettle();
     expect(controller.offset, 0);
 
     manager.activateTab(const WorkspaceTabIdentity('notes'));
@@ -395,6 +557,46 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets('switching to a section outside the menu preserves editor state',
+      (tester) async {
+    final manager = WorkspaceTabManager(businessId: 'business-1');
+    addTearDown(manager.dispose);
+    manager.openOrActivateTab(_tab('invoice:edit'));
+    manager.openOrActivateTab(_tab('agenda'));
+    manager.activateTab(const WorkspaceTabIdentity('invoice:edit'));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListenableBuilder(
+          listenable: manager,
+          child: WorkspaceContent(
+            manager: manager,
+            builder: (_, tab) => TextField(
+              key: ValueKey('editor-${tab.identity.value}'),
+            ),
+          ),
+          builder: (_, child) => WorkspaceModuleContext(
+            moduleLabel:
+                manager.activeTab?.section == 'agenda' ? null : 'Income',
+            fallbackTitle: manager.activeTab?.title,
+            child: child!,
+          ),
+        ),
+      ),
+    ));
+    final editor = find.byKey(const ValueKey('editor-invoice:edit'));
+    await tester.enterText(editor, 'Unsaved invoice changes');
+    final originalState = tester.state(editor);
+    manager.activateTab(const WorkspaceTabIdentity('agenda'));
+    await tester.pump();
+    manager.activateTab(const WorkspaceTabIdentity('invoice:edit'));
+    await tester.pump();
+    expect(tester.state(editor), same(originalState));
+    expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'Unsaved invoice changes');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('unvisited inactive tabs mount only when first selected',
@@ -684,8 +886,7 @@ void main() {
 
     expect(
       tester.getTopLeft(find.byType(WorkspaceTabBar)).dx,
-      tester.getTopRight(find.byKey(const ValueKey('module-sidebar'))).dx +
-          NavigationTokens.workspaceNavigationGap,
+      tester.getTopRight(find.byKey(const ValueKey('module-sidebar'))).dx,
     );
     expect(
       tester.getTopLeft(find.byType(WorkspaceTabBar)).dx,
@@ -708,8 +909,7 @@ void main() {
     await tester.pump();
     expect(
       tester.getTopLeft(find.byType(WorkspaceTabBar)).dx,
-      tester.getTopRight(find.byKey(const ValueKey('module-sidebar'))).dx +
-          NavigationTokens.workspaceNavigationGap,
+      tester.getTopRight(find.byKey(const ValueKey('module-sidebar'))).dx,
     );
   });
 
@@ -745,13 +945,40 @@ void main() {
         find.descendant(of: right, matching: find.byType(IconButton));
     expect(left, findsOneWidget);
     expect(right, findsOneWidget);
-    expect(tester.widget<IconButton>(rightButton).onPressed, isNotNull);
+    expect(tester.widget<IconButton>(leftButton).onPressed, isNotNull);
+    expect(tester.widget<IconButton>(rightButton).onPressed, isNull);
 
-    await tester.tap(right);
+    await tester.tap(left);
     await tester.pumpAndSettle();
 
     expect(tester.widget<IconButton>(leftButton).onPressed, isNotNull);
     expect(manager.activeIdentity, const WorkspaceTabIdentity('tab-14'));
+    expect(tester.widget<IconButton>(rightButton).onPressed, isNotNull);
+
+    void expectActiveVisible(String id) {
+      final viewport = tester.getRect(find.byType(ReorderableListView));
+      final tab = tester.getRect(
+        find.byKey(ValueKey('workspace-tab-item-$id')),
+      );
+      expect(tab.left, greaterThanOrEqualTo(viewport.left - 0.5));
+      expect(tab.right, lessThanOrEqualTo(viewport.right + 0.5));
+    }
+
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpAndSettle();
+    expectActiveVisible('tab-14');
+
+    manager.activateTab(const WorkspaceTabIdentity('tab-0'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    manager.activateTab(const WorkspaceTabIdentity('tab-10'));
+    await tester.pumpAndSettle();
+    expectActiveVisible('tab-10');
+
+    manager.activateTab(const WorkspaceTabIdentity('tab-0'));
+    await tester.pumpAndSettle();
+    expectActiveVisible('tab-0');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('all tabs switcher searches and activates an existing tab',
@@ -798,5 +1025,94 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text,
         isEmpty);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(manager.activeIdentity, const WorkspaceTabIdentity('tab-9'));
+    expect(find.text('Open tabs'), findsNothing);
+
+    await tester.tap(
+      find.byKey(const ValueKey('workspace-all-tabs-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Open tabs'), findsNothing);
+  });
+
+  testWidgets('tab search groups, closes and restores tabs without duplicates',
+      (tester) async {
+    final manager = WorkspaceTabManager(businessId: 'business-1');
+    addTearDown(manager.dispose);
+    for (var index = 0; index < 8; index++) {
+      manager.openOrActivateTab(_tab('tab-$index'));
+    }
+    manager.closeTab(const WorkspaceTabIdentity('tab-1'));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: WorkspaceContent(
+            manager: manager,
+            builder: (_, tab) => WorkspaceMainContent(child: Text(tab.title)),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('workspace-all-tabs-button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('RECENTLY USED'), findsOneWidget);
+    expect(find.text('OTHER OPEN TABS'), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'TAB-1');
+    await tester.pump();
+    expect(find.text('RECENTLY CLOSED'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('workspace-closed-tab-tab-1')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField), 'TAB-0');
+    await tester.pump();
+    final openRow = find.byKey(const ValueKey('workspace-all-tabs-tab-0'));
+    await tester.tap(
+      find.descendant(
+        of: openRow,
+        matching: find.byIcon(Icons.close_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(manager.tabs.any((tab) => tab.identity.value == 'tab-0'), isFalse);
+    expect(manager.activeIdentity, const WorkspaceTabIdentity('tab-7'),
+        reason: 'closing from the list must not activate the closed tab');
+
+    await tester.tap(
+      find.byKey(const ValueKey('workspace-all-tabs-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'TAB-0');
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('workspace-closed-tab-tab-0')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField), 'TAB-1');
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const ValueKey('workspace-closed-tab-tab-1')),
+    );
+    await tester.pumpAndSettle();
+    expect(manager.activeIdentity, const WorkspaceTabIdentity('tab-1'));
+    expect(
+      manager.tabs.where((tab) => tab.identity.value == 'tab-1'),
+      hasLength(1),
+    );
+    expect(find.text('Open tabs'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

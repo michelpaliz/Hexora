@@ -33,6 +33,7 @@ class StatementsAnalyticsController extends ChangeNotifier {
   String? _loadedStatusKey;
 
   bool loadingBatches = false;
+  bool hasLoadedBatches = false;
   String? batchesError;
   List<Map<String, dynamic>> batches = const [];
 
@@ -290,7 +291,7 @@ class StatementsAnalyticsController extends ChangeNotifier {
   }
 
   Future<void> loadBatches() async {
-    if (loadingBatches) return;
+    if (loadingBatches || hasLoadedBatches) return;
     loadingBatches = true;
     batchesError = null;
     _notify();
@@ -301,8 +302,14 @@ class StatementsAnalyticsController extends ChangeNotifier {
           : imports
               .where((batch) => batch['groupId']?.toString() == _groupId)
               .toList();
+      hasLoadedBatches = true;
       if (selectedBatchId == null && batches.isNotEmpty) {
         selectedBatchId = 'all';
+        // The batch selector and analytics frame are ready now. Do not keep
+        // the whole page behind its initial spinner while the independent
+        // summary requests finish.
+        loadingBatches = false;
+        _notify();
         await fetchSummary();
       }
     } catch (e) {

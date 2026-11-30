@@ -65,10 +65,22 @@ class _AzureMapsViewState extends State<AzureMapsView> {
       });
       return;
     }
-    final controller = WebViewController()
+    late final WebViewController controller;
+    try {
+      controller = WebViewController();
+    } catch (_) {
+      // Desktop widget tests and unsupported embedders can report a native
+      // platform without registering a WebView implementation. Treat that
+      // the same as the existing unsupported-platform fallback.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onReady?.call();
+      });
+      return;
+    }
+    controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(widget.darkMode
-          ? const Color(0xFF162739) : const Color(0xFFF0F4F8))
+      ..setBackgroundColor(
+          widget.darkMode ? const Color(0xFF162739) : const Color(0xFFF0F4F8))
       ..addJavaScriptChannel(
         'HexoraMapChannel',
         onMessageReceived: (message) => _onMessage(message.message),

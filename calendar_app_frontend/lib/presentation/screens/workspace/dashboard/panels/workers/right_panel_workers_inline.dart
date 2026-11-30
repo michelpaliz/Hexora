@@ -208,6 +208,8 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
   String? _activeTotalsError;
   late int _totalsYear;
   late int _totalsMonth;
+  late int _overviewYear;
+  late int _overviewMonth;
   bool _sideMenuCollapsed = false;
   bool _dataMenuExpanded = true;
   bool _historyMenuExpanded = true;
@@ -221,6 +223,8 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
     final now = DateTime.now();
     _totalsYear = now.year;
     _totalsMonth = now.month;
+    _overviewYear = now.year;
+    _overviewMonth = now.month;
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
@@ -853,7 +857,7 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
     );
   }
 
-  Widget _buildWorkersSection(BuildContext context) {
+  Widget _buildWorkersSection(BuildContext context, {required bool mobile}) {
     final workspaceCanvas = Theme.of(context).brightness == Brightness.dark
         ? Theme.of(context).scaffoldBackgroundColor
         : AppColors.workspaceCanvas;
@@ -877,6 +881,7 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
       },
       onCreate: _openCreateWorkerForm,
       onEdit: _openEditWorkerDialog,
+      onSelect: mobile ? _openMonthlyOverview : null,
       onAddHours: _addHoursForWorker,
       onOverview: _openMonthlyOverview,
     );
@@ -1076,6 +1081,42 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
         final workspaceCanvas = Theme.of(context).brightness == Brightness.dark
             ? Theme.of(context).scaffoldBackgroundColor
             : AppColors.workspaceCanvas;
+        final workersContent = IndexedStack(
+          index: _overviewWorker == null ? 0 : 1,
+          children: [
+            _buildWorkersSection(context, mobile: mobile),
+            if (_overviewWorker != null)
+              WorkerMonthlyOverviewInline(
+                group: widget.group,
+                worker: _overviewWorker!,
+                repo: _repo,
+                getToken: _token,
+                workers: _workers,
+                initialYear: _overviewYear,
+                initialMonth: _overviewMonth,
+                onWorkerChanged: (worker) => setState(
+                  () => _overviewWorker = worker,
+                ),
+                onPeriodChanged: (year, month) {
+                  _overviewYear = year;
+                  _overviewMonth = month;
+                },
+                onBack: () => setState(() => _overviewWorker = null),
+                onDataChanged: _reloadActiveTotals,
+              ),
+          ],
+        );
+        final sectionChildren = <Widget>[
+          workersContent,
+          WorkerTimeHistoryGraphView(
+            key: ValueKey('inline-worker-graphs-${widget.group.id}'),
+            group: widget.group,
+          ),
+          _buildHistorialSection(context),
+          TelegramWorkerHoursImportView(group: widget.group),
+          _buildRegisterHoursImportSection(context),
+          WorkerAccountSetupScreen(group: widget.group),
+        ];
         final mainContent = WorkspaceMainContent(
           child: ColoredBox(
             color: workspaceCanvas,
@@ -1096,36 +1137,12 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
                           _section == _InlineSection.workers ? 12 : 30,
                       child: HexoraMenuContentTransition.tab(
                         transitionKey: _section,
-                        child: IndexedStack(
-                          index: _section.index,
-                          children: [
-                            IndexedStack(
-                              index: _overviewWorker == null ? 0 : 1,
-                              children: [
-                                _buildWorkersSection(context),
-                                if (_overviewWorker != null)
-                                  WorkerMonthlyOverviewInline(
-                                    group: widget.group,
-                                    worker: _overviewWorker!,
-                                    repo: _repo,
-                                    getToken: _token,
-                                    onBack: () =>
-                                        setState(() => _overviewWorker = null),
-                                    onDataChanged: _reloadActiveTotals,
-                                  ),
-                              ],
-                            ),
-                            WorkerTimeHistoryGraphView(
-                              key: ValueKey(
-                                  'inline-worker-graphs-${widget.group.id}'),
-                              group: widget.group,
-                            ),
-                            _buildHistorialSection(context),
-                            TelegramWorkerHoursImportView(group: widget.group),
-                            _buildRegisterHoursImportSection(context),
-                            WorkerAccountSetupScreen(group: widget.group),
-                          ],
-                        ),
+                        child: mobile
+                            ? sectionChildren[_section.index]
+                            : IndexedStack(
+                                index: _section.index,
+                                children: sectionChildren,
+                              ),
                       ),
                     ),
                   ),

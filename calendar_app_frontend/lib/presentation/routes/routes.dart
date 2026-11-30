@@ -105,6 +105,8 @@ final Map<String, WidgetBuilder> routes = {
       group: group,
       invitationOnboardingRole: onboardingRole,
       initialSection: initialSection,
+      initialPremiumFeatures:
+          arguments is Map && arguments['initialPremiumFeatures'] == true,
     );
   },
 

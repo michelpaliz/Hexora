@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/models/clients/client.dart';
@@ -212,13 +213,9 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
         }
 
         return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              l.invoicesTitle(widget.group.name),
-              style: t.titleLarge.copyWith(fontWeight: FontWeight.w800),
-            ),
-            backgroundColor: cs.surface,
-            iconTheme: IconThemeData(color: cs.onSurface),
+          appBar: HexoraMobileAppBar(
+            title: l.invoicesTitle(widget.group.name),
+            desktopBackgroundColor: cs.surface,
           ),
           body: body,
           floatingActionButton: FloatingActionButton.extended(

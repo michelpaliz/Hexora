@@ -126,6 +126,18 @@ void main() {
       findsNothing,
     );
     expect(find.byType(TabBar), findsOneWidget);
+    // Preview state starts nullable, as it can in an editor retained by web
+    // hot reload. Opening it must show an empty state without throwing.
+    await tester.tap(find.text('Borrador'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('invoice-ai-right-tab-1')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Completa las líneas antes de previsualizar el PDF.'),
+        findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('invoice-ai-right-tab-0')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('collapses and expands long user invoice messages',

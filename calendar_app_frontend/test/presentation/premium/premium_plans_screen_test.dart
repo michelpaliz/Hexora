@@ -34,6 +34,8 @@ Future<void> _pump(
   Group group, {
   Size size = const Size(1440, 900),
   Locale locale = const Locale('es'),
+  int initialTab = 0,
+  int navigationRevision = 0,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -43,12 +45,32 @@ Future<void> _pump(
     locale: locale,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: Scaffold(body: PremiumPlansScreen(group: group, embedded: true)),
+    home: Scaffold(
+        body: PremiumPlansScreen(
+            group: group,
+            embedded: true,
+            initialTab: initialTab,
+            navigationRevision: navigationRevision)),
   ));
   await tester.pumpAndSettle();
 }
 
 void main() {
+  testWidgets('features shortcut selects Premium on an existing screen',
+      (tester) async {
+    final group = _group();
+    await _pump(tester, group);
+    expect(
+        tester.widget<IndexedStack>(find.byType(IndexedStack).first).index, 0);
+    await _pump(tester, group, initialTab: 1, navigationRevision: 1);
+    expect(
+        tester.widget<IndexedStack>(find.byType(IndexedStack).first).index, 1);
+    await tester.tap(find.byKey(const ValueKey('premium-plans-tab-plan')));
+    await tester.pumpAndSettle();
+    await _pump(tester, group, initialTab: 1, navigationRevision: 2);
+    expect(
+        tester.widget<IndexedStack>(find.byType(IndexedStack).first).index, 1);
+  });
   testWidgets('Mi plan shows the backend date, remaining time and inclusions',
       (tester) async {
     final end = DateTime.now().add(const Duration(days: 40));

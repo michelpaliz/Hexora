@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/models/user/user.dart';
@@ -104,16 +105,25 @@ class WideLayout extends StatelessWidget {
             activeSection,
             MediaQuery.sizeOf(context).width,
           );
-          final moduleContent = moduleLabel == null
-              ? child!
-              : HexoraNavContext(
-                  moduleLabel: moduleLabel,
-                  child: child!,
-                );
+          // Keep the entire workspace cache under the same ancestor even for
+          // tabs without a main-menu destination (for example Agenda or a
+          // member detail). Adding/removing this wrapper unmounts every tab,
+          // including invoice editors with unsaved changes.
+          final moduleContent = WorkspaceModuleContext(
+            moduleLabel: moduleLabel,
+            fallbackTitle: state.workspaceTabs.activeTab?.title,
+            child: child!,
+          );
           final moduleWorkspace = Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (unified && !usesContextualSidebar)
+              if (unified && activeSection == Sections.premiumPlans)
+                _DashboardModuleSidebar(
+                  destinations: destinations,
+                  activeId: activeSection,
+                  onSelected: state.openSection,
+                )
+              else if (unified && !usesContextualSidebar)
                 _UnifiedModuleHeaderSidebar(
                   destinations: destinations,
                   destination: activeDestination,
@@ -174,6 +184,9 @@ class WideLayout extends StatelessWidget {
     if (section == Sections.telegram && viewportWidth < 1080) {
       return false;
     }
+    if (section == Sections.chat && viewportWidth < 1180) {
+      return false;
+    }
     return const {
       Sections.home,
       Sections.invoices,
@@ -220,6 +233,9 @@ class WideLayout extends StatelessWidget {
         onOpenBillingProfile: () =>
             state.openInvoicesWorkspace(initialMenu: 'billing_profile'),
         onOpenPremiumPlans: state.openPremiumPlans,
+        onOpenPremiumFeatures: state.canSeeAdmin
+            ? () => state.openPremiumPlans(showFeatures: true)
+            : null,
         onAskHexora: state.canSeeAdmin ? state.askHexoraFromHome : null,
         onOpenAssistant:
             state.canSeeAdmin ? () => state.openSection(Sections.chat) : null,
@@ -240,6 +256,9 @@ class WideLayout extends StatelessWidget {
       return WorkspaceMainContent(
         child: PremiumPlansScreen(
           group: state.group,
+          initialTab: int.tryParse(tab.arguments['initialTab'] ?? '') ?? 0,
+          navigationRevision:
+              int.tryParse(tab.arguments['navigationRevision'] ?? '') ?? 0,
           embedded: true,
           onOpenFeature: state.openSection,
         ),
@@ -404,10 +423,13 @@ class _UnifiedModuleSwitcher extends StatelessWidget {
       activeId: active?.id,
       isSpanish: isEs,
       onSelected: onSelected,
-      controlBuilder: (context, isOpen, onTap) {
+      controlBuilder: (context, isOpen, animation, onTap) {
         final action = AnimatedContainer(
-          duration: HexoraMotion.duration(context, HexoraMotion.fast),
-          curve: HexoraMotion.enter,
+          duration: HexoraMotion.duration(
+            context,
+            _GroupedModuleMenuState.animationDuration,
+          ),
+          curve: Curves.easeInOutCubic,
           height: NavigationTokens.workspaceNavigationHeight,
           decoration: BoxDecoration(
             // Some contextual sidebars render this action directly rather
@@ -438,10 +460,8 @@ class _UnifiedModuleSwitcher extends StatelessWidget {
                     : MainAxisAlignment.start,
                 children: [
                   if (!collapsed) const SizedBox(width: 12),
-                  const Icon(
-                    LucideIcons.layoutGrid,
-                    size: NavigationTokens.iconSize,
-                    color: Colors.white,
+                  HexoraAnimatedMenuGridIcon(
+                    animation: animation,
                   ),
                   if (!collapsed) ...[
                     const SizedBox(width: 10),
@@ -454,11 +474,10 @@ class _UnifiedModuleSwitcher extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    AnimatedRotation(
-                      turns: isOpen ? .5 : 0,
-                      duration:
-                          HexoraMotion.duration(context, HexoraMotion.fast),
-                      curve: HexoraMotion.enter,
+                    RotationTransition(
+                      key: const ValueKey('unified-menu-chevron'),
+                      turns:
+                          Tween<double>(begin: 0, end: .5).animate(animation),
                       child: Icon(
                         LucideIcons.chevronDown,
                         size: NavigationTokens.iconSize,
@@ -500,6 +519,7 @@ class _GroupedModuleMenu extends StatefulWidget {
   final Widget Function(
     BuildContext context,
     bool isOpen,
+    Animation<double> animation,
     VoidCallback onTap,
   ) controlBuilder;
 
@@ -507,12 +527,73 @@ class _GroupedModuleMenu extends StatefulWidget {
   State<_GroupedModuleMenu> createState() => _GroupedModuleMenuState();
 }
 
-class _GroupedModuleMenuState extends State<_GroupedModuleMenu> {
-  final MenuController _controller = MenuController();
+class _GroupedModuleMenuState extends State<_GroupedModuleMenu>
+    with SingleTickerProviderStateMixin {
+  static const animationDuration = Duration(milliseconds: 280);
+
+  final OverlayPortalController _portalController = OverlayPortalController();
   final ScrollController _scrollController = ScrollController();
+  final FocusNode _triggerFocusNode =
+      FocusNode(debugLabel: 'unifiedMenuTrigger');
+  final FocusNode _menuFocusNode = FocusNode(debugLabel: 'unifiedMenu');
+  final LayerLink _layerLink = LayerLink();
+  final GlobalKey _anchorKey = GlobalKey(debugLabel: 'unifiedMenuAnchor');
+  final Object _tapRegionGroup = Object();
+  late final AnimationController _animationController = AnimationController(
+    vsync: this,
+    duration: animationDuration,
+    reverseDuration: animationDuration,
+  );
+  late final CurvedAnimation _animation = CurvedAnimation(
+    parent: _animationController,
+    curve: Curves.easeInOutCubic,
+    reverseCurve: Curves.easeInOutCubic,
+  );
+  bool _isOpen = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final duration = HexoraMotion.duration(context, animationDuration);
+    _animationController
+      ..duration = duration
+      ..reverseDuration = duration;
+    if (HexoraMotion.reduceMotion(context)) {
+      _animationController.value = _isOpen ? 1 : 0;
+    }
+  }
+
+  void _open() {
+    if (!_portalController.isShowing) _portalController.show();
+    if (!_isOpen) setState(() => _isOpen = true);
+    _animationController.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isOpen) _menuFocusNode.requestFocus();
+    });
+  }
+
+  Future<void> _close() async {
+    if (!_portalController.isShowing) return;
+    if (_isOpen && mounted) setState(() => _isOpen = false);
+    await _animationController.reverse();
+    if (!mounted || _isOpen || _animationController.value != 0) return;
+    _portalController.hide();
+    _triggerFocusNode.requestFocus();
+  }
+
+  void _toggle() => _isOpen ? _close() : _open();
+
+  Future<void> _select(String id) async {
+    await _close();
+    if (mounted) widget.onSelected(id);
+  }
 
   @override
   void dispose() {
+    _animation.dispose();
+    _animationController.dispose();
+    _triggerFocusNode.dispose();
+    _menuFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -544,164 +625,210 @@ class _GroupedModuleMenuState extends State<_GroupedModuleMenu> {
       math.min(safeViewportHeight * .95, safeViewportHeight - 20),
     );
 
-    return MenuAnchor(
-      controller: _controller,
-      alignmentOffset: const Offset(0, 6),
-      reservedPadding: const EdgeInsets.all(10),
-      style: const MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(Colors.transparent),
-        surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
-        elevation: WidgetStatePropertyAll(0),
-        padding: WidgetStatePropertyAll(EdgeInsets.zero),
-      ),
-      menuChildren: [
-        _DropdownEntranceTransition(
-          width: 276,
-          maxHeight: maximumMenuHeight,
-          child: Scrollbar(
-            controller: _scrollController,
-            child: SingleChildScrollView(
-              key: const ValueKey('expanded-main-navigation-scroll-view'),
-              controller: _scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var groupIndex = 0;
-                      groupIndex < groups.length;
-                      groupIndex++) ...[
-                    if (groupIndex > 0)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
-                        child: Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: cs.outlineVariant.withValues(alpha: .45),
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 3, 10, 2),
-                      child: Text(
-                        groups[groupIndex].group.label(widget.isSpanish),
-                        style: NavigationTokens.section(context).copyWith(
-                          color: navigationColors.sectionForeground,
-                          fontSize: 10,
+    return LayoutBuilder(builder: (context, constraints) {
+      // Match the expanded trigger instead of using a wider fixed popup.
+      // Icon-only rails still need enough room for destination labels.
+      final triggerWidth =
+          constraints.hasBoundedWidth ? constraints.maxWidth : 276.0;
+      final menuWidth = math.min(
+        triggerWidth >= 120 ? triggerWidth : 276.0,
+        math.max(0.0, mediaQuery.size.width - 20),
+      );
+      return OverlayPortal(
+        controller: _portalController,
+        overlayChildBuilder: (overlayContext) {
+          final anchorBox =
+              _anchorKey.currentContext?.findRenderObject() as RenderBox?;
+          final anchorBottom = anchorBox == null
+              ? 0.0
+              : anchorBox.localToGlobal(Offset.zero).dy + anchorBox.size.height;
+          final availableBelow = math.max(
+            0.0,
+            mediaQuery.size.height -
+                mediaQuery.padding.bottom -
+                mediaQuery.viewInsets.bottom -
+                anchorBottom -
+                16,
+          );
+          final overlayMaxHeight = math.min(maximumMenuHeight, availableBelow);
+          return SizedBox.expand(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CompositedTransformFollower(
+                  link: _layerLink,
+                  targetAnchor: Alignment.bottomLeft,
+                  followerAnchor: Alignment.topLeft,
+                  offset: const Offset(0, 6),
+                  showWhenUnlinked: false,
+                  child: TapRegion(
+                    groupId: _tapRegionGroup,
+                    onTapOutside: (_) => _close(),
+                    child: Focus(
+                      focusNode: _menuFocusNode,
+                      onKeyEvent: (_, event) {
+                        if (event is KeyDownEvent &&
+                            event.logicalKey == LogicalKeyboardKey.escape) {
+                          _close();
+                          return KeyEventResult.handled;
+                        }
+                        return KeyEventResult.ignored;
+                      },
+                      child: _DropdownEntranceTransition(
+                        animation: _animation,
+                        width: menuWidth,
+                        maxHeight: overlayMaxHeight,
+                        child: Scrollbar(
+                          controller: _scrollController,
+                          child: SingleChildScrollView(
+                            key: const ValueKey(
+                              'expanded-main-navigation-scroll-view',
+                            ),
+                            controller: _scrollController,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 5,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var groupIndex = 0;
+                                    groupIndex < groups.length;
+                                    groupIndex++) ...[
+                                  if (groupIndex > 0)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        6,
+                                        2,
+                                        6,
+                                        2,
+                                      ),
+                                      child: Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: cs.outlineVariant
+                                            .withValues(alpha: .45),
+                                      ),
+                                    ),
+                                  Padding(
+                                    padding:
+                                        const EdgeInsets.fromLTRB(10, 3, 10, 2),
+                                    child: Text(
+                                      groups[groupIndex]
+                                          .group
+                                          .label(widget.isSpanish),
+                                      style: NavigationTokens.section(context)
+                                          .copyWith(
+                                        color:
+                                            navigationColors.sectionForeground,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ),
+                                  for (final destination
+                                      in groups[groupIndex].destinations)
+                                    _GroupedModuleMenuItem(
+                                      destination: destination,
+                                      selected:
+                                          destination.id == widget.activeId,
+                                      onPressed: () => _select(destination.id),
+                                    ),
+                                ],
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                    for (final destination in groups[groupIndex].destinations)
-                      _GroupedModuleMenuItem(
-                        destination: destination,
-                        selected: destination.id == widget.activeId,
-                        onPressed: () {
-                          _controller.close();
-                          widget.onSelected(destination.id);
-                        },
-                      ),
-                  ],
-                ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+        child: CompositedTransformTarget(
+          key: _anchorKey,
+          link: _layerLink,
+          child: TapRegion(
+            groupId: _tapRegionGroup,
+            child: Focus(
+              focusNode: _triggerFocusNode,
+              child: Tooltip(
+                message:
+                    widget.isSpanish ? 'Cambiar sección' : 'Switch section',
+                child: Semantics(
+                  button: true,
+                  expanded: _isOpen,
+                  label:
+                      widget.isSpanish ? 'Cambiar sección' : 'Switch section',
+                  child: widget.controlBuilder(
+                    context,
+                    _isOpen,
+                    _animation,
+                    _toggle,
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ],
-      builder: (context, controller, _) => Tooltip(
-        message: widget.isSpanish ? 'Cambiar sección' : 'Switch section',
-        child: Semantics(
-          button: true,
-          expanded: controller.isOpen,
-          label: widget.isSpanish ? 'Cambiar sección' : 'Switch section',
-          child: widget.controlBuilder(
-            context,
-            controller.isOpen,
-            () => controller.isOpen ? controller.close() : controller.open(),
-          ),
-        ),
-      ),
-    );
+      );
+    });
   }
 }
 
-class _DropdownEntranceTransition extends StatefulWidget {
+class _DropdownEntranceTransition extends StatelessWidget {
   const _DropdownEntranceTransition({
+    required this.animation,
     required this.width,
     required this.maxHeight,
     required this.child,
   });
 
+  final Animation<double> animation;
   final double width;
   final double maxHeight;
   final Widget child;
 
   @override
-  State<_DropdownEntranceTransition> createState() =>
-      _DropdownEntranceTransitionState();
-}
-
-class _DropdownEntranceTransitionState
-    extends State<_DropdownEntranceTransition>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: HexoraMotion.popup,
-  );
-  late final CurvedAnimation _animation = CurvedAnimation(
-    parent: _controller,
-    curve: HexoraMotion.enter,
-  );
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _controller.duration = HexoraMotion.duration(context, HexoraMotion.popup);
-    if (_started) return;
-    _started = true;
-    if (HexoraMotion.reduceMotion(context)) {
-      _controller.value = 1;
-    } else {
-      _controller.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    _animation.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return AnimatedBuilder(
-      animation: _animation,
+      animation: animation,
       child: ConstrainedBox(
         key: const ValueKey('expanded-main-navigation-panel'),
         constraints: BoxConstraints(
-          minWidth: widget.width,
-          maxWidth: widget.width,
-          maxHeight: widget.maxHeight,
+          minWidth: width,
+          maxWidth: width,
+          maxHeight: maxHeight,
         ),
-        child: widget.child,
+        child: child,
       ),
-      builder: (context, child) => Opacity(
-        opacity: _animation.value,
-        child: Transform.translate(
-          offset: Offset(0, 4 * (1 - _animation.value)),
-          transformHitTests: false,
-          child: Material(
-            color: cs.surface,
-            surfaceTintColor: Colors.transparent,
-            elevation: 8,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: cs.outlineVariant.withValues(alpha: .55),
+      builder: (context, child) => IgnorePointer(
+        ignoring: animation.value < 1,
+        child: Opacity(
+          opacity: animation.value,
+          child: ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              // Shrink horizontally to the trigger-sized panel. Without this,
+              // Align fills the overlay and centres the menu in the viewport.
+              widthFactor: 1,
+              heightFactor: animation.value,
+              child: Material(
+                color: cs.surface,
+                surfaceTintColor: Colors.transparent,
+                elevation: 8,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: cs.outlineVariant.withValues(alpha: .55),
+                  ),
+                ),
+                child: child,
               ),
             ),
-            child: child,
           ),
         ),
       ),
@@ -728,20 +855,8 @@ class _GroupedModuleMenuItem extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 1),
       child: SizedBox(
         height: 41,
-        child: MenuItemButton(
+        child: TextButton(
           onPressed: onPressed,
-          leadingIcon: Icon(
-            destination.icon,
-            size: NavigationTokens.iconSize,
-            color: selected ? cs.primary : navigationColors.itemForeground,
-          ),
-          trailingIcon: selected
-              ? Icon(
-                  Icons.check_rounded,
-                  size: NavigationTokens.iconSize,
-                  color: cs.primary,
-                )
-              : const SizedBox(width: NavigationTokens.iconSize),
           style: ButtonStyle(
             padding: const WidgetStatePropertyAll(
               EdgeInsets.symmetric(horizontal: 10),
@@ -771,14 +886,29 @@ class _GroupedModuleMenuItem extends StatelessWidget {
             }),
             overlayColor: const WidgetStatePropertyAll(Colors.transparent),
           ),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              destination.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: NavigationTokens.label(context, selected: selected),
-            ),
+          child: Row(
+            children: [
+              Icon(
+                destination.icon,
+                size: NavigationTokens.iconSize,
+                color: selected ? cs.primary : navigationColors.itemForeground,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  destination.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NavigationTokens.label(context, selected: selected),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (selected)
+                Icon(Icons.check_rounded,
+                    size: NavigationTokens.iconSize, color: cs.primary)
+              else
+                const SizedBox(width: NavigationTokens.iconSize),
+            ],
           ),
         ),
       ),
@@ -876,6 +1006,13 @@ List<HexoraNavDestination> _dashboardDestinations(
         id: Sections.chat,
         icon: LucideIcons.sparkles,
         label: es ? 'Asistente IA' : 'AI assistant',
+      ),
+    if (canSeeAdmin)
+      HexoraNavDestination(
+        id: Sections.premiumPlans,
+        icon: Icons.workspace_premium_outlined,
+        label: es ? 'Funciones Premium' : 'Premium features',
+        placement: HexoraNavPlacement.more,
       ),
     if (canSeeAdmin) ...[
       HexoraNavDestination(
@@ -990,7 +1127,7 @@ const _dashboardNavigationGroups = <_DashboardNavigationGroup>[
   _DashboardNavigationGroup(
     englishLabel: 'GENERAL',
     spanishLabel: 'GENERAL',
-    destinationIds: [Sections.home, Sections.chat],
+    destinationIds: [Sections.home, Sections.chat, Sections.premiumPlans],
   ),
   _DashboardNavigationGroup(
     englishLabel: 'OPERATIONS',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/documents/document_detail_tabs.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'dart:typed_data';
 import 'package:hexora/models/clients/client.dart';
@@ -68,7 +69,6 @@ class _ReceiptDetailCardState extends State<ReceiptDetailCard> {
   bool _loadingPreview = false;
   Uint8List? _previewBytes;
   String? _previewError;
-  int _detailTabIndex = 0;
 
   bool _hasEmailAccess() => canManagePremiumFeatureForGroupId(
         context,
@@ -93,20 +93,22 @@ class _ReceiptDetailCardState extends State<ReceiptDetailCard> {
   }
 
   Future<void> _loadInlinePreview() async {
-    if (_loadingPreview) return;
+    final receiptId = widget.receipt.id;
     setState(() {
       _loadingPreview = true;
       _previewError = null;
     });
     try {
       final bytes = await widget.onLoadInlinePdf();
-      if (!mounted) return;
+      if (!mounted || widget.receipt.id != receiptId) return;
       setState(() => _previewBytes = bytes);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || widget.receipt.id != receiptId) return;
       setState(() => _previewError = describeError(context, e).message);
     } finally {
-      if (mounted) setState(() => _loadingPreview = false);
+      if (mounted && widget.receipt.id == receiptId) {
+        setState(() => _loadingPreview = false);
+      }
     }
   }
 
@@ -559,17 +561,12 @@ class _ReceiptDetailCardState extends State<ReceiptDetailCard> {
       color: Theme.of(context).canvasColor,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final availableH = constraints.maxHeight.isFinite
-              ? constraints.maxHeight
-              : MediaQuery.of(context).size.height * 0.85;
-
-          // Reserve: top padding(6) + header(~80) + gap(8) + footer(56) + bottom(8) = ~158
-          final pdfHeight = (availableH - 158).clamp(240.0, double.infinity);
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               HexoraDocumentDetailHeader(
+                compact: true,
+                statusInline: true,
                 title: number,
                 clientName: widget.client.name,
                 statusLabel: statusLabel,
@@ -713,73 +710,81 @@ class _ReceiptDetailCardState extends State<ReceiptDetailCard> {
                   ),
                 ),
 
-              // ── PDF Preview ──────────────────────────────────────────────
-              SizedBox(
-                height: 38,
-                child: Row(
-                  children: [
-                    for (final tab in [
-                      (0, isEs ? 'Vista previa' : 'Preview'),
-                      (1, isEs ? 'Datos' : 'Details'),
-                      (2, isEs ? 'Líneas' : 'Lines'),
-                    ])
-                      TextButton(
-                        onPressed: () =>
-                            setState(() => _detailTabIndex = tab.$1),
-                        style: TextButton.styleFrom(
-                          foregroundColor: _detailTabIndex == tab.$1
-                              ? cs.primary
-                              : cs.onSurfaceVariant,
-                        ),
-                        child: Text(
-                          tab.$2,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (_detailTabIndex == 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      height: pdfHeight,
-                      decoration: BoxDecoration(
-                        color:
-                            cs.surfaceContainerHighest.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: _buildPdfArea(cs, l),
-                    ),
-                  ),
-                ),
-              if (_detailTabIndex == 1) Expanded(child: _buildDetailsContent()),
-              if (_detailTabIndex == 2)
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.all(12),
+              Expanded(
+                child: DocumentDetailTabs(
+                  key: ValueKey(widget.receipt.id),
+                  dataLabel: isEs ? 'Datos del recibo' : 'Receipt details',
+                  linesLabel: isEs ? 'Líneas del recibo' : 'Receipt lines',
+                  data: ListView(
+                    padding: const EdgeInsets.all(16),
                     children: [
-                      _LinesTable(lines: widget.receipt.lines),
-                      const SizedBox(height: 12),
-                      _Totals(
-                        subtotal: widget.receipt.subtotal ?? totalsTotal,
-                        total: totalsTotal,
-                      ),
+                      DocumentSummaryRow(
+                          label: isEs ? 'Total recibo' : 'Receipt total',
+                          value: moneyFmt.format(totalsTotal),
+                          icon: Icons.receipt_long_outlined),
+                      DocumentSummaryRow(
+                          label: isEs ? 'Cliente' : 'Customer',
+                          value: widget.client.name,
+                          icon: Icons.person_outline),
+                      DocumentSummaryRow(
+                          label: isEs ? 'Fecha del recibo' : 'Receipt date',
+                          value: issueLabel ?? '—',
+                          icon: Icons.calendar_today_outlined),
+                      DocumentSummaryRow(
+                          label: isEs ? 'Estado' : 'Status',
+                          value: statusLabel),
+                      if (_hasEmailAccess())
+                        DocumentSummaryRow(
+                            label: isEs ? 'Envío' : 'Sending',
+                            value: deliveryStatusLabelForLocale(
+                                widget.receipt.deliveryStatus,
+                                isSpanish: isEs,
+                                feminine: true),
+                            icon: Icons.mail_outline),
+                      if ((widget.receipt.notes ?? '').trim().isNotEmpty)
+                        DocumentSummaryRow(
+                            label: l.invoiceNotesLabel,
+                            value: widget.receipt.notes!,
+                            icon: Icons.notes_outlined),
                     ],
                   ),
-                ),
-
-              // ── Footer bar ───────────────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                child: SafeArea(
-                  top: false,
-                  child: _buildFooterBar(context, cs, l, isEs),
+                  lines: ListView(padding: const EdgeInsets.all(16), children: [
+                    for (final line in widget.receipt.lines)
+                      DocumentSummaryRow(
+                          label:
+                              '${line.description}\n${line.quantityWithUnit()} × ${moneyFmt.format(line.unitPrice)}',
+                          value: moneyFmt.format(
+                              line.total ?? line.quantity * line.unitPrice)),
+                    const SizedBox(height: 12),
+                    _Totals(
+                        subtotal: widget.receipt.subtotal ?? totalsTotal,
+                        total: totalsTotal),
+                  ]),
+                  preview: Column(children: [
+                    Expanded(
+                        child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: _buildPdfArea(cs, l))),
+                    _buildFooterBar(context, cs, l, isEs),
+                  ]),
+                  history:
+                      ListView(padding: const EdgeInsets.all(16), children: [
+                    if (widget.receipt.registeredAt != null)
+                      DocumentSummaryRow(
+                          label: isEs ? 'Registrado' : 'Registered',
+                          value: fmt
+                              .format(widget.receipt.registeredAt!.toLocal())),
+                    if (issued && issueLabel != null)
+                      DocumentSummaryRow(
+                          label: isEs ? 'Emitido' : 'Issued',
+                          value: issueLabel),
+                    if (_hasEmailAccess())
+                      _ReceiptDeliveryDetails(receipt: widget.receipt),
+                    if (widget.receipt.registeredAt == null && !issued)
+                      Text(isEs
+                          ? 'No hay actividad registrada.'
+                          : 'No recorded activity.'),
+                  ]),
                 ),
               ),
             ],

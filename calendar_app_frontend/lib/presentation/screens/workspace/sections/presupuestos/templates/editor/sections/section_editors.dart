@@ -72,6 +72,7 @@ extension _TemplateSectionEditors on _PresupuestoTemplateEditorScreenState {
             .length +
         (section.generatedFrequency ? 2 : 0);
     final expanded = _sectionExpansionState[section.key] ?? index == 0;
+    final selectedInPreview = _selectedPreviewSectionKey == section.key;
     final hovered = _hoveredSectionKey == section.key;
     final muted = cs.onSurfaceVariant;
     return MouseRegion(
@@ -90,11 +91,13 @@ extension _TemplateSectionEditors on _PresupuestoTemplateEditorScreenState {
             decoration: BoxDecoration(
               color: expanded
                   ? cs.primary.withValues(alpha: 0.045)
-                  : hovered
-                      ? (_isDark(theme)
-                          ? cs.onSurface.withValues(alpha: 0.035)
-                          : const Color(0xFFF8FAFC))
-                      : Colors.transparent,
+                  : selectedInPreview
+                      ? cs.primary.withValues(alpha: 0.025)
+                      : hovered
+                          ? (_isDark(theme)
+                              ? cs.onSurface.withValues(alpha: 0.035)
+                              : const Color(0xFFF8FAFC))
+                          : Colors.transparent,
               border: Border(
                 left: BorderSide(
                   color: expanded ? cs.primary : Colors.transparent,
@@ -103,13 +106,22 @@ extension _TemplateSectionEditors on _PresupuestoTemplateEditorScreenState {
               ),
             ),
             child: ExpansionTile(
+              key: ValueKey('section_expansion_${section.key}_$expanded'),
               dense: true,
               visualDensity: const VisualDensity(vertical: -2),
               expansionAnimationStyle: HexoraMotion.expansionStyle(context),
               initiallyExpanded: expanded,
-              onExpansionChanged: (value) => setState(
-                () => _sectionExpansionState[section.key] = value,
-              ),
+              onExpansionChanged: (value) {
+                setState(() {
+                  if (value) {
+                    for (final item in _sections) {
+                      _sectionExpansionState[item.key] = false;
+                    }
+                  }
+                  _sectionExpansionState[section.key] = value;
+                });
+                if (value) _focusPreviewSection(section.key);
+              },
               shape: const Border(),
               collapsedShape: const Border(),
               backgroundColor: Colors.transparent,
@@ -129,8 +141,12 @@ extension _TemplateSectionEditors on _PresupuestoTemplateEditorScreenState {
               ),
               subtitle: Text(
                 section.enabled
-                    ? '$itemsCount ${itemsCount == 1 ? 'elemento' : 'elementos'} · Incluida en el PDF'
-                    : '$itemsCount ${itemsCount == 1 ? 'elemento' : 'elementos'} · No incluida en el PDF',
+                    ? itemsCount == 0
+                        ? 'Incluida en el PDF'
+                        : '$itemsCount ${itemsCount == 1 ? 'elemento' : 'elementos'} · Incluida en el PDF'
+                    : itemsCount == 0
+                        ? 'No incluida en el PDF'
+                        : '$itemsCount ${itemsCount == 1 ? 'elemento' : 'elementos'} · No incluida en el PDF',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -168,12 +184,16 @@ extension _TemplateSectionEditors on _PresupuestoTemplateEditorScreenState {
                       message: section.enabled
                           ? 'Incluida en el PDF. Pulsa para ocultarla'
                           : 'No incluida en el PDF. Pulsa para mostrarla',
-                      child: Switch(
-                        key: ValueKey('section_enabled_${section.key}'),
-                        value: section.enabled,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        onChanged: (value) => _updateEditorState(
-                          () => section.enabled = value,
+                      child: Transform.scale(
+                        scale: 0.78,
+                        child: Switch(
+                          key: ValueKey('section_enabled_${section.key}'),
+                          value: section.enabled,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (value) => _updateEditorState(
+                            () => section.enabled = value,
+                          ),
                         ),
                       ),
                     ),
@@ -250,7 +270,7 @@ extension _TemplateSectionEditors on _PresupuestoTemplateEditorScreenState {
                 _field(
                   section.title,
                   'Titulo',
-                  maxLines: 2,
+                  maxLines: 1,
                   hint: 'Ej. Alcance del servicio',
                   markdown: true,
                 ),

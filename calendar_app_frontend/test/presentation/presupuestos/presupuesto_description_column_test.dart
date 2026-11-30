@@ -65,24 +65,31 @@ void main() {
 
     expect(find.text('Descripción'), findsOneWidget);
     expect(find.text('Mantenimiento mensual de jardín'), findsOneWidget);
-    expect(find.text('100,00 €'), findsOneWidget);
-    expect(find.text('21,00 €'), findsOneWidget);
+    expect(find.text('100,00 €'), findsWidgets);
+    expect(find.text('21,00 €'), findsWidgets);
     expect(find.text('Envío'), findsOneWidget);
     expect(find.text('Enviado'), findsOneWidget);
-    expect(find.byTooltip('Vista previa'), findsOneWidget);
-    expect(find.byTooltip('Editar presupuesto emitido'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Editar presupuesto emitido'));
-    await tester.pump();
-    expect(editedBudgetId, 'budget-1');
-
-    await tester.tap(find.byTooltip('Vista previa'));
+    expect(
+      find.byKey(const ValueKey('budget-aligned-financial-summary')),
+      findsOneWidget,
+    );
+    expect(find.text('TOTAL PRESUPUESTADO'), findsOneWidget);
+    await tester.tap(find.text('031-26').hitTestable().first);
     await tester.pumpAndSettle();
 
     expect(
       find.byKey(const ValueKey('document-preview-drawer')),
       findsOneWidget,
     );
+    expect(find.text('Resumen'), findsOneWidget);
+    expect(find.text('Datos del presupuesto'), findsOneWidget);
+    await tester.tap(find.byTooltip('Más acciones').hitTestable().last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Editar').last);
+    await tester.pumpAndSettle();
+    expect(editedBudgetId, 'budget-1');
+    await tester.tap(find.text('Vista previa'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 }

@@ -251,7 +251,7 @@ extension _MaintenanceSeasons on _PresupuestoTemplateEditorScreenState {
                 ?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: 12),
         LayoutBuilder(builder: (context, constraints) {
-          if (constraints.maxWidth < 620) {
+          if (constraints.maxWidth < 700) {
             return Column(children: [
               season(high: true),
               const SizedBox(height: 10),

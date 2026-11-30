@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/presentation/screens/settings/dialogs/logout_dialog.dart';
 import 'package:hexora/models/user/user.dart';
@@ -184,17 +185,12 @@ class _SettingsState extends State<Settings> {
 
     return Consumer2<ThemeModeProvider, AuthProvider>(
       builder: (_, themeModeProv, authProvider, __) => Scaffold(
-        appBar: AppBar(
-          backgroundColor: cs.surface,
-          iconTheme: IconThemeData(color: cs.onSurface),
-          leading: _showPreferences
-              ? IconButton(
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: () => setState(() => _showPreferences = false),
-                  icon: const Icon(Icons.arrow_back_rounded),
-                )
+        appBar: HexoraMobileAppBar(
+          desktopBackgroundColor: cs.surface,
+          onBack: _showPreferences
+              ? () => setState(() => _showPreferences = false)
               : null,
-          title: Row(
+          titleWidget: Row(
             children: [
               Text(
                 loc.settings,

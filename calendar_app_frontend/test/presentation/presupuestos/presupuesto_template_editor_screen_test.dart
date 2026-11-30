@@ -5,7 +5,60 @@ import 'package:hexora/models/clients/client.dart';
 import 'package:hexora/services/presupuestos/presupuestos_api.dart';
 import 'package:hexora/presentation/screens/workspace/sections/presupuestos/templates/presupuesto_template_editor_screen.dart';
 
+Finder get _proposalSaveAction => find.byWidgetPredicate(
+      (widget) =>
+          widget is Text &&
+          const {'Crear presupuesto', 'Guardar cambios'}.contains(widget.data),
+    );
+
+Finder get _recommendedTemplateOptions => find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>)
+              .value
+              .startsWith('recommended_template_option_'),
+    );
+
+Future<void> _selectRecommendedTemplate(
+  WidgetTester tester, {
+  bool last = false,
+}) async {
+  await tester.tap(find.text('Cambiar'));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    last ? _recommendedTemplateOptions.last : _recommendedTemplateOptions.first,
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('proposal builder uses compact controls and split A4 preview',
+      (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: PresupuestoTemplateEditorScreen(
+        api: _BusinessStarterTemplateApi(),
+        groupId: 'group-1',
+        createDocumentDraft: true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Plantilla base'), findsWidgets);
+    expect(find.text('Cambiar'), findsOneWidget);
+    expect(find.text('Vista previa rápida'), findsOneWidget);
+    expect(find.text('PDF exacto'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('editor_step_Secciones')));
+    await tester.pumpAndSettle();
+    expect(find.text('Crear presupuesto'), findsOneWidget);
+    expect(find.byType(PageView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('editing generated frequency preserves custom month ranges',
       (tester) async {
     tester.view.physicalSize = const Size(1600, 3000);
@@ -40,7 +93,7 @@ void main() {
         contains('Junio a septiembre'));
     await tester.tap(find.byKey(const ValueKey('editor_step_Imagenes')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar borrador'));
+    await tester.tap(_proposalSaveAction);
     await tester.pumpAndSettle();
     final variables = api.lastDocumentContent!['variables'] as Map;
     expect(variables['MESES_TEMPORADA_ALTA'], 'Junio a septiembre');
@@ -80,7 +133,7 @@ void main() {
     expect(find.byIcon(Icons.lock_outline_rounded), findsNWidgets(2));
     await tester.tap(find.byKey(const ValueKey('editor_step_Imagenes')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar borrador'));
+    await tester.tap(_proposalSaveAction);
     await tester.pumpAndSettle();
     final saved = (api.lastDocumentContent!['sections'] as List)
         .map((s) => (s as Map)['title'])
@@ -115,7 +168,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('editor_step_Imagenes')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar borrador'));
+    await tester.tap(_proposalSaveAction);
     await tester.pumpAndSettle();
     expect(api.updatedVariables,
         {'SERVICIO_MANTENIMIENTO': 'mantenimiento del jardín'});
@@ -144,9 +197,8 @@ void main() {
       createDocumentDraft: true,
     )));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seleccionar').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Previsualizar'));
+    await _selectRecommendedTemplate(tester);
+    await tester.tap(find.text('PDF exacto'));
     await tester.pumpAndSettle();
     expect(api.defaultDocumentCreates, 0);
     expect(find.text('Selecciona un tipo de servicio para continuar.'),
@@ -159,7 +211,7 @@ void main() {
         isFalse);
     await tester.tap(find.byKey(const ValueKey('editor_step_Imagenes')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar borrador'));
+    await tester.tap(_proposalSaveAction);
     await tester.pumpAndSettle();
     expect(api.defaultDocumentCreates, 0);
     expect(find.text('Selecciona un tipo de servicio para continuar.'),
@@ -199,7 +251,7 @@ void main() {
       }
       await tester.tap(find.byKey(const ValueKey('editor_step_Imagenes')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar borrador'));
+      await tester.tap(_proposalSaveAction);
       await tester.pumpAndSettle();
       expect(api.lastDocumentContent!['variables'], originalVariables);
       expect(api.lastDocumentContent!['sections'], originalSections);
@@ -223,8 +275,7 @@ void main() {
       createDocumentDraft: true,
     )));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seleccionar').first);
-    await tester.pumpAndSettle();
+    await _selectRecommendedTemplate(tester);
     await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
     await tester.pumpAndSettle();
     final june = find.byKey(const ValueKey('high_season_month_6'));
@@ -254,7 +305,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('editor_step_Imagenes')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar borrador'));
+    await tester.tap(_proposalSaveAction);
     await tester.pumpAndSettle();
     final content = api.lastDocumentContent!;
     expect(content['seasonConfiguration'], {
@@ -312,19 +363,25 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('Cambiar'));
+      await tester.pumpAndSettle();
       expect(find.text('Mantenimiento anual de jardin y piscina'), findsOne);
       expect(
         find.text('Limpieza anual de escaleras y zonas comunes'),
         findsOne,
       );
-      expect(find.text('Selecciona una plantilla'), findsOne);
-      expect(api.defaultDocumentCreates, 0);
-
-      await tester.tap(find.text('Seleccionar').last);
+      await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
+      expect(find.text('Selecciona una plantilla'), findsWidgets);
+      expect(api.defaultDocumentCreates, 0);
+
+      await _selectRecommendedTemplate(tester, last: true);
 
       expect(api.defaultDocumentCreates, 0);
-      expect(find.text('Seleccionada'), findsOne);
+      expect(
+        find.text('Limpieza anual de escaleras y zonas comunes'),
+        findsWidgets,
+      );
       expect(find.textContaining('Imagenes'), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
@@ -351,7 +408,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Nombre del cliente'), findsOne);
-      expect(find.text('Total mensual'), findsWidgets);
       for (final key in const <String>[
         'PRECIO_HORA',
         'PRECIO_PISCINA_PRIVADA',
@@ -539,13 +595,13 @@ void main() {
       );
 
       await tester.scrollUntilVisible(
-        find.text('Guardar borrador'),
+        _proposalSaveAction,
         500,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -100));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar borrador'));
+      await tester.tap(_proposalSaveAction);
       await tester.pumpAndSettle();
 
       expect(api.defaultDocumentCreates, 1);
@@ -594,10 +650,18 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seleccionar').last);
+    await tester.tap(find.text('Cambiar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mantenimiento anual de jardin y piscina'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(
+      const ValueKey('service_mantenimiento del jardín y la piscina'),
+    ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Previsualizar'));
+    await tester.tap(find.text('PDF exacto'));
     await tester.pumpAndSettle();
     expect(api.livePreviewCalls, 1);
     expect(api.defaultDocumentCreates, 0);
@@ -624,10 +688,11 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seleccionar').first);
+    await tester.tap(find.text('Cambiar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mantenimiento anual de jardin y piscina'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Seleccionada'), findsOneWidget);
     expect(api.defaultTemplateCreates, 0);
     expect(find.text('Mantenimiento anual de jardin y piscina'), findsWidgets);
   });
@@ -758,7 +823,9 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seleccionar').first);
+    await tester.tap(find.text('Cambiar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mantenimiento anual de jardin y piscina'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
     await tester.pumpAndSettle();
@@ -768,7 +835,9 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('editor_step_Plantilla base')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seleccionar'));
+    await tester.tap(find.text('Cambiar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Empezar en blanco').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Cambiar plantilla'), findsWidgets);
@@ -785,6 +854,45 @@ void main() {
       'Cliente con cambios',
     );
     expect(api.defaultDocumentCreates, 0);
+  });
+
+  testWidgets('new drafts start from the business proposal template',
+      (tester) async {
+    tester.view.physicalSize = const Size(1600, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = _BusinessStarterTemplateApi();
+
+    await tester.pumpWidget(MaterialApp(
+      home: PresupuestoTemplateEditorScreen(
+        api: api,
+        groupId: 'group-1',
+        createDocumentDraft: true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Propuesta comercial de la empresa'),
+      findsAtLeastNWidgets(1),
+    );
+    expect(find.byTooltip('Eliminar plantilla'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('editor_step_Secciones')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_proposalSaveAction);
+    await tester.tap(_proposalSaveAction);
+    await tester.pumpAndSettle();
+
+    expect(api.draftCreates, 1);
+    expect(api.defaultDocumentCreates, 0);
+    expect(api.lastDocumentContent?['templateId'], 'business-template-1');
+    expect(
+      api.lastDocumentContent?['title'],
+      'Propuesta preparada para la empresa',
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('garage fields follow the optional section switch',
@@ -804,8 +912,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seleccionar').last);
-    await tester.pumpAndSettle();
+    await _selectRecommendedTemplate(tester, last: true);
     await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
     await tester.pumpAndSettle();
 
@@ -891,8 +998,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seleccionar').last);
-    await tester.pumpAndSettle();
+    await _selectRecommendedTemplate(tester, last: true);
     await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
     await tester.pumpAndSettle();
 
@@ -924,14 +1030,14 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('Guardar borrador'),
+      _proposalSaveAction,
       500,
       scrollable: find.byType(Scrollable).first,
     );
     tester
         .widget<FilledButton>(
           find.ancestor(
-            of: find.text('Guardar borrador'),
+            of: _proposalSaveAction,
             matching: find.bySubtype<FilledButton>(),
           ),
         )
@@ -974,8 +1080,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Seleccionar').last);
-      await tester.pumpAndSettle();
+      await _selectRecommendedTemplate(tester, last: true);
       await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
       await tester.pumpAndSettle();
       final client = find.byKey(const ValueKey('variable_CLIENTE'));
@@ -1009,9 +1114,9 @@ void main() {
       expect(find.text('Volver a clientes'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('editor_step_Secciones')));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Guardar borrador'), 500,
+      await tester.scrollUntilVisible(_proposalSaveAction, 500,
           scrollable: find.byType(Scrollable).first);
-      await tester.tap(find.text('Guardar borrador'));
+      await tester.tap(_proposalSaveAction);
       await tester.pumpAndSettle();
       expect(api.lastDocumentContent!.containsKey('clientId'), isFalse);
       expect((api.lastDocumentContent!['variables'] as Map)['CLIENTE'],
@@ -1042,7 +1147,7 @@ void main() {
         find.byKey(const ValueKey('variable_CLIENTE')), 'Cliente nuevo');
     await tester.tap(find.byKey(const ValueKey('editor_step_Secciones')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar borrador'));
+    await tester.tap(_proposalSaveAction);
     await tester.pumpAndSettle();
     expect(api.updatedVariables, {'CLIENTE': 'Cliente nuevo'});
     expect(tester.takeException(), isNull);
@@ -1078,8 +1183,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Seleccionar').first);
-      await tester.pumpAndSettle();
+      await _selectRecommendedTemplate(tester);
       await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
       await tester.pumpAndSettle();
       final chip = find.byKey(ValueKey('service_$service'));
@@ -1097,8 +1201,8 @@ void main() {
       }
       await tester.tap(find.byKey(const ValueKey('editor_step_Imagenes')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Guardar borrador'));
-      await tester.tap(find.text('Guardar borrador'));
+      await tester.ensureVisible(_proposalSaveAction);
+      await tester.tap(_proposalSaveAction);
       await tester.pumpAndSettle();
       expect(
           (api.lastDocumentContent!['variables']
@@ -1124,7 +1228,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
       expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
-      await tester.tap(find.text('Previsualizar'));
+      await tester.tap(find.text('PDF exacto'));
       await tester.pumpAndSettle();
       expect(api.previewVariables, variables);
       await tester.tap(find.text('Descargar PDF'));
@@ -1149,8 +1253,7 @@ void main() {
       createDocumentDraft: true,
     )));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seleccionar').first);
-    await tester.pumpAndSettle();
+    await _selectRecommendedTemplate(tester);
     await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(
@@ -1194,8 +1297,8 @@ void main() {
         'Revisar el riego.');
     await tester.tap(find.byKey(const ValueKey('editor_step_Imagenes')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Guardar borrador'));
-    await tester.tap(find.text('Guardar borrador'));
+    await tester.ensureVisible(_proposalSaveAction);
+    await tester.tap(_proposalSaveAction);
     await tester.pumpAndSettle();
     final section =
         (api.lastDocumentContent!['sections'] as List).single as Map;
@@ -1245,8 +1348,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Seleccionar').first);
-    await tester.pumpAndSettle();
+    await _selectRecommendedTemplate(tester);
 
     expect(find.byKey(const ValueKey('editor_step_Imagenes')), findsOne);
     expect(find.text('0/6 imagenes'), findsOne);
@@ -1272,8 +1374,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Seleccionar').first);
-    await tester.pumpAndSettle();
+    await _selectRecommendedTemplate(tester);
     await tester.tap(find.byKey(const ValueKey('editor_step_Imagenes')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
@@ -1321,10 +1422,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Seleccionar').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Seleccionar'));
-    await tester.pumpAndSettle();
+    await _selectRecommendedTemplate(tester, last: true);
+    await _selectRecommendedTemplate(tester);
     await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
     await tester.pumpAndSettle();
 
@@ -1417,7 +1516,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('editor_step_Secciones')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar borrador'));
+    await tester.tap(_proposalSaveAction);
     await tester.pumpAndSettle();
 
     expect(api.updatedVariables, <String, dynamic>{
@@ -1494,7 +1593,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('editor_step_Secciones')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar borrador'));
+    await tester.tap(_proposalSaveAction);
     await tester.pumpAndSettle();
 
     expect(api.updatedVariables, {'TOTAL_MENSUAL': '1.920,50 €'});
@@ -1524,7 +1623,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Previsualizar'));
+    await tester.tap(find.text('PDF exacto'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -1556,8 +1655,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Seleccionar').last);
-    await tester.pumpAndSettle();
+    await _selectRecommendedTemplate(tester, last: true);
     await tester.tap(find.byKey(const ValueKey('editor_step_Datos')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -1565,18 +1663,6 @@ void main() {
       '1000',
     );
     await tester.pump();
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Text && widget.data == '1000',
-      ),
-      findsNWidgets(12),
-    );
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Text && widget.data == '4.000 €',
-      ),
-      findsAtLeastNWidgets(12),
-    );
     await tester.tap(find.byKey(const ValueKey('editor_step_Secciones')));
     await tester.pumpAndSettle();
 
@@ -1919,6 +2005,36 @@ class _FakePresupuestosApi extends PresupuestosApi {
         'enabled': enabled,
       },
     };
+  }
+}
+
+class _BusinessStarterTemplateApi extends _FakePresupuestosApi {
+  int draftCreates = 0;
+
+  @override
+  Future<Map<String, dynamic>> listTemplatesByGroup(String groupId) async =>
+      <String, dynamic>{
+        'templates': <Map<String, dynamic>>[
+          <String, dynamic>{
+            '_id': 'business-template-1',
+            'name': 'Propuesta comercial de la empresa',
+            'title': 'Propuesta preparada para la empresa',
+            'variables': <String, dynamic>{},
+            'variableFields': <Map<String, dynamic>>[],
+            'sections': <Map<String, dynamic>>[],
+            'images': <Map<String, dynamic>>[],
+          },
+        ],
+      };
+
+  @override
+  Future<Map<String, dynamic>> createDocumentDraft({
+    required String groupId,
+    required Map<String, dynamic> content,
+  }) async {
+    draftCreates++;
+    lastDocumentContent = Map<String, dynamic>.from(content);
+    return <String, dynamic>{'presupuestoId': 'business-draft-1'};
   }
 }
 

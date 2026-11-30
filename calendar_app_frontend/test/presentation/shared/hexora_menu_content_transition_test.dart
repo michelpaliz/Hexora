@@ -20,7 +20,7 @@ void main() {
     );
 
     expect(module.duration, HexoraMotion.moduleNavigation);
-    expect(module.translateX, 10);
+    expect(module.translateX, 0);
     expect(submenu.duration, HexoraMotion.submenuNavigation);
     expect(submenu.translateX, 0);
     expect(tab.duration, HexoraMotion.tabNavigation);
@@ -59,14 +59,14 @@ void main() {
       matching: find.byType(FadeTransition),
     );
     final fade = tester.widget<FadeTransition>(fadeFinder);
-    final slide = tester.widget<SlideTransition>(
+    expect(fade.opacity.value, lessThan(1));
+    expect(
       find.descendant(
         of: transition,
         matching: find.byType(SlideTransition),
       ),
+      findsNothing,
     );
-    expect(fade.opacity.value, lessThan(1));
-    expect(slide.transformHitTests, isFalse);
     expect(find.text('1'), findsOneWidget);
 
     await tester.pumpAndSettle();
@@ -136,7 +136,7 @@ void main() {
     final fade = tester.widget<FadeTransition>(
       find.descendant(of: transition, matching: find.byType(FadeTransition)),
     );
-    expect(fade.opacity.value, closeTo(0.86, 0.001));
+    expect(fade.opacity.value, closeTo(0.92, 0.001));
 
     await tester.pump(const Duration(milliseconds: 90));
     expect(fade.opacity.value, inExclusiveRange(0, 1));

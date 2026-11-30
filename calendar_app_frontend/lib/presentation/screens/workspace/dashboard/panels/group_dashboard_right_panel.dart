@@ -13,6 +13,7 @@ import 'package:hexora/presentation/screens/workspace/dashboard/panels/settings/
 import 'package:hexora/presentation/screens/workspace/dashboard/panels/pending_events/right_panel_undone_inline.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/panels/workers/right_panel_workers_inline.dart';
 import 'package:hexora/presentation/shared/widgets/insights_chat_fab.dart';
+import 'package:hexora/presentation/shared/widgets/insights_chat/insights_chat_restricted_workspace.dart';
 import 'package:hexora/presentation/screens/workspace/premium/premium_feature_request_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/business_chat/business_chat_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/members/presentation/domain/models/members_count.dart';
@@ -98,6 +99,9 @@ class GroupDashboardRightPanel extends StatelessWidget {
             ? PremiumFeatureGate(
                 group: group,
                 feature: PremiumFeatureRequest.aiChat,
+                restrictedBuilder: (request) => InsightsChatRestrictedWorkspace(
+                  requestContent: request,
+                ),
                 child: InsightsChatPanel(groupId: group.id),
               )
             : const SizedBox.shrink();

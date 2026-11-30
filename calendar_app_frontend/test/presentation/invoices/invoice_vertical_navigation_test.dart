@@ -93,12 +93,31 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Nueva factura'), findsNothing);
+    expect(
+      tester
+          .getBottomLeft(
+              find.byKey(const ValueKey('invoice-wizard-rail-toggle')))
+          .dy,
+      lessThanOrEqualTo(tester
+          .getTopLeft(find.byKey(const ValueKey('invoice-flow-step-0')))
+          .dy),
+    );
 
     await tester.tap(
       find.byKey(const ValueKey('invoice-wizard-rail-toggle')),
     );
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Nueva factura'), findsOneWidget);
+
+    expect(
+      tester
+          .getBottomLeft(
+              find.byKey(const ValueKey('invoice-wizard-rail-toggle')))
+          .dy,
+      lessThanOrEqualTo(tester
+          .getTopLeft(find.byKey(const ValueKey('invoice-flow-step-0')))
+          .dy),
+    );
 
     for (var index = 0; index < 4; index++) {
       expect(
@@ -164,7 +183,8 @@ void main() {
     expect(find.byKey(const ValueKey('invoice-wizard-rail')), findsNothing);
   });
 
-  testWidgets('unified navigation keeps the workflow rail compact',
+  testWidgets(
+      'shows the full workflow menu by default with icon-only navigation',
       (tester) async {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -174,7 +194,7 @@ void main() {
     );
     addTearDown(preferences.dispose);
     await preferences.setNavigationDisplayMode(
-      NavigationDisplayMode.iconsAndText,
+      NavigationDisplayMode.iconsOnly,
     );
 
     await pumpEditor(
@@ -183,15 +203,18 @@ void main() {
       preferences: preferences,
     );
 
+    expect(find.text('Nueva factura'), findsOneWidget);
+    final toggle = find.byKey(const ValueKey('invoice-wizard-rail-toggle'));
+    expect(toggle, findsOneWidget);
+
+    // The user can still collapse it to icons.
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
     expect(
       tester.getSize(find.byKey(const ValueKey('invoice-wizard-rail'))).width,
       52,
     );
     expect(find.text('Nueva factura'), findsNothing);
-    expect(
-      find.byKey(const ValueKey('invoice-wizard-rail-toggle')),
-      findsNothing,
-    );
   });
 
   testWidgets('keeps line methods available from the collapsed rail',

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexora/l10n/app_localizations.dart';
@@ -6,6 +9,17 @@ import 'package:hexora/presentation/screens/workspace/sections/invoices/group_in
 import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
 import 'package:hexora/services/invoicing/billing_profile_api.dart';
 import 'package:hexora/theme/themes/app_theme.dart';
+
+class _PreviewBillingApi extends BillingProfileApi {
+  @override
+  Future<Uint8List> previewInvoiceDesign({
+    required String groupId,
+    required String layout,
+    required String accentColor,
+    required String language,
+  }) async =>
+      Uint8List.fromList(ascii.encode('%PDF-test-preview'));
+}
 
 void main() {
   testWidgets('invoice appearance can be changed from billing settings',
@@ -31,7 +45,7 @@ void main() {
             taxId: 'B12345678',
           ),
           groupId: 'group-1',
-          api: BillingProfileApi(),
+          api: _PreviewBillingApi(),
           onSaved: (_) {},
           showFolder: false,
         ),
@@ -39,10 +53,17 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Invoices'));
+    final documentsTab = find.widgetWithText(Tab, 'Documents');
+    await tester.ensureVisible(documentsTab);
+    await tester.tap(documentsTab);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester
+        .tap(find.byKey(const ValueKey('document-preview-tab-receipt')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Invoice design'), findsOneWidget);
+    expect(find.text('Document design'), findsOneWidget);
+    expect(find.text('Document logo'), findsOneWidget);
     expect(find.text('Classic'), findsOneWidget);
     expect(find.text('Modern'), findsOneWidget);
     expect(find.text('Compact'), findsOneWidget);

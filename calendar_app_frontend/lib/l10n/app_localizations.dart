@@ -3609,6 +3609,150 @@ abstract class AppLocalizations {
   /// **'Showing upcoming data only. For past ranges, please enable server-side range fetch.'**
   String get insightsHintUpcomingOnly;
 
+  /// No description provided for @activityAnalyticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity analytics'**
+  String get activityAnalyticsTitle;
+
+  /// No description provided for @activityAnalyticsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded and planned work by client or service'**
+  String get activityAnalyticsSubtitle;
+
+  /// No description provided for @activityHistorical.
+  ///
+  /// In en, this message translates to:
+  /// **'Historical'**
+  String get activityHistorical;
+
+  /// No description provided for @activityPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned'**
+  String get activityPlanned;
+
+  /// No description provided for @activityTotalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Total time'**
+  String get activityTotalTime;
+
+  /// No description provided for @activityActiveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days with activity'**
+  String get activityActiveDays;
+
+  /// No description provided for @activityDailyAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily average'**
+  String get activityDailyAverage;
+
+  /// No description provided for @activityTopClient.
+  ///
+  /// In en, this message translates to:
+  /// **'Top client'**
+  String get activityTopClient;
+
+  /// No description provided for @activityTopService.
+  ///
+  /// In en, this message translates to:
+  /// **'Top service'**
+  String get activityTopService;
+
+  /// No description provided for @activityBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed breakdown'**
+  String get activityBreakdown;
+
+  /// No description provided for @activityClient.
+  ///
+  /// In en, this message translates to:
+  /// **'Client'**
+  String get activityClient;
+
+  /// No description provided for @activityService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get activityService;
+
+  /// No description provided for @activityEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Events / visits'**
+  String get activityEvents;
+
+  /// No description provided for @activityAverageDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Average duration'**
+  String get activityAverageDuration;
+
+  /// No description provided for @activityPercentTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'% of total time'**
+  String get activityPercentTotal;
+
+  /// No description provided for @activitySearchClients.
+  ///
+  /// In en, this message translates to:
+  /// **'Search clients...'**
+  String get activitySearchClients;
+
+  /// No description provided for @activitySearchServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Search services...'**
+  String get activitySearchServices;
+
+  /// No description provided for @activityNoRecordedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded activity'**
+  String get activityNoRecordedTitle;
+
+  /// No description provided for @activityNoRecordedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no completed or recorded work in this period.'**
+  String get activityNoRecordedBody;
+
+  /// No description provided for @activityNoPlannedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No planned activity'**
+  String get activityNoPlannedTitle;
+
+  /// No description provided for @activityNoPlannedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no scheduled work in this period.'**
+  String get activityNoPlannedBody;
+
+  /// No description provided for @activityNoResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching results'**
+  String get activityNoResultsTitle;
+
+  /// No description provided for @activityNoResultsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another search or date range.'**
+  String get activityNoResultsBody;
+
+  /// No description provided for @activityLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity analytics could not be loaded.'**
+  String get activityLoadError;
+
   /// No description provided for @logoutConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -7345,13 +7489,13 @@ abstract class AppLocalizations {
   /// No description provided for @invoiceLogoTitle.
   ///
   /// In en, this message translates to:
-  /// **'Invoice logo'**
+  /// **'Document logo'**
   String get invoiceLogoTitle;
 
   /// No description provided for @invoiceLogoSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Shown on invoices and PDFs.'**
+  /// **'Shown on invoices, receipts and quotations.'**
   String get invoiceLogoSubtitle;
 
   /// No description provided for @invoiceLogoUploadCta.
@@ -14755,6 +14899,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh'**
   String get agendaRefresh;
+
+  /// No description provided for @pdfViewerPreviousPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get pdfViewerPreviousPage;
+
+  /// No description provided for @pdfViewerNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get pdfViewerNextPage;
+
+  /// No description provided for @pdfViewerPageIndicator.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} of {count}'**
+  String pdfViewerPageIndicator(int page, int count);
+
+  /// No description provided for @pdfViewerZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get pdfViewerZoomIn;
+
+  /// No description provided for @pdfViewerZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get pdfViewerZoomOut;
+
+  /// No description provided for @pdfViewerFitWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit to width'**
+  String get pdfViewerFitWidth;
+
+  /// No description provided for @pdfViewerFitPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit to page'**
+  String get pdfViewerFitPage;
+
+  /// No description provided for @pdfViewerMaximize.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand preview'**
+  String get pdfViewerMaximize;
+
+  /// No description provided for @pdfViewerRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit expanded preview'**
+  String get pdfViewerRestore;
+
+  /// No description provided for @pdfViewerPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print'**
+  String get pdfViewerPrint;
+
+  /// No description provided for @pdfViewerPrintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing could not be opened, so the PDF opened in a new tab.'**
+  String get pdfViewerPrintFailed;
+
+  /// No description provided for @pdfViewerDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The PDF could not be downloaded.'**
+  String get pdfViewerDownloadFailed;
+
+  /// No description provided for @invoiceReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review invoice'**
+  String get invoiceReviewTitle;
+
+  /// No description provided for @invoiceReviewPdfTab.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF view'**
+  String get invoiceReviewPdfTab;
+
+  /// No description provided for @invoiceReviewSummaryTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary ({count})'**
+  String invoiceReviewSummaryTab(int count);
+
+  /// No description provided for @invoiceReviewHideSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide summary'**
+  String get invoiceReviewHideSummary;
+
+  /// No description provided for @invoiceReviewShowSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Show summary'**
+  String get invoiceReviewShowSummary;
+
+  /// No description provided for @invoiceReviewResizeSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to resize the summary. Double-click to reset.'**
+  String get invoiceReviewResizeSummary;
+
+  /// No description provided for @invoiceReviewDocumentSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Document'**
+  String get invoiceReviewDocumentSection;
+
+  /// No description provided for @invoiceReviewLinesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get invoiceReviewLinesSection;
+
+  /// No description provided for @invoiceReviewTotalsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Totals'**
+  String get invoiceReviewTotalsSection;
+
+  /// No description provided for @invoiceReviewTaxableBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Taxable base'**
+  String get invoiceReviewTaxableBase;
+
+  /// No description provided for @invoiceReviewDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount'**
+  String get invoiceReviewDiscount;
+
+  /// No description provided for @invoiceReviewGrossSubtotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtotal before discount'**
+  String get invoiceReviewGrossSubtotal;
+
+  /// No description provided for @invoiceReviewLineTax.
+  ///
+  /// In en, this message translates to:
+  /// **'VAT {rate}%'**
+  String invoiceReviewLineTax(String rate);
+
+  /// No description provided for @invoiceReviewPendingNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending numbering'**
+  String get invoiceReviewPendingNumber;
+
+  /// No description provided for @invoiceReviewStatusDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get invoiceReviewStatusDraft;
+
+  /// No description provided for @invoiceReviewStatusIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued'**
+  String get invoiceReviewStatusIssued;
 }
 
 class _AppLocalizationsDelegate

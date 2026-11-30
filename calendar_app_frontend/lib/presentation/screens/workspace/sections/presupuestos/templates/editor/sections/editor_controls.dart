@@ -102,13 +102,13 @@ extension _TemplateEditorControls on _PresupuestoTemplateEditorScreenState {
     final cs = theme.colorScheme;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: dense ? 8 : 16),
+      padding: EdgeInsets.only(bottom: dense ? 6 : 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (showLabel)
             Padding(
-              padding: const EdgeInsets.only(left: 2, bottom: 7),
+              padding: const EdgeInsets.only(left: 2, bottom: 4),
               child: Row(
                 children: [
                   Expanded(
@@ -241,6 +241,46 @@ extension _TemplateEditorControls on _PresupuestoTemplateEditorScreenState {
               tooltip: 'Salto de linea',
               icon: Icons.keyboard_return_rounded,
               onPressed: () => _insertLineBreak(controller),
+            ),
+          if (_variableFieldDefinitions.isNotEmpty)
+            PopupMenuButton<String>(
+              tooltip: 'Insertar variable',
+              onSelected: (key) => _insertVariableToken(controller, key),
+              itemBuilder: (context) => [
+                for (final field in _variableFieldDefinitions.values)
+                  PopupMenuItem(
+                    value: field.key,
+                    child: Row(
+                      children: [
+                        Icon(field.icon, size: 17),
+                        const SizedBox(width: 9),
+                        Expanded(child: Text(_variableDisplayLabel(field))),
+                        Text(
+                          '[${field.key}]',
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                    fontFamily: 'monospace',
+                                  ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.data_object_rounded, size: 17),
+                    SizedBox(width: 4),
+                    Text('Insertar variable'),
+                    Icon(Icons.arrow_drop_down_rounded, size: 17),
+                  ],
+                ),
+              ),
             ),
         ],
       ),
