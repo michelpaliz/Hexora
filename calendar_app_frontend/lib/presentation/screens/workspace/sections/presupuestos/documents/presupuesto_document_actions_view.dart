@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:hexora/theme/typography/hexora_design_tokens.dart';
 import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
 import 'package:hexora/presentation/shared/widgets/documents/hexora_status_badge.dart';
@@ -10,6 +8,7 @@ import 'package:hexora/presentation/shared/widgets/financial/hexora_financial_ta
 import 'package:hexora/presentation/shared/widgets/navigation_popup_menu_item.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/shared/delivery_status_badge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/models/clients/client.dart';
 import 'package:hexora/services/presupuestos/presupuestos_api.dart';
@@ -53,6 +52,7 @@ class PresupuestoDocumentActionsView extends StatefulWidget {
   State<PresupuestoDocumentActionsView> createState() =>
       _PresupuestoDocumentActionsViewState();
 }
+
 class _PresupuestoDocumentActionsViewState
     extends State<PresupuestoDocumentActionsView> {
   late final PresupuestosApi _api;
@@ -68,6 +68,7 @@ class _PresupuestoDocumentActionsViewState
   int _page = 0;
   static const _pageSize = 10;
   final Set<String> _selected = {};
+  String? _selectionAnchorId;
   static const _availableFinancialColumns = {
     HexoraFinancialColumn.date,
     HexoraFinancialColumn.concept,
@@ -433,6 +434,56 @@ class _PresupuestoDocumentActionsViewState
   List<Map<String, dynamic>> get _selectedDrafts => _workspace.drafts
       .where((d) => _selected.contains(presupuestoDocumentId(d)))
       .toList();
+
+  void _toggleDocumentSelection(
+    Map<String, dynamic> document,
+    List<Map<String, dynamic>> visible, {
+    bool? selected,
+  }) {
+    final id = presupuestoDocumentId(document);
+    final keyboard = HardwareKeyboard.instance;
+    final toggle = keyboard.isControlPressed || keyboard.isMetaPressed;
+    final range = keyboard.isShiftPressed;
+    final anchor = visible.indexWhere(
+      (item) => presupuestoDocumentId(item) == _selectionAnchorId,
+    );
+    final target = visible.indexWhere(
+      (item) => presupuestoDocumentId(item) == id,
+    );
+    setState(() {
+      if (range && anchor >= 0 && target >= 0) {
+        if (!toggle) _selected.clear();
+        final start = anchor < target ? anchor : target;
+        final end = anchor > target ? anchor : target;
+        _selected.addAll(
+          visible.sublist(start, end + 1).map(presupuestoDocumentId),
+        );
+        return;
+      }
+      final shouldSelect = selected ?? !_selected.contains(id);
+      if (!toggle && selected == null) _selected.clear();
+      if (shouldSelect) {
+        _selected.add(id);
+      } else {
+        _selected.remove(id);
+      }
+      _selectionAnchorId = id;
+    });
+  }
+
+  bool _selectWithKeyboard(
+    Map<String, dynamic> document,
+    List<Map<String, dynamic>> visible,
+  ) {
+    final keyboard = HardwareKeyboard.instance;
+    if (!keyboard.isControlPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isShiftPressed) {
+      return false;
+    }
+    _toggleDocumentSelection(document, visible);
+    return true;
+  }
 
   Future<void> _removeSelected() async {
     final drafts = _selectedDrafts;
@@ -863,6 +914,9 @@ class _PresupuestoDocumentActionsViewState
                             _selected.remove(id);
                           }
                         }
+                        _selectionAnchorId = visible.isEmpty
+                            ? null
+                            : presupuestoDocumentId(visible.first);
                       }),
                     ),
                   ),
@@ -913,22 +967,25 @@ class _PresupuestoDocumentActionsViewState
                 mode: widget.mode,
                 table: table,
                 selected: _selected.contains(presupuestoDocumentId(document)),
-                onSelect: (value) => setState(() {
-                  final id = presupuestoDocumentId(document);
-                  if (value == true) {
-                    _selected.add(id);
-                  } else {
-                    _selected.remove(id);
-                  }
-                }),
+                onSelect: (value) => _toggleDocumentSelection(
+                  document,
+                  visible,
+                  selected: value,
+                ),
                 fileBusy: _fileBusyId == presupuestoDocumentId(document),
                 fileActionsDisabled: _fileBusyId != null,
                 issuing:
                     _workspace.isIssuing(presupuestoDocumentId(document)) ||
                         _checkingVariablesId == presupuestoDocumentId(document),
-                onOpen: presupuestoDocumentStatus(document) == 'draft'
-                    ? () => _openEditor(document)
-                    : () => _openPdf(document, preview: true),
+                onOpen: () {
+                  if (_selectWithKeyboard(document, visible)) return;
+                  // Selecting a document is deliberately separate from its
+                  // destructive or editing actions. A primary row click
+                  // should keep the list visible and open the shared detail
+                  // panel, just like invoices and receipts do. Editing,
+                  // previewing and issuing remain explicit row/panel actions.
+                  _selectDetail(document);
+                },
                 onPreview: () => _selectDetail(document),
                 onDownload: () => _openPdf(document, preview: false),
                 onIssue: () => _issue(document),
@@ -1143,8 +1200,6 @@ class _PresupuestoDocumentActionsViewState
       ),
     );
   }
-
-
 
   void _showMobileFilters(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -1535,9 +1590,8 @@ class _DocumentRow extends StatelessWidget {
     // keeps every action. Flexible/scale-down children keep it overflow-free on
     // narrow phones and at large text scales. Only selected/pressed rows are
     // highlighted — no per-row background otherwise.
-    final primaryText = client.isNotEmpty
-        ? client
-        : (title.isEmpty ? 'Propuesta' : title);
+    final primaryText =
+        client.isNotEmpty ? client : (title.isEmpty ? 'Propuesta' : title);
     final descriptor = client.isNotEmpty
         ? (title.isNotEmpty
             ? title
@@ -1552,9 +1606,7 @@ class _DocumentRow extends StatelessWidget {
         ? ''
         : NumberFormat.currency(locale: 'es_ES', symbol: '€').format(amount);
     return Material(
-      color: selected
-          ? cs.primary.withValues(alpha: 0.06)
-          : Colors.transparent,
+      color: selected ? cs.primary.withValues(alpha: 0.06) : Colors.transparent,
       child: InkWell(
         onTap: onOpen,
         child: Container(
