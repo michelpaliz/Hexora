@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../invoice_note_editor.dart';
 import 'package:hexora/models/clients/client.dart';
 import 'package:hexora/models/invoice/invoice.dart';
 import 'package:hexora/services/invoicing/invoice_api.dart';
@@ -224,16 +225,8 @@ class _InvoiceFormSheetState extends State<InvoiceFormSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              TextFormField(
+              InvoiceNoteEditor(
                 controller: _notes,
-                maxLines: 2,
-                decoration: InputDecoration(
-                  labelText: l.invoiceNotesLabel,
-                  enabledBorder: inputBorder,
-                  focusedBorder: inputBorder.copyWith(
-                    borderSide: BorderSide(color: cs.primary, width: 1.5),
-                  ),
-                ),
               ),
               const SizedBox(height: 16),
               InvoiceLinesEditor(

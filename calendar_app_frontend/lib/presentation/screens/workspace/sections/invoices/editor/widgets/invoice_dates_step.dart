@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'invoice_note_editor.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/form/form_widgets/dates_box.dart';
 import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
 import 'package:hexora/presentation/shared/widgets/documents/document_editor_components.dart';
@@ -161,49 +162,9 @@ class InvoiceDatesStep extends StatelessWidget {
                 ],
                 const SizedBox(height: 12),
                 HexoraDocumentContentPanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        isSpanish ? 'Notas para el cliente' : 'Customer notes',
-                        style: typography.bodyMedium.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        isSpanish
-                            ? 'Opcional. Se mostrarán en la factura.'
-                            : 'Optional. These will appear on the invoice.',
-                        style: typography.bodySmall.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: notesController,
-                        minLines: 4,
-                        maxLines: 7,
-                        onChanged: onNotesChanged,
-                        decoration: InputDecoration(
-                          hintText: isSpanish
-                              ? 'Añade condiciones de pago, referencias o un mensaje...'
-                              : 'Add payment terms, references, or a message...',
-                          prefixIcon: const Align(
-                            alignment: Alignment.topCenter,
-                            widthFactor: 1,
-                            heightFactor: 1,
-                            child: Padding(
-                              padding: EdgeInsets.only(top: 14),
-                              child: Icon(Icons.notes_rounded),
-                            ),
-                          ),
-                          prefixIconConstraints:
-                              const BoxConstraints(minWidth: 48, minHeight: 48),
-                          alignLabelWithHint: true,
-                        ),
-                      ),
-                    ],
+                  child: InvoiceNoteEditor(
+                    controller: notesController,
+                    onChanged: onNotesChanged,
                   ),
                 ),
                 if (onBack != null || onContinue != null) ...[

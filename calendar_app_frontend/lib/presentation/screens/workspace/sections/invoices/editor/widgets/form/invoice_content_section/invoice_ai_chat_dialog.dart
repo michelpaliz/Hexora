@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/invoice_note_editor.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/sections/invoice_editor_controller.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/sections/invoice_editor_pdf.dart';
@@ -38,6 +39,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   final _messages = <Map<String, String>>[];
   List<OcrExtractedLineDraft> _suggestedLines = [];
   String? _suggestedInvoiceNote;
+  final _noteEditor = TextEditingController();
   final List<LineDraft> _editableLines = [];
   Set<LineDraft> _ownedLines = {};
   final Map<LineDraft, OcrExtractedLineDraft> _lineSources = {};
@@ -72,6 +74,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   @override
   void initState() {
     super.initState();
+    _noteEditor.text = widget.controller.notes.text;
     _compactTabs = TabController(length: 2, vsync: this)
       ..addListener(_handleCompactTabChanged);
     _conversationScroll.addListener(_trackConversationPosition);
@@ -98,6 +101,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
 
   @override
   void dispose() {
+    _noteEditor.dispose();
     _message.dispose();
     _messageFocus.dispose();
     _compactTabs
@@ -568,6 +572,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         if (!response.requiresSingleInvoice && !response.outOfScope) {
           if (response.invoiceNote != null) {
             _suggestedInvoiceNote = response.invoiceNote;
+            _noteEditor.text = response.invoiceNote!;
           }
           _reconcileSuggestedLines(
               response.draftLines, sentDrafts, sentValues, sentIds, sentLines);
@@ -575,7 +580,11 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
           _appliedToEditor = false;
           _draftCollapsed = false;
           _draftHasUnseenUpdate = !_wideWorkspace;
-          _hasApplicableAiRevision = hasRevision;
+          _hasApplicableAiRevision = hasRevision ||
+              (_suggestedInvoiceNote != null &&
+                  _suggestedInvoiceNote != widget.controller.notes.text) ||
+              !_sameBillableLines(
+                  widget.controller.aiChatCurrentLines(), _suggestedLines);
         } else {
           _hasApplicableAiRevision = false;
         }
@@ -1859,20 +1868,22 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
             ),
           ],
           const SizedBox(height: 10),
-          if (_suggestedInvoiceNote != null) ...[
-            Text(
-              isEs ? 'Nota general de la factura' : 'Invoice-wide note',
-              style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _suggestedInvoiceNote!.isEmpty
-                  ? (isEs ? 'Se eliminará la nota general.' : 'The invoice-wide note will be removed.')
-                  : _suggestedInvoiceNote!,
-              style: textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-            ),
-            const SizedBox(height: 10),
-          ],
+          InvoiceNoteEditor(
+            controller: _noteEditor,
+            enabled: !_chatLocked && !_draftSaved,
+            pending: !_draftSaved &&
+                _noteEditor.text != widget.controller.notes.text,
+            onChanged: (value) => setState(() {
+              _suggestedInvoiceNote = value;
+              _hasApplicableAiRevision = true;
+              _draftSaved = false;
+              _proposalPreviewRequestId++;
+              _proposalPdfBytes = null;
+              _proposalPreviewError = null;
+              _loadingProposalPdf = false;
+            }),
+          ),
+          const SizedBox(height: 10),
           if (_suggestedLines.isEmpty &&
               _suggestedInvoiceNote == null &&
               !_showEditor)
