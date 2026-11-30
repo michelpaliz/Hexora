@@ -1,5 +1,7 @@
 import 'package:hexora/models/invoice/invoice_concept_utils.dart';
 
+const _unchangedServiceDate = Object();
+
 class InvoiceBlockType {
   static const String item = 'item';
   static const String date = 'date';
@@ -49,6 +51,7 @@ class InvoiceBlock {
   final List<String>? conceptItems;
   final String? conceptTitle;
   final String? serviceDate;
+  final bool serviceDateCleared;
   final bool? isCompositeConcept;
   final String? description;
   final num? qty;
@@ -73,6 +76,7 @@ class InvoiceBlock {
     this.conceptItems,
     this.conceptTitle,
     this.serviceDate,
+    this.serviceDateCleared = false,
     this.isCompositeConcept,
     this.description,
     this.qty,
@@ -97,7 +101,7 @@ class InvoiceBlock {
     String? sku,
     List<String>? conceptItems,
     String? conceptTitle,
-    String? serviceDate,
+    Object? serviceDate = _unchangedServiceDate,
     bool? isCompositeConcept,
     String? description,
     num? qty,
@@ -121,7 +125,12 @@ class InvoiceBlock {
       sku: sku ?? this.sku,
       conceptItems: conceptItems ?? this.conceptItems,
       conceptTitle: conceptTitle ?? this.conceptTitle,
-      serviceDate: serviceDate ?? this.serviceDate,
+      serviceDate: identical(serviceDate, _unchangedServiceDate)
+          ? this.serviceDate
+          : serviceDate as String?,
+      serviceDateCleared: identical(serviceDate, _unchangedServiceDate)
+          ? serviceDateCleared
+          : serviceDate == null,
       isCompositeConcept: isCompositeConcept ?? this.isCompositeConcept,
       description: description ?? this.description,
       qty: qty ?? this.qty,
@@ -154,6 +163,7 @@ class InvoiceBlock {
           : null,
       conceptTitle: json['conceptTitle']?.toString(),
       serviceDate: cleanInvoiceServiceDate(json['serviceDate']),
+      serviceDateCleared: json['serviceDateCleared'] == true,
       isCompositeConcept: json['isCompositeConcept'] is bool
           ? json['isCompositeConcept'] as bool
           : null,
@@ -202,7 +212,8 @@ class InvoiceBlock {
       if (cleanSku != null && isInvoiceUnitCode(cleanSku)) 'sku': cleanSku,
       if (conceptItemsPayload != null) 'conceptItems': conceptItemsPayload,
       if (title != null) 'conceptTitle': title,
-      if (date != null) 'serviceDate': date,
+      if (date != null || serviceDateCleared) 'serviceDate': date,
+      if (serviceDateCleared && date == null) 'serviceDateCleared': true,
       if (isCompositeConcept != null)
         'isCompositeConcept': isCompositeConcept
       else if (conceptItemsPayload != null && conceptItemsPayload.length > 1)

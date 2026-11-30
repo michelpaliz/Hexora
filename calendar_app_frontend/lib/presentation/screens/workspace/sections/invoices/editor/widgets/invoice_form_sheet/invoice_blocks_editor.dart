@@ -31,6 +31,7 @@ class InvoiceBlockDraft {
   List<String>? conceptItems;
   String? conceptTitle;
   String? serviceDate;
+  bool serviceDateCleared;
   bool? isCompositeConcept;
   late final TextEditingController conceptTitleCtrl;
   late final TextEditingController conceptItemsCtrl;
@@ -54,6 +55,7 @@ class InvoiceBlockDraft {
     this.conceptItems,
     this.conceptTitle,
     this.serviceDate,
+    this.serviceDateCleared = false,
     this.isCompositeConcept,
     String? description,
     String? qty,
@@ -137,6 +139,11 @@ class InvoiceBlockDraft {
     sku.text = title;
     conceptItems = _conceptItemsFromText(conceptItemsCtrl.text);
     final date = serviceDateCtrl.text.trim();
+    if (date.isNotEmpty) {
+      serviceDateCleared = false;
+    } else if (serviceDate != null) {
+      serviceDateCleared = true;
+    }
     serviceDate = date.isEmpty ? null : date;
     isCompositeConcept = (conceptItems?.length ?? 0) > 1 ? true : null;
   }
@@ -186,7 +193,9 @@ class InvoiceBlockDraft {
       sku: clean(sku.text),
       conceptItems: _conceptItemsFromText(conceptItemsCtrl.text),
       conceptTitle: clean(conceptTitleCtrl.text) ?? conceptTitle,
-      serviceDate: clean(serviceDateCtrl.text) ?? serviceDate,
+      serviceDate: clean(serviceDateCtrl.text),
+      serviceDateCleared: clean(serviceDateCtrl.text) == null &&
+          (serviceDateCleared || serviceDate != null),
       isCompositeConcept: isCompositeConcept ??
           ((_conceptItemsFromText(conceptItemsCtrl.text)?.length ?? 0) > 1
               ? true

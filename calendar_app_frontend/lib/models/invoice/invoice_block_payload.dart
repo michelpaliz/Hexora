@@ -27,15 +27,15 @@ List<InvoiceBlock> invoiceBlocksForEditor(Iterable<InvoiceBlock> blocks) {
 
     if (block.type == InvoiceBlockType.item) {
       final ownDate = cleanInvoiceServiceDate(block.serviceDate);
-      final serviceDate = ownDate ?? activeDate;
+      final serviceDate = block.serviceDateCleared ? null : ownDate ?? activeDate;
       result.add(
         serviceDate == null ? block : block.copyWith(serviceDate: serviceDate),
       );
-      if (ownDate != null) activeDate = ownDate;
       continue;
     }
 
     result.add(block);
+    activeDate = null;
   }
 
   return result;

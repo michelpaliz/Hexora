@@ -94,6 +94,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Invoice date fields now distinguish an unchanged value from an explicit removal when copying, saving and reopening blocks. (`invoice-global-notes`)
+- Removing service dates in invoice AI revisions no longer leaves old date headings that reapply the removed date. Empty date fields are saved explicitly as cleared. (`invoice-global-notes`)
 - Invoice AI can save a global note by itself, keeps existing draft lines during chat, and replaces reviewed line changes without duplicating invoice concepts. (`invoice-global-notes`, `invoice-line-measurement-units`)
 - Restored the visible Menu selector in Telegram and ensured contextual menu actions keep a readable background across workspace sections.
 - The main Menu icon and label remain visible in the light theme, with the combined menu and collapse control retaining its navy background. (`independent-compact-navigation`)

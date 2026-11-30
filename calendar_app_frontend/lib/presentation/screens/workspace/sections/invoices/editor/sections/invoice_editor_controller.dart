@@ -1062,6 +1062,7 @@ class InvoiceEditorController extends ChangeNotifier {
       conceptItems: block.conceptItems,
       conceptTitle: block.conceptTitle,
       serviceDate: block.serviceDate,
+      serviceDateCleared: block.serviceDateCleared,
       isCompositeConcept: block.isCompositeConcept,
       description: _optionalDetailText(
         block.description,

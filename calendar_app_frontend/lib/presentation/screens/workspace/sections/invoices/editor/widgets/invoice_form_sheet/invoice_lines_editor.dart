@@ -85,7 +85,7 @@ class LineDraft {
       conceptItems: items,
       conceptTitle: title.isEmpty ? conceptTitle : title,
       serviceDate: serviceDateCtrl.text.trim().isEmpty
-          ? serviceDate
+          ? null
           : serviceDateCtrl.text.trim(),
       isCompositeConcept:
           isCompositeConcept ?? ((items?.length ?? 0) > 1 ? true : null),

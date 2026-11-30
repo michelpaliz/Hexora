@@ -132,6 +132,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
               conceptTitle: line.conceptTitle,
               conceptItems: line.conceptItems,
               serviceDate: line.serviceDate,
+              serviceDateCleared: line.serviceDate == null,
               isCompositeConcept: line.isCompositeConcept,
               description: _optionalDetailText(line.description,
                   conceptTitle: line.conceptTitle,
@@ -151,7 +152,12 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
       final removed = <InvoiceBlockDraft>[];
       var index = 0;
       for (final block in previous) {
-        if (block.type == InvoiceBlockType.item || _isPlaceholderBlock(block)) {
+        if (block.type == InvoiceBlockType.date) {
+          // AI proposals carry dates on each item. Retaining an old date
+          // heading would reapply a date the user explicitly removed.
+          removed.add(block);
+        } else if (block.type == InvoiceBlockType.item ||
+            _isPlaceholderBlock(block)) {
           if (index < replacements.length) next.add(replacements[index++]);
           removed.add(block);
         } else {
@@ -197,10 +203,8 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
   List<OcrExtractedLineDraft> aiChatCurrentLines() {
     final currentBlocks = _useBlocks
         ? _sanitizeBlocks(blocks)
-            .where((block) => block.type == InvoiceBlockType.item)
-            .toList()
         : _blocksFromLines(lines);
-    final payload = _draftLinesPayloadFromBlocks(currentBlocks);
+    final payload = _draftLinesPayloadFromBlocks(currentBlocks, itemsOnly: true);
     return [
       for (var index = 0; index < payload.length; index++)
         () {
@@ -697,6 +701,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
           conceptItems: block.conceptItems,
           conceptTitle: block.conceptTitle,
           serviceDate: block.serviceDate,
+          serviceDateCleared: block.serviceDateCleared,
           isCompositeConcept: block.isCompositeConcept,
           description: legacyDescriptionFallback(block),
           qty: block.qty,
@@ -854,11 +859,19 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
   }
 
   List<Map<String, dynamic>> _draftLinesPayloadFromBlocks(
-    List<InvoiceBlock> blocks,
-  ) {
+    List<InvoiceBlock> blocks, {
+    bool itemsOnly = false,
+  }) {
     var position = 1;
     final lines = <Map<String, dynamic>>[];
+    String? inheritedServiceDate;
     for (final block in blocks) {
+      if (block.type == InvoiceBlockType.date) {
+        inheritedServiceDate = cleanInvoiceServiceDate(block.title);
+        continue;
+      }
+      if (block.type != InvoiceBlockType.item) inheritedServiceDate = null;
+      if (itemsOnly && block.type != InvoiceBlockType.item) continue;
       final isBillable =
           block.isBillable == true || block.type == InvoiceBlockType.item;
       if (!isBillable || (block.unitPrice ?? 0) <= 0) continue;
@@ -879,7 +892,9 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
         sku: block.sku,
         conceptItems: block.conceptItems,
         conceptTitle: block.conceptTitle,
-        serviceDate: block.serviceDate,
+        serviceDate: block.serviceDateCleared
+            ? null
+            : block.serviceDate ?? inheritedServiceDate,
         isCompositeConcept: block.isCompositeConcept,
       ).toJson()
         ..remove('id')
@@ -895,6 +910,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
   List<InvoiceBlock> _blocksFromLines(List<LineDraft> draftLines) {
     final blocks = <InvoiceBlock>[];
     for (final line in draftLines) {
+      line.syncConceptMetadata();
       final desc = line.description.text.trim();
       final unitPrice = line.unitPrice ?? 0;
       final items = cleanInvoiceConceptItems(

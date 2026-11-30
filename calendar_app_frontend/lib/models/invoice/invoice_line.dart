@@ -1,5 +1,7 @@
 import 'package:hexora/models/invoice/invoice_concept_utils.dart';
 
+const _unchangedServiceDate = Object();
+
 class InvoiceLine {
   final String? id;
   final String invoiceId;
@@ -63,7 +65,7 @@ class InvoiceLine {
     String? sku,
     List<String>? conceptItems,
     String? conceptTitle,
-    String? serviceDate,
+    Object? serviceDate = _unchangedServiceDate,
     bool? isCompositeConcept,
     String? parseMethod,
   }) {
@@ -85,7 +87,9 @@ class InvoiceLine {
       sku: sku ?? this.sku,
       conceptItems: conceptItems ?? this.conceptItems,
       conceptTitle: conceptTitle ?? this.conceptTitle,
-      serviceDate: serviceDate ?? this.serviceDate,
+      serviceDate: identical(serviceDate, _unchangedServiceDate)
+          ? this.serviceDate
+          : serviceDate as String?,
       isCompositeConcept: isCompositeConcept ?? this.isCompositeConcept,
       parseMethod: parseMethod ?? this.parseMethod,
     );
@@ -161,7 +165,7 @@ class InvoiceLine {
       if (cleanSku != null && isInvoiceUnitCode(cleanSku)) 'sku': cleanSku,
       if (items != null) 'conceptItems': items,
       if (title != null) 'conceptTitle': title,
-      if (date != null) 'serviceDate': date,
+      'serviceDate': date,
       if (isCompositeConcept != null)
         'isCompositeConcept': isCompositeConcept
       else if (items != null && items.length > 1)
