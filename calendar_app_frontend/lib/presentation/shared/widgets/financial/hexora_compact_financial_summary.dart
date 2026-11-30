@@ -18,6 +18,88 @@ class HexoraFinancialMetric {
   final double? inlineWidth;
 }
 
+/// A compact label/value pair used by financial table footers. Keeping this
+/// cell shared gives invoices, receipts, proposals and expenses identical
+/// number alignment and emphasis while each table retains its own columns.
+class HexoraFinancialSummaryCell extends StatelessWidget {
+  const HexoraFinancialSummaryCell({
+    super.key,
+    required this.width,
+    required this.label,
+    required this.value,
+    this.emphasized = false,
+    this.loading = false,
+    this.separator = false,
+  });
+
+  final double width;
+  final String label;
+  final String value;
+  final bool emphasized;
+  final bool loading;
+  final bool separator;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = AppTypography.of(context);
+    return Container(
+      width: width,
+      padding: EdgeInsetsDirectional.only(start: separator ? 8 : 4),
+      decoration: separator
+          ? BoxDecoration(
+              border: BorderDirectional(
+                start: BorderSide(
+                  color: cs.outlineVariant.withValues(alpha: .55),
+                ),
+              ),
+            )
+          : null,
+      child: Semantics(
+        label: '$label: $value',
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: t.caption.copyWith(
+                  fontSize: 9.5,
+                  height: 1,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  loading ? '—' : value,
+                  maxLines: 1,
+                  textAlign: TextAlign.end,
+                  style: t.bodySmall.copyWith(
+                    fontSize: emphasized ? 14 : 12.5,
+                    height: 1,
+                    fontWeight: emphasized ? FontWeight.w800 : FontWeight.w600,
+                    color: emphasized ? cs.primary : cs.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class HexoraFinancialAlert {
   const HexoraFinancialAlert({
     required this.label,

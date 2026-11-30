@@ -51,6 +51,9 @@ void main() {
                     taxableBaseValue: '10.000,00 €',
                     vatValue: '2.100,00 €',
                     totalValue: '12.100,00 €',
+                    taxableBaseLabel: 'Base imponible',
+                    vatLabel: 'IVA',
+                    totalLabel: 'Total facturado',
                     visibleFinancialColumns: columns,
                     actionsWidth: 68,
                     showDeliveryColumn: true,
@@ -80,13 +83,20 @@ void main() {
     expectAligned('header-vat', 'invoice-footer-vat');
     expectAligned('header-total', 'invoice-footer-total');
     expect(find.text('400 facturas'), findsOneWidget);
+    expect(find.text('BASE IMPONIBLE'), findsOneWidget);
+    expect(find.text('IVA'), findsOneWidget);
+    expect(find.text('TOTAL FACTURADO'), findsOneWidget);
     expect(find.byKey(const ValueKey('compact-footer')), findsNothing);
 
     update(() => columns = {...columns}..remove(HexoraFinancialColumn.vat));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('header-vat')), findsNothing);
-    expect(find.byKey(const ValueKey('invoice-footer-vat')), findsNothing);
-    expectAligned('header-total', 'invoice-footer-total');
+    expect(find.byKey(const ValueKey('invoice-footer-vat')), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('invoice-footer-total'))).right,
+      closeTo(tester.getRect(find.byKey(const ValueKey('header-total'))).right,
+          .01),
+    );
 
     tester.view.physicalSize = const Size(900, 500);
     await tester.pumpAndSettle();

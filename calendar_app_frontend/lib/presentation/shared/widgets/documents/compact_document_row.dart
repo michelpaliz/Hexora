@@ -3,6 +3,7 @@ import 'package:hexora/theme/typography/hexora_design_tokens.dart';
 import 'package:hexora/presentation/shared/widgets/hexora_list_row.dart';
 import 'package:hexora/presentation/shared/widgets/hexora_popup_menu.dart';
 import 'package:hexora/presentation/shared/widgets/financial/hexora_financial_table.dart';
+import 'package:hexora/presentation/shared/widgets/financial/hexora_compact_financial_summary.dart';
 import 'package:hexora/presentation/shared/widgets/documents/document_split_view.dart';
 
 Set<HexoraFinancialColumn> _columnsForWidth(
@@ -543,6 +544,9 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
     required this.totalValue,
     required this.visibleFinancialColumns,
     required this.compactFallback,
+    this.taxableBaseLabel,
+    this.vatLabel,
+    this.totalLabel,
     this.actionsWidth = _compactActionSlot * 4,
     this.previewActionInFullView = true,
     this.hideActionsInSplitView = false,
@@ -558,6 +562,9 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
   final String taxableBaseValue;
   final String vatValue;
   final String totalValue;
+  final String? taxableBaseLabel;
+  final String? vatLabel;
+  final String? totalLabel;
   final Set<HexoraFinancialColumn> visibleFinancialColumns;
   final Widget compactFallback;
   final double actionsWidth;
@@ -578,38 +585,25 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
     required double width,
     bool emphasized = false,
   }) {
-    final cs = Theme.of(context).colorScheme;
-    return SizedBox(
+    return HexoraFinancialSummaryCell(
       key: key,
       width: width,
-      child: Semantics(
-        label: '$semanticsLabel: $value',
-        child: Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerEnd,
-            child: Text(
-              loading ? '—' : value,
-              maxLines: 1,
-              textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontFamily: HexoraTypography.fontFamily,
-                    fontSize: emphasized ? 13.5 : 12.5,
-                    fontWeight: emphasized ? FontWeight.w800 : FontWeight.w600,
-                    color: emphasized ? cs.primary : cs.onSurface,
-                    fontFeatures: HexoraTypography.numericFeatures,
-                  ),
-            ),
-          ),
-        ),
-      ),
+      label: semanticsLabel,
+      value: value,
+      emphasized: emphasized,
+      loading: loading,
+      separator: emphasized,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isSpanish = Localizations.localeOf(context).languageCode == 'es';
+    final resolvedTaxableBaseLabel =
+        taxableBaseLabel ?? (isSpanish ? 'Base imponible' : 'Taxable base');
+    final resolvedVatLabel = vatLabel ?? (isSpanish ? 'IVA' : 'VAT');
+    final resolvedTotalLabel = totalLabel ?? 'Total';
     final split =
         DocumentWorkspaceScope.maybeOf(context)?.mode == DocumentViewMode.split;
     final hideActions = split && hideActionsInSplitView;
@@ -640,6 +634,81 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
           MediaQuery.textScalerOf(context),
         );
         if (!layout.expanded || stacked) return compactFallback;
+
+        final completeFinancialColumns = layout.columns.containsAll(const {
+          HexoraFinancialColumn.taxableBase,
+          HexoraFinancialColumn.vat,
+          HexoraFinancialColumn.total,
+        });
+        if (!completeFinancialColumns) {
+          final totalWidth = layout.total > 0 ? layout.total : 132.0;
+          return Container(
+            key: const ValueKey('aligned-document-financial-footer'),
+            height: 50,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: cs.surface,
+              border: Border(
+                top: BorderSide(
+                  color: cs.outlineVariant.withValues(alpha: 0.5),
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      countLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontFamily: HexoraTypography.fontFamily,
+                            fontSize: 11.5,
+                            color: cs.onSurfaceVariant,
+                          ),
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                _moneyCell(
+                  context,
+                  key: const ValueKey('invoice-footer-taxable-base'),
+                  semanticsLabel: resolvedTaxableBaseLabel,
+                  value: taxableBaseValue,
+                  width: 124,
+                ),
+                const SizedBox(width: 8),
+                _moneyCell(
+                  context,
+                  key: const ValueKey('invoice-footer-vat'),
+                  semanticsLabel: resolvedVatLabel,
+                  value: vatValue,
+                  width: 96,
+                ),
+                _moneyCell(
+                  context,
+                  key: const ValueKey('invoice-footer-total'),
+                  semanticsLabel: resolvedTotalLabel,
+                  value: totalValue,
+                  width: totalWidth,
+                  emphasized: true,
+                ),
+                if (!hideActions && layout.totalActionGap > 0)
+                  SizedBox(width: layout.totalActionGap),
+                if (!hideActions)
+                  SizedBox(
+                    width: layout.actions,
+                    child: Align(
+                      alignment: AlignmentDirectional.center,
+                      child: trailing ?? const SizedBox.shrink(),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        }
 
         return Container(
           key: const ValueKey('aligned-document-financial-footer'),
@@ -702,7 +771,7 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
                 _moneyCell(
                   context,
                   key: const ValueKey('invoice-footer-taxable-base'),
-                  semanticsLabel: 'Base imponible',
+                  semanticsLabel: resolvedTaxableBaseLabel,
                   value: taxableBaseValue,
                   width: layout.base,
                 ),
@@ -710,7 +779,7 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
                 _moneyCell(
                   context,
                   key: const ValueKey('invoice-footer-vat'),
-                  semanticsLabel: 'IVA',
+                  semanticsLabel: resolvedVatLabel,
                   value: vatValue,
                   width: layout.vat,
                 ),
@@ -718,7 +787,7 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
                 _moneyCell(
                   context,
                   key: const ValueKey('invoice-footer-total'),
-                  semanticsLabel: 'Total facturado',
+                  semanticsLabel: resolvedTotalLabel,
                   value: totalValue,
                   width: layout.total,
                   emphasized: true,

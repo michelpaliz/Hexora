@@ -25,6 +25,7 @@ import 'package:hexora/presentation/shared/widgets/feedback/snack_helper.dart';
 import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
 import 'package:hexora/presentation/shared/widgets/documents/compact_document_row.dart';
 import 'package:hexora/presentation/shared/widgets/financial/hexora_financial_table.dart';
+import 'package:hexora/presentation/shared/widgets/financial/hexora_compact_financial_summary.dart';
 import 'package:hexora/presentation/shared/widgets/documents/document_split_view.dart';
 import 'package:hexora/presentation/shared/widgets/documents/document_workspace_chrome.dart';
 import 'package:hexora/presentation/shared/widgets/documents/hexora_status_badge.dart';
@@ -2782,6 +2783,35 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
     final filteredIssuedBudgets = _filteredBudgets(issuedBudgets, l);
     final activeList =
         _budgetsTabIndex == 0 ? filteredDrafts : filteredIssuedBudgets;
+    final activeTotalCount =
+        _budgetsTabIndex == 0 ? drafts.length : issuedBudgets.length;
+    final budgetBaseTotal = activeList.fold<num>(
+      0,
+      (sum, item) => sum + (_budgetBaseAmount(item) ?? 0),
+    );
+    final budgetVatTotal = activeList.fold<num>(
+      0,
+      (sum, item) => sum + _budgetVatAmount(item),
+    );
+    final budgetGrandTotal = activeList.fold<num>(
+      0,
+      (sum, item) => sum + _budgetTotal(item),
+    );
+    final budgetMoney = NumberFormat.currency(
+      locale: l.localeName,
+      symbol: '€',
+      decimalDigits: 2,
+    );
+    final budgetCountLabel = _hasBudgetFilters
+        ? (_isSpanishLocale
+            ? 'Filtrados ${activeList.length} de $activeTotalCount'
+            : 'Filtered ${activeList.length} of $activeTotalCount')
+        : (_isSpanishLocale
+            ? '${activeList.length} presupuestos'
+            : '${activeList.length} proposals');
+    final budgetBaseValue = budgetMoney.format(budgetBaseTotal);
+    final budgetVatValue = budgetMoney.format(budgetVatTotal);
+    final budgetTotalValue = budgetMoney.format(budgetGrandTotal);
     final selected = activeList.cast<Map<String, dynamic>?>().firstWhere(
           (e) =>
               _budgetId(e ?? const {}).trim() ==
@@ -3285,6 +3315,91 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
                                     );
                                   }),
                   ),
+                  if (!_loadingBudgets &&
+                      (_budgetsError ?? '').trim().isEmpty &&
+                      activeList.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    CompactDocumentFinancialFooter(
+                      key: const ValueKey(
+                        'budget-aligned-financial-summary',
+                      ),
+                      countLabel: budgetCountLabel,
+                      taxableBaseValue: budgetBaseValue,
+                      vatValue: budgetVatValue,
+                      totalValue: budgetTotalValue,
+                      taxableBaseLabel:
+                          _isSpanishLocale ? 'Base imponible' : 'Taxable base',
+                      vatLabel: _isSpanishLocale ? 'IVA' : 'VAT',
+                      totalLabel: _isSpanishLocale
+                          ? 'Total presupuestado'
+                          : 'Total quoted',
+                      visibleFinancialColumns: _budgetVisibleColumns,
+                      actionsWidth: 32,
+                      showDeliveryColumn: true,
+                      compactFallback: Container(
+                        key: const ValueKey(
+                          'budget-compact-financial-summary',
+                        ),
+                        height: 50,
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 12,
+                          end: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.surface,
+                          border: Border(
+                            top: BorderSide(
+                              color: cs.outlineVariant.withValues(alpha: .5),
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                budgetCountLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 3,
+                              child: HexoraCompactFinancialSummary(
+                                dense: true,
+                                inline: true,
+                                metrics: [
+                                  HexoraFinancialMetric(
+                                    label: _isSpanishLocale
+                                        ? 'Base imponible'
+                                        : 'Taxable base',
+                                    value: budgetBaseValue,
+                                    inlineWidth: 124,
+                                  ),
+                                  HexoraFinancialMetric(
+                                    label: _isSpanishLocale ? 'IVA' : 'VAT',
+                                    value: budgetVatValue,
+                                    inlineWidth: 96,
+                                  ),
+                                  HexoraFinancialMetric(
+                                    label: _isSpanishLocale
+                                        ? 'Total presupuestado'
+                                        : 'Total quoted',
+                                    value: budgetTotalValue,
+                                    emphasized: true,
+                                    inlineWidth: 132,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

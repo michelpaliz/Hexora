@@ -27,6 +27,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Invoice, receipt, quotation and expense tables now keep document counts on the left while aligning taxable base, VAT and final totals with the monetary columns on the right, with a compact responsive layout on narrower workspaces. (`aligned-financial-table-summaries`)
 - Invoice lines now preserve explicit measurement units such as hours, items and metres through AI review, manual editing, saving and PDF output; ambiguous units remain unset for user confirmation. (`invoice-line-measurement-units`)
 - Invoice design settings now show the actual sample PDF for the selected format and colour, with a retry option when the preview cannot load. (`unified-commercial-document-design`)
 - Telegram now provides a visible section refresh action with loading feedback and retryable errors, keeping the current workspace data when a reload fails.

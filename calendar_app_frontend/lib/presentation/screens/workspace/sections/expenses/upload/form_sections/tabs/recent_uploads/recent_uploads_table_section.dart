@@ -146,38 +146,12 @@ extension _ExpenseRecentUploadsTableSection on _ExpenseRecentUploadsTabState {
       required String value,
       bool emphasized = false,
     }) =>
-        SizedBox(
+        HexoraFinancialSummaryCell(
           width: width,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: RichText(
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                text: TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '$label ',
-                      style: t.bodySmall.copyWith(
-                        color: cs.onSurfaceVariant,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    TextSpan(
-                      text: value,
-                      style: t.bodySmall.copyWith(
-                        color: emphasized ? cs.primary : cs.onSurface,
-                        fontSize: emphasized ? 12.5 : 11.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          label: label,
+          value: value,
+          emphasized: emphasized,
+          separator: emphasized,
         );
 
     final statusText = adjustments.isNotEmpty
@@ -247,7 +221,7 @@ extension _ExpenseRecentUploadsTableSection on _ExpenseRecentUploadsTabState {
               .contains(HexoraFinancialColumn.taxableBase))
             financialCell(
               width: _baseWidth,
-              label: isSpanish ? 'Base' : 'Base',
+              label: isSpanish ? 'Base imponible' : 'Taxable base',
               value: loading || (error ?? '').trim().isNotEmpty
                   ? '—'
                   : _formatMoney(subtotal),
@@ -255,7 +229,7 @@ extension _ExpenseRecentUploadsTableSection on _ExpenseRecentUploadsTabState {
           if (_visibleFinancialColumns.contains(HexoraFinancialColumn.vat))
             financialCell(
               width: _vatWidth,
-              label: 'IVA',
+              label: isSpanish ? 'IVA' : 'VAT',
               value: loading || (error ?? '').trim().isNotEmpty
                   ? '—'
                   : _formatMoney(taxSum),
