@@ -420,6 +420,7 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 12, 16, pad),
       child: BillingProfileSheetForm(
+        groupId: widget.groupId,
         formKey: _formKey,
         controllers: BillingProfileControllers(
           legalName: _legalName,

@@ -1,12 +1,19 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/documents/pdf_inline_preview.dart';
+import 'package:hexora/services/invoicing/billing_profile_api.dart';
 
 class InvoiceAppearanceFields extends StatelessWidget {
+  final String groupId;
   final TextEditingController colorController;
   final TextEditingController layoutController;
   final bool enabled;
 
   const InvoiceAppearanceFields({
     super.key,
+    required this.groupId,
     required this.colorController,
     required this.layoutController,
     this.enabled = true,
@@ -157,6 +164,7 @@ class InvoiceAppearanceFields extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         _DocumentAppearancePreview(
+          groupId: groupId,
           colorController: colorController,
           layoutController: layoutController,
           spanish: es,
@@ -196,11 +204,13 @@ class InvoiceAppearanceFields extends StatelessWidget {
 
 class _DocumentAppearancePreview extends StatefulWidget {
   const _DocumentAppearancePreview({
+    required this.groupId,
     required this.colorController,
     required this.layoutController,
     required this.spanish,
   });
 
+  final String groupId;
   final TextEditingController colorController;
   final TextEditingController layoutController;
   final bool spanish;
@@ -213,9 +223,95 @@ class _DocumentAppearancePreview extends StatefulWidget {
 class _DocumentAppearancePreviewState
     extends State<_DocumentAppearancePreview> {
   String documentType = 'invoice';
+  Timer? _refreshTimer;
+  Uint8List? _invoicePdf;
+  bool _loading = false;
+  int? _previewErrorStatus;
+  int _requestId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.colorController.addListener(_schedulePreview);
+    widget.layoutController.addListener(_schedulePreview);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _schedulePreview();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _DocumentAppearancePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.colorController != widget.colorController ||
+        oldWidget.layoutController != widget.layoutController) {
+      oldWidget.colorController.removeListener(_schedulePreview);
+      oldWidget.layoutController.removeListener(_schedulePreview);
+      widget.colorController.addListener(_schedulePreview);
+      widget.layoutController.addListener(_schedulePreview);
+    }
+    if (oldWidget.groupId != widget.groupId ||
+        oldWidget.spanish != widget.spanish) {
+      _schedulePreview();
+    }
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    widget.colorController.removeListener(_schedulePreview);
+    widget.layoutController.removeListener(_schedulePreview);
+    super.dispose();
+  }
+
+  void _schedulePreview() {
+    _refreshTimer?.cancel();
+    ++_requestId;
+    final color = widget.colorController.text.trim().toUpperCase();
+    final validColor = RegExp(r'^#[0-9A-F]{6}$').hasMatch(color);
+    setState(() {
+      _invoicePdf = null;
+      _loading = validColor;
+      _previewErrorStatus = null;
+    });
+    if (!validColor) return;
+    _refreshTimer = Timer(const Duration(milliseconds: 450), _loadInvoicePreview);
+  }
+
+  Future<void> _loadInvoicePreview() async {
+    final requestId = ++_requestId;
+    setState(() {
+      _loading = true;
+      _invoicePdf = null;
+      _previewErrorStatus = null;
+    });
+    try {
+      final pdf = await BillingProfileApi().previewInvoiceDesign(
+        groupId: widget.groupId,
+        layout: widget.layoutController.text,
+        accentColor: widget.colorController.text.trim().toUpperCase(),
+        language: widget.spanish ? 'es' : 'en',
+      );
+      if (!mounted || requestId != _requestId) return;
+      setState(() {
+        _invoicePdf = pdf;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted || requestId != _requestId) return;
+      setState(() {
+        _invoicePdf = null;
+        _loading = false;
+        _previewErrorStatus = error is BillingProfilePreviewException
+            ? error.statusCode
+            : null;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final validColor = RegExp(r'^#[0-9A-F]{6}$')
+        .hasMatch(widget.colorController.text.trim().toUpperCase());
     final labels = widget.spanish
         ? const {'invoice': 'Factura', 'receipt': 'Recibo', 'quotation': 'Presupuesto'}
         : const {'invoice': 'Invoice', 'receipt': 'Receipt', 'quotation': 'Quotation'};
@@ -241,6 +337,53 @@ class _DocumentAppearancePreviewState
               .toList(),
         ),
         const SizedBox(height: 10),
+        if (documentType == 'invoice') ...[
+          if (_invoicePdf != null)
+            PdfInlinePreview(
+              bytes: _invoicePdf!,
+              height: 440,
+              showToolbar: false,
+            )
+          else
+            Container(
+              height: 180,
+              alignment: Alignment.center,
+              child: !validColor
+                  ? Text(widget.spanish
+                      ? 'Introduce un color válido para ver el PDF.'
+                      : 'Enter a valid colour to preview the PDF.')
+                  : _loading
+                      ? const CircularProgressIndicator()
+                      : _previewErrorStatus == 401
+                          ? Text(widget.spanish
+                              ? 'Tu sesión ha caducado. Vuelve a iniciar sesión para ver el PDF.'
+                              : 'Your session has expired. Sign in again to view the PDF.')
+                          : _previewErrorStatus == 403
+                          ? Text(widget.spanish
+                              ? 'No tienes permiso para ver esta vista previa.'
+                              : 'You do not have permission to view this preview.')
+                          : TextButton.icon(
+                              onPressed: _loadInvoicePreview,
+                              icon: const Icon(Icons.refresh),
+                              label: Text(widget.spanish
+                                  ? 'No se pudo cargar el PDF. Reintentar'
+                                  : 'Could not load the PDF. Retry'),
+                            ),
+            ),
+          const SizedBox(height: 6),
+          Text(
+            widget.spanish
+                ? 'Vista previa real del PDF con datos de ejemplo. Los cambios de datos del emisor aparecen después de guardar.'
+                : 'Actual PDF preview with example data. Issuer detail changes appear after saving.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ] else ...[
+        Text(
+          widget.spanish
+              ? 'Vista orientativa; abre un documento para ver su PDF exacto.'
+              : 'Illustrative preview; open a document to see its exact PDF.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         AnimatedBuilder(
           animation: Listenable.merge(
               [widget.colorController, widget.layoutController]),
@@ -297,6 +440,7 @@ class _DocumentAppearancePreviewState
             );
           },
         ),
+        ],
       ],
     );
   }

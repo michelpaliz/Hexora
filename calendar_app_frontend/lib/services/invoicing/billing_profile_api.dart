@@ -1,10 +1,17 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:hexora/models/invoice/billing_profile.dart';
 import 'package:hexora/services/auth/token/authenticated_http_client.dart';
 import 'package:hexora/services/config/api_constants.dart';
 import 'package:hexora/services/shared/json_response_decoder.dart';
 import 'package:http/http.dart' as http;
+
+class BillingProfilePreviewException implements Exception {
+  const BillingProfilePreviewException(this.statusCode);
+
+  final int statusCode;
+}
 
 class BillingProfileApi {
   final String _base = '${ApiConstants.baseUrl}/billing-profiles';
@@ -49,6 +56,28 @@ class BillingProfileApi {
       if (j is Map<String, dynamic>) return BillingProfile.fromJson(j);
       throw Exception('Unexpected billing profile payload');
     });
+  }
+
+  Future<Uint8List> previewInvoiceDesign({
+    required String groupId,
+    required String layout,
+    required String accentColor,
+    required String language,
+  }) async {
+    final response = await AuthenticatedHttpClient.post(
+      _u('/group/$groupId/invoice-design/preview'),
+      headers: _headers(),
+      body: jsonEncode({
+        'layout': layout,
+        'accentColor': accentColor,
+        'language': language,
+      }),
+    );
+    if (response.statusCode != 200 ||
+        !(response.headers['content-type'] ?? '').contains('application/pdf')) {
+      throw BillingProfilePreviewException(response.statusCode);
+    }
+    return response.bodyBytes;
   }
 
   Future<BillingProfile> updateLogo({

@@ -48,6 +48,7 @@ class BillingProfileControllers {
 }
 
 class BillingProfileSheetForm extends StatelessWidget {
+  final String groupId;
   final GlobalKey<FormState> formKey;
   final BillingProfileControllers controllers;
   final bool saving;
@@ -58,6 +59,7 @@ class BillingProfileSheetForm extends StatelessWidget {
 
   const BillingProfileSheetForm({
     super.key,
+    required this.groupId,
     required this.formKey,
     required this.controllers,
     required this.saving,
@@ -673,6 +675,7 @@ class BillingProfileSheetForm extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           InvoiceAppearanceFields(
+            groupId: groupId,
             colorController: controllers.invoiceAccentColor,
             layoutController: controllers.invoiceLayout,
             enabled: !saving,

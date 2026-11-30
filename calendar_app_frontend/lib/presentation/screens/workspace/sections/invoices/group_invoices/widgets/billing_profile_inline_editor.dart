@@ -919,6 +919,7 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
         const SizedBox(height: 18),
 
         InvoiceAppearanceFields(
+          groupId: widget.groupId,
           colorController: _invoiceAccentColor,
           layoutController: _invoiceLayout,
           enabled: !_saving,
