@@ -23,6 +23,8 @@ Add a note that applies to the whole invoice without repeating it under each bil
 
 ### Content
 
+Pending fix: saving a note revision on an issued invoice now authorizes only the supported template transition, provided the same save records the previous appearance, author, reason and incremented version. Direct appearance mutations remain blocked. If preservation still prevents saving, the editor retains the changes and displays a localized recovery message. Regression checks for this authorization are prepared, not executed on the VM.
+
 Additional safeguards process unambiguous date-removal requests directly and require clarification for an unspecified line. New or changed AI service dates require a complete date in the latest message; dates read from attachments must be confirmed in chat or entered manually. Cleared dates carry a persistent flag so PDF fallbacks cannot restore them from legacy values or headings. Regression checks are prepared but have not been run on the VM. No historical-document migration is required.
 
 Pending changes also preserve explicit service-date removal when applying AI revisions, including dates previously inherited from headings. The AI is instructed to ask for a missing year and keep incident dates in the general note. New PDF template versions give the note compact spacing, a restrained label and readable multiline text. Previous template versions and stored historical PDFs remain unchanged; an explicitly saved note revision can adopt the new styling while retaining the prior version in history. Runtime verification has not been performed.
@@ -42,6 +44,8 @@ Notas generales fuera de las líneas de factura
 Añade una nota para toda la factura sin repetirla bajo cada concepto facturado.
 
 ### Contenido
+
+Corrección pendiente: al guardar una revisión de nota en una factura emitida, se autoriza únicamente la transición de plantilla admitida, siempre que el mismo guardado registre la apariencia anterior, el autor, el motivo y la nueva versión. Los cambios directos de apariencia siguen bloqueados. Si la protección impide guardar, el editor conserva los cambios y muestra un mensaje localizado para recuperarlos. Las comprobaciones de regresión de esta autorización están preparadas, sin ejecutar en la VM.
 
 Las protecciones adicionales procesan directamente las peticiones inequívocas de eliminar fechas y piden aclaración cuando no se especifica la línea. Las fechas nuevas o modificadas por IA requieren una fecha completa en el último mensaje; las leídas de archivos adjuntos deben confirmarse en el chat o introducirse manualmente. Las fechas eliminadas conservan una marca persistente para que el PDF no las recupere de valores antiguos o encabezados. Se han preparado comprobaciones de regresión, sin ejecutarlas en la VM. No se requiere migración de documentos históricos.
 

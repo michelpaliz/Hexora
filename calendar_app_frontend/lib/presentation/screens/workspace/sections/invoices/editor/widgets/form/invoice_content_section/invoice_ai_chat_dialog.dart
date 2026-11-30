@@ -699,7 +699,13 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       ));
     } catch (error) {
       if (!mounted) return;
-      final message = _appliedToEditor
+      final appearanceFailure = error.toString().contains('DOCUMENT_APPEARANCE_IMMUTABLE') ||
+          error.toString().contains('Finalized document appearance cannot be changed');
+      final message = appearanceFailure
+          ? (isEs
+              ? 'Los cambios siguen en el editor. No se pudo guardar la revisión conservando el diseño original. Vuelve a intentarlo; si continúa, contacta con soporte.'
+              : 'Your changes are still in the editor. The revision could not be saved while preserving the original design. Try again; if this continues, contact support.')
+          : _appliedToEditor
           ? (isEs
               ? (_editingIssued
                   ? 'Las líneas están en el editor, pero no se actualizó la factura. Corrige los datos y vuelve a guardar: $error'
