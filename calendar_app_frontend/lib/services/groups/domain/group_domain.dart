@@ -336,6 +336,8 @@ Group preserveServerManagedGroupFields(Group edited, Group previous) {
   return edited.copyWith(
     userRolesMeta: edited.userRolesMeta.isEmpty ? previous.userRolesMeta : null,
     businessType: edited.businessType ?? previous.businessType,
+    businessSector: edited.businessSector,
+    businessActivities: edited.businessActivities,
     defaultInvoiceLanguage:
         edited.defaultInvoiceLanguage ?? previous.defaultInvoiceLanguage,
     planName: edited.planName ?? previous.planName,

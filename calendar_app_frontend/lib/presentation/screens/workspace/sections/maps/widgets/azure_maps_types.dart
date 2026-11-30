@@ -8,6 +8,7 @@ class AzureMapPin {
     required this.longitude,
     required this.radiusMeters,
     this.type = AzureMapPinType.client,
+    this.order,
   });
 
   final String id;
@@ -16,6 +17,7 @@ class AzureMapPin {
   final double longitude;
   final double radiusMeters;
   final AzureMapPinType type;
+  final int? order;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
@@ -24,6 +26,18 @@ class AzureMapPin {
         'longitude': longitude,
         'radiusMeters': radiusMeters,
         'type': type.name,
+        if (order != null) 'order': order,
+      };
+}
+
+class AzureMapRoute {
+  const AzureMapRoute({required this.coordinates});
+
+  /// Road geometry as [longitude, latitude] pairs returned by the provider.
+  final List<List<double>> coordinates;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'coordinates': coordinates,
       };
 }
 

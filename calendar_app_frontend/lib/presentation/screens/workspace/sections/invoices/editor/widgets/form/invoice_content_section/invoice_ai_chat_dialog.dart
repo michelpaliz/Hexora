@@ -52,10 +52,12 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   bool _draftCollapsed = false;
   bool _draftHasUnseenUpdate = false;
   bool _wideWorkspace = false;
+  bool _hasApplicableAiRevision = false;
   String? _previewingInvoiceId;
   late final TabController _compactTabs;
 
   bool get _isSpanish => Localizations.localeOf(context).languageCode == 'es';
+  bool get _editingIssued => widget.controller.editingIssued;
   bool get _chatLocked => _sending || _savingDraft || _appliedToEditor;
 
   @override
@@ -64,6 +66,18 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
     _compactTabs = TabController(length: 2, vsync: this)
       ..addListener(_handleCompactTabChanged);
     _conversationScroll.addListener(_trackConversationPosition);
+    final currentLines = widget.controller.aiChatCurrentLines();
+    if (currentLines.isNotEmpty) {
+      _suggestedLines = currentLines;
+      for (var index = 0; index < currentLines.length; index++) {
+        final line = currentLines[index];
+        final draft = _editableDraftFromLine(line, index + 1);
+        _editableLines.add(draft);
+        _lineSources[draft] = line;
+        _draftIds[draft] = line.draftId ?? _newDraftId();
+      }
+      _ownedLines = _editableLines.toSet();
+    }
   }
 
   void _handleCompactTabChanged() {
@@ -296,6 +310,29 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
     });
   }
 
+  void _moveEditableLine(LineDraft line, int offset) {
+    if (_chatLocked || _draftSaved) return;
+    final currentIndex = _editableLines.indexOf(line);
+    final nextIndex = currentIndex + offset;
+    if (currentIndex < 0 ||
+        nextIndex < 0 ||
+        nextIndex >= _editableLines.length) {
+      return;
+    }
+    setState(() {
+      _editableLines
+        ..removeAt(currentIndex)
+        ..insert(nextIndex, line);
+      for (var index = 0; index < _editableLines.length; index++) {
+        _editableLines[index].position = index + 1;
+      }
+      _suggestedLines = [
+        for (final draft in _editableLines) _modelFromEditableDraft(draft),
+      ];
+      _appliedToEditor = false;
+    });
+  }
+
   OcrExtractedLineDraft _modelFromEditableDraft(LineDraft draft) {
     draft.syncConceptMetadata();
     final edited = draft.toLine();
@@ -330,6 +367,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   }
 
   bool get _canApply =>
+      _hasApplicableAiRevision &&
       _editableLines.isNotEmpty &&
       _editableLines.every((line) =>
           line.toLine().description.trim().isNotEmpty &&
@@ -461,13 +499,16 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
               : (_isSpanish ? 'Documento adjunto' : 'Attached document')
         });
         _requiresSingleInvoice = response.requiresSingleInvoice;
-        if (!response.requiresSingleInvoice) {
+        if (!response.requiresSingleInvoice && !response.outOfScope) {
           _reconcileSuggestedLines(
               response.draftLines, sentDrafts, sentValues, sentIds, sentLines);
           _draftSaved = false;
           _appliedToEditor = false;
           _draftCollapsed = false;
           _draftHasUnseenUpdate = !_wideWorkspace;
+          _hasApplicableAiRevision = true;
+        } else {
+          _hasApplicableAiRevision = false;
         }
         final visibleDraftLines = response.requiresSingleInvoice
             ? const <OcrExtractedLineDraft>[]
@@ -478,16 +519,17 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         _messages.add({
           'role': 'assistant',
           'text': response.reply,
-          'status': response.requiresSingleInvoice ||
+          'status': response.outOfScope ||
+                  response.requiresSingleInvoice ||
                   response.hasMathCorrections ||
                   reviewCount > 0
               ? 'warning'
               : 'processed',
-          if (!response.requiresSingleInvoice)
+          if (!response.requiresSingleInvoice && !response.outOfScope)
             'lineCount': visibleDraftLines.length.toString(),
-          if (!response.requiresSingleInvoice)
+          if (!response.requiresSingleInvoice && !response.outOfScope)
             'total': responseTotal.toString(),
-          if (!response.requiresSingleInvoice)
+          if (!response.requiresSingleInvoice && !response.outOfScope)
             'reviewCount': reviewCount.toString(),
           if (concurrentEdits) 'concurrentEdits': 'true',
         });
@@ -532,23 +574,34 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       _error = null;
     });
     try {
+      if (!await widget.controller.prepareAiSave(context)) return;
+      if (!mounted) return;
       if (!_appliedToEditor) {
         widget.controller.applyAiSuggestedLines(_suggestedLines);
         _appliedToEditor = true;
       }
-      await widget.controller.saveAiDraft(context);
+      final saved = await widget.controller.saveAiDraft(context);
       if (!mounted) return;
+      if (saved == null) return;
       setState(() => _draftSaved = true);
       if (!widget.embedded) Navigator.of(context).pop();
       messenger.showSnackBar(SnackBar(
-        content: Text(isEs ? 'Borrador guardado.' : 'Draft saved.'),
+        content: Text(_editingIssued
+            ? (isEs
+                ? 'Factura actualizada y versión registrada.'
+                : 'Invoice updated and version recorded.')
+            : (isEs ? 'Borrador guardado.' : 'Draft saved.')),
       ));
     } catch (error) {
       if (!mounted) return;
       final message = _appliedToEditor
           ? (isEs
-              ? 'Las líneas están en el editor, pero no se guardó el borrador. Corrige los datos y vuelve a guardar: $error'
-              : 'The lines are in the editor, but the draft was not saved. Correct the details and save again: $error')
+              ? (_editingIssued
+                  ? 'Las líneas están en el editor, pero no se actualizó la factura. Corrige los datos y vuelve a guardar: $error'
+                  : 'Las líneas están en el editor, pero no se guardó el borrador. Corrige los datos y vuelve a guardar: $error')
+              : (_editingIssued
+                  ? 'The lines are in the editor, but the invoice was not updated. Correct the details and save again: $error'
+                  : 'The lines are in the editor, but the draft was not saved. Correct the details and save again: $error'))
           : error.toString();
       setState(() => _error = message);
       messenger.showSnackBar(SnackBar(content: Text(message)));
@@ -580,9 +633,13 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
           Icon(Icons.auto_awesome_rounded, size: 26, color: colors.primary),
           const SizedBox(height: 10),
           Text(
-            isEs
-                ? '¿Qué quieres incluir en la factura?'
-                : 'What would you like to include in the invoice?',
+            _editingIssued
+                ? (isEs
+                    ? '¿Qué quieres cambiar en esta factura?'
+                    : 'What would you like to change in this invoice?')
+                : (isEs
+                    ? '¿Qué quieres incluir en la factura?'
+                    : 'What would you like to include in the invoice?'),
             textAlign: TextAlign.center,
             style: textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
@@ -590,9 +647,13 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
           ),
           const SizedBox(height: 5),
           Text(
-            isEs
-                ? 'Describe los trabajos o adjunta una imagen o PDF.'
-                : 'Describe the work or attach an image or PDF.',
+            _editingIssued
+                ? (isEs
+                    ? 'La IA propondrá cambios. Al guardar, deberás indicar el motivo y Hexora registrará una nueva versión.'
+                    : 'AI will propose changes. When saving, you must provide a reason and Hexora will record a new version.')
+                : (isEs
+                    ? 'Describe los trabajos o adjunta una imagen o PDF.'
+                    : 'Describe the work or attach an image or PDF.'),
             textAlign: TextAlign.center,
             style: textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
@@ -1578,8 +1639,8 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
           else ...[
             Text(
               isEs
-                  ? 'Revisa y completa las líneas antes de añadirlas al borrador.'
-                  : 'Review and complete the lines before adding them to the draft.',
+                  ? 'Revisa las líneas y usa las flechas para cambiar su orden antes de guardarlas.'
+                  : 'Review the lines and use the arrows to change their order before saving.',
               style: textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -1595,6 +1656,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                       key: ObjectKey(_editableLines),
                       lines: _editableLines,
                       onChanged: _syncEditedLines,
+                      onMoveUp: (line) => _moveEditableLine(line, -1),
+                      onMoveDown: (line) => _moveEditableLine(line, 1),
+                      reorderEnabled: !_chatLocked && !_draftSaved,
                       showDiscount: false,
                     ),
                     for (final line in _suggestedLines)
@@ -1682,8 +1746,14 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                             ? null
                             : _apply,
                     label: _draftSaved
-                        ? (isEs ? 'Borrador guardado' : 'Draft saved')
-                        : (isEs ? 'Guardar como borrador' : 'Save as draft'),
+                        ? (_editingIssued
+                            ? (isEs ? 'Factura actualizada' : 'Invoice updated')
+                            : (isEs ? 'Borrador guardado' : 'Draft saved'))
+                        : (_editingIssued
+                            ? (isEs ? 'Guardar cambios' : 'Save changes')
+                            : (isEs
+                                ? 'Guardar como borrador'
+                                : 'Save as draft')),
                     icon:
                         _draftSaved ? Icons.check_rounded : Icons.save_outlined,
                     loading: _savingDraft,

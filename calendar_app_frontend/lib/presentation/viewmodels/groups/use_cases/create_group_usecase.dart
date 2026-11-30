@@ -11,7 +11,9 @@ class CreateGroupUseCase {
   Future<Group> call({
     required String name,
     required String description,
-    required String businessType,
+    String? businessType,
+    String? businessSector,
+    List<String> businessActivities = const [],
     required String invoiceLanguage,
     required String legalName,
     required String taxId,
@@ -36,6 +38,8 @@ class CreateGroupUseCase {
       createdTime: DateTime.now(),
       description: description,
       businessType: businessType,
+      businessSector: businessSector,
+      businessActivities: businessActivities,
       defaultInvoiceLanguage: invoiceLanguage,
       creationBillingProfile: {
         'legalName': legalName,

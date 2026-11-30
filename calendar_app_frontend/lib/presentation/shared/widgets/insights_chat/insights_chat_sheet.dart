@@ -32,12 +32,14 @@ class InsightsChatSheet extends StatefulWidget {
     required this.groupId,
     required this.runtime,
     this.embedded = false,
+    this.voiceEnabled = false,
     this.onOpenNewInvoice,
   });
 
   final String groupId;
   final InsightsChatRuntime runtime;
   final bool embedded;
+  final bool voiceEnabled;
   final VoidCallback? onOpenNewInvoice;
 
   @override
@@ -70,6 +72,7 @@ class _InsightsChatSheetState extends InsightsChatSheetStateBase
   @override
   void initState() {
     super.initState();
+    initVoiceInput();
     runtime = widget.runtime;
     runtime.addListener(onRuntimeChanged);
     inputCtrl.addListener(onComposerChanged);
@@ -105,6 +108,7 @@ class _InsightsChatSheetState extends InsightsChatSheetStateBase
 
   @override
   void dispose() {
+    disposeVoiceInput();
     closeInlineSurface(notify: false);
     runtime.removeListener(onRuntimeChanged);
     inputCtrl.removeListener(onComposerChanged);

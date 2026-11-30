@@ -164,7 +164,7 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
         child: DocumentClientStep(
-          clients: widget.clients,
+          clients: _selectableClients,
           selectedClientId: _clientId,
           onClientChanged: (value) {
             setState(() {
@@ -411,6 +411,18 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          OutlinedButton.icon(
+            onPressed: _savingDraft ? null : _openReceiptAiChat,
+            icon: const Icon(Icons.auto_awesome_outlined),
+            label: Text(_draftReceipt?.status == 'issued'
+                ? (l.localeName.startsWith('es')
+                    ? 'Editar recibo con IA'
+                    : 'Edit receipt with AI')
+                : (l.localeName.startsWith('es')
+                    ? 'Crear recibo con IA'
+                    : 'Create receipt with AI')),
+          ),
+          const SizedBox(height: 10),
           Text(
             '${l.invoiceLinesPhotoTitle} (OpenAI)',
             style: t.bodyLarge.copyWith(fontWeight: FontWeight.w800),

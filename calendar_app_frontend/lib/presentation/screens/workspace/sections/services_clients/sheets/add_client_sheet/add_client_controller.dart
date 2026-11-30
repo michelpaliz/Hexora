@@ -57,6 +57,8 @@ class AddClientController {
   final serviceRadius = TextEditingController(text: '75');
   final serviceLocationLabel = TextEditingController();
   String billingDocType = 'invoice';
+  bool invoicesEnabled = true;
+  bool receiptsEnabled = true;
 
   bool active = true;
   bool billingExpanded = false;
@@ -100,6 +102,8 @@ class AddClientController {
     propertyRelationship.text = c.propertyRelationship ??
         _legacyRelationship(c.entityType, c.propertyKind);
     active = c.isActive;
+    invoicesEnabled = c.supportsInvoices;
+    receiptsEnabled = c.supportsReceipts;
 
     final b = c.billing;
     if (b != null) {
@@ -121,6 +125,8 @@ class AddClientController {
       billingEmail.text = c.email ?? '';
       billingPhone.text = c.phone ?? '';
     }
+    if (!invoicesEnabled && receiptsEnabled) billingDocType = 'receipt';
+    if (invoicesEnabled && !receiptsEnabled) billingDocType = 'invoice';
 
     final serviceLocation = c.serviceLocation;
     if (serviceLocation != null) {
@@ -133,6 +139,23 @@ class AddClientController {
     }
 
     autofillBillingAddressFromPostalCode();
+  }
+
+  List<String> get documentTypes => [
+        if (invoicesEnabled) 'invoice',
+        if (receiptsEnabled) 'receipt',
+      ];
+
+  bool get hasDocumentType => invoicesEnabled || receiptsEnabled;
+
+  void setInvoicesEnabled(bool value) {
+    invoicesEnabled = value;
+    if (!invoicesEnabled && receiptsEnabled) billingDocType = 'receipt';
+  }
+
+  void setReceiptsEnabled(bool value) {
+    receiptsEnabled = value;
+    if (!receiptsEnabled && invoicesEnabled) billingDocType = 'invoice';
   }
 
   String _legacyCustomerType(String? value) {
@@ -230,9 +253,9 @@ class AddClientController {
   bool get hasBillingData =>
       billingFromInputs(includeNulls: false)?.hasData ?? false;
 
-  List<String> get billingRequiredKeys => billingDocType == 'receipt'
-      ? const ['billingStreet']
-      : const ['billingStreet', 'billingTaxId', 'billingCountry'];
+  // Fiscal completeness is validated when an invoice is issued. A customer
+  // record itself only requires a name and at least one document workflow.
+  List<String> get billingRequiredKeys => const [];
 
   int get billingRequiredTotal => billingRequiredKeys.length;
 
@@ -325,6 +348,9 @@ class AddClientController {
     if (trimmedName.isEmpty) {
       throw ArgumentError('El nombre del cliente es obligatorio.');
     }
+    if (!hasDocumentType) {
+      throw ArgumentError('Selecciona Facturas, Recibos o ambos.');
+    }
     // Send only non-null billing fields to avoid backend wiping values.
     final billingPatch = billingPayload(includeNulls: false);
 
@@ -343,6 +369,7 @@ class AddClientController {
         'propertyType': norm(propertyType.text),
         'propertyRelationship': norm(propertyRelationship.text),
         'isActive': active,
+        'documentTypes': documentTypes,
         'contact': {
           'phone': phone.text.trim().isEmpty ? null : phone.text.trim(),
           'email': email.text.trim().isEmpty ? null : email.text.trim(),
@@ -372,6 +399,7 @@ class AddClientController {
         propertyRelationship: norm(propertyRelationship.text),
         phone: phone.text.trim().isEmpty ? null : phone.text.trim(),
         email: email.text.trim().isEmpty ? null : email.text.trim(),
+        documentTypes: documentTypes,
         isActive: active,
         billing: billingFromInputs(),
         createdAt: DateTime.now(),

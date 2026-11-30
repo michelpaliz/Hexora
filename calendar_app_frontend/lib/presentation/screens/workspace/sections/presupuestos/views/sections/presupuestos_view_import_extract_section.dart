@@ -4,6 +4,73 @@ part of '../presupuestos_view.dart';
 
 extension _GroupInvoicesBudgetsViewImportExtractSection
     on _GroupInvoicesBudgetsViewState {
+  List<Map<String, dynamic>> _presupuestoAiLines() {
+    final payload = _buildBudgetDraftUpdatePayload(
+      includeDraftPlaceholders: false,
+    );
+    final source = _useBlocks ? payload['blocks'] : payload['lines'];
+    if (source is! List) return const [];
+    final lines = source
+        .whereType<Map>()
+        .map((line) => Map<String, dynamic>.from(line))
+        .where((line) {
+      final type = (line['type'] ?? 'item').toString();
+      return type == 'item' || type == 'worker';
+    }).toList(growable: false);
+    return [
+      for (var index = 0; index < lines.length; index++)
+        {...lines[index], 'draftId': 'presupuesto-${index + 1}'},
+    ];
+  }
+
+  void _applyPresupuestoAiLines(List<Map<String, dynamic>> lines) {
+    for (final line in _budgetLines) {
+      line.dispose();
+    }
+    for (final block in _budgetBlocks) {
+      block.dispose();
+    }
+    _budgetLines
+      ..clear()
+      ..addAll([
+        for (var index = 0; index < lines.length; index++)
+          _lineDraftFromMap(lines[index], index + 1),
+      ]);
+    _budgetBlocks
+      ..clear()
+      ..add(InvoiceBlockDraft.item());
+    if (_budgetLines.isEmpty) _budgetLines.add(LineDraft(position: 1));
+    setState(() {
+      _useBlocks = false;
+      _markDraftDirty();
+      _error = null;
+    });
+  }
+
+  Future<void> _openPresupuestoAiChat() async {
+    final id = await _ensureWritableDraftForImport();
+    if (!mounted || id.isEmpty) return;
+    final isEs = _isSpanishLocale;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => DocumentLinesAiChatDialog(
+        documentName: isEs ? 'presupuesto' : 'quote',
+        initialLines: _presupuestoAiLines(),
+        issued: _isIssuedEditable,
+        showTax: true,
+        send: (message, currentLines, history) =>
+            _presupuestosApi.chatAboutLines(
+          id: id,
+          message: message,
+          currentLines: currentLines,
+          history: history,
+          locale: isEs ? 'es' : 'en',
+        ),
+        onApply: _applyPresupuestoAiLines,
+      ),
+    );
+  }
+
   static const Set<String> _supportedOcrExtensions = {
     'pdf',
     'jpg',
@@ -543,6 +610,18 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          OutlinedButton.icon(
+            onPressed: _issuing ? null : _openPresupuestoAiChat,
+            icon: const Icon(Icons.auto_awesome_outlined),
+            label: Text(_isIssuedEditable
+                ? (_isSpanishLocale
+                    ? 'Editar presupuesto con IA'
+                    : 'Edit quote with AI')
+                : (_isSpanishLocale
+                    ? 'Crear presupuesto con IA'
+                    : 'Create quote with AI')),
+          ),
+          const SizedBox(height: 10),
           Text(
             'Importar lineas por foto/PDF',
             style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w800),

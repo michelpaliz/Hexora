@@ -22,11 +22,15 @@ class AzureMapsView extends StatefulWidget {
     this.onReady,
     this.onError,
     this.darkMode = false,
+    this.route,
+    this.language = 'es-ES',
   });
 
   final String clientId;
   final bool darkMode;
   final String accessToken;
+  final AzureMapRoute? route;
+  final String language;
   final List<AzureMapPin> pins;
   final String? selectedPinId;
   final AzureMapSelection? selection;
@@ -88,6 +92,8 @@ class _AzureMapsViewState extends State<AzureMapsView> {
           selectedPinId: widget.selectedPinId,
           selection: widget.selection,
           userLocation: widget.userLocation,
+          route: widget.route,
+          language: widget.language,
         ),
         // Give the local document an HTTPS origin so the Maps SDK can fetch
         // styles and tiles. Android's default data URL has an opaque origin.
@@ -102,6 +108,9 @@ class _AzureMapsViewState extends State<AzureMapsView> {
     if (!_ready) return;
     if (oldWidget.darkMode != widget.darkMode) {
       _post({'action': 'theme', 'darkMode': widget.darkMode});
+    }
+    if (oldWidget.language != widget.language) {
+      _post(<String, dynamic>{'action': 'language', 'language': widget.language});
     }
     if (oldWidget.accessToken != widget.accessToken) {
       _post(<String, dynamic>{
@@ -132,6 +141,9 @@ class _AzureMapsViewState extends State<AzureMapsView> {
         'action': 'user-location',
         'userLocation': widget.userLocation?.toJson(),
       });
+    }
+    if (!_sameRoute(oldWidget.route, widget.route)) {
+      _post(<String, dynamic>{'action': 'route', 'route': widget.route?.toJson()});
     }
     if (widget.cameraTarget != null &&
         oldWidget.cameraTarget?.requestId != widget.cameraTarget!.requestId) {
@@ -172,7 +184,11 @@ class _AzureMapsViewState extends State<AzureMapsView> {
           break;
         case 'hexora-map-error':
           widget.onError?.call(
-            (data['message'] ?? 'No se pudo cargar Azure Maps.').toString(),
+            (data['message'] ??
+                    (widget.language.toLowerCase().startsWith('es')
+                        ? 'No se pudo cargar Azure Maps.'
+                        : 'Azure Maps could not be loaded.'))
+                .toString(),
           );
           break;
       }
@@ -190,6 +206,7 @@ class _AzureMapsViewState extends State<AzureMapsView> {
 
   void _syncState() {
     _post({'action': 'theme', 'darkMode': widget.darkMode});
+    _post(<String, dynamic>{'action': 'language', 'language': widget.language});
     _post(<String, dynamic>{
       'action': 'token',
       'accessToken': widget.accessToken,
@@ -210,6 +227,7 @@ class _AzureMapsViewState extends State<AzureMapsView> {
       'action': 'selection',
       'selection': widget.selection?.toJson(),
     });
+    _post(<String, dynamic>{'action': 'route', 'route': widget.route?.toJson()});
   }
 
   void _post(Map<String, dynamic> message) {
@@ -230,7 +248,8 @@ class _AzureMapsViewState extends State<AzureMapsView> {
           a[i].latitude != b[i].latitude ||
           a[i].longitude != b[i].longitude ||
           a[i].radiusMeters != b[i].radiusMeters ||
-          a[i].type != b[i].type) {
+          a[i].type != b[i].type ||
+          a[i].order != b[i].order) {
         return false;
       }
     }
@@ -241,6 +260,9 @@ class _AzureMapsViewState extends State<AzureMapsView> {
       a?.latitude == b?.latitude &&
       a?.longitude == b?.longitude &&
       a?.radiusMeters == b?.radiusMeters;
+
+  bool _sameRoute(AzureMapRoute? a, AzureMapRoute? b) =>
+      jsonEncode(a?.toJson()) == jsonEncode(b?.toJson());
 
   bool _sameUserLocation(
     AzureMapUserLocation? a,

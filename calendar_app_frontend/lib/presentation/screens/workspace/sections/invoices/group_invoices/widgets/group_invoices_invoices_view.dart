@@ -282,9 +282,10 @@ class _GroupInvoicesInvoicesViewState extends State<GroupInvoicesInvoicesView> {
                     ),
                     billingProfile: widget.billingProfile,
                     group: widget.group,
-                    onEditInvoice: widget.selectedInvoice!.isDraft
-                        ? () => widget.onEditDraft(widget.selectedInvoice!)
-                        : null,
+                    onEditInvoice:
+                        widget.selectedInvoice!.isDraft || widget.canEditIssued
+                            ? () => widget.onEditDraft(widget.selectedInvoice!)
+                            : null,
                     onIssueInvoice: widget.onIssueDraft,
                     onOpenRecurringSeries: widget.onOpenRecurringSeries,
                     onOpenDeliveryRecord: widget.onOpenDeliveryRecord,

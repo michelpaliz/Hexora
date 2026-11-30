@@ -43,7 +43,7 @@ class InvoiceAppearanceFields extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          es ? 'Diseño de la factura' : 'Invoice design',
+          es ? 'Diseño de documentos' : 'Document design',
           style: Theme.of(context)
               .textTheme
               .titleSmall
@@ -52,8 +52,8 @@ class InvoiceAppearanceFields extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           es
-              ? 'Elige el formato y el color que se usarán en las nuevas facturas.'
-              : 'Choose the format and color used for new invoices.',
+              ? 'Elige el formato y el color para facturas, recibos y presupuestos.'
+              : 'Choose the format and color for invoices, receipts and quotations.',
           style: Theme.of(context)
               .textTheme
               .bodySmall
@@ -155,7 +155,158 @@ class InvoiceAppearanceFields extends StatelessWidget {
               ),
           ],
         ),
+        const SizedBox(height: 14),
+        _DocumentAppearancePreview(
+          colorController: colorController,
+          layoutController: layoutController,
+          spanish: es,
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: cs.outlineVariant),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline_rounded,
+                  size: 18, color: cs.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  es
+                      ? 'Los cambios de diseño se aplicarán únicamente a los nuevos documentos y borradores. Los documentos ya emitidos o enviados conservarán su diseño original.'
+                      : 'Design changes will only apply to new documents and drafts. Previously issued or sent documents will retain their original design.',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: cs.onSurfaceVariant, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
+}
+
+class _DocumentAppearancePreview extends StatefulWidget {
+  const _DocumentAppearancePreview({
+    required this.colorController,
+    required this.layoutController,
+    required this.spanish,
+  });
+
+  final TextEditingController colorController;
+  final TextEditingController layoutController;
+  final bool spanish;
+
+  @override
+  State<_DocumentAppearancePreview> createState() =>
+      _DocumentAppearancePreviewState();
+}
+
+class _DocumentAppearancePreviewState
+    extends State<_DocumentAppearancePreview> {
+  String documentType = 'invoice';
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = widget.spanish
+        ? const {'invoice': 'Factura', 'receipt': 'Recibo', 'quotation': 'Presupuesto'}
+        : const {'invoice': 'Invoice', 'receipt': 'Receipt', 'quotation': 'Quotation'};
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(widget.spanish ? 'Vista previa' : 'Preview',
+            style: Theme.of(context)
+                .textTheme
+                .labelLarge
+                ?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: labels.entries
+              .map((entry) => ChoiceChip(
+                    label: Text(entry.value),
+                    selected: documentType == entry.key,
+                    onSelected: (_) => setState(() => documentType = entry.key),
+                  ))
+              .toList(),
+        ),
+        const SizedBox(height: 10),
+        AnimatedBuilder(
+          animation: Listenable.merge(
+              [widget.colorController, widget.layoutController]),
+          builder: (context, _) {
+            final raw = widget.colorController.text.trim().toUpperCase();
+            final accent = RegExp(r'^#[0-9A-F]{6}$').hasMatch(raw)
+                ? Color(int.parse('FF${raw.substring(1)}', radix: 16))
+                : const Color(0xFF2F7D2C);
+            final layout = widget.layoutController.text;
+            final compact = layout == 'compact';
+            final modern = layout == 'modern';
+            return Container(
+              height: compact ? 145 : 168,
+              padding: EdgeInsets.all(compact ? 10 : 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(modern ? 10 : 14),
+                border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    height: compact ? 28 : 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: modern ? accent.withValues(alpha: 0.08) : Colors.transparent,
+                      border: Border(left: BorderSide(color: accent, width: modern ? 5 : 2)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(width: 24, height: 18, color: accent.withValues(alpha: 0.18)),
+                        const Spacer(),
+                        Text(labels[documentType]!.toUpperCase(),
+                            style: TextStyle(color: accent, fontSize: compact ? 10 : 12,
+                                fontWeight: FontWeight.w800)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: _previewBlock(accent.withValues(alpha: 0.08), compact ? 34 : 42)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _previewBlock(accent.withValues(alpha: 0.08), compact ? 34 : 42)),
+                  ]),
+                  const SizedBox(height: 9),
+                  Container(height: compact ? 18 : 23, color: modern ? accent : const Color(0xFFF1F3F5)),
+                  const SizedBox(height: 5),
+                  ...List.generate(compact ? 2 : 3, (_) => Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Container(height: 5, color: const Color(0xFFE5E7EB)),
+                  )),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _previewBlock(Color color, double height) => Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+        ),
+      );
 }

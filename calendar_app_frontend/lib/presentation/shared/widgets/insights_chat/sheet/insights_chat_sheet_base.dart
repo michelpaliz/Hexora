@@ -171,6 +171,12 @@ abstract class InsightsChatSheetStateBase extends State<InsightsChatSheet> {
   Future<void> refreshEventState();
   Future<void> openCalendarForCurrentGroup();
   Future<void> editEventDraft(ChatMessage message);
+  Future<void> reorderEventRoute(
+    ChatMessage message,
+    List<Map<String, dynamic>> items,
+  );
+  Future<void> confirmEventRoute(ChatMessage message);
+  Future<void> resolveEventRouteLocation(ChatMessage message, String clientId);
   String messageKeyFor(ChatMessage message);
   Map<String, dynamic>? tableQueryForMessage(ChatMessage message);
   bool messageUsesRemoteTableData(ChatMessage message);

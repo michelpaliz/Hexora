@@ -6,6 +6,7 @@ import 'package:hexora/services/invoicing/billing_profile_api.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/billing_profile_sheet/billing_profile_sheet_form.dart';
 import 'package:hexora/presentation/utils/address/spain_postal_code_autofill.dart';
 import 'package:hexora/l10n/app_localizations.dart';
+import 'package:hexora/services/invoicing/billing_profile_error_message.dart';
 
 class BillingProfileSheet extends StatefulWidget {
   final BillingProfile? initial;
@@ -315,7 +316,6 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
   }
 
   Future<void> _save() async {
-    final l = AppLocalizations.of(context)!;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
@@ -401,8 +401,14 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
       Navigator.of(context).pop<BillingProfile>(saved);
     } catch (e) {
       if (!mounted) return;
+      final spanish = Localizations.localeOf(context).languageCode == 'es';
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.failedWithReason(e.toString()))));
+        SnackBar(
+          content: Text(
+            billingProfileErrorMessage(e, spanish: spanish),
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }

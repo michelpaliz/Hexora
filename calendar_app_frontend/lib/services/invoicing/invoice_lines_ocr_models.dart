@@ -168,12 +168,14 @@ class InvoiceAiChatResponse {
     required this.draftLines,
     this.requiresSingleInvoice = false,
     this.hasMathCorrections = false,
+    this.outOfScope = false,
   });
 
   final String reply;
   final List<OcrExtractedLineDraft> draftLines;
   final bool requiresSingleInvoice;
   final bool hasMathCorrections;
+  final bool outOfScope;
 }
 
 class OcrSaveFailure {

@@ -1,12 +1,185 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../insights_chat_message.dart';
 import 'insights_chat_sheet_base.dart';
 
+final SpeechToText _sharedSpeech = SpeechToText();
+final ValueNotifier<String> _speechStatus = ValueNotifier<String>('');
+final ValueNotifier<bool> _speechFailed = ValueNotifier<bool>(false);
+Object? _speechOwner;
+
 mixin InsightsComposer on InsightsChatSheetStateBase {
   bool _composerFocused = false;
+  bool _listening = false;
+  bool _startingVoice = false;
+  bool _stoppingVoice = false;
+  String _voicePrefix = '';
+  bool _voiceIsSpanish = false;
+  int _voiceSession = 0;
+
+  void initVoiceInput() {
+    _speechStatus.addListener(_onSpeechStatus);
+    _speechFailed.addListener(_onSpeechFailed);
+  }
+
+  void _onSpeechStatus() {
+    if (!mounted || _speechOwner != this || !_listening) return;
+    if (_speechStatus.value == SpeechToText.doneStatus) _finishVoice();
+  }
+
+  void _finishVoice() {
+    if (!mounted || _speechOwner != this) return;
+    _voiceSession++;
+    _speechOwner = null;
+    setState(() {
+      _listening = false;
+      _stoppingVoice = false;
+    });
+  }
+
+  void _onSpeechFailed() {
+    if (!mounted ||
+        _speechOwner != this ||
+        !_listening ||
+        !_speechFailed.value) {
+      return;
+    }
+    _finishVoice();
+    _voiceNotice(
+      _voiceIsSpanish
+          ? 'No se pudo reconocer la voz. Revisa el permiso del micrófono e inténtalo de nuevo.'
+          : 'Speech recognition failed. Check microphone permission and try again.',
+    );
+  }
+
+  void disposeVoiceInput() {
+    _speechStatus.removeListener(_onSpeechStatus);
+    _speechFailed.removeListener(_onSpeechFailed);
+    _voiceSession++;
+    if (_speechOwner == this) {
+      _speechOwner = null;
+      _sharedSpeech.cancel();
+    }
+  }
+
+  void _voiceNotice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _toggleVoice(bool isEs) async {
+    if (_startingVoice) return;
+    if (_listening) {
+      if (_stoppingVoice) return;
+      final session = _voiceSession;
+      setState(() => _stoppingVoice = true);
+      try {
+        await _sharedSpeech.stop();
+        // A final result may arrive after stop() returns. The plugin waits up
+        // to two seconds for it, so keep the composer locked until then.
+        await Future<void>.delayed(const Duration(milliseconds: 2200));
+      } catch (_) {
+        _voiceNotice(isEs
+            ? 'No se pudo detener el dictado.'
+            : 'Could not stop dictation.');
+      } finally {
+        if (mounted && session == _voiceSession) _finishVoice();
+      }
+      return;
+    }
+    if (_sharedSpeech.isListening) {
+      _voiceNotice(isEs
+          ? 'Ya hay otro dictado en curso.'
+          : 'Another dictation is already in progress.');
+      return;
+    }
+
+    setState(() => _startingVoice = true);
+    try {
+      final available = await _sharedSpeech.initialize(
+        onStatus: (status) => _speechStatus.value = status,
+        onError: (_) => _speechFailed.value = true,
+        options: [SpeechToText.androidNoBluetooth],
+      );
+      if (!mounted) return;
+      if (!available) {
+        _voiceNotice(
+          isEs
+              ? 'El reconocimiento de voz no está disponible en este dispositivo o navegador.'
+              : 'Speech recognition is unavailable on this device or browser.',
+        );
+        return;
+      }
+
+      final locales = await _sharedSpeech.locales();
+      if (!mounted) return;
+      final language = Localizations.localeOf(context).languageCode;
+      String? localeId;
+      for (final locale in locales) {
+        if (locale.localeId.toLowerCase().split(RegExp('[-_]')).first ==
+            language) {
+          localeId = locale.localeId;
+          break;
+        }
+      }
+      _voicePrefix = inputCtrl.text.trimRight();
+      _voiceIsSpanish = isEs;
+      _speechFailed.value = false;
+      _speechOwner = this;
+      final session = ++_voiceSession;
+      setState(() => _listening = true);
+      await _sharedSpeech.listen(
+        listenOptions: SpeechListenOptions(
+          localeId: localeId,
+          listenFor: const Duration(seconds: 45),
+          pauseFor: const Duration(seconds: 3),
+          partialResults: true,
+        ),
+        onResult: (result) {
+          if (!mounted || _speechOwner != this || session != _voiceSession) {
+            return;
+          }
+          final spoken = result.recognizedWords.trim();
+          final text = [
+            if (_voicePrefix.isNotEmpty) _voicePrefix,
+            if (spoken.isNotEmpty) spoken,
+          ].join(' ');
+          inputCtrl.value = TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          );
+        },
+      );
+      if (mounted && session == _voiceSession && !_sharedSpeech.isListening) {
+        _finishVoice();
+        if (!_speechFailed.value && inputCtrl.text == _voicePrefix) {
+          _voiceNotice(isEs
+              ? 'No se pudo iniciar el dictado. Inténtalo de nuevo.'
+              : 'Could not start dictation. Try again.');
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        if (_speechOwner == this) {
+          _finishVoice();
+        } else {
+          setState(() => _listening = false);
+        }
+        _voiceNotice(
+          isEs
+              ? 'No se pudo iniciar el micrófono. Revisa los permisos e inténtalo de nuevo.'
+              : 'Could not start the microphone. Check permissions and try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _startingVoice = false);
+    }
+  }
 
   @override
   Widget buildIncomeAmountPromptInput(
@@ -87,7 +260,9 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
               if (event is KeyDownEvent &&
                   event.logicalKey == LogicalKeyboardKey.enter &&
                   !HardwareKeyboard.instance.isShiftPressed) {
-                if (!sending) submitTypedMessage();
+                if (!sending && !_listening && !_startingVoice) {
+                  submitTypedMessage();
+                }
                 return KeyEventResult.handled;
               }
               return KeyEventResult.ignored;
@@ -113,7 +288,7 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
                     child: TextField(
                       controller: inputCtrl,
                       focusNode: chatComposerFocusNode,
-                      enabled: !sending,
+                      enabled: !sending && !_listening,
                       minLines: 1,
                       maxLines: MediaQuery.sizeOf(context).height -
                                   MediaQuery.viewInsetsOf(context).bottom <
@@ -148,41 +323,101 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
                       ),
                     ),
                   ),
+                  if (widget.voiceEnabled && _listening)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 15, bottom: 3),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _stoppingVoice
+                              ? (isEs
+                                  ? 'Terminando el dictado…'
+                                  : 'Finishing dictation…')
+                              : (isEs
+                                  ? 'Escuchando… Toca el micrófono para detener.'
+                                  : 'Listening… Tap the microphone to stop.'),
+                          style: t.bodySmall.copyWith(
+                            color: cs.primary,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ),
                   Align(
                     alignment: Alignment.centerRight,
                     child: Padding(
                       padding: const EdgeInsets.only(right: 8, bottom: 7),
-                      child: IconButton(
-                        tooltip: isEs ? 'Enviar' : 'Send',
-                        onPressed:
-                            sending || !hasText ? null : submitTypedMessage,
-                        icon: sending
-                            ? SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              )
-                            : const Icon(Icons.arrow_upward_rounded, size: 19),
-                        style: IconButton.styleFrom(
-                          fixedSize: const Size(36, 36),
-                          minimumSize: const Size(36, 36),
-                          maximumSize: const Size(36, 36),
-                          padding: EdgeInsets.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          backgroundColor: hasText
-                              ? cs.primary
-                              : cs.onSurfaceVariant.withValues(alpha: 0.14),
-                          foregroundColor:
-                              hasText ? cs.onPrimary : cs.onSurfaceVariant,
-                          disabledBackgroundColor:
-                              cs.onSurfaceVariant.withValues(alpha: 0.14),
-                          disabledForegroundColor: cs.onSurfaceVariant,
-                          shape: const CircleBorder(),
-                          animationDuration: const Duration(milliseconds: 140),
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (widget.voiceEnabled)
+                            IconButton(
+                              tooltip: _listening
+                                  ? (isEs
+                                      ? 'Detener dictado'
+                                      : 'Stop dictation')
+                                  : (isEs
+                                      ? 'Dictar mensaje'
+                                      : 'Dictate message'),
+                              onPressed:
+                                  sending || _startingVoice || _stoppingVoice
+                                      ? null
+                                      : () => _toggleVoice(isEs),
+                              icon: _startingVoice
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Icon(_listening
+                                      ? Icons.stop_circle_rounded
+                                      : Icons.mic_none_rounded),
+                              color:
+                                  _listening ? cs.error : cs.onSurfaceVariant,
+                            ),
+                          IconButton(
+                            tooltip: isEs ? 'Enviar' : 'Send',
+                            onPressed: sending ||
+                                    _listening ||
+                                    _startingVoice ||
+                                    !hasText
+                                ? null
+                                : submitTypedMessage,
+                            icon: sending
+                                ? SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.arrow_upward_rounded,
+                                    size: 19,
+                                  ),
+                            style: IconButton.styleFrom(
+                              fixedSize: const Size(36, 36),
+                              minimumSize: const Size(36, 36),
+                              maximumSize: const Size(36, 36),
+                              padding: EdgeInsets.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              backgroundColor: hasText
+                                  ? cs.primary
+                                  : cs.onSurfaceVariant.withValues(alpha: 0.14),
+                              foregroundColor:
+                                  hasText ? cs.onPrimary : cs.onSurfaceVariant,
+                              disabledBackgroundColor:
+                                  cs.onSurfaceVariant.withValues(alpha: 0.14),
+                              disabledForegroundColor: cs.onSurfaceVariant,
+                              shape: const CircleBorder(),
+                              animationDuration:
+                                  const Duration(milliseconds: 140),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

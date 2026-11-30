@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/presentation/routes/app_routes.dart';
+import 'package:hexora/presentation/screens/workspace/sections/maps/client_map_screen.dart';
 import 'package:hexora/services/groups/domain/group_domain.dart';
 import 'package:hexora/services/groups/event/domain/event_domain.dart';
 import 'package:hexora/services/insights/insights_api.dart';
@@ -14,6 +15,24 @@ import '../insights_json_utils.dart';
 import 'insights_chat_sheet_base.dart';
 
 mixin InsightsEventAssistant on InsightsChatSheetStateBase {
+  String _eventActionError(InsightsApiException error) {
+    final isEs = Localizations.localeOf(context)
+        .languageCode
+        .toLowerCase()
+        .startsWith('es');
+    if (!isEs) return error.message;
+    return switch (error.statusCode) {
+      0 => 'No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.',
+      400 => 'No se pudo validar la propuesta. Revisa los datos e inténtalo de nuevo.',
+      401 => 'Tu sesión ha caducado. Inicia sesión de nuevo.',
+      403 => 'No tienes permiso para realizar esta acción.',
+      404 => 'El evento o recurso ya no está disponible.',
+      409 => 'La propuesta cambió o tiene un conflicto. Actualízala antes de confirmar.',
+      >= 500 => 'El servicio no está disponible en este momento. Inténtalo de nuevo más tarde.',
+      _ => error.message,
+    };
+  }
+
   @override
   bool shouldUseQuickNotePreview(String text) {
     final assistant = safeMap(
@@ -343,6 +362,7 @@ mixin InsightsEventAssistant on InsightsChatSheetStateBase {
       final response = await InsightsApi().confirmChatEvent(
         groupId: widget.groupId,
         eventPayload: cloneJsonMap(payload),
+        locale: Localizations.localeOf(context).languageCode,
         conversationId: message.conversationId,
         confirm: true,
       );
@@ -376,7 +396,7 @@ mixin InsightsEventAssistant on InsightsChatSheetStateBase {
     } on InsightsApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
+        SnackBar(content: Text(_eventActionError(e))),
       );
     } finally {
       if (mounted) {
@@ -435,7 +455,7 @@ mixin InsightsEventAssistant on InsightsChatSheetStateBase {
     } on InsightsApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+            .showSnackBar(SnackBar(content: Text(_eventActionError(error))));
       }
     } finally {
       if (mounted) setState(() => eventActionMessageKey = null);
@@ -491,5 +511,122 @@ mixin InsightsEventAssistant on InsightsChatSheetStateBase {
       message,
       message.copyWith(eventAssistant: updated),
     );
+  }
+
+  @override
+  Future<void> reorderEventRoute(
+    ChatMessage message,
+    List<Map<String, dynamic>> items,
+  ) async {
+    final assistant = eventAssistantForMessage(message);
+    if (assistant == null || items.length < 2) return;
+    final key = messageKeyFor(message);
+    final route = safeMap(assistant['routeProposal']);
+    setState(() => eventActionMessageKey = key);
+    try {
+      final response = await InsightsApi().recalculateChatEventRoute(
+        groupId: widget.groupId,
+        items: items.map(cloneJsonMap).toList(growable: false),
+        locale: Localizations.localeOf(context).languageCode,
+        revision: readInt(route?['revision']) ?? 1,
+      );
+      final updated = extractEventAssistantMap(response);
+      if (updated != null) {
+        await runtime.replaceMessage(
+          message,
+          message.copyWith(
+            text: response['message']?.toString() ?? message.text,
+            eventAssistant: updated,
+          ),
+        );
+      }
+    } on InsightsApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_eventActionError(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => eventActionMessageKey = null);
+    }
+  }
+
+  @override
+  Future<void> confirmEventRoute(ChatMessage message) async {
+    final assistant = eventAssistantForMessage(message);
+    final route = safeMap(assistant?['routeProposal']);
+    final items = ((assistant?['items'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+    if (assistant == null || route == null || items.length < 2 || assistant['canCreate'] != true) return;
+    final key = messageKeyFor(message);
+    final isEs = Localizations.localeOf(context).languageCode.toLowerCase().startsWith('es');
+    setState(() => eventActionMessageKey = key);
+    try {
+      final response = await InsightsApi().confirmChatEventRoute(
+        groupId: widget.groupId,
+        items: items,
+        locale: Localizations.localeOf(context).languageCode,
+        revision: readInt(route['revision']) ?? 1,
+        conversationId: message.conversationId,
+      );
+      final updated = cloneJsonMap(assistant)
+        ..['status'] = 'created'
+        ..['canCreate'] = false
+        ..['confirmationRequired'] = false;
+      await runtime.replaceMessage(message, message.copyWith(eventAssistant: updated));
+      await runtime.appendMessage(ChatMessage(
+        isUser: false,
+        text: response['message']?.toString().trim().isNotEmpty == true
+            ? response['message'].toString()
+            : (isEs ? 'Ruta creada.' : 'Route created.'),
+        timestamp: DateTime.now(),
+        conversationId: message.conversationId,
+        sourceUserMessage: message.sourceUserMessage,
+      ));
+      await refreshEventState();
+    } on InsightsApiException catch (error) {
+      if (mounted) {
+        final localizedError = _eventActionError(error);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedError)),
+        );
+        final refreshed = safeMap(error.raw?['eventAssistant']);
+        if (refreshed != null) {
+          await runtime.replaceMessage(
+            message,
+            message.copyWith(
+              text: localizedError,
+              eventAssistant: refreshed,
+            ),
+          );
+        } else {
+          await reorderEventRoute(message, items);
+        }
+      }
+    } finally {
+      if (mounted) setState(() => eventActionMessageKey = null);
+    }
+  }
+
+  @override
+  Future<void> resolveEventRouteLocation(ChatMessage message, String clientId) async {
+    final group = context.read<GroupDomain>().currentGroup;
+    if (group == null || clientId.trim().isEmpty || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ClientMapScreen(
+        group: group,
+        canEdit: true,
+        initialClientId: clientId,
+      ),
+    ));
+    if (!mounted) return;
+    final assistant = eventAssistantForMessage(message);
+    final items = ((assistant?['items'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+    if (items.length >= 2) await reorderEventRoute(message, items);
   }
 }

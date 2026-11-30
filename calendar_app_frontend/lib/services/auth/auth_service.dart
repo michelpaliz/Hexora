@@ -54,6 +54,7 @@ class AuthService with ChangeNotifier implements AuthRepository {
     required String email,
     required String password,
     String? invitationToken,
+    String? referralCode,
   }) =>
       _repo.createUser(
         name: name,
@@ -61,6 +62,7 @@ class AuthService with ChangeNotifier implements AuthRepository {
         email: email,
         password: password,
         invitationToken: invitationToken,
+        referralCode: referralCode,
       );
 
   @override

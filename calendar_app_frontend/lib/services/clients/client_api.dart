@@ -158,6 +158,7 @@ class ClientsApi {
       if ((client.propertyRelationship ?? '').trim().isNotEmpty)
         'propertyRelationship': client.propertyRelationship!.trim(),
       'isActive': client.isActive,
+      'documentTypes': client.documentTypes,
       'contact': {
         if ((client.phone ?? '').trim().isNotEmpty)
           'phone': client.phone!.trim(),
@@ -229,6 +230,7 @@ class ClientsApi {
           ? null
           : client.propertyRelationship!.trim(),
       'isActive': client.isActive,
+      'documentTypes': client.documentTypes,
       'contact': {
         'phone':
             (client.phone ?? '').trim().isEmpty ? null : client.phone!.trim(),

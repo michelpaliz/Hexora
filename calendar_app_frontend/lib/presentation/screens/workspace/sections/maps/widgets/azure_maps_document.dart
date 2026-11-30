@@ -10,8 +10,11 @@ String buildAzureMapsDocument({
   required String? selectedPinId,
   required AzureMapSelection? selection,
   required AzureMapUserLocation? userLocation,
+  AzureMapRoute? route,
+  String language = 'es-ES',
   bool darkMode = false,
 }) {
+  final isEs = language.toLowerCase().startsWith('es');
   final config = jsonEncode(<String, dynamic>{
     'instanceId': instanceId,
     'darkMode': darkMode,
@@ -21,6 +24,8 @@ String buildAzureMapsDocument({
     'selectedPinId': selectedPinId,
     'selection': selection?.toJson(),
     'userLocation': userLocation?.toJson(),
+    'route': route?.toJson(),
+    'language': language,
   }).replaceAll('</', r'<\/');
 
   return '''<!doctype html>
@@ -38,6 +43,8 @@ String buildAzureMapsDocument({
     .pin-selected:after{width:10px;height:10px;top:8px;left:8px}
     .pin-worker{background:#16a34a}
     .pin-worker.pin-selected{background:#ef7b45}
+    .route-pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#1769d2;color:white;border:3px solid white;box-shadow:0 3px 12px rgba(15,23,42,.35);font:700 13px Inter,Arial,sans-serif}
+    .route-pin.pin-selected{background:#ef7b45;box-shadow:0 0 0 5px rgba(239,123,69,.22),0 4px 14px rgba(15,23,42,.4)}
     .selected-pin{width:32px;height:32px;border-radius:50% 50% 50% 0;background:#ef7b45;border:3px solid white;box-shadow:0 4px 14px rgba(15,23,42,.38);transform:rotate(-45deg);cursor:grab}
     .selected-pin:after{content:'';position:absolute;width:10px;height:10px;border-radius:50%;background:white;top:8px;left:8px}
     .user-location{position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#1677ff;border:3px solid white;box-shadow:0 3px 12px rgba(15,23,42,.48)}
@@ -48,7 +55,7 @@ String buildAzureMapsDocument({
   </style>
 </head>
 <body>
-  <div id="map"><div class="loading">Cargando mapa...</div></div>
+  <div id="map"><div class="loading">${isEs ? 'Cargando mapa...' : 'Loading map...'}</div></div>
   <script>
     const config = $config;
     function normalizeToken(value) {
@@ -61,12 +68,14 @@ String buildAzureMapsDocument({
     let selectedPinId = config.selectedPinId || null;
     let selection = config.selection || null;
     let userLocation = config.userLocation || null;
+    let route = config.route || null;
     let map;
     let selectedMarker;
     let pinMarkers = [];
     let circleSource;
     let userMarker;
     let popup;
+    let routeSource;
 
     function notify(type, payload) {
       const message = Object.assign({type:type, instanceId:config.instanceId}, payload || {});
@@ -133,9 +142,12 @@ String buildAzureMapsDocument({
         const isSelected = pin.id === selectedPinId;
         const isWorker = pin.type === 'worker';
         const cls = 'pin' + (isWorker ? ' pin-worker' : '') + (isSelected ? ' pin-selected' : '');
+        const markerHtml = pin.order == null
+          ? '<div class="' + cls + '"></div>'
+          : '<div class="route-pin' + (isSelected ? ' pin-selected' : '') + '">' + String(pin.order) + '</div>';
         const marker = new atlas.HtmlMarker({
           position:[pin.longitude,pin.latitude],
-          htmlContent:'<div class="' + cls + '"></div>',
+          htmlContent:markerHtml,
           anchor:'bottom'
         });
         map.markers.add(marker);
@@ -151,6 +163,26 @@ String buildAzureMapsDocument({
           popup.open(map);
         }
       });
+      const numberedPositions = pins
+        .filter(function(pin){ return pin.order != null; })
+        .map(function(pin){ return [pin.longitude,pin.latitude]; });
+      const hasRoadGeometry = route && Array.isArray(route.coordinates) && route.coordinates.length > 1;
+      if (!hasRoadGeometry && numberedPositions.length > 1) {
+        try {
+          map.setCamera({bounds:atlas.data.BoundingBox.fromPositions(numberedPositions),padding:46,duration:500});
+        } catch (_) {}
+      }
+    }
+
+    function renderRoute() {
+      if (!routeSource) return;
+      routeSource.clear();
+      const coordinates = route && Array.isArray(route.coordinates) ? route.coordinates : [];
+      if (coordinates.length < 2) { renderPins(); return; }
+      routeSource.add(new atlas.data.Feature(new atlas.data.LineString(coordinates)));
+      try {
+        map.setCamera({bounds:atlas.data.BoundingBox.fromPositions(coordinates),padding:46,duration:500});
+      } catch (_) {}
     }
 
     function renderUserLocation() {
@@ -160,7 +192,7 @@ String buildAzureMapsDocument({
       if (!userLocation) return;
       userMarker = new atlas.HtmlMarker({
         position:[userLocation.longitude,userLocation.latitude],
-        htmlContent:'<div class="user-location" title="Tu ubicación actual" aria-label="Tu ubicación actual"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4Zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4Z"/></svg></div>',
+        htmlContent:'<div class="user-location" title="${isEs ? 'Tu ubicación actual' : 'Your current location'}" aria-label="${isEs ? 'Tu ubicación actual' : 'Your current location'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4Zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4Z"/></svg></div>',
         anchor:'center'
       });
       map.markers.add(userMarker);
@@ -173,7 +205,7 @@ String buildAzureMapsDocument({
 
     try {
       if (!mapClientId || !currentToken) {
-        throw new Error('Faltan las credenciales de Azure Maps.');
+        throw new Error('${isEs ? 'Faltan las credenciales de Azure Maps.' : 'Azure Maps credentials are missing.'}');
       }
       const center = selection
         ? [selection.longitude,selection.latitude]
@@ -183,7 +215,7 @@ String buildAzureMapsDocument({
       map = new atlas.Map('map', {
         center:center,
         zoom:(selection || pins.length) ? 15 : 5,
-        language:'es-ES',
+        language:config.language || 'es-ES',
         view:'Auto',
         style:'satellite',
         authOptions:{
@@ -191,7 +223,7 @@ String buildAzureMapsDocument({
           clientId:mapClientId,
           getToken:function(resolve,reject){
             if (currentToken) resolve(currentToken);
-            else reject(new Error('No hay un token disponible para Azure Maps.'));
+            else reject(new Error('${isEs ? 'No hay un token disponible para Azure Maps.' : 'No Azure Maps token is available.'}'));
           }
         },
         transformRequest:function(url){
@@ -206,7 +238,12 @@ String buildAzureMapsDocument({
       });
       map.events.add('ready', function(){
         circleSource = new atlas.source.DataSource();
+        routeSource = new atlas.source.DataSource();
         map.sources.add(circleSource);
+        map.sources.add(routeSource);
+        map.layers.add(new atlas.layer.LineLayer(routeSource, null, {
+          strokeColor:'#1769d2',strokeWidth:5,strokeOpacity:0.9,lineJoin:'round',lineCap:'round'
+        }));
         map.layers.add(new atlas.layer.PolygonLayer(circleSource, null, {
           fillColor:'#3973ad',fillOpacity:0.16
         }));
@@ -214,6 +251,7 @@ String buildAzureMapsDocument({
           strokeColor:'#2f659d',strokeWidth:2
         }));
         renderUserLocation();
+        renderRoute();
         renderPins();
         renderSelection();
         map.events.add('click', function(event){
@@ -226,7 +264,7 @@ String buildAzureMapsDocument({
         notify('hexora-map-ready');
       });
       map.events.add('error', function(event){
-        notify('hexora-map-error', {message:(event && event.error && event.error.message) || 'No se pudo cargar Azure Maps.'});
+        notify('hexora-map-error', {message:(event && event.error && event.error.message) || '${isEs ? 'No se pudo cargar Azure Maps.' : 'Azure Maps could not be loaded.'}'});
       });
       map.events.add('load', function(){ notify('hexora-map-loaded'); });
       if (window.ResizeObserver) {
@@ -239,7 +277,7 @@ String buildAzureMapsDocument({
         // Controls are optional; the map and location picker remain usable.
       }
     } catch (error) {
-      notify('hexora-map-error', {message:error && error.message ? error.message : 'No se pudo iniciar Azure Maps.'});
+      notify('hexora-map-error', {message:error && error.message ? error.message : '${isEs ? 'No se pudo iniciar Azure Maps.' : 'Azure Maps could not be started.'}'});
     }
 
     window.addEventListener('message', function(event){
@@ -253,11 +291,16 @@ String buildAzureMapsDocument({
         // Theme changes must preserve the user's chosen map layer.
         document.body.style.background = data.darkMode ? '#162739' : '#eef2f7';
       }
+      if (data.action === 'language' && data.language) {
+        config.language = data.language;
+        try { map.setStyle({language:data.language}); } catch (_) {}
+      }
       if (data.action === 'token') currentToken = normalizeToken(data.accessToken);
       if (data.action === 'pins') { pins = data.pins || []; renderPins(); }
       if (data.action === 'selected-pin') { selectedPinId = data.selectedPinId || null; renderPins(); }
       if (data.action === 'selection') { selection = data.selection || null; renderSelection(); }
       if (data.action === 'user-location') { userLocation = data.userLocation || null; renderUserLocation(); }
+      if (data.action === 'route') { route = data.route || null; renderRoute(); }
       if (data.action === 'camera') setCamera(data.latitude,data.longitude,data.zoom);
     });
   </script>

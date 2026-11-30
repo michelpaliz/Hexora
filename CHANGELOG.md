@@ -7,6 +7,12 @@ Development changes are recorded here. Customer facing copy is prepared separate
 ### Feature
 
 - Business members can choose and reorder the four shortcuts beside Home in the mobile bottom menu for each business, with their choices synced across devices. (`custom-mobile-bottom-navigation`)
+- Calendar administrators can open the existing AI visit planner directly from the calendar, dictate a request when speech recognition is available, and review multi-visit route proposals with numbered map stops, road-based travel estimates, manual ordering, conflict checks, and explicit confirmation in the current application language. (`calendar-ai-assistant-entry`)
+- Registration now preserves a validated sales referral code so the backend can attribute the user's first business to the responsible commercial agent. (`sales-management-platform`)
+
+- Business users can create or refine reusable presupuesto PDF templates with a guided AI chat, review the proposed structure, apply it to the editor, preview it and save it through the existing template flow; unrelated requests leave the draft unchanged. (`presupuesto-template-ai-builder`)
+- Authorized users can edit issued invoices, receipts, and presupuestos with AI chat, review the complete proposed line set, and save changes through each document's audited version flow. (`issued-invoice-ai-editing`)
+- Customers can be configured for invoices, receipts, or both; customer details show the enabled workflows while retaining access to existing documents. (`customer-document-types`)
 - Team Chat is included in the standard Hexora plan for every business and opens directly for authorized business members. (`team-chat-standard-plan`)
 - Time & Pay is included in the standard Hexora plan for every business, with direct access, useful empty states, and localized permission or loading errors. (`time-pay-standard-plan`)
 - Every business can use customer maps, today's scheduled visits, directions and saved manual routes, while route optimization and visit analytics are clearly offered as Premium actions. (`free-business-maps`)
@@ -24,6 +30,12 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Telegram now provides a visible section refresh action with loading feedback and retryable errors, keeping the current workspace data when a reload fails.
 - The main module selector and its compact/expand action now share one aligned navy navigation header across unified and contextual sidebars, with independent hover and click areas; 52 px compact rails release space to the workspace and preserve saved section preferences. (`independent-compact-navigation`)
 
+- Business creation and settings now let owners optionally set a primary sector and add multiple activities, which Hexora AI uses to tailor examples and suggestions. (`business-profile-ai-context`)
+- Document settings now apply one Classic, Modern, or Compact design and business colour to invoices, receipts, and quotations, with document-specific previews, a clear historical preservation notice, and localized save and connection fallbacks. (`unified-commercial-document-design`)
+- AI generated invoice lines can now be moved up or down during review, with their descriptions, prices, tax, source references, and stable draft identities preserved when the reordered invoice is saved. (`invoice-chat-line-reordering`)
+- Business maps now keep Azure Maps, location editing, address search, scheduled visits, manual routes, and Google Maps directions in the selected English or Spanish language, with actionable fallbacks for permissions, connectivity, provider failures, and missing customer locations. (`free-business-maps`)
+- Calendar planning and issued document AI now provide localized English and Spanish guidance for missing locations, expired sessions, permission failures, invalid proposals, connectivity problems, and unavailable services instead of exposing technical exceptions. (`calendar-ai-assistant-entry`, `issued-invoice-ai-editing`)
+- Receipt and presupuesto line chats now keep proposed edits unchanged after unrelated questions, and only enable Apply after a relevant revision. (`issued-invoice-ai-editing`)
 - Compact navigation now shows every authorized destination as a centered icon with localized tooltips and group separators, while expanded navigation restores each section's saved collapse state. (`independent-compact-navigation`)
 - Plans and Premium now opens as a business-scoped workspace tab from the selected business's Home section, Settings and premium prompts, with a compact plan summary, localized backend-provided free-period dates and responsive Premium feature management. (`workspace-premium-plan-management`)
 - Mi plan now provides a responsive subscription dashboard with actual plan periods, trial progress, financial terms, dynamic Premium counts, associated entitlements, standard feature descriptions and direct billing support. Unknown dates and costs remain clearly unavailable instead of being estimated. (`workspace-premium-plan-management`)
@@ -77,9 +89,12 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - Restored the visible Menu selector in Telegram and ensured contextual menu actions keep a readable background across workspace sections.
 - The main Menu icon and label remain visible in the light theme, with the combined menu and collapse control retaining its navy background. (`independent-compact-navigation`)
+- AI revisions made in the line editor now persist correctly when an issued presupuesto is saved, and invoice, receipt, and presupuesto chats require a relevant AI revision before Apply is enabled. (`issued-invoice-ai-editing`)
 - Invoice chat shows arithmetic corrections as warnings for review and keeps separately priced text lines from appearing as details of another invoice item. (`invoice-chat-calculation-review`)
 - Saving business details no longer hides that business's plan, free-period date or enabled Premium features until the app is reloaded. (`workspace-premium-plan-management`)
 - Banking, Email and cooperative Chat keep their module menus and workspace state visible when premium access is required, with the access request shown in the content panel.
+- Recurring invoice and receipt screens clear customer and series state when switching businesses and ignore late responses from the previous business. (`customer-document-types`)
+- Invoice workspaces discard receipt results and delayed draft lookups from a previously selected business. (`customer-document-types`)
 - New proposals now open with the selected business's saved default template, and saved templates can be selected without exposing templates from another business. (`generic-proposal-starter-template`)
 - The premium banking access dialog now opens only after an intentional restricted-feature action, never from Home background loading, restored tabs, stale business responses, or inactive workspace tabs. (`premium-banking-dialog-navigation`)
 - Business creation now prevents owners from inviting their own email address and shows the specific server, account-limit, session, or connection reason when creation fails. (`business-creation-error-guidance`)

@@ -16,6 +16,10 @@ import 'package:hexora/services/groups/event/repository/i_event_repository.dart'
 import 'package:hexora/services/groups/domain/group_domain.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/panels/insights/right_panel_insights_inline.dart';
+import 'package:hexora/presentation/shared/widgets/insights_chat/insights_chat_runtime.dart';
+import 'package:hexora/presentation/shared/widgets/insights_chat/insights_chat_sheet.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_feature_access.dart';
+import 'package:hexora/presentation/screens/workspace/premium/premium_feature_request_screen.dart';
 import 'package:hexora/presentation/screens/workspace/sections/business_hours/edit_business_hours_dialog.dart';
 import 'package:hexora/presentation/screens/workspace/sections/undone_events/group_undone_events/group_undone_events_screen.dart';
 import 'package:hexora/presentation/screens/calendar/screens/calendar/presentation/coordinator/calendar_screen_coordinator.dart';
@@ -244,6 +248,26 @@ class _MainCalendarViewState extends State<MainCalendarView> {
   Future<void> _refreshCalendarOnly() async {
     if (!mounted) return;
     await context.read<EventDomain>().manualRefresh(context, silent: true);
+  }
+
+  Future<void> _openCalendarChat(Group group) async {
+    final userId = context.read<UserDomain>().user?.id;
+    final allowed = canManagePremiumFeature(group, userId, PremiumFeature.aiChat);
+    final runtime = InsightsChatRuntime.instanceFor('panel::${group.id}');
+    await showModalBottomSheet<void>(
+      sheetAnimationStyle: HexoraMotion.sheetStyle(context),
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => allowed
+          ? InsightsChatSheet(groupId: group.id, runtime: runtime, voiceEnabled: true)
+          : PremiumFeatureRequestScreen(
+              group: group,
+              feature: PremiumFeatureRequest.aiChat,
+              embedded: true,
+            ),
+    );
   }
 
   void _openAddEventForRange(DateTime start, DateTime end) {
@@ -731,6 +755,12 @@ class _MainCalendarViewState extends State<MainCalendarView> {
           }
           actions
             ..add(const SizedBox(width: 4))
+            ..add(IconButton(
+              key: const ValueKey('calendar-ai-chat-button'),
+              tooltip: isEs ? 'Planificar con IA' : 'Plan with AI',
+              onPressed: () => _openCalendarChat(currentGroup),
+              icon: Icon(Icons.auto_awesome_rounded, size: 18, color: cs.primary),
+            ))
             ..add(detailsToggle);
           return actions;
         }
@@ -1899,7 +1929,16 @@ class _MainCalendarViewState extends State<MainCalendarView> {
                                   ),
                           ),
                         ]
-                      : null,
+                      : [
+                          IconButton(
+                            key: const ValueKey('calendar-ai-chat-button'),
+                            tooltip: Localizations.localeOf(context).languageCode == 'es'
+                                ? 'Planificar con IA'
+                                : 'Plan with AI',
+                            onPressed: () => _openCalendarChat(currentGroup),
+                            icon: const Icon(Icons.auto_awesome_rounded),
+                          ),
+                        ],
                   onToggleLeftPanel: null,
                   leftPanelCollapsed: false,
                   showWeatherToggle: true,

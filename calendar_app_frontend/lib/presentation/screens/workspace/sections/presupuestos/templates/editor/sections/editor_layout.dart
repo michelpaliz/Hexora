@@ -270,8 +270,9 @@ extension _TemplateEditorLayout on _PresupuestoTemplateEditorScreenState {
   Widget _buildHero(ThemeData theme) {
     final title = widget.templateOnly ? 'Plantilla PDF' : 'Presupuesto PDF';
     final selectedTemplateName = _selectedTemplateName;
-    return Row(
-      children: [
+    return LayoutBuilder(builder: (context, constraints) {
+      final compactAiAction = constraints.maxWidth < 820;
+      return Row(children: [
         Icon(
           widget.templateOnly
               ? Icons.auto_awesome_motion_outlined
@@ -296,6 +297,28 @@ extension _TemplateEditorLayout on _PresupuestoTemplateEditorScreenState {
             ),
           ),
         const Spacer(),
+        if (widget.templateOnly) ...[
+          if (!compactAiAction)
+            OutlinedButton.icon(
+              key: const ValueKey('template_ai_button'),
+              onPressed: _openTemplateAiChat,
+              icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+              label: const Text('Crear con IA'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 11),
+              ),
+            )
+          else
+            IconButton(
+              key: const ValueKey('template_ai_button'),
+              onPressed: _openTemplateAiChat,
+              tooltip: 'Crear plantilla con IA',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.auto_awesome_rounded, size: 20),
+            ),
+          const SizedBox(width: 10),
+        ],
         Text(
           '${_sections.length} secciones',
           style: theme.textTheme.labelMedium?.copyWith(
@@ -303,7 +326,7 @@ extension _TemplateEditorLayout on _PresupuestoTemplateEditorScreenState {
             fontWeight: FontWeight.w600,
           ),
         ),
-        if (_images.isNotEmpty) ...[
+        if (_images.isNotEmpty && !compactAiAction) ...[
           const SizedBox(width: 8),
           Text(
             '${_images.where((image) => image.url.trim().isNotEmpty).length}/${_images.length} imagenes',
@@ -313,8 +336,8 @@ extension _TemplateEditorLayout on _PresupuestoTemplateEditorScreenState {
             ),
           ),
         ],
-      ],
-    );
+      ]);
+    });
   }
 
   Widget _heroChip(

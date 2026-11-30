@@ -54,7 +54,10 @@ class InvoiceEditorController extends ChangeNotifier {
     this.initialClientId,
     Invoice? initialInvoice,
   })  : clients = List<GroupClient>.unmodifiable(
-          clients.where((client) => client.groupId == group.id),
+          clients.where((client) =>
+              client.groupId == group.id &&
+              (client.supportsInvoices ||
+                  client.id == initialInvoice?.clientId)),
         ),
         initialInvoice = initialInvoice?.groupId == group.id
             ? initialInvoice

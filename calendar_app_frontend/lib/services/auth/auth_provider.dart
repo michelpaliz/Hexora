@@ -61,6 +61,7 @@ class AuthProvider extends ChangeNotifier implements AuthRepository {
     required String email,
     required String password,
     String? invitationToken,
+    String? referralCode,
   }) async {
     final res = await _authApi.register(
       name: name,
@@ -68,6 +69,7 @@ class AuthProvider extends ChangeNotifier implements AuthRepository {
       email: email,
       password: password,
       invitationToken: invitationToken,
+      referralCode: referralCode,
     );
     final status = res['_status'] as int? ?? 201;
     if (status == 201) return 'User created successfully';

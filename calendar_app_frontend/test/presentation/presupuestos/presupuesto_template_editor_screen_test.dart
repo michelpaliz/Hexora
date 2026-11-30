@@ -632,6 +632,116 @@ void main() {
     expect(find.text('Mantenimiento anual de jardin y piscina'), findsWidgets);
   });
 
+  testWidgets('AI template draft is reviewed before it is applied',
+      (tester) async {
+    tester.view.physicalSize = const Size(1600, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = _FakePresupuestosApi();
+
+    await tester.pumpWidget(MaterialApp(
+      home: PresupuestoTemplateEditorScreen(
+        api: api,
+        groupId: 'group-1',
+        templateOnly: true,
+        createNewTemplate: true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('template_ai_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create template with AI'), findsOneWidget);
+    await tester.tap(
+      find.text('Create a professional cleaning services template.'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(api.aiTemplateCalls, 1);
+    expect(api.lastAiTemplate?['name'], 'Nueva plantilla');
+    expect(find.text('Plantilla IA de limpieza'), findsOneWidget);
+    expect(find.text('Proposed structure (1 sections)'), findsOneWidget);
+    expect(find.text('Alcance del servicio'), findsOneWidget);
+
+    await tester.tap(find.text('Apply to editor'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create template with AI'), findsNothing);
+    expect(find.text('1 secciones'), findsOneWidget);
+    expect(find.text('Alcance del servicio'), findsWidgets);
+  });
+
+  testWidgets('AI template chat fits and applies on a narrow screen',
+      (tester) async {
+    tester.view.physicalSize = const Size(600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = _FakePresupuestosApi();
+
+    await tester.pumpWidget(MaterialApp(
+      home: PresupuestoTemplateEditorScreen(
+        api: api,
+        groupId: 'group-1',
+        templateOnly: true,
+        createNewTemplate: true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'initial narrow editor');
+    await tester.tap(find.byKey(const ValueKey('template_ai_button')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'narrow AI dialog');
+    await tester.tap(
+      find.text('Create a professional cleaning services template.'),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'narrow AI response');
+    await tester.tap(find.text('Apply to editor'));
+    await tester.pumpAndSettle();
+
+    expect(api.aiTemplateCalls, 1);
+    expect(find.text('Create template with AI'), findsNothing);
+    expect(tester.takeException(), isNull, reason: 'applied narrow AI draft');
+  });
+
+  testWidgets('AI template chat does not apply unrelated requests',
+      (tester) async {
+    tester.view.physicalSize = const Size(1600, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = _FakePresupuestosApi()..aiResponseOutOfScope = true;
+
+    await tester.pumpWidget(MaterialApp(
+      home: PresupuestoTemplateEditorScreen(
+        api: api,
+        groupId: 'group-1',
+        templateOnly: true,
+        createNewTemplate: true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('template_ai_button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField).last,
+      'What is the weather today?',
+    );
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+
+    expect(
+        find.text('I only help with presupuesto templates.'), findsOneWidget);
+    final apply = tester.widget<FilledButton>(find.ancestor(
+      of: find.text('Apply to editor'),
+      matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+    ));
+    expect(apply.onPressed, isNull);
+  });
+
   testWidgets('changing templates confirms before replacing unsaved edits',
       (tester) async {
     tester.view.physicalSize = const Size(1600, 1200);
@@ -1497,8 +1607,11 @@ class _FakePresupuestosApi extends PresupuestosApi {
   int defaultDocumentCreates = 0;
   int defaultTemplateCreates = 0;
   int livePreviewCalls = 0;
+  int aiTemplateCalls = 0;
+  bool aiResponseOutOfScope = false;
   String? lastDefaultKey;
   Map<String, dynamic>? lastDocumentContent;
+  Map<String, dynamic>? lastAiTemplate;
   String? attachedTargetId;
   String? attachedImageId;
   String? attachedSlot;
@@ -1515,6 +1628,47 @@ class _FakePresupuestosApi extends PresupuestosApi {
     defaultTemplateCreates++;
     return <String, dynamic>{
       'template': <String, dynamic>{'_id': 'created'}
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> chatAboutTemplate({
+    required String groupId,
+    required String message,
+    required Map<String, dynamic> currentTemplate,
+    required List<Map<String, String>> history,
+    required String locale,
+  }) async {
+    aiTemplateCalls++;
+    lastAiTemplate = Map<String, dynamic>.from(currentTemplate);
+    if (aiResponseOutOfScope) {
+      return <String, dynamic>{
+        'reply': 'I only help with presupuesto templates.',
+        'draftTemplate': currentTemplate,
+        'outOfScope': true,
+      };
+    }
+    return <String, dynamic>{
+      'reply': 'He preparado una estructura inicial.',
+      'draftTemplate': <String, dynamic>{
+        ...currentTemplate,
+        'name': 'Plantilla IA de limpieza',
+        'title': 'Propuesta para [CLIENTE]',
+        'variableFields': <Map<String, dynamic>>[
+          <String, dynamic>{'key': 'CLIENTE', 'label': 'Cliente'},
+        ],
+        'variables': <String, dynamic>{'CLIENTE': ''},
+        'sections': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'key': 'scope',
+            'order': 1,
+            'title': 'Alcance del servicio',
+            'body': 'Descripción del trabajo para [CLIENTE].',
+            'items': <String>['Tarea principal'],
+            'enabled': true,
+          },
+        ],
+      },
     };
   }
 

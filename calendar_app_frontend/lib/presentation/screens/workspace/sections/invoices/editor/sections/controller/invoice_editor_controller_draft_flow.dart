@@ -5,7 +5,18 @@ extension InvoiceEditorControllerDraftFlow on InvoiceEditorController {
     return _saveDraftInternal(context, allowEmptyLines: false);
   }
 
-  Future<Invoice> saveAiDraft(BuildContext context) async {
+  Future<bool> prepareAiSave(BuildContext context) async {
+    if (editingIssued && (_issuedChangeReason ?? '').trim().isEmpty) {
+      final reason = await _requestIssuedChangeReason(context);
+      if (reason == null) return false;
+      _issuedChangeReason = reason;
+    }
+    return true;
+  }
+
+  Future<Invoice?> saveAiDraft(BuildContext context) async {
+    if (!await prepareAiSave(context)) return null;
+    if (!context.mounted) return null;
     return _saveDraftInternal(context, allowEmptyLines: true);
   }
 

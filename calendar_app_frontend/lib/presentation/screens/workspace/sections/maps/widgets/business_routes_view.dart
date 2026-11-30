@@ -22,6 +22,30 @@ class _BusinessRoutesViewState extends State<BusinessRoutesView> {
   String? _error;
   bool get _es => Localizations.localeOf(context).languageCode == 'es';
 
+  String _friendlyError(Object error, {required String action}) {
+    final lower = error.toString().toLowerCase();
+    if (lower.contains('network') || lower.contains('connection') || lower.contains('failed to fetch')) {
+      return _es
+          ? 'No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.'
+          : 'Could not connect to the server. Check your connection and try again.';
+    }
+    if (lower.contains('unauthorized') || lower.contains('not authenticated')) {
+      return _es ? 'Tu sesión ha caducado. Inicia sesión de nuevo.' : 'Your session has expired. Sign in again.';
+    }
+    if (lower.contains('forbidden') || lower.contains('only business managers')) {
+      return _es ? 'No tienes permiso para gestionar rutas.' : 'You do not have permission to manage routes.';
+    }
+    return switch (action) {
+      'create' => _es ? 'No se pudo guardar la ruta. Revisa las ubicaciones e inténtalo de nuevo.' : 'The route could not be saved. Review the locations and try again.',
+      'delete' => _es ? 'No se pudo eliminar la ruta. Inténtalo de nuevo.' : 'The route could not be deleted. Please try again.',
+      _ => _es ? 'No se pudieron cargar las rutas. Inténtalo de nuevo.' : 'The routes could not be loaded. Please try again.',
+    };
+  }
+
+  void _show(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   void initState() { super.initState(); _load(); }
 
@@ -34,10 +58,10 @@ class _BusinessRoutesViewState extends State<BusinessRoutesView> {
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final routes = await _api.listRoutes(widget.group.id);
+      final routes = await _api.listRoutes(widget.group.id, locale: _es ? 'es' : 'en');
       if (mounted) setState(() => _routes = routes);
     } catch (error) {
-      if (mounted) setState(() => _error = '$error'.replaceFirst('Exception: ', ''));
+      if (mounted) setState(() => _error = _friendlyError(error, action: 'load'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -55,6 +79,13 @@ class _BusinessRoutesViewState extends State<BusinessRoutesView> {
           TextField(controller: name, onChanged: (_) => setDialogState(() {}), decoration: InputDecoration(labelText: _es ? 'Nombre de la ruta' : 'Route name')),
           const SizedBox(height: 12),
           Flexible(child: ListView(shrinkWrap: true, children: [
+            if (located.length < 2)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Text(_es
+                    ? 'Añade una ubicación a dos clientes como mínimo para crear una ruta.'
+                    : 'Add locations to at least two customers to create a route.'),
+              ),
             for (final client in located)
               CheckboxListTile(
                 value: selected.contains(client.id),
@@ -72,8 +103,8 @@ class _BusinessRoutesViewState extends State<BusinessRoutesView> {
       )),
     );
     if (submitted == true) {
-      try { await _api.createRoute(widget.group.id, name.text.trim(), selected); await _load(); }
-      catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error'.replaceFirst('Exception: ', '')))); }
+      try { await _api.createRoute(widget.group.id, name.text.trim(), selected, locale: _es ? 'es' : 'en'); await _load(); }
+      catch (error) { if (mounted) _show(_friendlyError(error, action: 'create')); }
     }
     name.dispose();
   }
@@ -88,7 +119,23 @@ class _BusinessRoutesViewState extends State<BusinessRoutesView> {
       'destination': '${last.latitude},${last.longitude}', 'travelmode': 'driving',
       if (middle.isNotEmpty) 'waypoints': middle,
     });
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        _show(_es ? 'No se pudo abrir Google Maps.' : 'Google Maps could not be opened.');
+      }
+    } catch (_) {
+      if (mounted) _show(_es ? 'No se pudo abrir Google Maps.' : 'Google Maps could not be opened.');
+    }
+  }
+
+  Future<void> _delete(ManualBusinessRoute route) async {
+    try {
+      await _api.deleteRoute(widget.group.id, route.id, locale: _es ? 'es' : 'en');
+      await _load();
+    } catch (error) {
+      if (mounted) _show(_friendlyError(error, action: 'delete'));
+    }
   }
 
   void _premium() => showDialog<void>(
@@ -119,7 +166,7 @@ class _BusinessRoutesViewState extends State<BusinessRoutesView> {
               Padding(padding: const EdgeInsets.all(12), child: Wrap(spacing: 8, children: [
                 OutlinedButton.icon(onPressed: () => _directions(route), icon: const Icon(Icons.directions), label: Text(_es ? 'Abrir indicaciones' : 'Open directions')),
                 FilledButton.tonalIcon(onPressed: _premium, icon: const Icon(Icons.auto_awesome), label: Text(_es ? 'Optimizar ruta · Premium' : 'Optimize route · Premium')),
-                if (widget.canEdit) IconButton(onPressed: () async { await _api.deleteRoute(widget.group.id, route.id); await _load(); }, icon: const Icon(Icons.delete_outline), tooltip: _es ? 'Eliminar ruta' : 'Delete route'),
+                if (widget.canEdit) IconButton(onPressed: () => _delete(route), icon: const Icon(Icons.delete_outline), tooltip: _es ? 'Eliminar ruta' : 'Delete route'),
               ])),
             ],
           ));

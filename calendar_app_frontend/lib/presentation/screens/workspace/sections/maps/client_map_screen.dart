@@ -268,7 +268,11 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
         return;
       }
       setState(() {
-        _error = _messageFromError(error);
+        _error = _messageFromError(
+          error,
+          esFallback: 'No se pudo cargar el mapa del negocio. Inténtalo de nuevo.',
+          enFallback: 'The business map could not be loaded. Please try again.',
+        );
       });
     } finally {
       if (mounted && revision == _loadRevision && widget.group.id == groupId) {
@@ -299,25 +303,16 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
   }
 
   void _handleMapError(String message) {
+    final friendlyMessage = _mapLoadError(message);
     if (_mapReady) {
-      _showMessage(
-        message.trim().isEmpty
-            ? (_isSpanish
-                ? 'No se pudo cargar una parte del mapa.'
-                : 'Part of the map could not be loaded.')
-            : message.trim(),
-      );
+      _showMessage(friendlyMessage);
       return;
     }
     _mapReadyTimer?.cancel();
     if (!mounted) return;
     setState(() {
       _mapReady = false;
-      _mapError = message.trim().isEmpty
-          ? (_isSpanish
-              ? 'No se pudo cargar Azure Maps.'
-              : 'Azure Maps could not be loaded.')
-          : message.trim();
+      _mapError = friendlyMessage;
     });
   }
 
@@ -562,13 +557,24 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
   void _scheduleReverseGeocode(double latitude, double longitude) {
     _reverseGeocodeTimer?.cancel();
     _reverseGeocodeTimer = Timer(const Duration(milliseconds: 550), () async {
-      final address = await _mapsApi.reverseGeocode(latitude, longitude);
-      if (!mounted ||
-          _selection?.latitude != latitude ||
-          _selection?.longitude != longitude) {
-        return;
+      try {
+        final address = await _mapsApi.reverseGeocode(latitude, longitude);
+        if (!mounted ||
+            _selection?.latitude != latitude ||
+            _selection?.longitude != longitude) {
+          return;
+        }
+        setState(() => _resolvedAddress = address);
+      } catch (_) {
+        if (!mounted ||
+            _selection?.latitude != latitude ||
+            _selection?.longitude != longitude) {
+          return;
+        }
+        _showMessage(_isSpanish
+            ? 'No se pudo obtener la dirección de este punto. Puedes guardar el pin con una etiqueta manual.'
+            : 'The address for this point could not be retrieved. You can save the pin with a manual label.');
       }
-      setState(() => _resolvedAddress = address);
     });
   }
 
@@ -631,7 +637,13 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
         );
       });
     } catch (error) {
-      if (mounted) _showMessage(_messageFromError(error));
+      if (mounted) {
+        _showMessage(_messageFromError(
+          error,
+          esFallback: 'No se pudo buscar la dirección. Inténtalo de nuevo.',
+          enFallback: 'The address could not be searched. Please try again.',
+        ));
+      }
     } finally {
       if (mounted) setState(() => _searching = false);
     }
@@ -691,7 +703,13 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
         _scheduleReverseGeocode(position.latitude, position.longitude);
       }
     } catch (error) {
-      if (mounted && showErrors) _showMessage(_messageFromError(error));
+      if (mounted && showErrors) {
+        _showMessage(_messageFromError(
+          error,
+          esFallback: 'No se pudo obtener la ubicación del dispositivo.',
+          enFallback: 'The device location could not be obtained.',
+        ));
+      }
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -755,7 +773,13 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
         _isSpanish ? 'Ubicación guardada correctamente.' : 'Location saved.',
       );
     } catch (error) {
-      if (mounted) _showMessage(_messageFromError(error));
+      if (mounted) {
+        _showMessage(_messageFromError(
+          error,
+          esFallback: 'No se pudo guardar la ubicación. Inténtalo de nuevo.',
+          enFallback: 'The location could not be saved. Please try again.',
+        ));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -808,7 +832,13 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
         _isSpanish ? 'Ubicación eliminada.' : 'Location removed.',
       );
     } catch (error) {
-      if (mounted) _showMessage(_messageFromError(error));
+      if (mounted) {
+        _showMessage(_messageFromError(
+          error,
+          esFallback: 'No se pudo eliminar la ubicación. Inténtalo de nuevo.',
+          enFallback: 'The location could not be removed. Please try again.',
+        ));
+      }
     } finally {
       if (mounted) setState(() => _removingLocation = false);
     }
@@ -830,9 +860,67 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
-  String _messageFromError(Object error) => error
-      .toString()
-      .replaceFirst(RegExp(r'^(Exception|MapsApiException):\s*'), '');
+  String _mapLoadError(String message) {
+    final lower = message.trim().toLowerCase();
+    if (lower.contains('network') ||
+        lower.contains('connection') ||
+        lower.contains('failed to fetch') ||
+        lower.contains('internet')) {
+      return _isSpanish
+          ? 'No se pudo conectar con el servicio de mapas. Comprueba tu conexión e inténtalo de nuevo.'
+          : 'Could not connect to the map service. Check your connection and try again.';
+    }
+    return _isSpanish
+        ? 'No se pudo cargar Azure Maps. Inténtalo de nuevo.'
+        : 'Azure Maps could not be loaded. Please try again.';
+  }
+
+  String _messageFromError(
+    Object error, {
+    required String esFallback,
+    required String enFallback,
+  }) {
+    final raw = error
+        .toString()
+        .replaceFirst(RegExp(r'^(Exception|MapsApiException|BackendApiException):\s*'), '')
+        .trim();
+    final lower = raw.toLowerCase();
+    if (lower.contains('network') ||
+        lower.contains('connection') ||
+        lower.contains('failed to fetch') ||
+        lower.contains('socketexception') ||
+        lower.contains('clientexception')) {
+      return _isSpanish
+          ? 'No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.'
+          : 'Could not connect to the server. Check your connection and try again.';
+    }
+    if (lower.contains('401') ||
+        lower.contains('unauthorized') ||
+        lower.contains('not authenticated')) {
+      return _isSpanish
+          ? 'Tu sesión ha caducado. Inicia sesión de nuevo.'
+          : 'Your session has expired. Sign in again.';
+    }
+    if (lower.contains('403') ||
+        lower.contains('forbidden') ||
+        lower.contains('permission')) {
+      return _isSpanish
+          ? 'No tienes permiso para realizar esta acción en el mapa.'
+          : 'You do not have permission to perform this map action.';
+    }
+    if (lower.contains('429') || lower.contains('too many requests')) {
+      return _isSpanish
+          ? 'El servicio de mapas está ocupado. Espera un momento e inténtalo de nuevo.'
+          : 'The map service is busy. Wait a moment and try again.';
+    }
+    if (lower.contains('enable device location') ||
+        lower.contains('location permission was not granted') ||
+        lower.contains('activa la ubicación') ||
+        lower.contains('permiso de ubicación')) {
+      return raw;
+    }
+    return _isSpanish ? esFallback : enFallback;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1782,6 +1870,7 @@ class _ClientMapScreenState extends State<ClientMapScreen> {
                 clientId: token.clientId,
                 darkMode: Theme.of(context).brightness == Brightness.dark,
                 accessToken: token.accessToken,
+                language: _isSpanish ? 'es-ES' : 'en-GB',
                 pins: _pins,
                 selectedPinId: _editing ? null : _selectedClient?.id,
                 selection: _selection,

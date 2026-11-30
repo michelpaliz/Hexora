@@ -22,6 +22,7 @@ import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
 import 'package:hexora/presentation/shared/widgets/documents/pdf_inline_preview.dart';
 import 'package:hexora/presentation/shared/widgets/documents/document_editor_components.dart';
 import 'package:hexora/presentation/shared/widgets/documents/document_client_step.dart';
+import 'package:hexora/presentation/shared/widgets/documents/document_lines_ai_chat_dialog.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/presentation/shared/widgets/motion/hexora_step_transition.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
@@ -201,7 +202,12 @@ class _ReceiptEditorWizardScreenState extends State<ReceiptEditorWizardScreen> {
       _applyReceiptDraft(initial);
       _step = 1;
     } else {
-      _clientId = widget.initialClientId;
+      final requestedClientId = widget.initialClientId;
+      _clientId = requestedClientId != null &&
+              widget.clients.any((client) =>
+                  client.id == requestedClientId && client.supportsReceipts)
+          ? requestedClientId
+          : null;
       _issueDate = DateTime.now();
       _lines.add(ReceiptLineDraft.empty());
     }
@@ -232,6 +238,13 @@ class _ReceiptEditorWizardScreenState extends State<ReceiptEditorWizardScreen> {
           _clientPostalCodeCtrl.text.trim().isNotEmpty
       : _clientId != null && _clientId!.trim().isNotEmpty;
   bool get _hasLines => _lines.any((line) => line.hasAnyValue);
+
+  List<GroupClient> get _selectableClients => widget.clients
+      .where((client) =>
+          client.groupId == widget.group.id &&
+          (client.supportsReceipts ||
+              client.id == widget.initialReceipt?.clientId))
+      .toList(growable: false);
 
   ClientBilling? get _receiptClientSnapshot {
     String? optionalText(TextEditingController controller) {

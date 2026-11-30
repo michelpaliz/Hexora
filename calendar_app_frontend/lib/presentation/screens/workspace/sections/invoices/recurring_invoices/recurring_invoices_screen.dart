@@ -105,6 +105,20 @@ class _RecurringInvoicesScreenState extends State<RecurringInvoicesScreen> {
   @override
   void didUpdateWidget(covariant RecurringInvoicesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.id != widget.group.id) {
+      setState(() {
+        _clients = [];
+        _series = [];
+        _selectedSeries = null;
+        _view = _RecurringView.list;
+        _clientFilter = null;
+        _refreshingSeries = false;
+        _error = null;
+        _lastActionsKey = null;
+      });
+      _loadAll();
+      return;
+    }
     final seriesId = widget.initialSeriesId?.trim() ?? '';
     if (seriesId.isEmpty || seriesId == oldWidget.initialSeriesId?.trim()) {
       return;
@@ -113,16 +127,17 @@ class _RecurringInvoicesScreenState extends State<RecurringInvoicesScreen> {
   }
 
   Future<void> _loadAll() async {
+    final requestedGroupId = widget.group.id;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final results = await Future.wait([
-        _clientsApi.list(groupId: widget.group.id, active: null),
-        _api.list(groupId: widget.group.id),
+        _clientsApi.list(groupId: requestedGroupId, active: null),
+        _api.list(groupId: requestedGroupId),
       ]);
-      if (!mounted) return;
+      if (!mounted || widget.group.id != requestedGroupId) return;
       setState(() {
         _clients = results[0] as List<GroupClient>;
         _series = results[1] as List<Map<String, dynamic>>;
@@ -132,7 +147,7 @@ class _RecurringInvoicesScreenState extends State<RecurringInvoicesScreen> {
         _openSeriesById(widget.initialSeriesId!.trim());
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || widget.group.id != requestedGroupId) return;
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -214,10 +229,11 @@ class _RecurringInvoicesScreenState extends State<RecurringInvoicesScreen> {
 
   Future<void> _refreshSeries() async {
     if (_refreshingSeries) return;
+    final requestedGroupId = widget.group.id;
     setState(() => _refreshingSeries = true);
     try {
-      final items = await _api.list(groupId: widget.group.id);
-      if (!mounted) return;
+      final items = await _api.list(groupId: requestedGroupId);
+      if (!mounted || widget.group.id != requestedGroupId) return;
       setState(() => _series = items);
       if (_view == _RecurringView.detail && _selectedSeries != null) {
         final id = seriesId(_selectedSeries ?? const <String, dynamic>{});
@@ -226,7 +242,9 @@ class _RecurringInvoicesScreenState extends State<RecurringInvoicesScreen> {
     } catch (_) {
       // ignore; list stays
     } finally {
-      if (mounted) setState(() => _refreshingSeries = false);
+      if (mounted && widget.group.id == requestedGroupId) {
+        setState(() => _refreshingSeries = false);
+      }
     }
   }
 
@@ -251,7 +269,7 @@ class _RecurringInvoicesScreenState extends State<RecurringInvoicesScreen> {
     } else if (_view == _RecurringView.create) {
       body = RecurringCreateWizard(
         group: widget.group,
-        clients: _clients,
+        clients: _clients.where((client) => client.supportsInvoices).toList(),
         api: _api,
         onCancel: _backToList,
         onCreated: (series) {

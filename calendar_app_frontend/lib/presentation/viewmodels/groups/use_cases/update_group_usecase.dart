@@ -14,6 +14,8 @@ class UpdateGroupUseCase {
     required String name,
     required String description,
     String? businessType,
+    String? businessSector,
+    List<String>? businessActivities,
     String? photoUrl,
     String? photoBlobName,
   }) async {
@@ -22,6 +24,9 @@ class UpdateGroupUseCase {
       name: name,
       description: description,
       businessType: businessType ?? original.businessType,
+      businessSector: businessSector,
+      clearBusinessSector: businessSector == null,
+      businessActivities: businessActivities ?? original.businessActivities,
       photoUrl: photoUrl ?? original.photoUrl,
       photoBlobName: photoBlobName ?? original.photoBlobName,
       // keep ownerId, userIds, userRoles, createdTime, etc.

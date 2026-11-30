@@ -131,6 +131,9 @@ class InvoiceLinesEditor extends StatefulWidget {
   final bool initiallyCollapsed;
   final bool showTax;
   final bool showDiscount;
+  final ValueChanged<LineDraft>? onMoveUp;
+  final ValueChanged<LineDraft>? onMoveDown;
+  final bool reorderEnabled;
 
   const InvoiceLinesEditor({
     super.key,
@@ -140,6 +143,9 @@ class InvoiceLinesEditor extends StatefulWidget {
     this.initiallyCollapsed = false,
     this.showTax = true,
     this.showDiscount = true,
+    this.onMoveUp,
+    this.onMoveDown,
+    this.reorderEnabled = true,
   });
 
   @override
@@ -326,6 +332,37 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
                               : Icons.keyboard_arrow_up,
                         ),
                       ),
+                    if (widget.onMoveUp != null) ...[
+                      IconButton(
+                        tooltip: isEs ? 'Subir línea' : 'Move line up',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        onPressed: widget.reorderEnabled && idx > 0
+                            ? () => widget.onMoveUp!(line)
+                            : null,
+                        icon: const Icon(Icons.keyboard_arrow_up_rounded,
+                            size: 20),
+                      ),
+                      IconButton(
+                        tooltip: isEs ? 'Bajar línea' : 'Move line down',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        onPressed: widget.reorderEnabled &&
+                                idx < widget.lines.length - 1
+                            ? () => widget.onMoveDown!(line)
+                            : null,
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                            size: 20),
+                      ),
+                    ],
                     IconButton(
                       icon: const Icon(Icons.delete_outline),
                       color: cs.error,

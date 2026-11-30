@@ -69,8 +69,10 @@ class _EditGroupDataState extends State<EditGroupData> {
       initialImageUrl: widget.group.photoUrl,
       onNameChanged: vm.setName,
       onDescChanged: vm.setDescription,
-      initialBusinessType: widget.group.businessType ?? 'other',
-      onBusinessTypeChanged: vm.setBusinessType,
+      initialBusinessSector: widget.group.effectiveBusinessSector,
+      initialBusinessActivities: widget.group.businessActivities,
+      onBusinessSectorChanged: vm.setBusinessSector,
+      onBusinessActivitiesChanged: vm.setBusinessActivities,
       onPicked: vm.setImage,
       bottomSection: const SizedBox.shrink(),
     );

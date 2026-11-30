@@ -6,6 +6,7 @@ import 'package:hexora/theme/components/card_surface.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:hexora/presentation/screens/calendar/screens/group/create_edit/widgets/business_profile_fields.dart';
 
 class GroupDataBody extends StatelessWidget {
   final TextEditingController nameController;
@@ -14,8 +15,10 @@ class GroupDataBody extends StatelessWidget {
   /// If you want to push changes into your VM live
   final ValueChanged<String>? onNameChanged;
   final ValueChanged<String>? onDescChanged;
-  final ValueChanged<String?>? onBusinessTypeChanged;
-  final String? initialBusinessType;
+  final ValueChanged<String?>? onBusinessSectorChanged;
+  final String? initialBusinessSector;
+  final ValueChanged<List<String>>? onBusinessActivitiesChanged;
+  final List<String> initialBusinessActivities;
 
   /// Image picked callback
   final ValueChanged<XFile>? onPicked;
@@ -39,8 +42,10 @@ class GroupDataBody extends StatelessWidget {
     required this.descController,
     this.onNameChanged,
     this.onDescChanged,
-    this.onBusinessTypeChanged,
-    this.initialBusinessType,
+    this.onBusinessSectorChanged,
+    this.initialBusinessSector,
+    this.onBusinessActivitiesChanged,
+    this.initialBusinessActivities = const [],
     this.onPicked,
     this.initialImageUrl,
     this.bottomSection,
@@ -118,26 +123,12 @@ class GroupDataBody extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          if (onBusinessTypeChanged != null) ...[
-            DropdownButtonFormField<String>(
-              value: _businessTypeValues.contains(initialBusinessType)
-                  ? initialBusinessType
-                  : null,
-              decoration: InputDecoration(
-                labelText: Localizations.localeOf(context).languageCode == 'es'
-                    ? 'Tipo de negocio'
-                    : 'Business type',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              items: _businessTypeValues
-                  .map((value) => DropdownMenuItem(
-                        value: value,
-                        child: Text(_businessTypeLabel(context, value)),
-                      ))
-                  .toList(),
-              onChanged: onBusinessTypeChanged,
+          if (onBusinessSectorChanged != null && onBusinessActivitiesChanged != null) ...[
+            BusinessProfileFields(
+              sector: initialBusinessSector,
+              activities: initialBusinessActivities,
+              onSectorChanged: onBusinessSectorChanged!,
+              onActivitiesChanged: onBusinessActivitiesChanged!,
             ),
             const SizedBox(height: 12),
           ],
@@ -175,36 +166,4 @@ class GroupDataBody extends StatelessWidget {
     );
   }
 
-  static const _businessTypeValues = [
-    'gardening',
-    'maintenance',
-    'cleaning',
-    'construction',
-    'professional_services',
-    'retail',
-    'hospitality',
-    'education',
-    'health',
-    'technology',
-    'other',
-  ];
-
-  String _businessTypeLabel(BuildContext context, String value) {
-    final es = Localizations.localeOf(context).languageCode == 'es';
-    const labels = {
-      'gardening': ('Jardinería y piscinas', 'Gardening and pools'),
-      'maintenance': ('Mantenimiento', 'Maintenance'),
-      'cleaning': ('Limpieza', 'Cleaning'),
-      'construction': ('Construcción', 'Construction'),
-      'professional_services': ('Servicios profesionales', 'Professional services'),
-      'retail': ('Comercio', 'Retail'),
-      'hospitality': ('Hostelería', 'Hospitality'),
-      'education': ('Educación', 'Education'),
-      'health': ('Salud', 'Healthcare'),
-      'technology': ('Tecnología', 'Technology'),
-      'other': ('Otro', 'Other'),
-    };
-    final label = labels[value];
-    return label == null ? value : (es ? label.$1 : label.$2);
-  }
 }

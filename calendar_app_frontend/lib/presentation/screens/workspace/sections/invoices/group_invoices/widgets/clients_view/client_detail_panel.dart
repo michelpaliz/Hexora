@@ -222,6 +222,15 @@ class _ClientDetailPanelState extends State<ClientDetailPanel> {
     final selectedClientMetadata = widget.selectedClient == null
         ? ''
         : _clientMetadata(widget.selectedClient!);
+    final selectedClient = widget.selectedClient;
+    final showInvoices = selectedClient != null &&
+        (selectedClient.supportsInvoices ||
+            widget.issuedInvoices.isNotEmpty ||
+            widget.draftInvoices.isNotEmpty);
+    final showReceipts = selectedClient != null &&
+        (selectedClient.supportsReceipts || _receiptsCount > 0);
+    final tabCount = 2 + (showInvoices ? 2 : 0) + (showReceipts ? 1 : 0);
+    final initialTabIndex = _tabIndex.clamp(0, tabCount - 1);
 
     return Card(
       margin: EdgeInsets.zero,
@@ -273,10 +282,10 @@ class _ClientDetailPanelState extends State<ClientDetailPanel> {
               // Keyed per client so each client's tabs start fresh (no stale
               // documents from the previous client), opening on the same tab.
               key: ValueKey(
-                'client-detail-${widget.selectedClient!.id}-${widget.initialTabIndex}',
+                'client-detail-${widget.selectedClient!.id}-${widget.initialTabIndex}-$tabCount',
               ),
-              length: 5,
-              initialIndex: _tabIndex,
+              length: tabCount,
+              initialIndex: initialTabIndex,
               animationDuration: HexoraMotion.duration(
                 context,
                 HexoraMotion.tabIndicator,
@@ -341,13 +350,14 @@ class _ClientDetailPanelState extends State<ClientDetailPanel> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        _ClientInvoiceToolbar(
-                          compact: compact,
-                          controller: _invoiceFilters,
-                          invoices: widget.issuedInvoices,
-                          onDownloadVisibleInvoices:
-                              widget.onDownloadVisibleInvoices,
-                        ),
+                        if (showInvoices)
+                          _ClientInvoiceToolbar(
+                            compact: compact,
+                            controller: _invoiceFilters,
+                            invoices: widget.issuedInvoices,
+                            onDownloadVisibleInvoices:
+                                widget.onDownloadVisibleInvoices,
+                          ),
                         Container(
                           width: 1,
                           height: 20,
@@ -391,6 +401,8 @@ class _ClientDetailPanelState extends State<ClientDetailPanel> {
                           builder: (context, _) {
                             _tabIndex = controller.index;
                             return _ClientTabs(
+                              showInvoices: showInvoices,
+                              showReceipts: showReceipts,
                               invoicesCount: widget.issuedInvoices.length,
                               contractsCount: _contractsCount,
                               receiptsCount: _receiptsCount,
@@ -403,7 +415,8 @@ class _ClientDetailPanelState extends State<ClientDetailPanel> {
                   Expanded(
                     child: TabBarView(
                       children: [
-                        DocumentSplitView(
+                        if (showInvoices)
+                          DocumentSplitView(
                           storageKey: 'client-invoices',
                           initialListFraction: 0.68,
                           minListWidth: 360,
@@ -433,7 +446,8 @@ class _ClientDetailPanelState extends State<ClientDetailPanel> {
                                   _adjacentInvoice(1),
                                 ),
                         ),
-                        ClientReceiptsTab(
+                        if (showReceipts)
+                          ClientReceiptsTab(
                           key:
                               ValueKey('receipts-${widget.selectedClient!.id}'),
                           groupId: widget.groupId,
@@ -455,11 +469,12 @@ class _ClientDetailPanelState extends State<ClientDetailPanel> {
                           groupId: widget.groupId,
                           clientId: widget.selectedClient!.id,
                         ),
-                        ClientInvoiceStatsCard(
-                          key: ValueKey(
-                              'invoice-stats-${widget.selectedClient!.id}'),
-                          client: widget.selectedClient!,
-                        ),
+                        if (showInvoices)
+                          ClientInvoiceStatsCard(
+                            key: ValueKey(
+                                'invoice-stats-${widget.selectedClient!.id}'),
+                            client: widget.selectedClient!,
+                          ),
                       ],
                     ),
                   ),
@@ -692,11 +707,15 @@ class _ClientInvoiceToolbar extends StatelessWidget {
 }
 
 class _ClientTabs extends StatelessWidget {
+  final bool showInvoices;
+  final bool showReceipts;
   final int invoicesCount;
   final int receiptsCount;
   final int contractsCount;
 
   const _ClientTabs({
+    required this.showInvoices,
+    required this.showReceipts,
     required this.invoicesCount,
     required this.receiptsCount,
     required this.contractsCount,
@@ -751,16 +770,18 @@ class _ClientTabs extends StatelessWidget {
     return HexoraSectionTabs(
       compact: true,
       tabs: [
-        tab(
-          icon: LucideIcons.receiptText,
-          label: l.invoicesListTitle,
-          count: invoicesCount,
-        ),
-        tab(
-          icon: LucideIcons.fileText,
-          label: l.receiptsTitle,
-          count: receiptsCount,
-        ),
+        if (showInvoices)
+          tab(
+            icon: LucideIcons.receiptText,
+            label: l.invoicesListTitle,
+            count: invoicesCount,
+          ),
+        if (showReceipts)
+          tab(
+            icon: LucideIcons.fileText,
+            label: l.receiptsTitle,
+            count: receiptsCount,
+          ),
         tab(
           icon: LucideIcons.folder,
           label: l.contractsTitle,
@@ -770,10 +791,11 @@ class _ClientTabs extends StatelessWidget {
           icon: LucideIcons.fileText,
           label: isSpanish ? 'Presupuestos' : 'Proposals',
         ),
-        tab(
-          icon: LucideIcons.chartNoAxesCombined,
-          label: isSpanish ? 'Gráfico' : 'Chart',
-        ),
+        if (showInvoices)
+          tab(
+            icon: LucideIcons.chartNoAxesCombined,
+            label: isSpanish ? 'Gráfico' : 'Chart',
+          ),
       ],
     );
   }

@@ -17,6 +17,7 @@ import 'package:hexora/presentation/screens/workspace/sections/services_clients/
 import 'add_client_controller.dart';
 import 'widgets/billing_section/billing_section.dart';
 import 'widgets/client_contact_form.dart';
+import 'widgets/client_document_types_section.dart';
 import 'widgets/client_editor_theme.dart';
 import 'widgets/save_button.dart';
 import 'widgets/service_location_section.dart';
@@ -166,6 +167,10 @@ class _AddClientSheetState extends State<AddClientSheet>
       c.formKey.currentState?.validate();
       return;
     }
+    if (!c.hasDocumentType) {
+      _sectionTab.animateTo(0);
+      return;
+    }
     if (c.name.text != trimmedName) {
       c.name.value = TextEditingValue(
         text: trimmedName,
@@ -187,7 +192,8 @@ class _AddClientSheetState extends State<AddClientSheet>
       }
     }
     if (!c.formKey.currentState!.validate()) {
-      final generalHasError = c.name.text.trim().isEmpty;
+      final generalHasError =
+          c.name.text.trim().isEmpty || !c.hasDocumentType;
       final billingHasError =
           c.billingRequiredKeys.any((key) => !c.isBillingFieldFilled(key));
       _sectionTab.animateTo(generalHasError ? 0 : (billingHasError ? 3 : 0));
@@ -545,7 +551,8 @@ class _AddClientSheetState extends State<AddClientSheet>
   Widget _editorTabs(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final isSpanish = Localizations.localeOf(context).languageCode == 'es';
-    final generalHasError = _showValidation && c.name.text.trim().isEmpty;
+    final generalHasError = _showValidation &&
+        (c.name.text.trim().isEmpty || !c.hasDocumentType);
     final billingHasError = _showValidation &&
         c.billingRequiredKeys.any((key) => !c.isBillingFieldFilled(key));
     final locationHasError =
@@ -690,6 +697,12 @@ class _AddClientSheetState extends State<AddClientSheet>
                 sectionCard(Column(
                   children: [
                     _contactSection(ClientContactSection.general),
+                    const SizedBox(height: 20),
+                    ClientDocumentTypesSection(
+                      controller: c,
+                      showValidation: _showValidation,
+                      onChanged: () => setState(() {}),
+                    ),
                     Divider(
                       height: 24,
                       color: Theme.of(context)

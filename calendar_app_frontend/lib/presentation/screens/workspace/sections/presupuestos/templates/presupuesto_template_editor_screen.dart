@@ -30,6 +30,7 @@ part 'editor/controller/template_editor_controller.dart';
 part 'editor/models/template_editor_models.dart';
 part 'editor/widgets/client_autocomplete.dart';
 part 'editor/widgets/restricted_markdown.dart';
+part 'editor/widgets/template_ai_chat_dialog.dart';
 
 class PresupuestoTemplateEditorScreen extends StatefulWidget {
   const PresupuestoTemplateEditorScreen({

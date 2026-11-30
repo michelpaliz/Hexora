@@ -71,9 +71,11 @@
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>Allows saving images to your photo library.</string>
 
-    <!-- 🎙️ Microphone (only if recording video) -->
+    <!-- 🎙️ Microphone and speech recognition -->
     <key>NSMicrophoneUsageDescription</key>
-    <string>Microphone is used when recording video.</string>
+    <string>Hexora uses the microphone when you record video or dictate a message to the calendar AI assistant.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Hexora converts your spoken calendar request into text for you to review before sending.</string>
 
     <!-- 🔐 App Transport Security (ONLY if your dev API/socket uses HTTP, not HTTPS)
          Replace example.com with your host and then uncomment.

@@ -250,6 +250,8 @@ class _RegisterFormState extends State<RegisterForm> {
                           : Uri.base;
                       final invitationToken =
                           routeUri?.queryParameters['invitationToken'];
+                      final referralCode =
+                          routeUri?.queryParameters['ref']?.trim();
 
                       try {
                         await authService.createUser(
@@ -258,6 +260,7 @@ class _RegisterFormState extends State<RegisterForm> {
                           email: email,
                           password: password,
                           invitationToken: invitationToken,
+                          referralCode: referralCode,
                         );
 
                         if (!context.mounted) return;

@@ -7,6 +7,23 @@ import 'package:hexora/models/groups/role_meta.dart';
 import 'package:hexora/presentation/utils/roles/id_normalizer.dart';
 
 class Group {
+  static const _legacySectorMap = <String, String>{
+    'gardening': 'gardening_maintenance',
+    'maintenance': 'gardening_maintenance',
+    'cleaning': 'cleaning_services',
+    'construction': 'construction_renovation',
+    'professional_services': 'professional_services',
+    'retail': 'retail',
+    'hospitality': 'hospitality',
+    'technology': 'technology',
+    'education': 'other',
+    'health': 'professional_services',
+    'other': 'other',
+  };
+
+  String? get effectiveBusinessSector =>
+      businessSector ?? _legacySectorMap[businessType?.toLowerCase()];
+
   // ---------- Core ----------
   final String id;
   String name;
@@ -24,6 +41,8 @@ class Group {
   DateTime createdTime;
   String description;
   String? businessType;
+  String? businessSector;
+  List<String> businessActivities;
   String? defaultInvoiceLanguage;
   final String? planName;
   final String? subscriptionStatus;
@@ -73,6 +92,8 @@ class Group {
     required this.createdTime,
     required this.description,
     this.businessType,
+    this.businessSector,
+    this.businessActivities = const [],
     this.defaultInvoiceLanguage,
     this.planName,
     this.subscriptionStatus,
@@ -178,6 +199,14 @@ class Group {
       createdTime: _parseDate(json['createdTime']) ?? DateTime.now(),
       description: (json['description'] ?? '').toString(),
       businessType: json['businessType']?.toString(),
+      businessSector: json['businessSector']?.toString(),
+      businessActivities: json['businessActivities'] is List
+          ? (json['businessActivities'] as List)
+              .map((value) => value.toString())
+              .where((value) => value.trim().isNotEmpty)
+              .take(12)
+              .toList()
+          : const [],
       defaultInvoiceLanguage: json['defaultInvoiceLanguage']?.toString(),
       planName: (json['planName'] ?? subscription['planName'] ?? plan['name'])
           ?.toString(),
@@ -220,6 +249,8 @@ class Group {
       'name': name,
       'description': description,
       if (businessType != null) 'businessType': businessType,
+      'businessSector': businessSector,
+      'businessActivities': businessActivities,
       if (defaultInvoiceLanguage != null)
         'defaultInvoiceLanguage': defaultInvoiceLanguage,
       if (photoUrl != null) 'photoUrl': photoUrl,
@@ -241,6 +272,8 @@ class Group {
       'userIds': userIds,
       'description': description,
       if (businessType != null) 'businessType': businessType,
+      'businessSector': businessSector,
+      'businessActivities': businessActivities,
       if (defaultInvoiceLanguage != null)
         'defaultInvoiceLanguage': defaultInvoiceLanguage,
       if (creationBillingProfile != null)
@@ -266,6 +299,9 @@ class Group {
     DateTime? createdTime,
     String? description,
     String? businessType,
+    String? businessSector,
+    bool clearBusinessSector = false,
+    List<String>? businessActivities,
     String? defaultInvoiceLanguage,
     String? planName,
     String? subscriptionStatus,
@@ -295,6 +331,8 @@ class Group {
       createdTime: createdTime ?? this.createdTime,
       description: description ?? this.description,
       businessType: businessType ?? this.businessType,
+      businessSector: clearBusinessSector ? null : businessSector ?? this.businessSector,
+      businessActivities: businessActivities ?? this.businessActivities,
       defaultInvoiceLanguage:
           defaultInvoiceLanguage ?? this.defaultInvoiceLanguage,
       planName: planName ?? this.planName,

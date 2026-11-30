@@ -825,6 +825,7 @@ class InsightsApi {
   Future<Map<String, dynamic>> previewChatEvent({
     required String groupId,
     required String message,
+    required String locale,
     List<String> requestHistory = const [],
     List<String> proposedClientIds = const [],
   }) async {
@@ -833,6 +834,7 @@ class InsightsApi {
     final body = jsonEncode(<String, dynamic>{
       'groupId': groupId.trim(),
       'message': message.trim(),
+      'locale': locale,
       if (requestHistory.isNotEmpty) 'requestHistory': requestHistory,
       if (proposedClientIds.isNotEmpty) 'proposedClientIds': proposedClientIds,
     });
@@ -870,6 +872,7 @@ class InsightsApi {
   Future<Map<String, dynamic>> confirmChatEvent({
     required String groupId,
     required Map<String, dynamic> eventPayload,
+    required String locale,
     String? conversationId,
     bool confirm = true,
   }) async {
@@ -879,6 +882,7 @@ class InsightsApi {
       'groupId': groupId.trim(),
       if (conversationId != null) 'conversationId': conversationId,
       'confirm': confirm,
+      'locale': locale,
       'eventPayload': eventPayload,
     });
     await _logRequest(
@@ -909,6 +913,53 @@ class InsightsApi {
       rethrow;
     }
     _logResponse(tag: 'events:confirm', response: response);
+    return _decode<Map<String, dynamic>>(response, _toMap);
+  }
+
+  Future<Map<String, dynamic>> recalculateChatEventRoute({
+    required String groupId,
+    required List<Map<String, dynamic>> items,
+    required String locale,
+    required int revision,
+  }) async {
+    final uri = _resolveActionUri('/api/insights/chat/events/route');
+    final response = await AuthenticatedHttpClient.post(
+      uri,
+      headers: await _authJsonHeaders(),
+      body: jsonEncode(<String, dynamic>{
+        'groupId': groupId.trim(),
+        'items': items,
+        'locale': locale,
+        'revision': revision,
+      }),
+      client: _client,
+    );
+    _logResponse(tag: 'events:route', response: response);
+    return _decode<Map<String, dynamic>>(response, _toMap);
+  }
+
+  Future<Map<String, dynamic>> confirmChatEventRoute({
+    required String groupId,
+    required List<Map<String, dynamic>> items,
+    required String locale,
+    required int revision,
+    String? conversationId,
+  }) async {
+    final uri = _resolveActionUri('/api/insights/chat/events/route/confirm');
+    final response = await AuthenticatedHttpClient.post(
+      uri,
+      headers: await _authJsonHeaders(),
+      body: jsonEncode(<String, dynamic>{
+        'groupId': groupId.trim(),
+        'items': items,
+        'locale': locale,
+        'revision': revision,
+        'confirm': true,
+        if (conversationId != null) 'conversationId': conversationId,
+      }),
+      client: _client,
+    );
+    _logResponse(tag: 'events:route:confirm', response: response);
     return _decode<Map<String, dynamic>>(response, _toMap);
   }
 

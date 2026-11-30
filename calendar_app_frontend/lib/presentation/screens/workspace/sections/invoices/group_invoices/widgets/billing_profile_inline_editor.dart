@@ -4,6 +4,7 @@ import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.d
 import 'package:flutter/services.dart';
 import 'package:hexora/models/invoice/billing_profile.dart';
 import 'package:hexora/services/invoicing/billing_profile_api.dart';
+import 'package:hexora/services/invoicing/billing_profile_error_message.dart';
 import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
 import 'package:hexora/presentation/shared/widgets/folder_panel.dart';
 import 'package:hexora/presentation/utils/address/spain_postal_code_autofill.dart';
@@ -441,7 +442,6 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
       num.tryParse(_vatRate.text.trim().replaceAll(',', '.'));
 
   Future<void> _save() async {
-    final l = AppLocalizations.of(context)!;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
@@ -527,8 +527,14 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
       widget.onSaved(saved);
     } catch (e) {
       if (!mounted) return;
+      final spanish = Localizations.localeOf(context).languageCode == 'es';
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.failedWithReason(e.toString()))));
+        SnackBar(
+          content: Text(
+            billingProfileErrorMessage(e, spanish: spanish),
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }

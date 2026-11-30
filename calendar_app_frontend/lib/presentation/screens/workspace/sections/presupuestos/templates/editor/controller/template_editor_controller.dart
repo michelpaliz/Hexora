@@ -154,13 +154,12 @@ class _PresupuestoTemplateEditorScreenState
                 .toList(growable: false)
             : const [];
         final starterTemplate = _templates.isNotEmpty ? _templates.first : null;
-        _templateId = _string(starterTemplate?['_id']) ??
-            _string(starterTemplate?['id']);
+        _templateId =
+            _string(starterTemplate?['_id']) ?? _string(starterTemplate?['id']);
         _selectedDefaultKey = null;
         _selectedDefaultTemplate = null;
-        _variableSchemaKey = _templateId == null
-            ? 'unselected'
-            : 'template:$_templateId';
+        _variableSchemaKey =
+            _templateId == null ? 'unselected' : 'template:$_templateId';
         _hydrate(starterTemplate ?? _newDocumentSource());
         return;
       }
@@ -718,11 +717,13 @@ class _PresupuestoTemplateEditorScreenState
         await _persistTemplate();
       } else {
         final creating = _documentFlow.presupuestoId == null;
-        if (creating && _selectedDefaultKey == null &&
+        if (creating &&
+            _selectedDefaultKey == null &&
             (_templateId ?? '').trim().isEmpty) {
           throw Exception('Selecciona un tipo de presupuesto para continuar.');
         }
-        final content = _payload(includeTemplateId: _selectedDefaultKey == null);
+        final content =
+            _payload(includeTemplateId: _selectedDefaultKey == null);
         if (creating && (_selectedClientId ?? '').isNotEmpty) {
           content['clientId'] = _selectedClientId;
         }
@@ -1536,6 +1537,32 @@ class _PresupuestoTemplateEditorScreenState
     });
   }
 
+  Future<void> _openTemplateAiChat() async {
+    if (!widget.templateOnly) return;
+    final previousSnapshot = _selectedTemplateSnapshot;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => _TemplateAiChatDialog(
+        initialTemplate: _payload(includeTemplateId: false),
+        send: (message, currentTemplate, history) =>
+            widget.api.chatAboutTemplate(
+          groupId: widget.groupId,
+          message: message,
+          currentTemplate: currentTemplate,
+          history: history,
+          locale: Localizations.localeOf(context).languageCode,
+        ),
+        onApply: (draft) {
+          setState(() {
+            _hydrate(draft);
+            _selectedTemplateSnapshot = previousSnapshot;
+          });
+        },
+      ),
+    );
+  }
+
   Map<String, dynamic> _newTemplateSource() => {
         'name': 'Nueva plantilla',
         'header': {'instagram': '', 'website': '', 'logoUrl': _logoUrl},
@@ -1642,8 +1669,9 @@ class _PresupuestoTemplateEditorScreenState
   Widget _buildDefaultTemplatesCard() =>
       _TemplateSelection(this)._buildDefaultTemplatesCard();
 
-  Widget _buildTemplateSelectorCard() =>
-      _TemplateSelection(this)._buildTemplateSelectorCard();
+  Widget _buildTemplateSelectorCard({bool allowDelete = true}) =>
+      _TemplateSelection(this)
+          ._buildTemplateSelectorCard(allowDelete: allowDelete);
 
   Widget _buildTemplateContentCard() =>
       _TemplateVariableFields(this)._buildTemplateContentCard();

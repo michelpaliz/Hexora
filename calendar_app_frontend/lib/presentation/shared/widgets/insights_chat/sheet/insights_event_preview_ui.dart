@@ -4,6 +4,7 @@ import 'package:hexora/theme/typography/typography_extension.dart';
 import '../insights_chat_message.dart';
 import '../insights_json_utils.dart';
 import 'insights_chat_sheet_base.dart';
+import 'insights_route_proposal.dart';
 
 mixin InsightsEventPreviewUi on InsightsChatSheetStateBase {
   @override
@@ -19,6 +20,30 @@ mixin InsightsEventPreviewUi on InsightsChatSheetStateBase {
         .startsWith('es');
     if (eventAssistantForMessage(message)?['kind'] == 'quick_note') {
       return _buildQuickNotePreview(context, message, isEs);
+    }
+    final routeAssistant = eventAssistantForMessage(message);
+    if (safeMap(routeAssistant?['routeProposal']) != null) {
+      final eventKey = messageKeyFor(message);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (message.text.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(message.text.trim()),
+            ),
+          InsightsRouteProposal(
+            assistant: routeAssistant!,
+            busy: eventActionMessageKey == eventKey,
+            isEs: isEs,
+            onReorder: (items) => reorderEventRoute(message, items),
+            onConfirm: () => confirmEventRoute(message),
+            onCancel: () => cancelEventDraft(message),
+            onResolveLocation: (clientId) =>
+                resolveEventRouteLocation(message, clientId),
+          ),
+        ],
+      );
     }
     final preview = eventPreviewForMessage(message);
     final status = eventStatus(message);

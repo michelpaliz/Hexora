@@ -43,13 +43,16 @@ class InvoiceLinesOcrService {
     required String locale,
     OcrImageFile? file,
   }) async {
+    final isEs = locale.toLowerCase().startsWith('es');
     final headers = await AuthenticatedHttpClient.authorizedHeaders(
       includeJsonContentType: false,
     );
     final authorization = headers['Authorization'];
     if (authorization == null || authorization.isEmpty) {
-      throw const OcrExtractionException(
-        userMessage: 'Please sign in again.',
+      throw OcrExtractionException(
+        userMessage: isEs
+            ? 'Tu sesión ha caducado. Inicia sesión de nuevo.'
+            : 'Your session has expired. Sign in again.',
         debugMessage: 'Missing access token',
       );
     }
@@ -70,14 +73,37 @@ class InvoiceLinesOcrService {
         filename: file.fileName,
       ));
     }
-    final streamed = await _client.send(request);
+    late final http.StreamedResponse streamed;
+    try {
+      streamed = await _client.send(request);
+    } catch (error) {
+      throw OcrExtractionException(
+        userMessage: isEs
+            ? 'No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.'
+            : 'Could not connect to the server. Check your connection and try again.',
+        debugMessage: error.toString(),
+      );
+    }
     final response = await http.Response.fromStream(streamed);
-    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    dynamic decoded;
+    try {
+      decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    } catch (error) {
+      throw OcrExtractionException(
+        statusCode: response.statusCode,
+        userMessage: isEs
+            ? 'No se pudo interpretar la respuesta de la IA.'
+            : 'The AI response could not be read.',
+        debugMessage: error.toString(),
+      );
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final message = decoded is Map ? decoded['message']?.toString() : null;
       throw OcrExtractionException(
         statusCode: response.statusCode,
-        userMessage: message ?? 'Could not prepare the invoice draft.',
+        userMessage: message ?? (isEs
+            ? 'No se pudo preparar la revisión de la factura.'
+            : 'Could not prepare the invoice revision.'),
         debugMessage: message ?? response.reasonPhrase ?? 'Request failed',
       );
     }
@@ -86,8 +112,10 @@ class InvoiceLinesOcrService {
         : <String, dynamic>{};
     final rawLines = data['draftLines'];
     if (rawLines is! List) {
-      throw const OcrExtractionException(
-        userMessage: 'The AI response could not be read.',
+      throw OcrExtractionException(
+        userMessage: isEs
+            ? 'No se pudo interpretar la respuesta de la IA.'
+            : 'The AI response could not be read.',
         debugMessage: 'Missing draftLines',
       );
     }
@@ -95,6 +123,7 @@ class InvoiceLinesOcrService {
       reply: data['reply']?.toString() ?? '',
       requiresSingleInvoice: data['requiresSingleInvoice'] == true,
       hasMathCorrections: data['hasMathCorrections'] == true,
+      outOfScope: data['outOfScope'] == true,
       draftLines: [
         for (var i = 0; i < rawLines.length; i++)
           normalizeExtractedLine(rawLines[i], i),

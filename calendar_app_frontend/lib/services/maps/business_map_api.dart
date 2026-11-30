@@ -40,8 +40,11 @@ class BusinessMapApi {
   Uri _uri(String groupId, [String suffix = '']) => Uri.parse(
       '${ApiConstants.baseUrl}/groups/$groupId/time-tracking/manual-routes$suffix');
 
-  Future<List<ManualBusinessRoute>> listRoutes(String groupId) async {
-    final response = await AuthenticatedHttpClient.get(_uri(groupId));
+  Future<List<ManualBusinessRoute>> listRoutes(String groupId, {required String locale}) async {
+    final response = await AuthenticatedHttpClient.get(
+      _uri(groupId),
+      headers: {'Accept-Language': locale},
+    );
     if (response.statusCode != 200) throw Exception(_message(response.body));
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     return (body['routes'] as List? ?? const [])
@@ -50,13 +53,20 @@ class BusinessMapApi {
         .toList(growable: false);
   }
 
-  Future<void> createRoute(String groupId, String name, List<String> clientIds) async {
-    final response = await AuthenticatedHttpClient.post(_uri(groupId), body: jsonEncode({'name': name, 'clientIds': clientIds}));
+  Future<void> createRoute(String groupId, String name, List<String> clientIds, {required String locale}) async {
+    final response = await AuthenticatedHttpClient.post(
+      _uri(groupId),
+      headers: {'Accept-Language': locale},
+      body: jsonEncode({'name': name, 'clientIds': clientIds, 'locale': locale}),
+    );
     if (response.statusCode != 201) throw Exception(_message(response.body));
   }
 
-  Future<void> deleteRoute(String groupId, String routeId) async {
-    final response = await AuthenticatedHttpClient.delete(_uri(groupId, '/$routeId'));
+  Future<void> deleteRoute(String groupId, String routeId, {required String locale}) async {
+    final response = await AuthenticatedHttpClient.delete(
+      _uri(groupId, '/$routeId'),
+      headers: {'Accept-Language': locale},
+    );
     if (response.statusCode != 204) throw Exception(_message(response.body));
   }
 

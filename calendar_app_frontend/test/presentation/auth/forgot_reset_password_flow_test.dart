@@ -37,6 +37,7 @@ class _FakeAuthRepository implements AuthRepository {
     required String email,
     required String password,
     String? invitationToken,
+    String? referralCode,
   }) async =>
       'ok';
 

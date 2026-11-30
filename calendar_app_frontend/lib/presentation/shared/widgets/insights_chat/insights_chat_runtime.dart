@@ -1636,6 +1636,7 @@ class InsightsChatRuntime extends ChangeNotifier {
       final response = await _api.previewChatEvent(
         groupId: resolvedGroupId,
         message: trimmed,
+        locale: Localizations.localeOf(context).languageCode,
         requestHistory: requestHistory,
         proposedClientIds: proposedClientIds,
       );
@@ -1648,7 +1649,8 @@ class InsightsChatRuntime extends ChangeNotifier {
       final items = rawItems is List
           ? rawItems.map(safeMap).whereType<Map<String, dynamic>>().toList()
           : const <Map<String, dynamic>>[];
-      if (items.length > 1) {
+      final hasRouteProposal = safeMap(assistant?['routeProposal']) != null;
+      if (items.length > 1 && !hasRouteProposal) {
         for (var index = 0; index < items.length; index += 1) {
           _messages.add(
             ChatMessage(

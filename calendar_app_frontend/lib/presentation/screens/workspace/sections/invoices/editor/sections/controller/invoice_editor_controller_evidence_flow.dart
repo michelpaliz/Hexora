@@ -106,7 +106,44 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
   }
 
   void applyAiSuggestedLines(List<OcrExtractedLineDraft> extracted) {
-    _applySuggestedLines(extracted, preserveBlocks: true);
+    _applySuggestedLines(extracted, preserveBlocks: !editingIssued);
+  }
+
+  List<OcrExtractedLineDraft> aiChatCurrentLines() {
+    if (!editingIssued) return const [];
+    final currentBlocks =
+        _useBlocks ? _sanitizeBlocks(blocks) : _blocksFromLines(lines);
+    final payload = _draftLinesPayloadFromBlocks(currentBlocks);
+    return [
+      for (var index = 0; index < payload.length; index++)
+        () {
+          final line = payload[index];
+          final quantity = (line['quantity'] as num?)?.toDouble() ?? 1;
+          final unitPrice = (line['unitPrice'] as num?)?.toDouble() ?? 0;
+          final taxRate = (line['taxRate'] as num?)?.toDouble() ?? 21;
+          final subtotal = quantity * unitPrice;
+          final tax = subtotal * taxRate / 100;
+          return OcrExtractedLineDraft(
+            position: index + 1,
+            description: (line['description'] ?? '').toString(),
+            quantity: quantity,
+            unitPrice: unitPrice,
+            taxRate: taxRate,
+            lineSubtotal: subtotal,
+            lineTax: tax,
+            lineTotal: subtotal + tax,
+            sourceText: '',
+            conceptTitle: line['conceptTitle']?.toString(),
+            conceptItems: (line['conceptItems'] as List?)
+                ?.map((item) => item.toString())
+                .toList(growable: false),
+            serviceDate: line['serviceDate']?.toString(),
+            isCompositeConcept: line['isCompositeConcept'] as bool?,
+            parseMethod: 'existing-invoice',
+            draftId: 'existing-${index + 1}',
+          );
+        }(),
+    ];
   }
 
   void _applySuggestedLines(List<OcrExtractedLineDraft> extracted,

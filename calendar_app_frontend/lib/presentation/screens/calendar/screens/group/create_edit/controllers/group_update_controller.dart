@@ -43,13 +43,9 @@ class GroupUpdateController {
 
     try {
       // 1) Update the group doc
-      final updatedGroup = Group(
-        id: originalGroup.id,
+      final updatedGroup = originalGroup.copyWith(
         name: groupName,
-        ownerId: originalGroup.ownerId,
         userRoles: userRoles,
-        userIds: originalGroup.userIds,
-        createdTime: originalGroup.createdTime,
         description: groupDescription,
         photoUrl: imageUrl,
       );

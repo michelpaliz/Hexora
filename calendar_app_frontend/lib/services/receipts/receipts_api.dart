@@ -401,4 +401,27 @@ class ReceiptsApi {
       throw Exception('Unexpected receipt extract payload');
     });
   }
+
+  Future<Map<String, dynamic>> chatAboutLines({
+    required String id,
+    required String message,
+    required List<Map<String, dynamic>> currentLines,
+    required List<Map<String, String>> history,
+    required String locale,
+  }) async {
+    final response = await AuthenticatedHttpClient.post(
+      _u('/$id/lines/ai-chat'),
+      headers: _headers(),
+      body: jsonEncode({
+        'message': message,
+        'currentLines': currentLines,
+        'history': history,
+        'locale': locale,
+      }),
+    );
+    return _decode<Map<String, dynamic>>(response, (json) {
+      if (json is Map) return Map<String, dynamic>.from(json);
+      throw Exception('Unexpected receipt AI response');
+    });
+  }
 }

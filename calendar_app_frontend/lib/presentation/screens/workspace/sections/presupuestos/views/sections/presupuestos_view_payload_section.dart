@@ -18,6 +18,11 @@ extension _GroupInvoicesBudgetsViewPayloadSection
     final useManualClient = _clientSource == _ClientSource.manual;
     final manualClientSnapshot = _buildManualClientSnapshotPayload();
     final linesPayload = _buildLinesPayload();
+    final blocksPayload = _useBlocks
+        ? _buildBlocksPayload(
+            includeDraftPlaceholders: includeDraftPlaceholders,
+          )
+        : _buildBlocksFromLinesPayload(linesPayload);
     return <String, dynamic>{
       if (!useManualClient && (_selectedClientId ?? '').trim().isNotEmpty)
         'clientId': _selectedClientId!.trim(),
@@ -39,9 +44,7 @@ extension _GroupInvoicesBudgetsViewPayloadSection
       'lines': linesPayload.isNotEmpty
           ? linesPayload
           : _buildLinesFromBlocksPayload(),
-      'blocks': _buildBlocksPayload(
-        includeDraftPlaceholders: includeDraftPlaceholders,
-      ),
+      'blocks': blocksPayload,
       'totals': _buildBudgetDiscountTotalsPayload(),
       'advancePercent': _budgetAdvancePercent ?? 0,
     };
@@ -248,6 +251,34 @@ extension _GroupInvoicesBudgetsViewPayloadSection
       });
     }
     return rows;
+  }
+
+  List<Map<String, dynamic>> _buildBlocksFromLinesPayload(
+    List<Map<String, dynamic>> lines,
+  ) {
+    return lines.map((line) {
+      final conceptItems = line['conceptItems'] is List
+          ? (line['conceptItems'] as List)
+              .map((item) => item.toString().trim())
+              .where((item) => item.isNotEmpty)
+              .toList(growable: false)
+          : const <String>[];
+      return <String, dynamic>{
+        'type': 'item',
+        'description': (line['description'] ?? '').toString(),
+        if ((line['conceptTitle'] ?? '').toString().trim().isNotEmpty)
+          'conceptTitle': line['conceptTitle'].toString().trim(),
+        if (conceptItems.isNotEmpty) 'conceptItems': conceptItems,
+        if ((line['serviceDate'] ?? '').toString().trim().isNotEmpty)
+          'serviceDate': line['serviceDate'],
+        'qty': line['quantity'] ?? line['qty'] ?? 1,
+        'unitPrice': line['unitPrice'] ?? 0,
+        'discountRate':
+            line['discountRate'] ?? line['discountPercent'] ?? 0,
+        'taxRate': line['taxRate'] ?? 21,
+        'isBillable': line['isBillable'] != false,
+      };
+    }).toList(growable: false);
   }
 
   String _budgetBlockBillableDescription(InvoiceBlockDraft block) {

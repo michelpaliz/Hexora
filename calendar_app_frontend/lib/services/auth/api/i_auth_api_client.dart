@@ -7,6 +7,7 @@ abstract class IAuthApiClient {
     required String email,
     required String password,
     String? invitationToken,
+    String? referralCode,
   });
 
   Future<Map<String, dynamic>> login({

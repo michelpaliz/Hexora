@@ -11,6 +11,7 @@ abstract class AuthRepository {
     required String email,
     required String password,
     String? invitationToken,
+    String? referralCode,
   });
   Future<void> logOut();
   Future<void> sendEmailVerification();

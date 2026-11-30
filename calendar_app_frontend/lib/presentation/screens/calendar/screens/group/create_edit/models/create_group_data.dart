@@ -9,6 +9,7 @@ import 'package:hexora/presentation/viewmodels/groups/use_cases/invite_members_u
 import 'package:hexora/presentation/viewmodels/groups/use_cases/search_users_usecase.dart';
 import 'package:hexora/presentation/viewmodels/groups/use_cases/update_group_usecase.dart';
 import 'package:hexora/presentation/viewmodels/groups/use_cases/upload_group_photo_usecase.dart';
+import 'package:hexora/presentation/screens/calendar/screens/group/create_edit/widgets/business_profile_fields.dart';
 import 'package:hexora/services/user/domain/user_domain.dart';
 import 'package:provider/provider.dart';
 
@@ -46,7 +47,8 @@ class _CreateGroupDataState extends State<CreateGroupData> {
   Uint8List? _logoBytes;
   bool _pickingLogo = false;
   int _step = 0;
-  String? _businessType;
+  String? _businessSector;
+  List<String> _businessActivities = const [];
   String _invoiceLanguage = 'es';
   String _currency = 'EUR';
   double _vatRate = 21;
@@ -165,7 +167,8 @@ class _CreateGroupDataState extends State<CreateGroupData> {
       ..setName(_name.text)
       ..setDescription(_description.text)
       ..configureBusinessSetup(
-        businessType: _businessType!,
+        businessSector: _businessSector,
+        businessActivities: _businessActivities,
         legalName: _legalName.text,
         taxId: _taxId.text,
         addressStreet: _street.text,
@@ -544,22 +547,24 @@ class _CreateGroupDataState extends State<CreateGroupData> {
           required: true,
         ),
         const SizedBox(height: 14),
-        DropdownButtonFormField<String>(
-          initialValue: _businessType,
-          isExpanded: true,
-          validator: (value) => value == null
-              ? _t('Selecciona un tipo de negocio.', 'Choose a business type.')
-              : null,
-          decoration: _decoration(_t('Tipo de negocio *', 'Business type *')),
-          items: _businessTypes
-              .map(
-                (type) => DropdownMenuItem(
-                  value: type.$1,
-                  child: Text(_isSpanish ? type.$2 : type.$3),
-                ),
-              )
-              .toList(),
-          onChanged: (value) => setState(() => _businessType = value),
+        Text(
+          _t('Información del negocio', 'Business information'),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _t(
+            '¿A qué se dedica tu negocio? Personalizaremos la experiencia y las sugerencias de IA. Puedes cambiarlo más adelante.',
+            'What does your business do? We will personalize your experience and AI suggestions. You can change this later.',
+          ),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 10),
+        BusinessProfileFields(
+          sector: _businessSector,
+          activities: _businessActivities,
+          onSectorChanged: (value) => setState(() => _businessSector = value),
+          onActivitiesChanged: (value) => setState(() => _businessActivities = value),
         ),
         const SizedBox(height: 14),
         _field(
@@ -1015,21 +1020,4 @@ class _CreateGroupDataState extends State<CreateGroupData> {
         ),
       );
 
-  static const _businessTypes = <(String, String, String)>[
-    ('gardening', 'Jardinería y piscinas', 'Gardening and pools'),
-    ('maintenance', 'Mantenimiento', 'Maintenance'),
-    ('cleaning', 'Limpieza', 'Cleaning'),
-    ('construction', 'Construcción', 'Construction'),
-    (
-      'professional_services',
-      'Servicios profesionales',
-      'Professional services'
-    ),
-    ('retail', 'Comercio', 'Retail'),
-    ('hospitality', 'Hostelería', 'Hospitality'),
-    ('education', 'Educación', 'Education'),
-    ('health', 'Salud', 'Healthcare'),
-    ('technology', 'Tecnología', 'Technology'),
-    ('other', 'Otro', 'Other'),
-  ];
 }

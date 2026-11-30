@@ -473,6 +473,7 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
 
   void _mergeUnnumberedReceiptDraft(Receipt? receipt) {
     if (!mounted || receipt == null) return;
+    if (receipt.groupId != widget.group.id) return;
     if (_receiptDrafts.any((item) => item.id == receipt.id)) return;
     setState(() {
       _receipts.removeWhere((item) => item.id == receipt.id);
@@ -570,13 +571,20 @@ class _GroupInvoicesScreenState extends State<GroupInvoicesScreen> {
         _billingApi.getByGroup(groupId),
       ]);
       if (!_isCurrentInvoiceLoad(groupId, loadRevision)) return;
-      final issuedReceipts = List<Receipt>.from(results[3] as List<Receipt>);
-      final draftReceipts = List<Receipt>.from(results[4] as List<Receipt>);
+      final issuedReceipts = List<Receipt>.from(
+        (results[3] as List<Receipt>)
+            .where((receipt) => receipt.groupId == groupId),
+      );
+      final draftReceipts = List<Receipt>.from(
+        (results[4] as List<Receipt>)
+            .where((receipt) => receipt.groupId == groupId),
+      );
       final needsUnnumberedDraftImmediately =
           _selectedMenu == 'receipts' || _selectedMenu == 'receipt_editor';
       final unnumberedDraft =
           needsUnnumberedDraftImmediately ? await unnumberedDraftFuture : null;
       if (unnumberedDraft != null &&
+          unnumberedDraft.groupId == groupId &&
           !draftReceipts.any((item) => item.id == unnumberedDraft.id)) {
         draftReceipts.insert(0, unnumberedDraft);
       }

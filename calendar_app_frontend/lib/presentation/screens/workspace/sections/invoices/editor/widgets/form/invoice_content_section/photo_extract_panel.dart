@@ -73,9 +73,13 @@ class InvoicePhotoExtractPanel extends StatelessWidget {
                           InvoiceAiChatDialog(controller: controller!),
                     ),
             icon: const Icon(Icons.auto_awesome_outlined),
-            label: Text(l.localeName.startsWith('es')
-                ? 'Crear factura con IA'
-                : 'Create invoice with AI'),
+            label: Text(controller?.editingIssued == true
+                ? (l.localeName.startsWith('es')
+                    ? 'Editar factura con IA'
+                    : 'Edit invoice with AI')
+                : (l.localeName.startsWith('es')
+                    ? 'Crear factura con IA'
+                    : 'Create invoice with AI')),
           ),
           const SizedBox(height: 12),
           Row(

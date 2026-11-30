@@ -4,6 +4,52 @@ part of '../receipt_editor_wizard_screen.dart';
 
 extension _ReceiptEditorWizardImportExtractSection
     on _ReceiptEditorWizardScreenState {
+  List<Map<String, dynamic>> _receiptAiLines() {
+    final lines = _payloadLines();
+    return [
+      for (var index = 0; index < lines.length; index++)
+        {...lines[index].toJson(), 'draftId': 'receipt-${index + 1}'},
+    ];
+  }
+
+  void _applyReceiptAiLines(List<Map<String, dynamic>> lines) {
+    for (final line in _lines) {
+      line.dispose();
+    }
+    _lines
+      ..clear()
+      ..addAll(lines.map((line) => ReceiptLineDraft.fromLine(
+            ReceiptLine.fromJson(line),
+          )));
+    if (_lines.isEmpty) _lines.add(ReceiptLineDraft.empty());
+    setState(() {
+      _linesInputTabIndex = 0;
+      _markDraftDirty();
+    });
+  }
+
+  Future<void> _openReceiptAiChat() async {
+    final receipt = await _ensureDraftForImport();
+    if (!mounted || receipt == null) return;
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    await showDialog<void>(
+      context: context,
+      builder: (_) => DocumentLinesAiChatDialog(
+        documentName: isEs ? 'recibo' : 'receipt',
+        initialLines: _receiptAiLines(),
+        issued: receipt.status == 'issued',
+        send: (message, currentLines, history) => _receiptsApi.chatAboutLines(
+          id: receipt.id,
+          message: message,
+          currentLines: currentLines,
+          history: history,
+          locale: isEs ? 'es' : 'en',
+        ),
+        onApply: _applyReceiptAiLines,
+      ),
+    );
+  }
+
   void _applyReceiptLinesFromReceipt(Receipt receipt) {
     for (final line in _lines) {
       line.dispose();

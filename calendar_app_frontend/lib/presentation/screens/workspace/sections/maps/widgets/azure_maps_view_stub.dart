@@ -17,11 +17,15 @@ class AzureMapsView extends StatelessWidget {
     this.onReady,
     this.onError,
     this.darkMode = false,
+    this.route,
+    this.language = 'es-ES',
   });
 
   final String clientId;
   final bool darkMode;
   final String accessToken;
+  final AzureMapRoute? route;
+  final String language;
   final List<AzureMapPin> pins;
   final String? selectedPinId;
   final AzureMapSelection? selection;

@@ -23,6 +23,10 @@ class GroupClient {
   String? phone;
   String? email;
 
+  /// Document workflows enabled for this customer. Legacy API records that
+  /// omit this field support both document types.
+  List<String> documentTypes;
+
   bool isActive;
   Map<String, dynamic>? meta;
   ClientBilling? billing;
@@ -50,6 +54,7 @@ class GroupClient {
     this.imageVersion,
     this.phone,
     this.email,
+    this.documentTypes = const ['invoice', 'receipt'],
     this.isActive = true,
     this.meta,
     this.billing,
@@ -76,6 +81,7 @@ class GroupClient {
     String? imageVersion,
     String? phone,
     String? email,
+    List<String>? documentTypes,
     bool? isActive,
     Map<String, dynamic>? meta,
     ClientBilling? billing,
@@ -101,6 +107,7 @@ class GroupClient {
       imageVersion: imageVersion ?? this.imageVersion,
       phone: phone ?? this.phone,
       email: email ?? this.email,
+      documentTypes: documentTypes ?? this.documentTypes,
       isActive: isActive ?? this.isActive,
       meta: meta ?? this.meta,
       billing: billing ?? this.billing,
@@ -134,6 +141,7 @@ class GroupClient {
           if (phone != null) 'phone': phone,
           if (email != null) 'email': email,
         },
+        'documentTypes': documentTypes,
         'isActive': isActive,
         if (meta != null) 'meta': meta,
         if (billing != null) 'billing': billing!.toJson(),
@@ -176,6 +184,7 @@ class GroupClient {
       imageVersion: (json['image'] as Map?)?['updatedAt']?.toString(),
       phone: contact?['phone']?.toString(),
       email: contact?['email']?.toString(),
+      documentTypes: _parseDocumentTypes(json['documentTypes']),
       isActive: json['isActive'] is bool ? json['isActive'] as bool : true,
       meta: (json['meta'] as Map?)?.cast<String, dynamic>(),
       billing: billingJson != null ? ClientBilling.fromJson(billingJson) : null,
@@ -211,6 +220,10 @@ class GroupClient {
       lastCurrentMonthInvoiceAt != null;
 
   bool get isMissingCurrentMonthInvoice => missingCurrentMonthInvoice == true;
+
+  bool get supportsInvoices => documentTypes.contains('invoice');
+
+  bool get supportsReceipts => documentTypes.contains('receipt');
 
   bool get hasIssuedInvoiceThisMonth =>
       hasCurrentMonthInvoice == true ||
@@ -277,7 +290,8 @@ class GroupClient {
       other.propertyKind == propertyKind &&
       other.customerType == customerType &&
       other.propertyType == propertyType &&
-      other.propertyRelationship == propertyRelationship;
+      other.propertyRelationship == propertyRelationship &&
+      _sameDocumentTypes(other.documentTypes, documentTypes);
 
   @override
   int get hashCode =>
@@ -290,7 +304,23 @@ class GroupClient {
       (propertyKind?.hashCode ?? 0) ^
       (customerType?.hashCode ?? 0) ^
       (propertyType?.hashCode ?? 0) ^
-      (propertyRelationship?.hashCode ?? 0);
+      (propertyRelationship?.hashCode ?? 0) ^
+      Object.hashAll([...documentTypes]..sort());
+}
+
+bool _sameDocumentTypes(List<String> left, List<String> right) {
+  if (left.length != right.length) return false;
+  return left.toSet().containsAll(right);
+}
+
+List<String> _parseDocumentTypes(dynamic value) {
+  if (value is! List) return const ['invoice', 'receipt'];
+  final parsed = value
+      .map((item) => item.toString().trim().toLowerCase())
+      .where((item) => item == 'invoice' || item == 'receipt')
+      .toSet()
+      .toList();
+  return parsed;
 }
 
 bool? _parseBool(dynamic value) {

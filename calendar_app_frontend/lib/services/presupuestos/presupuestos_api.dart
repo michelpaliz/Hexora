@@ -625,6 +625,27 @@ class PresupuestosApi {
     return _decodeMap(r);
   }
 
+  Future<Map<String, dynamic>> chatAboutTemplate({
+    required String groupId,
+    required String message,
+    required Map<String, dynamic> currentTemplate,
+    required List<Map<String, String>> history,
+    required String locale,
+  }) async {
+    final r = await AuthenticatedHttpClient.post(
+      _u('/templates/ai-chat'),
+      headers: _headers(),
+      body: jsonEncode({
+        'groupId': groupId.trim(),
+        'message': message.trim(),
+        'currentTemplate': currentTemplate,
+        'history': history,
+        'locale': locale,
+      }),
+    );
+    return _decodeMap(r);
+  }
+
   Future<Map<String, dynamic>> updateTemplate(
     String templateId,
     Map<String, dynamic> payload,
@@ -1002,6 +1023,26 @@ class PresupuestosApi {
 
     final streamed = await req.send();
     final response = await http.Response.fromStream(streamed);
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> chatAboutLines({
+    required String id,
+    required String message,
+    required List<Map<String, dynamic>> currentLines,
+    required List<Map<String, String>> history,
+    required String locale,
+  }) async {
+    final response = await AuthenticatedHttpClient.post(
+      _u('/$id/lines/ai-chat'),
+      headers: _headers(),
+      body: jsonEncode({
+        'message': message,
+        'currentLines': currentLines,
+        'history': history,
+        'locale': locale,
+      }),
+    );
     return _decodeMap(response);
   }
 

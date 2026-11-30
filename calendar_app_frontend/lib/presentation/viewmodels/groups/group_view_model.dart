@@ -43,6 +43,8 @@ class GroupEditorViewModel extends ChangeNotifier {
   final BillingProfileApi _billingProfileApi = BillingProfileApi();
 
   String _businessType = '';
+  String? _businessSector;
+  List<String> _businessActivities = const [];
   String _legalName = '';
   String _taxId = '';
   String _addressStreet = '';
@@ -87,8 +89,26 @@ class GroupEditorViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setBusinessSector(String? value) {
+    _businessSector = value?.trim().isNotEmpty == true ? value!.trim() : null;
+    if (_businessSector == null) _businessType = '';
+    notifyListeners();
+  }
+
+  void setBusinessActivities(List<String> value) {
+    _businessActivities = value
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toSet()
+        .take(12)
+        .toList(growable: false);
+    notifyListeners();
+  }
+
   void configureBusinessSetup({
-    required String businessType,
+    String? businessType,
+    String? businessSector,
+    List<String> businessActivities = const [],
     required String legalName,
     required String taxId,
     required String addressStreet,
@@ -102,7 +122,11 @@ class GroupEditorViewModel extends ChangeNotifier {
     required num vatRate,
     required String invoiceLanguage,
   }) {
-    _businessType = businessType.trim();
+    _businessType = businessType?.trim() ?? '';
+    _businessSector = businessSector?.trim().isNotEmpty == true
+        ? businessSector!.trim()
+        : null;
+    _businessActivities = businessActivities;
     _legalName = legalName.trim();
     _taxId = taxId.trim();
     _addressStreet = addressStreet.trim();
@@ -132,7 +156,6 @@ class GroupEditorViewModel extends ChangeNotifier {
   bool get isSubmitting => status == GroupEditorStatus.loading;
   bool get canSubmit =>
       _state.name.trim().isNotEmpty &&
-      _businessType.isNotEmpty &&
       _legalName.isNotEmpty &&
       _taxId.isNotEmpty &&
       _addressStreet.isNotEmpty &&
@@ -157,7 +180,9 @@ class GroupEditorViewModel extends ChangeNotifier {
     _editingGroupId = g.id;
     _businessType = (g.businessType?.trim().isNotEmpty ?? false)
         ? g.businessType!.trim()
-        : 'other';
+        : '';
+    _businessSector = g.effectiveBusinessSector;
+    _businessActivities = g.businessActivities;
     _update(_state.copyWith(
       name: g.name,
       description: g.description,
@@ -227,6 +252,8 @@ class GroupEditorViewModel extends ChangeNotifier {
           name: _state.name,
           description: _state.description,
           businessType: _businessType,
+          businessSector: _businessSector,
+          businessActivities: _businessActivities,
         );
 
         if (_state.image != null) {
@@ -244,7 +271,9 @@ class GroupEditorViewModel extends ChangeNotifier {
       final created = await createGroup(
         name: _state.name,
         description: _state.description,
-        businessType: _businessType,
+        businessType: _businessType.isEmpty ? null : _businessType,
+        businessSector: _businessSector,
+        businessActivities: _businessActivities,
         invoiceLanguage: _invoiceLanguage,
         legalName: _legalName,
         taxId: _taxId,

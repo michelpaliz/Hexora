@@ -19,6 +19,7 @@ class AuthApiClientImpl implements IAuthApiClient {
     required String email,
     required String password,
     String? invitationToken,
+    String? referralCode,
   }) async {
     final res = await http.post(
       Uri.parse('$_base/auth/register'),
@@ -31,6 +32,8 @@ class AuthApiClientImpl implements IAuthApiClient {
         'autoStatementImportEnabled': true,
         if (invitationToken != null && invitationToken.isNotEmpty)
           'invitationToken': invitationToken,
+        if (referralCode != null && referralCode.isNotEmpty)
+          'referralCode': referralCode,
       }),
     );
     return _decode(res);
