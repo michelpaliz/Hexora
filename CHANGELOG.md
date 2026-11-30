@@ -27,6 +27,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Invoice AI now offers an unsaved PDF preview beside the line editor, using the current invoice template and proposed lines, totals, discounts, and invoice-wide note. (`invoice-ai-live-preview`)
+- Invoice AI chat now displays its written reply beside each proposed draft and flags units left unresolved when users ask for a unit review. (`invoice-global-notes`, `invoice-line-measurement-units`)
 - Invoice, receipt, quotation and expense tables now keep document counts on the left while aligning taxable base, VAT and final totals with the monetary columns on the right, with a compact responsive layout on narrower workspaces. (`aligned-financial-table-summaries`)
 - Invoice AI now proposes a separate invoice-wide note and shows it for review before saving, so shared context does not repeat under individual concepts. (`invoice-global-notes`)
 - Invoice lines now preserve explicit measurement units such as hours, items and metres through AI review, manual editing, saving and PDF output; ambiguous units remain unset for user confirmation. (`invoice-line-measurement-units`)

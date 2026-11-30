@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +9,7 @@ import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/w
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/pdf_preview/pdf_preview_launcher.dart'
     as pdf_launcher;
 import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
+import 'package:hexora/presentation/shared/widgets/documents/pdf_inline_preview.dart';
 import 'package:hexora/services/invoicing/invoice_api.dart';
 import 'package:hexora/services/invoicing/invoice_lines_ocr_models.dart';
 import 'package:hexora/services/invoicing/invoice_lines_ocr_service.dart';
@@ -53,6 +56,11 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   bool _draftCollapsed = false;
   bool _draftHasUnseenUpdate = false;
   bool _wideWorkspace = false;
+  int _rightPanelTab = 0;
+  Uint8List? _proposalPdfBytes;
+  String? _proposalPreviewError;
+  bool _loadingProposalPdf = false;
+  int _proposalPreviewRequestId = 0;
   bool _hasApplicableAiRevision = false;
   String? _previewingInvoiceId;
   late final TabController _compactTabs;
@@ -479,11 +487,12 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         for (final draft in sentDrafts) draft: _draftIds[draft]!,
       };
       final sentLines = List<OcrExtractedLineDraft>.of(_suggestedLines);
+      final sentInvoiceNote = _suggestedInvoiceNote ?? widget.controller.notes.text;
       final response = await _service.chatAboutInvoice(
         invoiceId: draftId,
         message: text,
         draftLines: sentLines,
-        invoiceNote: _suggestedInvoiceNote ?? widget.controller.notes.text,
+        invoiceNote: sentInvoiceNote,
         history: _apiConversationHistory(),
         locale: _isSpanish ? 'es' : 'en',
         file: _file,
@@ -501,6 +510,15 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
             line.taxRate < 0 ||
             line.needsPrice;
       }).length;
+      final asksAboutUnits = RegExp(
+        r'\b(unidad(?:es)?|medida|horas?|hours?|units?|measurement)\b',
+        caseSensitive: false,
+      ).hasMatch(text);
+      final unitReviewCount = asksAboutUnits
+          ? response.draftLines.where((line) =>
+              (line.unit ?? '').trim().isEmpty &&
+              (line.unitLabel ?? '').trim().isEmpty).length
+          : 0;
       setState(() {
         _draftId = draftId;
         _messages.add({
@@ -536,7 +554,8 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
           'status': response.outOfScope ||
                   response.requiresSingleInvoice ||
                   response.hasMathCorrections ||
-                  reviewCount > 0
+                  reviewCount > 0 ||
+                  unitReviewCount > 0
               ? 'warning'
               : 'processed',
           if (!response.requiresSingleInvoice && !response.outOfScope)
@@ -545,12 +564,27 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
             'total': responseTotal.toString(),
           if (!response.requiresSingleInvoice && !response.outOfScope)
             'reviewCount': reviewCount.toString(),
+          if (!response.requiresSingleInvoice && !response.outOfScope)
+            'unitReviewCount': unitReviewCount.toString(),
+          if (!response.requiresSingleInvoice && !response.outOfScope &&
+              asksAboutUnits)
+            'unitSpecifiedCount':
+                (response.draftLines.length - unitReviewCount).toString(),
+          if (!response.requiresSingleInvoice && !response.outOfScope &&
+              response.invoiceNote != null &&
+              response.invoiceNote != sentInvoiceNote)
+            'noteAction': response.invoiceNote!.isEmpty ? 'removed' : 'updated',
           if (concurrentEdits) 'concurrentEdits': 'true',
         });
         _message.clear();
         _file = null;
       });
       _scrollToLatestIfNeeded(followConversation);
+      if (_rightPanelTab == 1 &&
+          !response.requiresSingleInvoice &&
+          !response.outOfScope) {
+        _loadProposalPdf();
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error is OcrExtractionException
@@ -710,6 +744,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
     final lineCount = int.tryParse(item['lineCount'] ?? '');
     final total = double.tryParse(item['total'] ?? '');
     final reviewCount = int.tryParse(item['reviewCount'] ?? '') ?? 0;
+    final unitReviewCount = int.tryParse(item['unitReviewCount'] ?? '') ?? 0;
+    final unitSpecifiedCount = int.tryParse(item['unitSpecifiedCount'] ?? '');
+    final noteAction = item['noteAction'];
     final warning = status == 'warning';
     const statusColor = Color(0xFFD97706);
 
@@ -843,6 +880,26 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                     style: textTheme.bodySmall?.copyWith(color: statusColor),
                   ),
                 ],
+                if (unitReviewCount > 0) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    isEs
+                        ? '$unitReviewCount líneas siguen sin unidad de medida; indícala antes de guardar si corresponde.'
+                        : '$unitReviewCount lines still have no measurement unit; specify it before saving if applicable.',
+                    style: textTheme.bodySmall?.copyWith(color: statusColor),
+                  ),
+                ],
+                if (unitSpecifiedCount != null) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    isEs
+                        ? '$unitSpecifiedCount líneas tienen unidad de medida especificada.'
+                        : '$unitSpecifiedCount lines have a specified measurement unit.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ],
               if (item['concurrentEdits'] == 'true') ...[
                 const SizedBox(height: 4),
@@ -855,13 +912,21 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                   ),
                 ),
               ],
-              if (lineCount == null &&
-                  (item['text'] ?? '').trim().isNotEmpty) ...[
+              if (noteAction != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  noteAction == 'removed'
+                      ? (isEs ? 'Se propone quitar la nota general.' : 'The invoice-wide note is proposed for removal.')
+                      : (isEs ? 'Se propone actualizar la nota general.' : 'The invoice-wide note is proposed for an update.'),
+                  style: textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                ),
+              ],
+              if ((item['text'] ?? '').trim().isNotEmpty) ...[
                 const SizedBox(height: 5),
                 InvoiceAiAssistantDetail(
                   text: item['text']!,
                   isSpanish: isEs,
-                  initiallyExpanded: lineCount == null,
+                  initiallyExpanded: true,
                 ),
               ],
             ],
@@ -1453,11 +1518,179 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
     );
   }
 
-  Widget _buildInvoicePreview(
+  Widget _buildRightPanel(
     BuildContext context,
     bool isEs, {
     bool canCollapse = false,
   }) {
+    final colors = Theme.of(context).colorScheme;
+    final tabs = [
+      (Icons.edit_note_rounded, _showEditor
+          ? (isEs ? 'Editar líneas' : 'Edit lines')
+          : (isEs ? 'Líneas' : 'Lines')),
+      (Icons.picture_as_pdf_outlined, isEs ? 'Vista previa' : 'Preview'),
+    ];
+    return Column(
+      children: [
+        Row(
+          children: [
+            for (var index = 0; index < tabs.length; index++)
+              Expanded(
+                child: TextButton.icon(
+                  key: ValueKey('invoice-ai-right-tab-$index'),
+                  onPressed: () {
+                    setState(() => _rightPanelTab = index);
+                    if (index == 1) _loadProposalPdf();
+                  },
+                  icon: Icon(tabs[index].$1, size: 17),
+                  label: Text(tabs[index].$2),
+                  style: TextButton.styleFrom(
+                    foregroundColor: _rightPanelTab == index
+                        ? colors.primary
+                        : colors.onSurfaceVariant,
+                    backgroundColor: _rightPanelTab == index
+                        ? colors.primaryContainer.withValues(alpha: .42)
+                        : null,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+                    ),
+                  ),
+                ),
+              ),
+            if (canCollapse)
+              IconButton(
+                key: const ValueKey('invoice-ai-collapse-draft'),
+                tooltip: isEs ? 'Ocultar panel' : 'Hide panel',
+                onPressed: () => setState(() => _draftCollapsed = true),
+                icon: const Icon(Icons.chevron_right_rounded, size: 18),
+              ),
+          ],
+        ),
+        Expanded(
+          child: _rightPanelTab == 0
+              ? _buildInvoicePreview(context, isEs)
+              : _buildProposalPreview(context, isEs),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _loadProposalPdf() async {
+    final requestId = ++_proposalPreviewRequestId;
+    final invoiceId = _draftId;
+    if (invoiceId == null || _suggestedLines.isEmpty ||
+        _suggestedLines.any((line) => line.description.trim().isEmpty ||
+            line.quantity <= 0 || line.unitPrice < 0 || line.needsPrice ||
+            line.taxRate < 0 || line.taxRate > 100)) {
+      if (mounted) {
+        setState(() {
+          _proposalPdfBytes = null;
+          _proposalPreviewError = null;
+          _loadingProposalPdf = false;
+        });
+      }
+      return;
+    }
+    setState(() {
+      _loadingProposalPdf = true;
+      _proposalPdfBytes = null;
+      _proposalPreviewError = null;
+    });
+    try {
+      final bytes = await _service.previewAiProposalPdf(
+        invoiceId: invoiceId,
+        draftLines: _suggestedLines,
+        invoiceNote: _suggestedInvoiceNote ?? widget.controller.notes.text,
+        locale: _isSpanish ? 'es' : 'en',
+        discountAmount: widget.controller.discountAmountValue?.toDouble() ?? 0,
+        discountPercent: widget.controller.discountPercentValue?.toDouble() ?? 0,
+      );
+      if (!mounted || requestId != _proposalPreviewRequestId) return;
+      setState(() => _proposalPdfBytes = bytes);
+    } catch (error) {
+      if (!mounted || requestId != _proposalPreviewRequestId) return;
+      setState(() => _proposalPreviewError = error is OcrExtractionException
+          ? error.userMessage
+          : (_isSpanish
+              ? 'No se pudo cargar el PDF de la propuesta.'
+              : 'Could not load the proposal PDF.'));
+    } finally {
+      if (mounted && requestId == _proposalPreviewRequestId) {
+        setState(() => _loadingProposalPdf = false);
+      }
+    }
+  }
+
+  Widget _buildProposalPreview(BuildContext context, bool isEs) {
+    final colors = Theme.of(context).colorScheme;
+    if (_loadingProposalPdf) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final bytes = _proposalPdfBytes;
+    if (bytes != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              isEs ? 'PDF de la propuesta · sin guardar' : 'Proposal PDF · unsaved',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) => PdfInlinePreview(
+                bytes: bytes,
+                height: constraints.maxHeight,
+                showToolbar: false,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    final message = _proposalPreviewError ?? (isEs
+        ? 'Completa las líneas antes de previsualizar el PDF.'
+        : 'Complete the lines before previewing the PDF.');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.picture_as_pdf_outlined,
+                size: 32, color: colors.onSurfaceVariant),
+            const SizedBox(height: 10),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              children: [
+                if (_proposalPreviewError != null)
+                  TextButton(
+                    onPressed: _loadProposalPdf,
+                    child: Text(isEs ? 'Reintentar' : 'Retry'),
+                  ),
+                TextButton(
+                  onPressed: () => setState(() => _rightPanelTab = 0),
+                  child: Text(isEs ? 'Volver a líneas' : 'Back to lines'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInvoicePreview(
+    BuildContext context,
+    bool isEs,
+  ) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final completeLines = _suggestedLines.where(_isCompleteLine).toList();
@@ -1521,19 +1754,6 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              if (canCollapse) ...[
-                const SizedBox(width: 4),
-                IconButton(
-                  key: const ValueKey('invoice-ai-collapse-draft'),
-                  tooltip: isEs ? 'Ocultar borrador' : 'Hide draft',
-                  onPressed: () => setState(() => _draftCollapsed = true),
-                  visualDensity: VisualDensity.compact,
-                  constraints:
-                      const BoxConstraints.tightFor(width: 30, height: 30),
-                  padding: EdgeInsets.zero,
-                  icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                ),
-              ],
             ],
           ),
           if (_sending) ...[
@@ -1881,7 +2101,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                         else
                           Expanded(
                             flex: 3,
-                            child: _buildInvoicePreview(
+                            child: _buildRightPanel(
                               context,
                               isEs,
                               canCollapse: true,
@@ -1967,7 +2187,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                         controller: _compactTabs,
                         children: [
                           _buildChatPane(context, isEs),
-                          _buildInvoicePreview(context, isEs),
+                          _buildRightPanel(context, isEs),
                         ],
                       ),
                     ),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:hexora/models/invoice/invoice_line.dart';
 import 'package:hexora/services/auth/token/authenticated_http_client.dart';
@@ -132,6 +133,48 @@ class InvoiceLinesOcrService {
           normalizeExtractedLine(rawLines[i], i),
       ],
     );
+  }
+
+  Future<Uint8List> previewAiProposalPdf({
+    required String invoiceId,
+    required List<OcrExtractedLineDraft> draftLines,
+    required String invoiceNote,
+    required String locale,
+    required double discountAmount,
+    required double discountPercent,
+  }) async {
+    final isEs = locale.toLowerCase().startsWith('es');
+    final response = await AuthenticatedHttpClient.post(
+      Uri.parse('${ApiConstants.baseUrl}/invoices/$invoiceId/lines/ai-preview'),
+      client: _client,
+      body: jsonEncode({
+        'draftLines': draftLines.map((line) => line.toJson()).toList(),
+        'invoiceNote': invoiceNote,
+        'locale': locale,
+        'discountAmount': discountAmount,
+        'discountPercent': discountPercent,
+      }),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw OcrExtractionException(
+        statusCode: response.statusCode,
+        userMessage: isEs
+            ? 'No se pudo generar el PDF de la propuesta. Inténtalo de nuevo.'
+            : 'Could not generate the proposal PDF. Please try again.',
+        debugMessage: response.reasonPhrase ?? 'Preview request failed',
+      );
+    }
+    if (response.bodyBytes.length < 5 ||
+        ascii.decode(response.bodyBytes.sublist(0, 5), allowInvalid: true) !=
+            '%PDF-') {
+      throw OcrExtractionException(
+        userMessage: isEs
+            ? 'La vista previa PDF no es válida. Inténtalo de nuevo.'
+            : 'The PDF preview is invalid. Please try again.',
+        debugMessage: 'Invalid PDF response',
+      );
+    }
+    return response.bodyBytes;
   }
 
   Future<OcrExtractResponse> extractInvoiceLinesFromImage({

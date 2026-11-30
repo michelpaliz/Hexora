@@ -23,7 +23,7 @@ Add a note that applies to the whole invoice without repeating it under each bil
 
 ### Content
 
-The invoice AI can propose a separate invoice-wide note and show it for review before saving. New invoice PDFs display that note once beneath the line table. Audited revisions of issued invoices can also use the note section while retaining the previous appearance in version history.
+The invoice AI can propose a separate invoice-wide note and show it for review before saving. Its written response remains visible beside the proposed draft, including any clarification it needs about measurement units. New invoice PDFs display the note once beneath the line table. Audited revisions of issued invoices can also use the note section while retaining the previous appearance in version history.
 
 ## Español
 
@@ -37,4 +37,4 @@ Añade una nota para toda la factura sin repetirla bajo cada concepto facturado.
 
 ### Contenido
 
-La IA de facturas puede proponer una nota general y mostrarla para revisión antes de guardar. Los nuevos PDF muestran la nota una sola vez debajo de la tabla de conceptos. Las revisiones auditadas de facturas emitidas también pueden usar esta sección y conservan la apariencia anterior en el historial de versiones.
+La IA de facturas puede proponer una nota general y mostrarla para revisión antes de guardar. Su respuesta escrita permanece visible junto al borrador, incluidas las aclaraciones que necesite sobre unidades de medida. Los nuevos PDF muestran la nota una sola vez debajo de la tabla de conceptos. Las revisiones auditadas de facturas emitidas también pueden usar esta sección y conservan la apariencia anterior en el historial de versiones.
