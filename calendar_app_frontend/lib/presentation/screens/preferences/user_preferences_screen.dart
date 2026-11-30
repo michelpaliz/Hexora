@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/presentation/screens/preferences/preference_controls.dart';
+import 'package:hexora/presentation/screens/preferences/mobile_navigation_preference.dart';
 
 /// Full-screen preferences route used from the profile, home and account menus.
 ///
@@ -62,6 +63,14 @@ class UserPreferencesView extends StatelessWidget {
           icon: Icons.navigation_outlined,
           label: l.preferencesNavigation,
           child: const NavigationPreference(),
+        ),
+        const SizedBox(height: 12),
+        _PreferencesGroup(
+          icon: Icons.phone_android_rounded,
+          label: Localizations.localeOf(context).languageCode == 'es'
+              ? 'Personalizar menú inferior'
+              : 'Customize bottom navigation',
+          child: const MobileNavigationPreference(),
         ),
         const SizedBox(height: 12),
         _PreferencesGroup(

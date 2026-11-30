@@ -27,4 +27,31 @@ class UserPreferencesApi {
       throw Exception('Unable to save user preferences (${response.statusCode})');
     }
   }
+
+  static Uri _mobileNavigationUri(String businessId) => Uri.parse(
+        '${ApiConstants.baseUrl}/users/me/preferences/mobile-navigation/${Uri.encodeComponent(businessId)}',
+      );
+
+  static Future<List<String>?> loadMobileNavigation(String businessId) async {
+    final response = await AuthenticatedHttpClient.get(
+      _mobileNavigationUri(businessId),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Unable to load mobile navigation (${response.statusCode})');
+    }
+    final decoded = jsonDecode(response.body);
+    final modules = decoded is Map<String, dynamic> ? decoded['modules'] : null;
+    return modules is List ? modules.whereType<String>().toList() : null;
+  }
+
+  static Future<void> updateMobileNavigation(
+      String businessId, List<String> modules) async {
+    final response = await AuthenticatedHttpClient.patch(
+      _mobileNavigationUri(businessId),
+      body: jsonEncode({'modules': modules}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Unable to save mobile navigation (${response.statusCode})');
+    }
+  }
 }

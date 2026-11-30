@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:hexora/models/user/user_preferences.dart';
 import 'package:hexora/services/user/user_preferences_api.dart';
+import 'package:hexora/presentation/screens/workspace/dashboard/navigation/mobile_nav_registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 typedef UserPreferencesLoader = Future<Map<String, dynamic>> Function();
@@ -44,6 +45,8 @@ class UserPreferencesProvider extends ChangeNotifier {
   bool _topNavCollapsed = false;
   bool _showDailyQuote = true;
   Set<String> _favoriteBusinessIds = <String>{};
+  final Map<String, List<String>?> _mobileNavigationByBusiness = {};
+  final Map<String, int> _mobileNavigationLoadVersion = {};
 
   bool get isLoaded => _loaded;
   String? get userId => _userId;
@@ -53,6 +56,77 @@ class UserPreferencesProvider extends ChangeNotifier {
   bool get topNavCollapsed => _topNavCollapsed;
   bool get showDailyQuote => _showDailyQuote;
   Set<String> get favoriteBusinessIds => Set.unmodifiable(_favoriteBusinessIds);
+  List<String>? mobileNavigationFor(String businessId) {
+    final modules = _mobileNavigationByBusiness[businessId];
+    return modules == null ? null : List.unmodifiable(modules);
+  }
+
+  Future<void> loadMobileNavigation(String businessId) async {
+    final currentUserId = _userId;
+    if (currentUserId == null || businessId.isEmpty) return;
+    final version = (_mobileNavigationLoadVersion[businessId] ?? 0) + 1;
+    _mobileNavigationLoadVersion[businessId] = version;
+    SharedPreferences? preferences;
+    try {
+      preferences = await SharedPreferences.getInstance();
+    } catch (error) {
+      debugPrint('[UserPreferencesProvider] mobile cache unavailable: $error');
+    }
+    if (_userId != currentUserId ||
+        _mobileNavigationLoadVersion[businessId] != version) return;
+    final cached = preferences?.getStringList(
+      _mobileNavigationKeyFor(currentUserId, businessId),
+    );
+    _mobileNavigationByBusiness[businessId] = cached == null
+        ? null
+        : MobileNavRegistry.validSelection(cached);
+    notifyListeners();
+    try {
+      final remote = await UserPreferencesApi.loadMobileNavigation(businessId);
+      if (_userId != currentUserId ||
+          _mobileNavigationLoadVersion[businessId] != version) return;
+      final valid = remote == null ? null : MobileNavRegistry.validSelection(remote);
+      _mobileNavigationByBusiness[businessId] = valid;
+      if (valid == null) {
+        await preferences?.remove(
+          _mobileNavigationKeyFor(currentUserId, businessId),
+        );
+      } else {
+        await preferences?.setStringList(
+          _mobileNavigationKeyFor(currentUserId, businessId), valid,
+        );
+      }
+      notifyListeners();
+    } catch (error) {
+      debugPrint('[UserPreferencesProvider] mobile navigation load failed: $error');
+      rethrow;
+    }
+  }
+
+  Future<void> saveMobileNavigation(String businessId, List<String> modules) async {
+    final currentUserId = _userId;
+    if (currentUserId == null || businessId.isEmpty) {
+      throw StateError('No user or business selected');
+    }
+    final valid = MobileNavRegistry.validSelection(modules);
+    if (valid.length != modules.length) {
+      throw ArgumentError('Invalid mobile navigation modules');
+    }
+    _mobileNavigationLoadVersion[businessId] =
+        (_mobileNavigationLoadVersion[businessId] ?? 0) + 1;
+    await UserPreferencesApi.updateMobileNavigation(businessId, valid);
+    if (_userId != currentUserId) return;
+    _mobileNavigationByBusiness[businessId] = valid;
+    notifyListeners();
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setStringList(
+        _mobileNavigationKeyFor(currentUserId, businessId), valid,
+      );
+    } catch (error) {
+      debugPrint('[UserPreferencesProvider] mobile cache save failed: $error');
+    }
+  }
 
   Future<void> bindUser(String? userId) async {
     final normalized = userId?.trim();
@@ -68,6 +142,8 @@ class UserPreferencesProvider extends ChangeNotifier {
     _topNavCollapsed = false;
     _showDailyQuote = true;
     _favoriteBusinessIds = <String>{};
+    _mobileNavigationByBusiness.clear();
+    _mobileNavigationLoadVersion.clear();
     final version = ++_loadVersion;
     notifyListeners();
     if (nextUserId == null) return;
@@ -364,6 +440,9 @@ class UserPreferencesProvider extends ChangeNotifier {
 
   static String _favoritesKeyFor(String userId) =>
       'hexora.user.$userId.favorite_businesses';
+
+  static String _mobileNavigationKeyFor(String userId, String businessId) =>
+      'hexora.user.$userId.business.$businessId.mobile_bottom_navigation';
 
   static String _modeToStorage(NavigationDisplayMode mode) => mode.name;
 

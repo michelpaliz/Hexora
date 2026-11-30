@@ -2,16 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/theme/themes/navigation_tokens.dart';
+import 'package:hexora/state/user_preferences_provider.dart';
+import 'package:provider/provider.dart';
 
 import '../state/group_dashboard_state.dart';
 import 'dashboard_sections.dart';
+import 'mobile_nav_registry.dart';
 
 /// Compact business-dashboard navigation for mobile screens.
 ///
 /// Destinations open the existing dashboard sections. The dashboard itself is
 /// always the selected destination because pushed sections provide their own
 /// navigation state when visible.
-class DashboardMobileNav extends StatelessWidget {
+class DashboardMobileNav extends StatefulWidget {
   const DashboardMobileNav({
     super.key,
     required this.state,
@@ -20,18 +23,36 @@ class DashboardMobileNav extends StatelessWidget {
   final GroupDashboardState state;
 
   @override
+  State<DashboardMobileNav> createState() => _DashboardMobileNavState();
+}
+
+class _DashboardMobileNavState extends State<DashboardMobileNav> {
+  String? _loadedFor;
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final userId = state.user?.id;
+    final businessId = state.group.id;
+    final loadKey = '$userId:$businessId';
+    if (userId != null && _loadedFor != loadKey) {
+      _loadedFor = loadKey;
+      final preferences = context.read<UserPreferencesProvider>();
+      Future.microtask(() async {
+        await preferences.bindUser(userId);
+        await preferences.loadMobileNavigation(businessId);
+      }).catchError((Object error) {
+        debugPrint('[DashboardMobileNav] preference load failed: $error');
+      });
+    }
     final l = AppLocalizations.of(context)!;
-    final es = l.localeName.startsWith('es');
     final cs = Theme.of(context).colorScheme;
     final activeSection = state.activeSection;
-    final primarySections = <String>{
-      Sections.emails,
-      Sections.workers,
-      Sections.chat,
-      Sections.businessChat,
-      Sections.profile,
-    };
+    final preferences = context.watch<UserPreferencesProvider>();
+    final modules = MobileNavRegistry.visibleModules(
+      preferences.mobileNavigationFor(businessId), state.canSeeAdmin,
+      state.group,
+    );
 
     void select(String section) => state.selectSection(section);
 
@@ -56,44 +77,21 @@ class DashboardMobileNav extends StatelessWidget {
                 child: _DashboardNavItem(
                   icon: LucideIcons.house,
                   label: l.home,
-                  selected: !primarySections.contains(activeSection),
+                  selected: activeSection == Sections.home,
                   onTap: () => select(Sections.home),
                 ),
               ),
-              Expanded(
-                child: _DashboardNavItem(
-                  icon: LucideIcons.mail,
-                  label: es ? 'Correo' : 'Email',
-                  selected: activeSection == Sections.emails,
-                  onTap: () => select(Sections.emails),
-                ),
-              ),
-              Expanded(
-                child: _DashboardNavItem(
-                  icon: LucideIcons.users,
-                  label: es ? 'Trabajadores' : 'Workers',
-                  selected: activeSection == Sections.workers,
-                  onTap: () => select(Sections.workers),
-                ),
-              ),
-              if (state.canSeeAdmin)
+              for (final module in modules)
                 Expanded(
                   child: _DashboardNavItem(
-                    icon: LucideIcons.sparkles,
-                    label: es ? 'IA' : 'AI',
-                    tooltip: l.insightsChatFabTooltip,
-                    selected: activeSection == Sections.chat,
-                    onTap: () => select(Sections.chat),
+                    icon: module.icon,
+                    label: module.label(context),
+                    tooltip: module.id == Sections.chat
+                        ? l.insightsChatFabTooltip : null,
+                    selected: activeSection == module.id,
+                    onTap: () => select(module.id),
                   ),
                 ),
-              Expanded(
-                child: _DashboardNavItem(
-                  icon: LucideIcons.messageCircle,
-                  label: es ? 'Chat' : 'Chat',
-                  selected: activeSection == Sections.businessChat,
-                  onTap: () => select(Sections.businessChat),
-                ),
-              ),
             ],
           ),
         ),
