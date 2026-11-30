@@ -26,6 +26,8 @@ import 'package:hexora/presentation/screens/notifications/show-notifications/wid
 import 'package:hexora/presentation/viewmodels/notifications/notification_view_model.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
+import 'package:hexora/presentation/shared/widgets/notifications/hexora_notification_components.dart';
+import 'package:hexora/theme/colors/app_colors.dart';
 
 class GroupNotificationsScreen extends StatefulWidget {
   const GroupNotificationsScreen({super.key, required this.group});
@@ -82,9 +84,7 @@ class _GroupNotificationsScreenState extends State<GroupNotificationsScreen> {
     });
     try {
       final data = await _viewModel.fetchNotificationsForGroup(groupId);
-      if (!mounted ||
-          revision != _loadRevision ||
-          widget.group.id != groupId) {
+      if (!mounted || revision != _loadRevision || widget.group.id != groupId) {
         return;
       }
       setState(() {
@@ -92,9 +92,7 @@ class _GroupNotificationsScreenState extends State<GroupNotificationsScreen> {
         _loading = false;
       });
     } catch (e) {
-      if (!mounted ||
-          revision != _loadRevision ||
-          widget.group.id != groupId) {
+      if (!mounted || revision != _loadRevision || widget.group.id != groupId) {
         return;
       }
       setState(() {
@@ -366,37 +364,28 @@ class _GroupNotificationsScreenState extends State<GroupNotificationsScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final t = theme.textTheme;
 
     Widget body;
     if (_loading) {
-      body = const Center(child: CircularProgressIndicator());
+      body = HexoraNotificationState(
+        kind: HexoraNotificationStateKind.loading,
+        message: Localizations.localeOf(context).languageCode == 'es'
+            ? 'Cargando notificaciones…'
+            : 'Loading notifications…',
+      );
     } else if (_error != null && _notifications.isEmpty) {
-      body = Center(
-          child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l.groupNotificationsError,
-                      style: t.bodyLarge, textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                      onPressed: _load,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: Text(
-                          Localizations.localeOf(context).languageCode == 'es'
-                              ? 'Reintentar'
-                              : 'Retry')),
-                ],
-              )));
+      body = HexoraNotificationState(
+        kind: HexoraNotificationStateKind.error,
+        message: l.groupNotificationsError,
+        actionLabel: Localizations.localeOf(context).languageCode == 'es'
+            ? 'Reintentar'
+            : 'Retry',
+        onAction: _load,
+      );
     } else if (_notifications.isEmpty) {
-      body = Center(
-        child: Text(
-          l.groupNotificationsEmpty,
-          style: t.bodyLarge,
-          textAlign: TextAlign.center,
-        ),
+      body = HexoraNotificationState(
+        kind: HexoraNotificationStateKind.empty,
+        message: l.groupNotificationsEmpty,
       );
     } else {
       final tabs = _buildTabs(context, _notifications);
@@ -404,10 +393,7 @@ class _GroupNotificationsScreenState extends State<GroupNotificationsScreen> {
         length: tabs.length,
         child: Column(
           children: [
-            TabBar(
-              tabAlignment: TabAlignment.start,
-              isScrollable: true,
-              labelStyle: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            HexoraNotificationTabs(
               tabs: tabs.map((tab) => Tab(text: tab.label)).toList(),
             ),
             Expanded(
@@ -442,21 +428,25 @@ class _GroupNotificationsScreenState extends State<GroupNotificationsScreen> {
 
     return Scaffold(
       appBar: SectionAppBar(
-        title: MediaQuery.sizeOf(context).width < 600
-            ? (Localizations.localeOf(context).languageCode == 'es'
-                ? 'Notificaciones'
-                : 'Notifications')
-            : l.groupNotificationsTitle(widget.group.name),
+        title: Localizations.localeOf(context).languageCode == 'es'
+            ? 'Notificaciones'
+            : 'Notifications',
+        subtitle: widget.group.name,
       ),
-      body: SafeArea(
-          top: false,
-          child: Stack(children: [
-            AbsorbPointer(absorbing: _processing, child: body),
-            if (_processing)
-              const Align(
-                  alignment: Alignment.topCenter,
-                  child: LinearProgressIndicator()),
-          ])),
+      body: ColoredBox(
+        color: theme.brightness == Brightness.light
+            ? AppColors.workspaceCanvas
+            : theme.colorScheme.surface,
+        child: SafeArea(
+            top: false,
+            child: Stack(children: [
+              AbsorbPointer(absorbing: _processing, child: body),
+              if (_processing)
+                const Align(
+                    alignment: Alignment.topCenter,
+                    child: LinearProgressIndicator()),
+            ])),
+      ),
     );
   }
 
@@ -476,7 +466,7 @@ class _GroupNotificationsScreenState extends State<GroupNotificationsScreen> {
 
     final tabs = <_NotificationTab>[
       _NotificationTab(
-        label: loc.all,
+        label: '${loc.all} (${notifications.length})',
         notifications: notifications,
       ),
     ];
@@ -485,7 +475,7 @@ class _GroupNotificationsScreenState extends State<GroupNotificationsScreen> {
       final entries = buckets[cat] ?? const <NotificationUser>[];
       tabs.add(
         _NotificationTab(
-          label: cat.localizedName(context),
+          label: '${cat.localizedName(context)} (${entries.length})',
           notifications: entries,
         ),
       );
@@ -549,13 +539,7 @@ class _NotificationsList extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8, bottom: 24),
       children: grouped.entries.expand((entry) {
         return [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              entry.key,
-              style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
+          HexoraNotificationGroupHeader(label: entry.key),
           ...entry.value.map(
             (notification) => MediaQuery.sizeOf(context).width < 600
                 ? MobileNotificationTile(

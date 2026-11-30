@@ -9,6 +9,7 @@ import 'package:hexora/presentation/enums/category/broad_category.dart';
 import 'package:hexora/presentation/viewmodels/notifications/notification_view_model.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
+import 'package:hexora/presentation/shared/widgets/notifications/hexora_notification_components.dart';
 
 import '../utils/event_args_helper.dart';
 import '../utils/notification_grouping.dart';
@@ -50,7 +51,6 @@ class NotificationsTabView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    final t = Theme.of(context).textTheme;
 
     return StreamBuilder<List<NotificationUser>>(
       stream: notificationsStream,
@@ -58,7 +58,12 @@ class NotificationsTabView extends StatelessWidget {
       builder: (context, snapshot) {
         if (!snapshot.hasData &&
             snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return HexoraNotificationState(
+            kind: HexoraNotificationStateKind.loading,
+            message: _isSpanish(context)
+                ? 'Cargando notificaciones…'
+                : 'Loading notifications…',
+          );
         }
         final notifications = snapshot.data ?? [];
         final hasActivity = notifications.isNotEmpty ||
@@ -77,25 +82,16 @@ class NotificationsTabView extends StatelessWidget {
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.notifications_none,
-                                        size: 40,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant),
-                                    const SizedBox(height: 12),
-                                    Text(loc.zeroNotifications,
-                                        textAlign: TextAlign.center,
-                                        style: t.bodyLarge?.copyWith(
-                                            fontWeight: FontWeight.w500)),
-                                    if (onRefresh != null) ...[
-                                      const SizedBox(height: 16),
-                                      TextButton.icon(
-                                          onPressed: onRefresh,
-                                          icon: const Icon(Icons.refresh),
-                                          label: Text(_isSpanish(context)
+                                    HexoraNotificationState(
+                                      kind: HexoraNotificationStateKind.empty,
+                                      message: loc.zeroNotifications,
+                                      actionLabel: onRefresh == null
+                                          ? null
+                                          : (_isSpanish(context)
                                               ? 'Actualizar'
-                                              : 'Refresh')),
-                                    ],
+                                              : 'Refresh'),
+                                      onAction: onRefresh,
+                                    ),
                                   ],
                                 )),
                           ))
@@ -196,12 +192,7 @@ class NotificationsTabView extends StatelessWidget {
         final tabContent = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TabBar(
-              tabAlignment: TabAlignment.start,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-              isScrollable: true,
-              labelStyle: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            HexoraNotificationTabs(
               tabs: tabs.map((tab) => Tab(text: tab.label)).toList(),
             ),
             Expanded(
@@ -541,19 +532,7 @@ class _TimeGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Text(
-        label.toUpperCase(),
-        style: t.labelSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: cs.onSurface.withValues(alpha: 0.45),
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
+    return HexoraNotificationGroupHeader(label: label);
   }
 }
 
@@ -645,7 +624,8 @@ class _GroupedNotifCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius:
+            BorderRadius.circular(HexoraNotificationTokens.cardRadius),
         side: BorderSide(color: cs.primary.withValues(alpha: 0.18)),
       ),
       child: InkWell(
@@ -800,7 +780,8 @@ class _ActiveJobCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius:
+            BorderRadius.circular(HexoraNotificationTokens.cardRadius),
         side: BorderSide(color: statusColor.withValues(alpha: 0.24)),
       ),
       child: InkWell(
@@ -928,7 +909,8 @@ class _JobNotificationCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius:
+            BorderRadius.circular(HexoraNotificationTokens.cardRadius),
         side: BorderSide(color: color.withValues(alpha: 0.22)),
       ),
       child: InkWell(

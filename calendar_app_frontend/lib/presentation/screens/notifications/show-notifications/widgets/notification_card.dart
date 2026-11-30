@@ -13,6 +13,7 @@ import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
+import 'package:hexora/presentation/shared/widgets/notifications/hexora_notification_components.dart';
 
 class NotificationCard extends StatelessWidget {
   final NotificationUser notification;
@@ -169,7 +170,6 @@ class _DefaultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    final typo = AppTypography.of(context);
     final cs = Theme.of(context).colorScheme;
     final title = notification.getLocalizedTitle(loc);
     final isUnread = !notification.isRead;
@@ -179,116 +179,40 @@ class _DefaultCard extends StatelessWidget {
             NotificationDestination.invitation &&
         (onConfirm != null || onNegate != null);
 
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 12),
-      color: isUnread ? cs.primary.withValues(alpha: 0.025) : cs.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: isSelected
-            ? BorderSide(color: cs.primary.withValues(alpha: 0.45), width: 1.2)
-            : isUnread
-                ? BorderSide(
-                    color: cs.primary.withValues(alpha: 0.20), width: 1)
-                : BorderSide(color: cs.outlineVariant.withValues(alpha: 0.28)),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: meta.color.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(meta.icon, size: 16, color: meta.color),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: typo.bodySmall.copyWith(
-                        fontWeight:
-                            isUnread ? FontWeight.w800 : FontWeight.w600,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                  ),
-                  if (isUnread) ...[
-                    const SizedBox(width: 6),
-                    Icon(Icons.circle, size: 7, color: cs.primary),
-                  ],
-                  const SizedBox(width: 8),
-                  Text(
-                    formatTimeDifference(notification.timestamp, context),
-                    style: typo.caption.copyWith(
-                      color: ThemeColors.textSecondary(context),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                notification.getLocalizedMessage(loc),
-                style: typo.bodySmall.copyWith(
-                  color: ThemeColors.textSecondary(context),
-                  fontWeight: isUnread ? FontWeight.w500 : FontWeight.normal,
-                ),
-                maxLines: actionable ? 2 : 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (isUnread && onMarkRead != null)
-                Align(
-                    alignment: Alignment.centerRight,
-                    child: IconButton(
-                        tooltip: loc.localeName.startsWith('es')
-                            ? 'Marcar como leída'
-                            : 'Mark as read',
-                        onPressed: onMarkRead,
-                        icon: const Icon(Icons.mark_email_read_outlined,
-                            size: 18))),
-              if (actionable) ...[
-                const SizedBox(height: 6),
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (onConfirm != null)
-                      RoundedActionButton(
-                        text: loc.localeName.startsWith('es')
-                            ? 'Aceptar invitación'
-                            : 'Accept invitation',
-                        onPressed: onConfirm!,
-                        backgroundColor: cs.primary,
-                        textColor: cs.onPrimary,
-                      ),
-                    const SizedBox(width: 8),
-                    if (onNegate != null)
-                      RoundedActionButton(
-                        text: loc.localeName.startsWith('es')
-                            ? 'Rechazar'
-                            : 'Decline',
-                        onPressed: onNegate!,
-                        backgroundColor: cs.error.withValues(alpha: 0.12),
-                        textColor: cs.error,
-                      ),
-                  ],
-                ),
-              ],
-            ],
+    return HexoraNotificationCard(
+      icon: meta.icon,
+      iconColor: meta.color,
+      title: title,
+      description: notification.getLocalizedMessage(loc),
+      timestamp: formatTimeDifference(notification.timestamp, context),
+      unread: isUnread,
+      selected: isSelected,
+      onTap: onTap,
+      actions: [
+        if (isUnread && onMarkRead != null)
+          IconButton(
+              tooltip: loc.localeName.startsWith('es')
+                  ? 'Marcar como leída'
+                  : 'Mark as read',
+              onPressed: onMarkRead,
+              icon: const Icon(Icons.mark_email_read_outlined, size: 18)),
+        if (actionable && onConfirm != null)
+          RoundedActionButton(
+            text: loc.localeName.startsWith('es')
+                ? 'Aceptar invitación'
+                : 'Accept invitation',
+            onPressed: onConfirm!,
+            backgroundColor: cs.primary,
+            textColor: cs.onPrimary,
           ),
-        ),
-      ),
+        if (actionable && onNegate != null)
+          RoundedActionButton(
+            text: loc.localeName.startsWith('es') ? 'Rechazar' : 'Decline',
+            onPressed: onNegate!,
+            backgroundColor: cs.error.withValues(alpha: 0.12),
+            textColor: cs.error,
+          ),
+      ],
     );
   }
 }
@@ -331,7 +255,8 @@ class _ConcurrentEventCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius:
+            BorderRadius.circular(HexoraNotificationTokens.cardRadius),
         side: BorderSide(
           color: meta.color.withValues(alpha: isSelected ? 0.55 : 0.24),
           width: isSelected ? 1.5 : 1,
@@ -514,7 +439,8 @@ class _IssuedDocumentCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius:
+            BorderRadius.circular(HexoraNotificationTokens.cardRadius),
         side: BorderSide(
           color: meta.color.withValues(alpha: isSelected ? 0.55 : 0.22),
           width: isSelected ? 1.5 : 1,
@@ -724,7 +650,8 @@ class _EventCard extends StatelessWidget {
         elevation: 0,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius:
+                BorderRadius.circular(HexoraNotificationTokens.cardRadius),
             side: BorderSide(
                 color: isUnread
                     ? meta.color.withValues(alpha: .3)
@@ -750,15 +677,23 @@ class _EventCard extends StatelessWidget {
                         style: typo.bodyMedium.copyWith(
                             fontWeight:
                                 isUnread ? FontWeight.w700 : FontWeight.w500))),
+                if (isUnread) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 7,
+                    height: 7,
+                    margin: const EdgeInsets.only(top: 6),
+                    decoration: BoxDecoration(
+                      color: cs.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
               ]),
             ),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Wrap(spacing: 8, runSpacing: 4, children: [
-                if (isUnread)
-                  Text(isEs ? 'Sin leer' : 'Unread',
-                      style: typo.caption.copyWith(
-                          color: cs.primary, fontWeight: FontWeight.w700)),
                 if (action != null)
                   Text(actionLabel(action, isEs: isEs),
                       style: typo.caption.copyWith(color: meta.color)),
@@ -812,7 +747,8 @@ class _EventCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius:
+            BorderRadius.circular(HexoraNotificationTokens.cardRadius),
         side: isSelected
             ? BorderSide(color: meta.color.withValues(alpha: 0.55), width: 1.5)
             : BorderSide(
@@ -833,8 +769,10 @@ class _EventCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: meta.color,
                   borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(14),
-                    bottomLeft: Radius.circular(14),
+                    topLeft:
+                        Radius.circular(HexoraNotificationTokens.cardRadius),
+                    bottomLeft:
+                        Radius.circular(HexoraNotificationTokens.cardRadius),
                   ),
                 ),
               ),

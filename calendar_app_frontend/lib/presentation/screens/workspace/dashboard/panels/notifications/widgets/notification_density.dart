@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/notifications/hexora_notification_components.dart';
 
 /// Centralized spacing and sizing for the notifications inbox so the list rows,
 /// section labels, details panel and expenses table stay visually consistent
@@ -9,9 +10,9 @@ abstract final class NotifDensity {
   /// hairline gap is enough to separate them.
   static const double rowGap = 1;
   static const EdgeInsets rowPadding = EdgeInsets.fromLTRB(8, 6, 4, 6);
-  static const double rowRadius = 8;
-  static const double iconBox = 30;
-  static const double iconGlyph = 16;
+  static const double rowRadius = HexoraNotificationTokens.cardRadius;
+  static const double iconBox = HexoraNotificationTokens.iconBoxSize;
+  static const double iconGlyph = HexoraNotificationTokens.iconSize;
   static const double iconTextGap = 10;
 
   // ── Section headings ────────────────────────────────────────────────────────

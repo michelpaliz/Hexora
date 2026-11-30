@@ -9,6 +9,8 @@ import 'package:hexora/presentation/screens/notifications/show-notifications/uti
 import 'package:hexora/presentation/screens/notifications/show-notifications/utils/notification_formatting.dart';
 import 'package:hexora/presentation/screens/notifications/show-notifications/utils/notification_payload_helper.dart';
 import 'package:hexora/l10n/app_localizations.dart';
+import 'package:hexora/presentation/shared/widgets/notifications/hexora_notification_components.dart';
+import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 
 /// The detail page returns an intent; the host owns persistence and navigation.
 enum NotificationDetailAction { open, markRead, confirm, decline, delete }
@@ -22,57 +24,19 @@ class MobileNotificationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     final loc = AppLocalizations.of(context)!;
     final meta = resolveNotifMeta(notification, cs);
-    final unread = !notification.isRead;
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            CircleAvatar(
-                backgroundColor: cs.primaryContainer,
-                child: Icon(meta.icon, color: cs.onPrimaryContainer)),
-            const SizedBox(width: 12),
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(notification.getLocalizedTitle(loc),
-                      style: text.titleSmall?.copyWith(
-                          color: cs.onSurface,
-                          fontWeight:
-                              unread ? FontWeight.w700 : FontWeight.w500)),
-                  const SizedBox(height: 5),
-                  Text(notification.getLocalizedMessage(loc),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium
-                          ?.copyWith(color: cs.onSurfaceVariant)),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 8, runSpacing: 4, children: [
-                    Text(formatTimeDifference(notification.timestamp, context),
-                        style: text.bodySmall
-                            ?.copyWith(color: cs.onSurfaceVariant)),
-                    if (unread)
-                      Text(
-                          Localizations.localeOf(context).languageCode == 'es'
-                              ? 'Sin leer'
-                              : 'Unread',
-                          style: text.bodySmall?.copyWith(
-                              color: cs.primary, fontWeight: FontWeight.w700)),
-                  ]),
-                ])),
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right_rounded,
-                color: cs.onSurfaceVariant, size: 20),
-          ]),
-        ),
-      ),
+    return HexoraNotificationCard(
+      icon: meta.icon,
+      iconColor: meta.color,
+      title: notification.getLocalizedTitle(loc),
+      description: notification.getLocalizedMessage(loc),
+      timestamp: formatTimeDifference(notification.timestamp, context),
+      unread: !notification.isRead,
+      compact: true,
+      onTap: onTap,
+      trailing: Icon(Icons.chevron_right_rounded,
+          color: cs.onSurfaceVariant, size: 20),
     );
   }
 }
@@ -109,42 +73,44 @@ class NotificationDetailPage extends StatelessWidget {
           ]),
         );
     return Scaffold(
-      appBar:
-          AppBar(title: Text(es ? 'Notificación' : 'Notification'), actions: [
-        PopupMenuButton<NotificationDetailAction>(
-          tooltip: es ? 'Más opciones' : 'More options',
-          onSelected: (action) async {
-            if (action == NotificationDetailAction.delete) {
-              final confirmed = await showHexoraDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                        title: Text(loc.confirmation),
-                        content: Text(loc.removeConfirmation),
-                        actions: [
-                          TextButton(
-                              onPressed: () => Navigator.pop(context, false),
-                              child: Text(loc.cancel)),
-                          TextButton(
-                              onPressed: () => Navigator.pop(context, true),
-                              child: Text(loc.confirm))
-                        ],
-                      ));
-              if (confirmed != true || !context.mounted) return;
-            }
-            if (context.mounted) finish(action);
-          },
-          itemBuilder: (_) => [
-            if (!notification.isRead)
-              NavigationPopupMenuItem(
-                  value: NotificationDetailAction.markRead,
-                  child: Text(es ? 'Marcar como leída' : 'Mark as read')),
-            NavigationPopupMenuItem(
-                value: NotificationDetailAction.delete,
-                child:
-                    Text(es ? 'Eliminar notificación' : 'Delete notification')),
-          ],
-        ),
-      ]),
+      appBar: HexoraMobileAppBar(
+          title: es ? 'Notificación' : 'Notification',
+          actions: [
+            PopupMenuButton<NotificationDetailAction>(
+              tooltip: es ? 'Más opciones' : 'More options',
+              onSelected: (action) async {
+                if (action == NotificationDetailAction.delete) {
+                  final confirmed = await showHexoraDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                            title: Text(loc.confirmation),
+                            content: Text(loc.removeConfirmation),
+                            actions: [
+                              TextButton(
+                                  onPressed: () =>
+                                      Navigator.pop(context, false),
+                                  child: Text(loc.cancel)),
+                              TextButton(
+                                  onPressed: () => Navigator.pop(context, true),
+                                  child: Text(loc.confirm))
+                            ],
+                          ));
+                  if (confirmed != true || !context.mounted) return;
+                }
+                if (context.mounted) finish(action);
+              },
+              itemBuilder: (_) => [
+                if (!notification.isRead)
+                  NavigationPopupMenuItem(
+                      value: NotificationDetailAction.markRead,
+                      child: Text(es ? 'Marcar como leída' : 'Mark as read')),
+                NavigationPopupMenuItem(
+                    value: NotificationDetailAction.delete,
+                    child: Text(
+                        es ? 'Eliminar notificación' : 'Delete notification')),
+              ],
+            ),
+          ]),
       body: SafeArea(
           child: ListView(padding: const EdgeInsets.all(20), children: [
         Text(notification.getLocalizedTitle(loc),
