@@ -811,9 +811,7 @@ class InvoiceEditorController extends ChangeNotifier {
     if (invoice.currency != null && invoice.currency!.trim().isNotEmpty) {
       currency.text = invoice.currency!.trim();
     }
-    if (invoice.notes != null) {
-      notes.text = invoice.notes!.trim();
-    }
+    notes.text = invoice.notes?.trim() ?? '';
     final initialDiscountAmount = invoice.discountAmount;
     final initialDiscountPercent = invoice.discountPercent;
     if (initialDiscountAmount != null && initialDiscountAmount > 0) {

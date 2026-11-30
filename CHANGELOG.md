@@ -93,6 +93,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Invoice AI can save a global note by itself, keeps existing draft lines during chat, and replaces reviewed line changes without duplicating invoice concepts. (`invoice-global-notes`, `invoice-line-measurement-units`)
 - Restored the visible Menu selector in Telegram and ensured contextual menu actions keep a readable background across workspace sections.
 - The main Menu icon and label remain visible in the light theme, with the combined menu and collapse control retaining its navy background. (`independent-compact-navigation`)
 - AI revisions made in the line editor now persist correctly when an issued presupuesto is saved, and invoice, receipt, and presupuesto chats require a relevant AI revision before Apply is enabled. (`issued-invoice-ai-editing`)

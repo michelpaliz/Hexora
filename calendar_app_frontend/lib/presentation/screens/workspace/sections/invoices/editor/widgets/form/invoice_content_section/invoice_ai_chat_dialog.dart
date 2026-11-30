@@ -323,6 +323,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       _suggestedLines = [
         for (final draft in _editableLines) _modelFromEditableDraft(draft),
       ];
+      _hasApplicableAiRevision = true;
+      _appliedToEditor = false;
+      _draftSaved = false;
     });
   }
 
@@ -346,6 +349,8 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         for (final draft in _editableLines) _modelFromEditableDraft(draft),
       ];
       _appliedToEditor = false;
+      _hasApplicableAiRevision = true;
+      _draftSaved = false;
     });
   }
 
@@ -386,7 +391,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
 
   bool get _canApply =>
       _hasApplicableAiRevision &&
-      _editableLines.isNotEmpty &&
+      (_editableLines.isNotEmpty ||
+          (_suggestedInvoiceNote != null &&
+              _suggestedInvoiceNote != widget.controller.notes.text)) &&
       _editableLines.every((line) =>
           line.toLine().description.trim().isNotEmpty &&
           (line.quantity ?? 0) > 0 &&
@@ -395,6 +402,31 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
               : (line.unitPrice ?? 0) > 0) &&
           (line.taxRate ?? -1) >= 0 &&
           (line.taxRate ?? 101) <= 100);
+
+  bool _sameBillableLines(
+    List<OcrExtractedLineDraft> current,
+    List<OcrExtractedLineDraft> proposed,
+  ) {
+    if (current.length != proposed.length) return false;
+    for (var index = 0; index < current.length; index++) {
+      final before = current[index];
+      final after = proposed[index];
+      if (before.description != after.description ||
+          before.quantity != after.quantity ||
+          before.unit != after.unit ||
+          before.unitLabel != after.unitLabel ||
+          before.unitPrice != after.unitPrice ||
+          before.taxRate != after.taxRate ||
+          before.needsPrice != after.needsPrice ||
+          before.conceptTitle != after.conceptTitle ||
+          (before.conceptItems ?? const <String>[]).join('\n') !=
+              (after.conceptItems ?? const <String>[]).join('\n') ||
+          before.serviceDate != after.serviceDate) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   Future<void> _pickFile() async {
     final picked = await FilePicker.platform.pickFiles(
@@ -519,6 +551,11 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
               (line.unit ?? '').trim().isEmpty &&
               (line.unitLabel ?? '').trim().isEmpty).length
           : 0;
+      final hasLineRevision =
+          !_sameBillableLines(sentLines, response.draftLines);
+      final hasNoteRevision = response.invoiceNote != null &&
+          response.invoiceNote != sentInvoiceNote;
+      final hasRevision = hasLineRevision || hasNoteRevision;
       setState(() {
         _draftId = draftId;
         _messages.add({
@@ -538,7 +575,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
           _appliedToEditor = false;
           _draftCollapsed = false;
           _draftHasUnseenUpdate = !_wideWorkspace;
-          _hasApplicableAiRevision = true;
+          _hasApplicableAiRevision = hasRevision;
         } else {
           _hasApplicableAiRevision = false;
         }
@@ -550,12 +587,17 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
             .fold<double>(0, (sum, line) => sum + line.lineTotal);
         _messages.add({
           'role': 'assistant',
-          'text': response.reply,
+          'text': !response.outOfScope &&
+                  !response.requiresSingleInvoice &&
+                  !hasRevision
+              ? '${response.reply} ${_isSpanish ? 'No se propusieron cambios nuevos.' : 'No new changes were proposed.'}'
+              : response.reply,
           'status': response.outOfScope ||
                   response.requiresSingleInvoice ||
                   response.hasMathCorrections ||
                   reviewCount > 0 ||
-                  unitReviewCount > 0
+                  unitReviewCount > 0 ||
+                  !hasRevision
               ? 'warning'
               : 'processed',
           if (!response.requiresSingleInvoice && !response.outOfScope)
@@ -625,7 +667,10 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       if (!await widget.controller.prepareAiSave(context)) return;
       if (!mounted) return;
       if (!_appliedToEditor) {
-        widget.controller.applyAiSuggestedLines(_suggestedLines);
+        if (_suggestedLines.isNotEmpty && !_sameBillableLines(
+            widget.controller.aiChatCurrentLines(), _suggestedLines)) {
+          widget.controller.applyAiSuggestedLines(_suggestedLines);
+        }
         if (_suggestedInvoiceNote != null) {
           widget.controller.notes.text = _suggestedInvoiceNote!;
         }
@@ -1828,7 +1873,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
             ),
             const SizedBox(height: 10),
           ],
-          if (_suggestedLines.isEmpty && !_showEditor)
+          if (_suggestedLines.isEmpty &&
+              _suggestedInvoiceNote == null &&
+              !_showEditor)
             SizedBox(
               height: 116,
               child: Center(
@@ -1873,7 +1920,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                 ),
               ),
             )
-          else if (!_showEditor)
+          else if (!_showEditor && _suggestedLines.isNotEmpty)
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: linesMaxHeight),
               child: ListView.separated(
@@ -1887,7 +1934,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                 ),
               ),
             )
-          else ...[
+          else if (_showEditor && _suggestedLines.isNotEmpty) ...[
             Text(
               isEs
                   ? 'Revisa las líneas y usa las flechas para cambiar su orden antes de guardarlas.'
@@ -1930,13 +1977,13 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
               ),
             ),
           ],
-          if (_suggestedLines.isNotEmpty) ...[
+          if (_suggestedLines.isNotEmpty || _suggestedInvoiceNote != null) ...[
             const SizedBox(height: 8),
             Divider(
               height: 12,
               color: colors.outlineVariant.withValues(alpha: .55),
             ),
-            if (completeLines.isNotEmpty) ...[
+            if (_suggestedLines.isNotEmpty && completeLines.isNotEmpty) ...[
               if (hasIncomplete)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
@@ -1953,7 +2000,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
               _totalRow(isEs ? 'Base imponible' : 'Subtotal', subtotal),
               _totalRow(taxLabel, tax),
               _totalRow(isEs ? 'Total' : 'Total', total, strong: true),
-            ] else
+            ] else if (_suggestedLines.isNotEmpty)
               Text(
                 isEs
                     ? 'Completa cantidades y precios para calcular los importes.'
@@ -1984,8 +2031,12 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                         ? null
                         : () => setState(() => _showEditor = true),
                     label: isEs
-                        ? 'Confirmar y editar líneas'
-                        : 'Confirm and edit lines',
+                        ? (_suggestedLines.isEmpty
+                            ? 'Confirmar y revisar nota'
+                            : 'Confirmar y editar líneas')
+                        : (_suggestedLines.isEmpty
+                            ? 'Confirm and review note'
+                            : 'Confirm and edit lines'),
                     icon: Icons.edit_outlined,
                     size: HexoraButtonSize.compact,
                   )

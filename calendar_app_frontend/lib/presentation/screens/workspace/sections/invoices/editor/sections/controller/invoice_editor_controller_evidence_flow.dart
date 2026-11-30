@@ -106,13 +106,100 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
   }
 
   void applyAiSuggestedLines(List<OcrExtractedLineDraft> extracted) {
-    _applySuggestedLines(extracted, preserveBlocks: !editingIssued);
+    if (extracted.isEmpty) return;
+    if (_useBlocks) {
+      final existingItems = blocks
+          .where((block) => block.type == InvoiceBlockType.item &&
+              !_isPlaceholderBlock(block))
+          .toList();
+      InvoiceBlockDraft? sourceFor(OcrExtractedLineDraft line, int index) {
+        final match = RegExp(r'^existing-(\d+)$').firstMatch(line.draftId ?? '');
+        final sourceIndex = match == null
+            ? (extracted.length == existingItems.length ? index : -1)
+            : (int.tryParse(match.group(1) ?? '') ?? 0) - 1;
+        return sourceIndex >= 0 && sourceIndex < existingItems.length
+            ? existingItems[sourceIndex]
+            : null;
+      }
+      final replacements = [
+        for (var index = 0; index < extracted.length; index++)
+          () {
+            final line = extracted[index];
+            final source = sourceFor(line, index);
+            return InvoiceBlockDraft(
+              type: InvoiceBlockType.item,
+              sku: source?.sku.text,
+              conceptTitle: line.conceptTitle,
+              conceptItems: line.conceptItems,
+              serviceDate: line.serviceDate,
+              isCompositeConcept: line.isCompositeConcept,
+              description: _optionalDetailText(line.description,
+                  conceptTitle: line.conceptTitle,
+                  conceptItems: line.conceptItems),
+              qty: line.quantity.toString(),
+              unit: line.unitLabel ?? line.unit,
+              unitPrice: line.unitPrice.toStringAsFixed(2),
+              discountRate: source?.discountRateCtrl.text,
+              taxRate: line.taxRate.toStringAsFixed(2),
+              level: source?.levelCtrl.text,
+              isBillable: true,
+            );
+          }(),
+      ];
+      final previous = List<InvoiceBlockDraft>.of(blocks);
+      final next = <InvoiceBlockDraft>[];
+      final removed = <InvoiceBlockDraft>[];
+      var index = 0;
+      for (final block in previous) {
+        if (block.type == InvoiceBlockType.item || _isPlaceholderBlock(block)) {
+          if (index < replacements.length) next.add(replacements[index++]);
+          removed.add(block);
+        } else {
+          next.add(block);
+        }
+      }
+      next.addAll(replacements.skip(index));
+      blocks
+        ..clear()
+        ..addAll(next);
+      notifyUi();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final block in removed) {
+          block.dispose();
+        }
+      });
+      return;
+    }
+    final previous = List<LineDraft>.of(lines);
+    lines.clear();
+    _applySuggestedLines(extracted, preserveBlocks: false);
+    for (var index = 0; index < extracted.length; index++) {
+      final match = RegExp(r'^existing-(\d+)$')
+          .firstMatch(extracted[index].draftId ?? '');
+      final sourceIndex = match == null
+          ? (extracted.length == previous.length ? index : -1)
+          : (int.tryParse(match.group(1) ?? '') ?? 0) - 1;
+      if (sourceIndex < 0 || sourceIndex >= previous.length) continue;
+      final source = previous[sourceIndex];
+      final target = lines[index];
+      target.id = source.id;
+      target.evidenceBlobName = source.evidenceBlobName;
+      target.sku = source.sku;
+      target.discountRateCtrl.text = source.discountRateCtrl.text;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final line in previous) {
+        line.dispose();
+      }
+    });
   }
 
   List<OcrExtractedLineDraft> aiChatCurrentLines() {
-    if (!editingIssued) return const [];
-    final currentBlocks =
-        _useBlocks ? _sanitizeBlocks(blocks) : _blocksFromLines(lines);
+    final currentBlocks = _useBlocks
+        ? _sanitizeBlocks(blocks)
+            .where((block) => block.type == InvoiceBlockType.item)
+            .toList()
+        : _blocksFromLines(lines);
     final payload = _draftLinesPayloadFromBlocks(currentBlocks);
     return [
       for (var index = 0; index < payload.length; index++)
@@ -704,7 +791,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
           invoiceDate.value!.day,
           12,
         ).toIso8601String(),
-      if (notes.text.trim().isNotEmpty) 'notes': notes.text.trim(),
+      'notes': notes.text.trim(),
       if (currency.text.trim().isNotEmpty) 'currency': currency.text.trim(),
       if (_documentLanguage != null) 'documentLanguage': _documentLanguage,
       ...buildDiscountPayload(),
