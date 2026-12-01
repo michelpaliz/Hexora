@@ -43,6 +43,7 @@ class InvoiceLinesOcrService {
     required String invoiceNote,
     required List<Map<String, String>> history,
     required String locale,
+    String? groupingMode,
     OcrImageFile? file,
   }) async {
     final isEs = locale.toLowerCase().startsWith('es');
@@ -65,6 +66,7 @@ class InvoiceLinesOcrService {
     request.headers['Authorization'] = authorization;
     request.fields['message'] = message;
     request.fields['locale'] = locale;
+    if (groupingMode != null) request.fields['groupingMode'] = groupingMode;
     request.fields['draftLines'] =
         jsonEncode(draftLines.map((e) => e.toJson()).toList());
     request.fields['invoiceNote'] = invoiceNote;
@@ -142,6 +144,7 @@ class InvoiceLinesOcrService {
     required String locale,
     required double discountAmount,
     required double discountPercent,
+    String? groupingMode,
   }) async {
     final isEs = locale.toLowerCase().startsWith('es');
     final response = await AuthenticatedHttpClient.post(
@@ -153,6 +156,7 @@ class InvoiceLinesOcrService {
         'locale': locale,
         'discountAmount': discountAmount,
         'discountPercent': discountPercent,
+        if (groupingMode != null) 'groupingMode': groupingMode,
       }),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {

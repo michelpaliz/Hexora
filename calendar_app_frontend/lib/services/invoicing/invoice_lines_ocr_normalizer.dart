@@ -80,6 +80,7 @@ OcrExtractedLineDraft normalizeExtractedLine(
     conceptTitle: conceptTitle,
     conceptItems: conceptItems,
     serviceDate: cleanInvoiceServiceDate(source['serviceDate']),
+    customGroup: cleanInvoiceText(source['customGroup']?.toString()),
     isCompositeConcept: source['isCompositeConcept'] is bool
         ? source['isCompositeConcept'] as bool
         : (conceptItems?.length ?? 0) > 1

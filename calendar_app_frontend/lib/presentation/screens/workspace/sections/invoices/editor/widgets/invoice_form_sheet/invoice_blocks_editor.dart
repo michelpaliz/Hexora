@@ -198,7 +198,7 @@ class InvoiceBlockDraft {
       discountRate: isBillableLine ? parsedDiscountRate : null,
       taxRate: isItem ? parsedTaxRate : null,
       level: parsedLevel,
-      isBillable: isBillableLine ? isBillable : null,
+      isBillable: isItem ? isBillable : null,
       title: clean(title.text),
       text: clean(text.text),
       items: checklistItems.isEmpty

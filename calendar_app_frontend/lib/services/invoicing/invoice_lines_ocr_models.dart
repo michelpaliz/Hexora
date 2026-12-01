@@ -40,6 +40,7 @@ class OcrExtractedLineDraft {
   final String? conceptTitle;
   final List<String>? conceptItems;
   final String? serviceDate;
+  final String? customGroup;
   final bool? isCompositeConcept;
   final String? parseMethod;
   final bool needsPrice;
@@ -61,6 +62,7 @@ class OcrExtractedLineDraft {
     this.conceptTitle,
     this.conceptItems,
     this.serviceDate,
+    this.customGroup,
     this.isCompositeConcept,
     this.parseMethod,
     this.needsPrice = false,
@@ -83,6 +85,7 @@ class OcrExtractedLineDraft {
     String? conceptTitle,
     List<String>? conceptItems,
     String? serviceDate,
+    String? customGroup,
     bool? isCompositeConcept,
     String? parseMethod,
     bool? needsPrice,
@@ -104,6 +107,7 @@ class OcrExtractedLineDraft {
       conceptTitle: conceptTitle ?? this.conceptTitle,
       conceptItems: conceptItems ?? this.conceptItems,
       serviceDate: serviceDate ?? this.serviceDate,
+      customGroup: customGroup ?? this.customGroup,
       isCompositeConcept: isCompositeConcept ?? this.isCompositeConcept,
       parseMethod: parseMethod ?? this.parseMethod,
       needsPrice: needsPrice ?? this.needsPrice,
@@ -127,6 +131,7 @@ class OcrExtractedLineDraft {
         if (conceptTitle != null) 'conceptTitle': conceptTitle,
         if (conceptItems != null) 'conceptItems': conceptItems,
         if (serviceDate != null) 'serviceDate': serviceDate,
+        if (customGroup != null) 'customGroup': customGroup,
         if (isCompositeConcept != null)
           'isCompositeConcept': isCompositeConcept,
         if (parseMethod != null) 'parseMethod': parseMethod,

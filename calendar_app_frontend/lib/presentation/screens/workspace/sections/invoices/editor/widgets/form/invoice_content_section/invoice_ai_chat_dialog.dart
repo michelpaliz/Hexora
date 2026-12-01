@@ -382,6 +382,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       conceptTitle: draft.conceptTitle,
       conceptItems: draft.conceptItems,
       serviceDate: draft.serviceDate,
+      customGroup: source?.customGroup,
       isCompositeConcept: draft.isCompositeConcept,
       parseMethod: draft.parseMethod,
       needsPrice: unitPrice <= 0,
@@ -426,6 +427,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
           (before.conceptItems ?? const <String>[]).join('\n') !=
               (after.conceptItems ?? const <String>[]).join('\n') ||
           before.serviceDate != after.serviceDate) {
+        return false;
+      }
+      if (before.customGroup != after.customGroup) {
         return false;
       }
     }
@@ -531,6 +535,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         invoiceNote: sentInvoiceNote,
         history: _apiConversationHistory(),
         locale: _isSpanish ? 'es' : 'en',
+        groupingMode: widget.controller.groupingMode,
         file: _file,
       );
       if (!mounted) return;
@@ -1665,6 +1670,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         locale: _isSpanish ? 'es' : 'en',
         discountAmount: widget.controller.discountAmountValue?.toDouble() ?? 0,
         discountPercent: widget.controller.discountPercentValue?.toDouble() ?? 0,
+        groupingMode: widget.controller.groupingMode,
       );
       if (!mounted || requestId != _proposalPreviewRequestId) return;
       setState(() => _proposalPdfBytes = bytes);

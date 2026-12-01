@@ -105,7 +105,8 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
   }
 
   void applyExtractedLinesToDraft() {
-    _applySuggestedLines(_ocrState.extractedLines, preserveBlocks: false);
+    _applySuggestedLines(_ocrState.extractedLines,
+        preserveBlocks: _useBlocks && groupingMode != null);
   }
 
   void applyAiSuggestedLines(List<OcrExtractedLineDraft> extracted) {
@@ -113,6 +114,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
     if (_useBlocks) {
       final existingItems = blocks
           .where((block) => block.type == InvoiceBlockType.item &&
+              block.isBillable && (block.unitPrice ?? 0) > 0 &&
               !_isPlaceholderBlock(block))
           .toList();
       InvoiceBlockDraft? sourceFor(OcrExtractedLineDraft line, int index) {
@@ -135,6 +137,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
               conceptTitle: line.conceptTitle,
               conceptItems: line.conceptItems,
               serviceDate: line.serviceDate,
+              customGroup: line.customGroup ?? source?.customGroup,
               serviceDateCleared: line.serviceDate == null,
               isCompositeConcept: line.isCompositeConcept,
               description: _optionalDetailText(line.description,
@@ -159,7 +162,8 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
           // AI proposals carry dates on each item. Retaining an old date
           // heading would reapply a date the user explicitly removed.
           removed.add(block);
-        } else if (block.type == InvoiceBlockType.item ||
+        } else if (block.type == InvoiceBlockType.item &&
+            block.isBillable && (block.unitPrice ?? 0) > 0 ||
             _isPlaceholderBlock(block)) {
           if (index < replacements.length) next.add(replacements[index++]);
           removed.add(block);
@@ -171,6 +175,14 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
       blocks
         ..clear()
         ..addAll(next);
+      if (groupingMode == 'custom') {
+        for (final group in replacements.map((block) => block.customGroup)) {
+          if (group != null && group.isNotEmpty &&
+              !customGroups.contains(group)) {
+            customGroups.add(group);
+          }
+        }
+      }
       notifyUi();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         for (final block in removed) {
@@ -208,6 +220,10 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
         ? _sanitizeBlocks(blocks)
         : _blocksFromLines(lines);
     final payload = _draftLinesPayloadFromBlocks(currentBlocks, itemsOnly: true);
+    final billableBlocks = currentBlocks.where((block) =>
+        block.type == InvoiceBlockType.item &&
+        block.isBillable != false &&
+        (block.unitPrice ?? 0) > 0).toList();
     return [
       for (var index = 0; index < payload.length; index++)
         () {
@@ -234,6 +250,10 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
                 ?.map((item) => item.toString())
                 .toList(growable: false),
             serviceDate: line['serviceDate']?.toString(),
+            customGroup: groupingMode == 'custom'
+                ? (index < billableBlocks.length
+                    ? billableBlocks[index].customGroup : null)
+                : null,
             isCompositeConcept: line['isCompositeConcept'] as bool?,
             parseMethod: 'existing-invoice',
             draftId: 'existing-${index + 1}',
