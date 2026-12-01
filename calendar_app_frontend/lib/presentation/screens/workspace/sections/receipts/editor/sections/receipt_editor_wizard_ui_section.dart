@@ -280,61 +280,36 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
                   ],
                 ),
               ),
+              if (_isManualLinesMode) ...[
               const SizedBox(width: 12),
-              HexoraButton(
-                onPressed: !_isManualLinesMode
-                    ? null
-                    : () => setState(() {
+              TextButton.icon(
+                onPressed: () => setState(() {
                           _lines.add(ReceiptLineDraft.empty());
                           _markDraftDirty();
                         }),
-                icon: Icons.add_rounded,
-                label: l.addLine,
-                variant: HexoraButtonVariant.secondary,
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: Text(isEs ? 'Ítem' : 'Item'),
               ),
+              ],
             ],
           ),
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SegmentedButton<int>(
-              segments: [
-                ButtonSegment<int>(
-                  value: 0,
-                  label: Text(l.invoiceLinesModeManual),
-                ),
-                ButtonSegment<int>(
-                  value: 1,
-                  icon: const Icon(Icons.auto_awesome_outlined, size: 16),
-                  label: Text(isEs ? 'Chat IA' : 'AI chat'),
-                ),
-                ButtonSegment<int>(
-                  value: 2,
-                  label: Text(l.invoiceLinesModeJson),
-                ),
-              ],
-              selected: {_linesInputTabIndex},
-              showSelectedIcon: false,
-              onSelectionChanged: (selection) {
-                setState(() {
-                  _linesInputTabIndex = selection.first;
-                  _jsonImportError = null;
-                });
-              },
-              style: SegmentedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                textStyle: t.bodySmall.copyWith(fontWeight: FontWeight.w700),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                minimumSize: const Size(0, 34),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
+          DocumentContentModes(
+            value: const ['manual', 'photo', 'json'][_linesInputTabIndex],
+            keyPrefix: 'receipt-content-mode',
+            onChanged: (mode) => setState(() {
+              _linesInputTabIndex = const ['manual', 'photo', 'json'].indexOf(mode);
+              _jsonImportError = null;
+            }),
           ),
           const SizedBox(height: 10),
-          if (_isManualLinesMode)
-            ReceiptLinesEditor(
+          Expanded(child: IndexedStack(
+            index: _linesInputTabIndex,
+            sizing: StackFit.expand,
+            children: [
+              SingleChildScrollView(
+                key: const PageStorageKey('receipt-manual-lines-scroll'),
+                child: ReceiptLinesEditor(
               lines: _lines,
               canEdit: true,
               onRemove: (index) {
@@ -349,15 +324,9 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
                 _lines.add(ReceiptLineDraft.empty());
                 _markDraftDirty();
               }),
-            )
-          else if (_linesInputTabIndex == 1)
-            SizedBox(
-              height: (MediaQuery.sizeOf(context).height - 280)
-                  .clamp(480.0, 760.0),
-              child: _buildReceiptAiWorkspace(),
-            )
-          else
-            Column(
+            )),
+              _buildReceiptAiWorkspace(),
+              SingleChildScrollView(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 LinesJsonImportPanel(
@@ -379,7 +348,9 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
                 const SizedBox(height: 12),
                 _buildReceiptOpenAiExtractPanel(context),
               ],
-            ),
+            )),
+            ],
+          )),
         ],
       ),
     );
@@ -706,8 +677,8 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
       final stepContent = Expanded(
         child: HexoraStepTransition(
           step: _step,
-          child: _step == 0
-              ? _buildClientStep(context)
+          child: _step <= 1
+              ? _buildStepBody(context)
               : SingleChildScrollView(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _buildStepBody(context),

@@ -1,3 +1,5 @@
+import 'package:hexora/presentation/shared/widgets/documents/document_content_modes.dart';
+import '../independent_invoice_blocks_editor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -117,6 +119,7 @@ class InvoiceContentSection extends StatefulWidget {
 }
 
 class _InvoiceContentSectionState extends State<InvoiceContentSection> {
+  final _independentEditorKey = GlobalKey<IndependentInvoiceBlocksEditorState>();
   int? _selectedIndex;
   String _contentMode = 'manual';
 
@@ -336,6 +339,12 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
 
     // ── Insert block ──────────────────────────────────────────────────────────
     void insertBlock(String type) {
+      if (widget.controller?.groupingMode == 'explicit') {
+        widget.blocks.add(InvoiceBlockDraft.ofType(type));
+        widget.onChanged();
+        setState(() {});
+        return;
+      }
       int insertAt = widget.blocks.length;
       if (_selectedIndex != null &&
           _selectedIndex! >= 0 &&
@@ -523,14 +532,24 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
             key: ValueKey('invoice-toolbar-add-${cap.id}'),
             icon: blockTypeIcon(cap.id),
             label: blockTypeLabel(cap),
-            tooltip: blockTypeTooltip(cap),
+            tooltip: cap.id == InvoiceBlockType.item && widget.controller?.groupingMode == 'explicit'
+                ? (isEs ? 'Añadir concepto independiente' : 'Add standalone item')
+                : blockTypeTooltip(cap),
             onPressed: () => insertBlock(cap.id),
           );
 
       final groupingController = widget.controller;
       final isDemoGroup = groupingController?.group.name ==
           'Jardines del Mediterráneo (Demo)';
-      final groupingMenu = groupingController == null ||
+      final groupingMenu = groupingController?.groupingMode == 'explicit'
+          ? toolbarAction(
+              key: const ValueKey('invoice-toolbar-create-group'),
+              icon: LucideIcons.folderPlus,
+              label: isEs ? 'Nuevo grupo' : 'New group',
+              tooltip: isEs ? 'Crear un grupo de conceptos' : 'Create a group of items',
+              onPressed: () => _independentEditorKey.currentState?.createGroup(),
+            )
+          : groupingController == null ||
               groupingController.financialFieldsReadOnly ||
               (groupingController.groupingMode == null && !isDemoGroup)
           ? null
@@ -814,37 +833,6 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
       );
     }
 
-    Widget modeTab({
-      required String id,
-      required String label,
-      required bool selected,
-    }) {
-      return InkWell(
-        key: ValueKey('invoice-content-mode-$id'),
-        onTap: () => _selectContentMode(id),
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? cs.primaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected
-                  ? Colors.transparent
-                  : cs.outlineVariant.withValues(alpha: 0.35),
-            ),
-          ),
-          child: Text(
-            label,
-            style: t.bodySmall.copyWith(
-              fontWeight: FontWeight.w700,
-              color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-            ),
-          ),
-        ),
-      );
-    }
-
     Widget buildJsonPanel() {
       final controller = widget.controller;
       if (controller != null) {
@@ -908,7 +896,12 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
     Widget buildManualContent() {
       final blocksPanel = Column(
         children: [
-          BlocksTableEditor(
+          if (widget.controller?.groupingMode == 'explicit')
+            IndependentInvoiceBlocksEditor(
+              key: _independentEditorKey, blocks: widget.blocks,
+              onChanged: widget.onChanged, availableBlockTypes: availableBlockTypes,
+            )
+          else BlocksTableEditor(
             blocks: widget.blocks,
             onChanged: widget.onChanged,
             selectedIndex: _selectedIndex,
@@ -1030,30 +1023,10 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
         children: [
           if (widget.showModeTabs) ...[
             const SizedBox(height: 4),
-            Center(
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  modeTab(
-                    id: 'manual',
-                    label: 'Manual',
-                    selected: activeMode == 'manual',
-                  ),
-                  modeTab(
-                    id: 'photo',
-                    label:
-                        l.localeName.startsWith('es') ? 'Chat IA' : 'AI chat',
-                    selected: activeMode == 'photo',
-                  ),
-                  modeTab(
-                    id: 'json',
-                    label: 'JSON',
-                    selected: activeMode == 'json',
-                  ),
-                ],
-              ),
+            DocumentContentModes(
+              value: activeMode,
+              onChanged: _selectContentMode,
+              keyPrefix: 'invoice-content-mode',
             ),
             const SizedBox(height: 8),
           ],

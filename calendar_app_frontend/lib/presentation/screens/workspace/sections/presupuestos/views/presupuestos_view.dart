@@ -1122,11 +1122,18 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
                       ],
                     ),
                   )
-                : _visibleStep == 3
+                : _visibleStep == 3 || _visibleStep == 2
                     ? Padding(
                         key: const ValueKey('budget_wizard_content'),
                         padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-                        child: _buildStepContent(cs, l),
+                        child: Column(children: [
+                          Expanded(child: _buildStepContent(cs, l)),
+                          if (_visibleStep == 2 && _error != null)
+                            _BudgetInlineErrorCard(
+                              message: _error!, visibleStep: _visibleStep,
+                              isSpanishLocale: _isSpanishLocale,
+                            ),
+                        ]),
                       )
                     : ListView(
                         key: const ValueKey('budget_wizard_content'),

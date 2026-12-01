@@ -46,6 +46,10 @@ class InvoiceChecklistItem {
 }
 
 class InvoiceBlock {
+  final String? blockId;
+  final String? parentGroupId;
+  final String? groupKind;
+  final String? groupValue;
   final String type;
   final Map<String, dynamic>? legacyPayload;
   final String? sku;
@@ -74,6 +78,10 @@ class InvoiceBlock {
 
   const InvoiceBlock({
     required this.type,
+    this.blockId,
+    this.parentGroupId,
+    this.groupKind,
+    this.groupValue,
     this.legacyPayload,
     this.sku,
     this.conceptItems,
@@ -128,6 +136,10 @@ class InvoiceBlock {
   }) {
     return InvoiceBlock(
       type: type ?? this.type,
+      blockId: blockId,
+      parentGroupId: parentGroupId,
+      groupKind: groupKind,
+      groupValue: groupValue,
       legacyPayload: legacyPayload ?? this.legacyPayload,
       sku: sku ?? this.sku,
       conceptItems: conceptItems ?? this.conceptItems,
@@ -165,6 +177,10 @@ class InvoiceBlock {
     final rawFormatted = json['formatted'];
     return InvoiceBlock(
       type: (json['type'] ?? '').toString(),
+      blockId: json['blockId']?.toString(),
+      parentGroupId: json['parentGroupId']?.toString(),
+      groupKind: json['groupKind']?.toString(),
+      groupValue: json['groupValue']?.toString(),
       legacyPayload: json['type'] == InvoiceBlockType.worker
           ? Map<String, dynamic>.from(json)
           : null,
@@ -224,6 +240,10 @@ class InvoiceBlock {
     final date = cleanInvoiceServiceDate(serviceDate);
     return {
       'type': type,
+      if (blockId != null) 'blockId': blockId,
+      if (parentGroupId != null) 'parentGroupId': parentGroupId,
+      if (groupKind != null) 'groupKind': groupKind,
+      if (groupValue != null) 'groupValue': groupValue,
       if (cleanSku != null && isInvoiceUnitCode(cleanSku)) 'sku': cleanSku,
       if (conceptItemsPayload != null) 'conceptItems': conceptItemsPayload,
       if (title != null) 'conceptTitle': title,

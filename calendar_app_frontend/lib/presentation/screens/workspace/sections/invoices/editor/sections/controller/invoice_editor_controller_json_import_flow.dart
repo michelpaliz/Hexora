@@ -143,6 +143,10 @@ extension InvoiceEditorControllerJsonImportFlow on InvoiceEditorController {
         execute,
   }) async {
     if (_importingJsonLines) return;
+    if (groupingMode == 'explicit') {
+      await _importExplicitJson(context, seedPayload);
+      return;
+    }
 
     if ((_savedInvoice?.id ?? '').trim().isEmpty && !hasBillableEntries) {
       final seededLines = _seedLineDraftsFromJsonPayload(seedPayload);
@@ -200,6 +204,51 @@ extension InvoiceEditorControllerJsonImportFlow on InvoiceEditorController {
       if (!context.mounted) return;
       final l = AppLocalizations.of(context)!;
       showErrorSnack(context, l.invoiceLinesJsonImportGenericError);
+    } finally {
+      _importingJsonLines = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _importExplicitJson(BuildContext context, Map<String, dynamic>? payload) async {
+    if (payload == null) return;
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    final overwrite = payload['overwrite'] == true;
+    if (overwrite && blocks.any((b) => b.isItem && !_isPlaceholderBlock(b))) {
+      final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+        title: Text(isEs ? 'Reemplazar conceptos' : 'Replace items'),
+        content: Text(isEs
+          ? 'Se reemplazarán los conceptos por conceptos independientes. Se conservarán los grupos, notas y listas.'
+          : 'Items will be replaced with standalone items. Groups, notes and checklists will be kept.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: Text(isEs ? 'Cancelar' : 'Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(isEs ? 'Reemplazar' : 'Replace'))]));
+      if (!context.mounted || confirmed != true) return;
+    }
+    _importingJsonLines = true;
+    _jsonImportError = null;
+    notifyListeners();
+    try {
+      final id = await _ensureDraftIdForOcr(context);
+      if (!context.mounted || id == null) return;
+      final result = await _linesApi.importLinesFromJsonBody(id, payload: {...payload, 'previewOnly': true});
+      if (!context.mounted) return;
+      final raw = result.raw['draftLines'];
+      if (raw is! List || raw.isEmpty) throw Exception(isEs ? 'No hay conceptos válidos.' : 'No valid items.');
+      final imported = raw.whereType<Map>().map((line) => _draftFromBlock(InvoiceBlock.fromJson({
+        ...Map<String, dynamic>.from(line), 'type': InvoiceBlockType.item,
+        'qty': line['quantity'], 'unit': line['unitLabel'] ?? line['unit'],
+      }))).toList();
+      final removed = blocks.where((b) => (overwrite && b.isItem) || _isPlaceholderBlock(b)).toList();
+      blocks.removeWhere(removed.contains);
+      blocks.addAll(imported);
+      _useBlocks = true;
+      notifyUi();
+      WidgetsBinding.instance.addPostFrameCallback((_) { for (final block in removed) { block.dispose(); } });
+      await _saveDraftInternal(context, allowEmptyLines: true);
+      if (context.mounted) showSuccessSnack(context, AppLocalizations.of(context)!.invoiceLinesJsonImportSuccess(imported.length.toString()));
+    } catch (error) {
+      _setJsonImportError(error.toString());
+      if (context.mounted) showErrorSnack(context, AppLocalizations.of(context)!.invoiceLinesJsonImportGenericError);
     } finally {
       _importingJsonLines = false;
       notifyListeners();

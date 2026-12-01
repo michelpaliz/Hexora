@@ -22,6 +22,22 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
     final hasNonDefaultTax = block.taxRate != null && block.taxRate != 21;
     final hasLevel = block.level != null;
 
+    // An untouched item created inside a group contains inherited metadata,
+    // but it is still an empty editor placeholder rather than billable content.
+    if (groupingMode == 'explicit' && block.isItem &&
+        !hasDescription && !hasConceptItems && !hasUnit &&
+        !hasNonDefaultQty && !hasNonDefaultPrice && !hasNonDefaultTax) {
+      final parent = blocks.where((b) => b.isExplicitGroup &&
+          b.blockId == block.parentGroupId).firstOrNull;
+      if (parent != null) {
+        final onlyInheritedTitle = !hasConceptTitle ||
+            (parent.groupKind == 'unit' && block.conceptTitleCtrl.text.trim() == parent.groupValue);
+        final onlyInheritedDate = !hasServiceDate ||
+            (parent.groupKind == 'date' && cleanInvoiceServiceDate(block.serviceDateCtrl.text) == parent.groupValue);
+        if (onlyInheritedTitle && onlyInheritedDate) return true;
+      }
+    }
+
     return !hasDescription &&
         !hasTitle &&
         !hasText &&
@@ -120,11 +136,22 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
       InvoiceBlockDraft? sourceFor(OcrExtractedLineDraft line, int index) {
         final match = RegExp(r'^existing-(\d+)$').firstMatch(line.draftId ?? '');
         final sourceIndex = match == null
-            ? (extracted.length == existingItems.length ? index : -1)
+            ? (groupingMode != 'explicit' && extracted.length == existingItems.length ? index : -1)
             : (int.tryParse(match.group(1) ?? '') ?? 0) - 1;
         return sourceIndex >= 0 && sourceIndex < existingItems.length
             ? existingItems[sourceIndex]
             : null;
+      }
+      if (groupingMode == 'explicit') {
+        final seen = <String>{};
+        for (var index = 0; index < extracted.length; index++) {
+          final line = extracted[index];
+          if ((line.draftId ?? '').isEmpty) continue;
+          if ((line.draftId!.startsWith('existing-') && sourceFor(line, index) == null) ||
+              !seen.add(line.draftId!)) {
+            throw StateError('AI proposal contains an unknown or repeated item reference. Regenerate the proposal.');
+          }
+        }
       }
       final replacements = [
         for (var index = 0; index < extracted.length; index++)
@@ -133,6 +160,8 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
             final source = sourceFor(line, index);
             return InvoiceBlockDraft(
               type: InvoiceBlockType.item,
+              blockId: source?.blockId,
+              parentGroupId: source?.parentGroupId,
               sku: source?.sku.text,
               conceptTitle: line.conceptTitle,
               conceptItems: line.conceptItems,
@@ -153,6 +182,30 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
             );
           }(),
       ];
+      if (groupingMode == 'explicit') {
+        final byId = {for (final item in replacements) item.blockId: item};
+        final next = <InvoiceBlockDraft>[];
+        final removed = <InvoiceBlockDraft>[];
+        for (final block in blocks) {
+          if (existingItems.contains(block) || _isPlaceholderBlock(block)) {
+            final replacement = byId.remove(block.blockId);
+            if (replacement != null) next.add(replacement);
+            removed.add(block);
+          } else {
+            next.add(block);
+          }
+        }
+        for (final item in byId.values) {
+          item.parentGroupId = null;
+          next.add(item);
+        }
+        blocks..clear()..addAll(next);
+        notifyUi();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          for (final block in removed) { block.dispose(); }
+        });
+        return;
+      }
       final previous = List<InvoiceBlockDraft>.of(blocks);
       final next = <InvoiceBlockDraft>[];
       final removed = <InvoiceBlockDraft>[];
@@ -214,6 +267,9 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
       }
     });
   }
+
+  List<Map<String, dynamic>>? aiOrganizationBlocks() => groupingMode == 'explicit'
+      ? _sanitizeBlocks(blocks).map((b) => b.toJson()).toList() : null;
 
   List<OcrExtractedLineDraft> aiChatCurrentLines() {
     final currentBlocks = _useBlocks
@@ -713,6 +769,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
         draftBlocks.where((draft) => !_isPlaceholderBlock(draft)).map((draft) {
       final block = draft.toBlock();
       final type = block.type;
+      if (groupingMode == 'explicit') return block;
       if (type == InvoiceBlockType.item) {
         return InvoiceBlock(
           type: type,

@@ -2,7 +2,7 @@ part of '../invoice_editor_controller.dart';
 
 extension InvoiceEditorControllerDraftFlow on InvoiceEditorController {
   Future<Invoice> saveDraft(BuildContext context) async {
-    return _saveDraftInternal(context, allowEmptyLines: false);
+    return _saveDraftInternal(context, allowEmptyLines: groupingMode == 'explicit');
   }
 
   Future<bool> prepareAiSave(BuildContext context) async {

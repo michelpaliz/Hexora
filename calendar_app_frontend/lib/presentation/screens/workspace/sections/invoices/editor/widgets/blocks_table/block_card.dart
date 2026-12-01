@@ -18,6 +18,11 @@ class BlockCard extends StatefulWidget {
   final List<ManualEditorBlockTypeCapability> availableBlockTypes;
   final String? groupingMode;
   final List<String> customGroups;
+  final Widget? extraActions;
+  final Widget? compactActions;
+  final String? contextHint;
+  final bool propertyContext;
+  final String? inheritedGroupKind;
   final VoidCallback onSelect;
   final VoidCallback onDelete;
   final VoidCallback onMoveUp;
@@ -35,6 +40,11 @@ class BlockCard extends StatefulWidget {
     required this.availableBlockTypes,
     this.groupingMode,
     this.customGroups = const [],
+    this.extraActions,
+    this.compactActions,
+    this.contextHint,
+    this.propertyContext = false,
+    this.inheritedGroupKind,
     required this.onSelect,
     required this.onDelete,
     required this.onMoveUp,
@@ -323,15 +333,18 @@ class BlockCardState extends State<BlockCard> {
               Icon(icon, size: 12, color: cs.onSurfaceVariant),
               const SizedBox(width: 4),
             ],
-            Text(
+            Flexible(
+                child: Text(
               value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: t.bodySmall.copyWith(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
                 color:
                     highlighted ? cs.onPrimaryContainer : cs.onSurfaceVariant,
               ),
-            ),
+            )),
           ],
         ),
       );
@@ -340,12 +353,21 @@ class BlockCardState extends State<BlockCard> {
     List<Widget> metadataChips() {
       if (block.type != InvoiceBlockType.item) return const [];
       final chips = <Widget>[];
+      if (widget.contextHint != null && (_expanded || widget.selected)) {
+        chips.add(Tooltip(
+            message: widget.contextHint!,
+            child: infoChip(widget.contextHint!, icon: Icons.info_outline)));
+      }
       final unitCode = block.conceptTitleCtrl.text.trim();
-      if (isInvoiceUnitCode(unitCode) && widget.groupingMode != 'unit') {
+      if (isInvoiceUnitCode(unitCode) &&
+          widget.groupingMode != 'unit' &&
+          widget.inheritedGroupKind != 'unit') {
         chips.add(infoChip(unitCode, icon: Icons.home_outlined));
       }
       final serviceDate = cleanInvoiceServiceDate(block.serviceDateCtrl.text);
-      if (serviceDate != null && widget.groupingMode != 'date') {
+      if (serviceDate != null &&
+          widget.groupingMode != 'date' &&
+          widget.inheritedGroupKind != 'date') {
         final parsed = DateTime.tryParse(serviceDate);
         chips.add(infoChip(
           parsed == null
@@ -392,7 +414,8 @@ class BlockCardState extends State<BlockCard> {
     }
 
     bool shouldShowLevel() {
-      return block.levelCtrl.text.trim().isNotEmpty;
+      return widget.groupingMode != 'explicit' &&
+          block.levelCtrl.text.trim().isNotEmpty;
     }
 
     Widget itemFields({String? descriptionLabel}) {
@@ -451,8 +474,9 @@ class BlockCardState extends State<BlockCard> {
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 760;
               final titleText = block.conceptTitleCtrl.text.trim();
-              final titleLooksLikeUnit =
-                  titleText.isEmpty || isInvoiceUnitCode(titleText);
+              final titleLooksLikeUnit = widget.propertyContext ||
+                  titleText.isEmpty ||
+                  isInvoiceUnitCode(titleText);
               final conceptItemCount = block.conceptItemsCtrl.text
                   .split(RegExp(r'[,;\n]'))
                   .map((item) => item.trim())
@@ -987,15 +1011,23 @@ class BlockCardState extends State<BlockCard> {
                 ),
               ),
             );
-      final arrow = AnimatedRotation(
-        turns: _expanded ? 0.5 : 0,
-        duration: const Duration(milliseconds: 150),
-        child: Icon(
-          Icons.keyboard_arrow_down,
-          size: 16,
-          color: cs.onSurfaceVariant,
-        ),
-      );
+      final arrow = Tooltip(
+          message: _expanded
+              ? (currentLang.startsWith('es')
+                  ? 'Contraer concepto'
+                  : 'Collapse item')
+              : (currentLang.startsWith('es')
+                  ? 'Expandir concepto'
+                  : 'Expand item'),
+          child: AnimatedRotation(
+            turns: _expanded ? 0.5 : 0,
+            duration: const Duration(milliseconds: 150),
+            child: Icon(
+              Icons.keyboard_arrow_down,
+              size: 16,
+              color: cs.onSurfaceVariant,
+            ),
+          ));
       final metaWidget = meta == null
           ? null
           : Text(
@@ -1076,146 +1108,160 @@ class BlockCardState extends State<BlockCard> {
       );
     }
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Listener(
-        onPointerDown: (_) => widget.onSelect(),
-        child: AnimatedContainer(
-          key: ValueKey('invoice-line-card-${widget.index}'),
-          duration: const Duration(milliseconds: 140),
-          margin: const EdgeInsets.only(bottom: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: BoxDecoration(
-            color: widget.selected
-                ? cs.primaryContainer.withValues(alpha: 0.22)
-                : _hovered
-                    ? cs.primary.withValues(alpha: 0.035)
-                    : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
+    return LayoutBuilder(builder: (context, cardConstraints) {
+      final compactActions =
+          widget.compactActions != null && cardConstraints.maxWidth < 600;
+      return MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Listener(
+          onPointerDown: (_) => widget.onSelect(),
+          child: AnimatedContainer(
+            key: ValueKey('invoice-line-card-${widget.index}'),
+            duration: const Duration(milliseconds: 140),
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
               color: widget.selected
-                  ? cs.primary.withValues(alpha: 0.62)
-                  : cs.outlineVariant.withValues(alpha: 0.32),
+                  ? cs.primaryContainer.withValues(alpha: 0.22)
+                  : _hovered
+                      ? cs.primary.withValues(alpha: 0.035)
+                      : widget.groupingMode == 'explicit'
+                          ? cs.surface
+                          : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: widget.selected
+                    ? cs.primary.withValues(alpha: 0.62)
+                    : cs.outlineVariant.withValues(alpha: 0.32),
+              ),
             ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header row: action strip on the left (outside InkWell so touch
-              // events always fire), then the tappable expand/collapse area.
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // ── Action buttons: ↑ ↓ | 🗑 ────────────────────────────────
-                  _ActionStrip(
-                    index: widget.index,
-                    total: widget.total,
-                    onMoveUp: widget.onMoveUp,
-                    onMoveDown: widget.onMoveDown,
-                    onDelete: widget.onDelete,
-                    l: l,
-                    cs: cs,
-                  ),
-                  const SizedBox(width: 4),
-                  // ── Tappable expand area ─────────────────────────────────────
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        widget.onSelect();
-                        setState(() => _expanded = !_expanded);
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 2),
-                        child: LayoutBuilder(
-                          builder: (context, constraints) =>
-                              headerSummary(constraints.maxWidth),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header row: action strip on the left (outside InkWell so touch
+                // events always fire), then the tappable expand/collapse area.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // ── Action buttons: ↑ ↓ | 🗑 ────────────────────────────────
+                    if (!compactActions)
+                      _ActionStrip(
+                        index: widget.index,
+                        total: widget.total,
+                        onMoveUp: widget.onMoveUp,
+                        onMoveDown: widget.onMoveDown,
+                        onDelete: widget.onDelete,
+                        l: l,
+                        cs: cs,
+                      ),
+                    if (compactActions)
+                      widget.compactActions!
+                    else if (widget.extraActions != null)
+                      widget.extraActions!,
+                    const SizedBox(width: 4),
+                    // ── Tappable expand area ─────────────────────────────────────
+                    Expanded(
+                      child: InkWell(
+                        onTap: () {
+                          widget.onSelect();
+                          setState(() => _expanded = !_expanded);
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 2),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) =>
+                                headerSummary(constraints.maxWidth),
+                          ),
                         ),
                       ),
-                    ),
-                  ), // Expanded (InkWell)
-                  // ── Billable toggle icon ─────────────────────────────────────
-                  if (block.type == InvoiceBlockType.item) ...[
-                    const SizedBox(width: 4),
-                    Tooltip(
-                      message: block.isBillable
-                          ? (currentLang.startsWith('es')
-                              ? 'Facturable. Pulsa para marcar como no facturable.'
-                              : 'Billable. Tap to mark as non-billable.')
-                          : (currentLang.startsWith('es')
-                              ? 'No facturable. Pulsa para marcar como facturable.'
-                              : 'Non-billable. Tap to mark as billable.'),
-                      waitDuration: const Duration(milliseconds: 400),
-                      child: Semantics(
-                        button: true,
-                        toggled: block.isBillable,
-                        label: l.invoiceBlockBillableLabel,
-                        child: InkWell(
-                          onTap: () {
-                            setState(
-                                () => block.isBillable = !block.isBillable);
-                            widget.onChanged();
-                          },
-                          borderRadius: BorderRadius.circular(6),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            width: MediaQuery.sizeOf(context).width < 600
-                                ? 40
-                                : 32,
-                            height: MediaQuery.sizeOf(context).width < 600
-                                ? 40
-                                : 32,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: block.isBillable
-                                  ? cs.primaryContainer.withValues(alpha: 0.55)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
+                    ), // Expanded (InkWell)
+                    // ── Billable toggle icon ─────────────────────────────────────
+                    if (block.type == InvoiceBlockType.item) ...[
+                      const SizedBox(width: 4),
+                      Tooltip(
+                        message: block.isBillable
+                            ? (currentLang.startsWith('es')
+                                ? 'Facturable. Pulsa para marcar como no facturable.'
+                                : 'Billable. Tap to mark as non-billable.')
+                            : (currentLang.startsWith('es')
+                                ? 'No facturable. Pulsa para marcar como facturable.'
+                                : 'Non-billable. Tap to mark as billable.'),
+                        waitDuration: const Duration(milliseconds: 400),
+                        child: Semantics(
+                          button: true,
+                          toggled: block.isBillable,
+                          label: l.invoiceBlockBillableLabel,
+                          child: InkWell(
+                            onTap: () {
+                              setState(
+                                  () => block.isBillable = !block.isBillable);
+                              widget.onChanged();
+                            },
+                            borderRadius: BorderRadius.circular(6),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              width: MediaQuery.sizeOf(context).width < 600
+                                  ? 40
+                                  : 32,
+                              height: MediaQuery.sizeOf(context).width < 600
+                                  ? 40
+                                  : 32,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
                                 color: block.isBillable
-                                    ? cs.primary.withValues(alpha: 0.4)
-                                    : cs.outlineVariant.withValues(alpha: 0.35),
+                                    ? cs.primaryContainer
+                                        .withValues(alpha: 0.55)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: block.isBillable
+                                      ? cs.primary.withValues(alpha: 0.4)
+                                      : cs.outlineVariant
+                                          .withValues(alpha: 0.35),
+                                ),
                               ),
-                            ),
-                            child: Icon(
-                              block.isBillable
-                                  ? Icons.euro_rounded
-                                  : Icons.euro_outlined,
-                              size: 16,
-                              color: block.isBillable
-                                  ? cs.primary
-                                  : cs.onSurfaceVariant.withValues(alpha: 0.45),
+                              child: Icon(
+                                block.isBillable
+                                    ? Icons.euro_rounded
+                                    : Icons.euro_outlined,
+                                size: 16,
+                                color: block.isBillable
+                                    ? cs.primary
+                                    : cs.onSurfaceVariant
+                                        .withValues(alpha: 0.45),
+                              ),
                             ),
                           ),
                         ),
                       ),
+                    ],
+                  ], // Row children
+                ), // Row
+                if (_expanded) ...[
+                  const SizedBox(height: 4),
+                  // Scale down all TextFormField input text uniformly.
+                  Theme(
+                    data: Theme.of(context).copyWith(
+                      textTheme: Theme.of(context).textTheme.copyWith(
+                            bodyLarge: Theme.of(context)
+                                .textTheme
+                                .bodyLarge
+                                ?.copyWith(fontSize: 12),
+                          ),
                     ),
-                  ],
-                ], // Row children
-              ), // Row
-              if (_expanded) ...[
-                const SizedBox(height: 4),
-                // Scale down all TextFormField input text uniformly.
-                Theme(
-                  data: Theme.of(context).copyWith(
-                    textTheme: Theme.of(context).textTheme.copyWith(
-                          bodyLarge: Theme.of(context)
-                              .textTheme
-                              .bodyLarge
-                              ?.copyWith(fontSize: 12),
-                        ),
+                    child: body(),
                   ),
-                  child: body(),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
 

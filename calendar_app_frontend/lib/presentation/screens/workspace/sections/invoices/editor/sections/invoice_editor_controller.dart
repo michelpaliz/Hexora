@@ -21,7 +21,6 @@ import 'package:hexora/services/invoicing/invoice_lines_api.dart' as line_ev;
 import 'package:hexora/services/invoicing/invoice_lines_ocr_flow.dart';
 import 'package:hexora/services/invoicing/invoice_lines_ocr_models.dart';
 import 'package:hexora/services/invoicing/invoice_lines_ocr_service.dart';
-import 'package:hexora/services/shared/content_disposition.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/sections/invoice_editor_pdf.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/shared/json_import_service.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/shared/prompt_clipboard_helper.dart';
@@ -93,7 +92,7 @@ class InvoiceEditorController extends ChangeNotifier {
   final List<InvoiceBlockDraft> blocks = <InvoiceBlockDraft>[
     InvoiceBlockDraft.item()
   ];
-  String? groupingMode = 'none';
+  String? groupingMode = 'explicit';
   final List<String> customGroups = [];
 
   String? _clientId;
@@ -586,6 +585,7 @@ class InvoiceEditorController extends ChangeNotifier {
   }
 
   void setUseBlocks(bool value) {
+    if (groupingMode == 'explicit' && !value) return;
     if (_useBlocks == value) return;
     _useBlocks = value;
     notifyUi();
@@ -844,14 +844,14 @@ class InvoiceEditorController extends ChangeNotifier {
     invoiceDate.value =
         invoice.issueDate ?? invoice.registeredAt ?? invoiceDate.value;
 
-    final hasUsableBlocks = invoice.blocks.any(_blockHasBillableContent);
+    final hasUsableBlocks = groupingMode == 'explicit' || invoice.blocks.any(_blockHasBillableContent);
     final hasUsableLines = invoice.lines.any(
         (line) => line.description.trim().isNotEmpty && (line.unitPrice) > 0);
     _useBlocks = hasUsableBlocks || hasUsableLines;
     _resetDraftLines();
     _resetDraftBlocks();
     if (hasUsableBlocks) {
-      final drafts = invoiceBlocksForEditor(invoice.blocks)
+      final drafts = (groupingMode == 'explicit' ? invoice.blocks : invoiceBlocksForEditor(invoice.blocks))
           .map(_draftFromBlock)
           .whereType<InvoiceBlockDraft>();
       blocks.addAll(drafts);
@@ -1044,6 +1044,10 @@ class InvoiceEditorController extends ChangeNotifier {
   InvoiceBlockDraft _draftFromBlock(InvoiceBlock block) {
     final draft = InvoiceBlockDraft(
       type: block.type,
+      blockId: block.blockId,
+      parentGroupId: block.parentGroupId,
+      groupKind: block.groupKind,
+      groupValue: block.groupValue,
       legacyBlock: block.type == InvoiceBlockType.worker ? block : null,
       sku: block.sku,
       conceptItems: block.conceptItems,

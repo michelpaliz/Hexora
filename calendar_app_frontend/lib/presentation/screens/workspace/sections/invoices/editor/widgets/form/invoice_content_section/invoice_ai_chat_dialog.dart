@@ -1,3 +1,4 @@
+import 'package:hexora/presentation/shared/widgets/documents/document_ai_workspace.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/invoice_note_editor.dart';
@@ -1671,6 +1672,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         discountAmount: widget.controller.discountAmountValue?.toDouble() ?? 0,
         discountPercent: widget.controller.discountPercentValue?.toDouble() ?? 0,
         groupingMode: widget.controller.groupingMode,
+        organizationBlocks: widget.controller.aiOrganizationBlocks(),
       );
       if (!mounted || requestId != _proposalPreviewRequestId) return;
       setState(() => _proposalPdfBytes = bytes);
@@ -2140,133 +2142,14 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 980;
                 _wideWorkspace = wide;
-                final hasDraft = _suggestedLines.isNotEmpty;
-                if (wide) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: hasDraft && !_draftCollapsed ? 2 : 1,
-                        child: _buildChatPane(context, isEs),
-                      ),
-                      if (hasDraft) ...[
-                        VerticalDivider(
-                          width: 13,
-                          thickness: 1,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .outlineVariant
-                              .withValues(alpha: .55),
-                        ),
-                        if (_draftCollapsed)
-                          SizedBox(
-                            width: 42,
-                            child: Align(
-                              alignment: Alignment.topCenter,
-                              child: IconButton.filledTonal(
-                                key: const ValueKey('invoice-ai-expand-draft'),
-                                tooltip:
-                                    isEs ? 'Mostrar borrador' : 'Show draft',
-                                onPressed: _revealDraft,
-                                icon: const Icon(Icons.chevron_left_rounded,
-                                    size: 19),
-                              ),
-                            ),
-                          )
-                        else
-                          Expanded(
-                            flex: 3,
-                            child: _buildRightPanel(
-                              context,
-                              isEs,
-                              canCollapse: true,
-                            ),
-                          ),
-                      ],
-                    ],
-                  );
-                }
-                return Column(
-                  children: [
-                    SizedBox(
-                      height: 38,
-                      child: TabBar(
-                        controller: _compactTabs,
-                        dividerColor: Colors.transparent,
-                        tabAlignment: TabAlignment.center,
-                        isScrollable: true,
-                        labelPadding:
-                            const EdgeInsets.symmetric(horizontal: 14),
-                        tabs: [
-                          Tab(
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.chat_bubble_outline_rounded,
-                                    size: 17),
-                                const SizedBox(width: 6),
-                                Text(isEs ? 'Conversación' : 'Conversation'),
-                              ],
-                            ),
-                          ),
-                          Tab(
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.receipt_long_outlined,
-                                    size: 17),
-                                const SizedBox(width: 6),
-                                Text(isEs ? 'Borrador' : 'Draft'),
-                                if (hasDraft) ...[
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 1),
-                                    decoration: BoxDecoration(
-                                      color: _draftHasUnseenUpdate
-                                          ? Theme.of(context)
-                                              .colorScheme
-                                              .primary
-                                          : Theme.of(context)
-                                              .colorScheme
-                                              .surfaceContainerHighest,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      '${_suggestedLines.length}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                            color: _draftHasUnseenUpdate
-                                                ? Theme.of(context)
-                                                    .colorScheme
-                                                    .onPrimary
-                                                : Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Expanded(
-                      child: TabBarView(
-                        controller: _compactTabs,
-                        children: [
-                          _buildChatPane(context, isEs),
-                          _buildRightPanel(context, isEs),
-                        ],
-                      ),
-                    ),
-                  ],
+                return DocumentAiWorkspace(
+                  chat: _buildChatPane(context, isEs),
+                  draft: _buildRightPanel(context, isEs, canCollapse: wide),
+                  lineCount: _suggestedLines.length,
+                  tabController: _compactTabs,
+                  collapsed: _draftCollapsed,
+                  onExpand: _revealDraft,
+                  unseenUpdate: _draftHasUnseenUpdate,
                 );
               },
             ),

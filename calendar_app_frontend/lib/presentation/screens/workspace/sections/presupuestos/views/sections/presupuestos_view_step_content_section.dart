@@ -236,15 +236,11 @@ extension _GroupInvoicesBudgetsViewStepContentSection
 
     if (_visibleStep == 2) {
       final total = _budgetTotalAfterDiscount;
-      final editorHeight = (MediaQuery.sizeOf(context).height - 150)
-          .clamp(640.0, 920.0)
-          .toDouble();
       return IgnorePointer(
         ignoring: !(_isDraftEditable || _isIssuedEditable),
         child: Opacity(
           opacity: (_isDraftEditable || _isIssuedEditable) ? 1 : 0.7,
-          child: SizedBox(
-            height: editorHeight,
+          child: SizedBox.expand(
             child: Column(children: [
               Expanded(child: InvoiceContentSection(
               useBlocks: _useBlocks,

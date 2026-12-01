@@ -145,6 +145,7 @@ class InvoiceLinesOcrService {
     required double discountAmount,
     required double discountPercent,
     String? groupingMode,
+    List<Map<String, dynamic>>? organizationBlocks,
   }) async {
     final isEs = locale.toLowerCase().startsWith('es');
     final response = await AuthenticatedHttpClient.post(
@@ -157,6 +158,7 @@ class InvoiceLinesOcrService {
         'discountAmount': discountAmount,
         'discountPercent': discountPercent,
         if (groupingMode != null) 'groupingMode': groupingMode,
+        if (organizationBlocks != null) 'organizationBlocks': organizationBlocks,
       }),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {

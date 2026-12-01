@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'document_ai_workspace.dart';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -51,6 +53,7 @@ class DocumentLinesAiChatDialog extends StatefulWidget {
 
 class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
   final _message = TextEditingController();
+  final _messageFocus = FocusNode();
   final _scroll = ScrollController();
   final List<Map<String, String>> _messages = [];
   late List<Map<String, dynamic>> _lines;
@@ -58,6 +61,7 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
   bool _hasApplicableDraft = false;
   DocumentAiAttachment? _attachment;
   bool _previewing = false;
+  bool _draftCollapsed = false;
   String? _error;
 
   bool get _isEs => Localizations.localeOf(context).languageCode == 'es';
@@ -104,7 +108,10 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
   @override
   void didUpdateWidget(covariant DocumentLinesAiChatDialog oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_messages.isEmpty && !_hasApplicableDraft && !_sending) {
+    final editorChanged = jsonEncode(oldWidget.initialLines) !=
+        jsonEncode(widget.initialLines);
+    if (!_sending && (editorChanged || (_messages.isEmpty && !_hasApplicableDraft))) {
+      if (editorChanged) _hasApplicableDraft = false;
       _lines = widget.initialLines
           .map((line) => Map<String, dynamic>.from(line))
           .toList();
@@ -114,6 +121,7 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
   @override
   void dispose() {
     _message.dispose();
+    _messageFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -405,9 +413,13 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800)),
         const SizedBox(height: 5),
-        Text(_isEs
-            ? 'Describe los trabajos o adjunta una imagen o PDF.'
-            : 'Describe the work or attach an image or PDF.',
+        Text(widget.issued
+            ? (_isEs
+                ? 'La IA propondrá cambios. Al guardar, deberás indicar el motivo y Hexora registrará una nueva versión.'
+                : 'AI will propose changes. When saving, you must provide a reason and Hexora will record a new version.')
+            : (_isEs
+                ? 'Describe los trabajos o adjunta una imagen o PDF.'
+                : 'Describe the work or attach an image or PDF.'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: cs.onSurfaceVariant)),
@@ -416,7 +428,11 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
           children: [for (final prompt in prompts) ActionChip(
             visualDensity: VisualDensity.compact,
             label: Text(prompt),
-            onPressed: _sending ? null : () => setState(() => _message.text = prompt),
+            onPressed: _sending ? null : () {
+              _message.text = prompt;
+              _message.selection = TextSelection.collapsed(offset: prompt.length);
+              _messageFocus.requestFocus();
+            },
           )]),
       ]),
     );
@@ -441,6 +457,7 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
       ),
       TextField(
         controller: _message,
+        focusNode: _messageFocus,
         enabled: !_sending,
         minLines: 1,
         maxLines: 5,
@@ -480,15 +497,22 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
     ]),
   );
 
-  Widget _proposalPanel(ColorScheme cs) => Column(
+  Widget _proposalPanel(ColorScheme cs, {bool canCollapse = false}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
+      Row(children: [
+        Expanded(child:       Text(
         _isEs ? 'Líneas propuestas (${_lines.length})'
             : 'Proposed lines (${_lines.length})',
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w800),
-      ),
+      )),
+        if (canCollapse) IconButton(
+          tooltip: _isEs ? 'Ocultar borrador' : 'Hide draft',
+          onPressed: () => setState(() => _draftCollapsed = true),
+          icon: const Icon(Icons.chevron_right_rounded, size: 19),
+        ),
+      ]),
       const SizedBox(height: 4),
       Text(_isEs ? 'Toca una línea para revisarla o editarla.'
           : 'Tap a line to review or edit it.',
@@ -575,49 +599,13 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
           ]),
           const SizedBox(height: 12),
         ],
-        Expanded(child: LayoutBuilder(builder: (_, size) {
-          if (size.maxWidth >= 980) {
-            return Row(crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(flex: _lines.isEmpty ? 1 : 2,
-                  child: _chatPanel(cs)),
-                if (_lines.isNotEmpty) ...[
-                  VerticalDivider(width: 13, thickness: 1,
-                    color: cs.outlineVariant.withValues(alpha: .55)),
-                  Expanded(flex: 3, child: _proposalPanel(cs)),
-                ],
-              ],
-            );
-          }
-          return DefaultTabController(length: 2, child: Column(children: [
-            SizedBox(height: 38, child: TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.center,
-              dividerColor: Colors.transparent,
-              tabs: [
-                Tab(child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.chat_bubble_outline_rounded, size: 17),
-                  const SizedBox(width: 6),
-                  Text(_isEs ? 'Conversación' : 'Conversation'),
-                ])),
-                Tab(child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.receipt_long_outlined, size: 17),
-                  const SizedBox(width: 6),
-                  Text(_isEs ? 'Borrador' : 'Draft'),
-                  if (_lines.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Text('${_lines.length}'),
-                  ],
-                ])),
-              ],
-            )),
-            const SizedBox(height: 4),
-            Expanded(child: TabBarView(children: [
-              _chatPanel(cs),
-              _proposalPanel(cs),
-            ])),
-          ]));
-        })),
+        Expanded(child: LayoutBuilder(builder: (context, constraints) => DocumentAiWorkspace(
+          chat: _chatPanel(cs),
+          draft: _proposalPanel(cs, canCollapse: constraints.maxWidth >= 980),
+          lineCount: _lines.length,
+          collapsed: _draftCollapsed,
+          onExpand: () => setState(() => _draftCollapsed = false),
+        ))),
       ]),
     );
     if (widget.embedded) return workspace;

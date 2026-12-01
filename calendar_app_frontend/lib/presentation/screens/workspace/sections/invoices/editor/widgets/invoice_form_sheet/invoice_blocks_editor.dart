@@ -1,3 +1,4 @@
+import 'package:uuid/uuid.dart';
 import 'package:flutter/material.dart';
 import 'package:hexora/models/invoice/invoice_block.dart';
 import 'package:hexora/presentation/shared/utils/formatting/money_format_utils.dart';
@@ -26,6 +27,12 @@ class InvoiceBlockDraft {
     return type == InvoiceBlockType.item;
   }
 
+  final String blockId;
+  String? parentGroupId;
+  String? groupKind;
+  String? groupValue;
+  bool get isExplicitGroup => groupKind != null;
+
   String type;
   final TextEditingController sku;
   List<String>? conceptItems;
@@ -53,6 +60,10 @@ class InvoiceBlockDraft {
 
   InvoiceBlockDraft({
     required this.type,
+    String? blockId,
+    this.parentGroupId,
+    this.groupKind,
+    this.groupValue,
     String? sku,
     this.conceptItems,
     this.conceptTitle,
@@ -73,7 +84,8 @@ class InvoiceBlockDraft {
     this.dateValue,
     String? text,
     List<InvoiceChecklistItemDraft>? checklistItems,
-  }) : sku = TextEditingController(text: sku ?? '') {
+  })  : blockId = blockId ?? const Uuid().v4(),
+        sku = TextEditingController(text: sku ?? '') {
     conceptTitleCtrl = TextEditingController(text: conceptTitle ?? sku ?? '');
     conceptItemsCtrl = TextEditingController(
       text: conceptItems == null || conceptItems!.length <= 1
@@ -180,6 +192,10 @@ class InvoiceBlockDraft {
 
     return InvoiceBlock(
       type: type,
+      blockId: blockId,
+      parentGroupId: parentGroupId,
+      groupKind: groupKind,
+      groupValue: groupValue,
       sku: clean(sku.text),
       conceptItems: _conceptItemsFromText(conceptItemsCtrl.text),
       conceptTitle: clean(conceptTitleCtrl.text) ?? conceptTitle,
@@ -195,7 +211,7 @@ class InvoiceBlockDraft {
       qty: isItem ? parsedQty : null,
       unit: isItem ? clean(unitCtrl.text) : null,
       unitPrice: isItem ? parsedUnitPrice : null,
-      discountRate: isBillableLine ? parsedDiscountRate : null,
+      discountRate: isItem ? parsedDiscountRate : null,
       taxRate: isItem ? parsedTaxRate : null,
       level: parsedLevel,
       isBillable: isItem ? isBillable : null,
