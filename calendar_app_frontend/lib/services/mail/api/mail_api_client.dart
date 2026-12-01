@@ -380,6 +380,18 @@ class MailApiClient implements IMailApiClient {
       }
     }
     final result = _decode(r);
+    // Older servers acknowledge duplicate invoice requests without sending.
+    // Do not turn that acknowledgement into a new-send success toast.
+    if (result is Map && result['reused'] == true) {
+      final isSpanish = (payload['locale'] ??
+              AuthenticatedHttpClient.preferredLanguageCode)
+          .toString()
+          .toLowerCase()
+          .startsWith('es');
+      throw HttpFailure(409, isSpanish
+          ? 'Este correo ya tiene un envío registrado. No se ha enviado otro correo. Revisa el historial; el estado enviado no confirma la entrega al destinatario.'
+          : 'This email already has a recorded send. No new email was sent. Check the history; sent status does not confirm delivery to the recipient.');
+    }
     if (r.statusCode == 202 ||
         (result is Map && result['inProgress'] == true)) {
       throw HttpFailure(202,

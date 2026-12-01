@@ -20,7 +20,9 @@ class _MailComposeView extends StatelessWidget {
     // The embedded composer shares the viewport with the mail navigation.
     // Reserve the split preparation/editor layout for genuinely wide screens.
     final isWideEmbedded = MediaQuery.of(context).size.width >= 1400;
-    final canSend = state._hasRecipientCandidate() &&
+    final canSend = !state._uploadingAttachment &&
+        !state._confirmingSend &&
+        state._hasRecipientCandidate() &&
         state._quillController.document.toPlainText().trim().isNotEmpty &&
         state._subjectCtrl.text.trim().isNotEmpty;
     final hasRecipient = state._hasRecipientCandidate();
@@ -34,7 +36,15 @@ class _MailComposeView extends StatelessWidget {
     final sendLabel = isReply
         ? (state._isSpanishLocale ? 'Enviar respuesta' : 'Send reply')
         : (state._isSpanishLocale ? 'Enviar correo' : 'Send email');
-    final disabledSendHint = !hasRecipient
+    final disabledSendHint = state._uploadingAttachment
+        ? (state._isSpanishLocale
+            ? 'Espera a que termine de subirse el adjunto.'
+            : 'Wait for the attachment upload to finish.')
+        : state._confirmingSend
+        ? (state._isSpanishLocale
+            ? 'Confirma el envío en el diálogo abierto.'
+            : 'Confirm sending in the open dialog.')
+        : !hasRecipient
         ? (state._isSpanishLocale
             ? 'Selecciona un destinatario para enviar.'
             : 'Select a recipient to send.')
@@ -231,6 +241,7 @@ class _MailComposeView extends StatelessWidget {
       final mobileBody = Column(children: [
         Expanded(child: content),
         _ComposeBottomBar(
+            error: state._sendError,
             sending: state._sending,
             enabled: canSend,
             onSend: state._send,
@@ -368,6 +379,7 @@ class _MailComposeView extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               _ComposeBottomBar(
+                  error: state._sendError,
                   sending: state._sending,
                   enabled: canSend,
                   onSend: state._send,
@@ -404,6 +416,7 @@ class _MailComposeView extends StatelessWidget {
                   ),
                   Expanded(child: content),
                   _ComposeBottomBar(
+                    error: state._sendError,
                     sending: state._sending,
                     enabled: canSend,
                     onSend: state._send,
@@ -432,6 +445,7 @@ class _MailComposeView extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: _ComposeBottomBar(
+        error: state._sendError,
         sending: state._sending,
         enabled: canSend,
         onSend: state._send,

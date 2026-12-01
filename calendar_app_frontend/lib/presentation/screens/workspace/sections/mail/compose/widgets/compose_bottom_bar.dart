@@ -6,18 +6,20 @@ class _ComposeBottomBar extends StatelessWidget {
       required this.enabled,
       required this.onSend,
       required this.label,
+      this.error,
       this.disabledHint});
   final bool sending;
   final bool enabled;
   final VoidCallback onSend;
   final String label;
   final String? disabledHint;
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final t = AppTypography.of(context);
-    final hint = !enabled && !sending ? disabledHint : null;
+    final hint = error ?? (!enabled && !sending ? disabledHint : null);
     final button = Tooltip(
         message: hint ?? '',
         child: HexoraButton(
@@ -29,11 +31,13 @@ class _ComposeBottomBar extends StatelessWidget {
           loading: sending,
         ));
     final guidance = Row(children: [
-      Icon(Icons.info_outline, size: 16, color: cs.primary),
+      Icon(error == null ? Icons.info_outline : Icons.error_outline,
+          size: 16, color: error == null ? cs.primary : cs.error),
       const SizedBox(width: 8),
       Expanded(
           child: Text(hint ?? '',
-              style: t.bodySmall.copyWith(color: cs.onSurfaceVariant))),
+              style: t.bodySmall.copyWith(
+                  color: error == null ? cs.onSurfaceVariant : cs.error))),
     ]);
     return SafeArea(
         top: false,

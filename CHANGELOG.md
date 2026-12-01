@@ -102,6 +102,10 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Previously recorded invoice emails no longer produce a new-send success message when the server skips a duplicate request; an English or Spanish message explains that no new email was sent. (`invoice-sending-center`)
+
+- Invoice email sending now shows preparation feedback while loading the optional signature preview, prevents duplicate review dialogs, and displays composer errors next to Send. Attachment uploads explain why sending is temporarily unavailable, and refreshing invoice counts no longer delays send confirmation. (`invoice-sending-center`)
+
 - Invoice AI displays a localized explanation when historical-design protection prevents saving, while retaining the user's edits for retry. (`invoice-global-notes`)
 - Invoice date fields now distinguish an unchanged value from an explicit removal when copying, saving and reopening blocks. (`invoice-global-notes`)
 - Removing service dates in invoice AI revisions no longer leaves old date headings that reapply the removed date. Empty date fields are saved explicitly as cleared. (`invoice-global-notes`)

@@ -50,6 +50,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   bool _templateLoadFailed = false;
   bool _loadingAccount = true;
   bool _sending = false;
+  bool _preparingSend = false;
   String _search = '';
   final Set<String> _expandedClients = {};
   String? _error;
@@ -505,7 +506,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
           'groupId': widget.groupId,
           'useSystemDefault': true,
         }),
-      );
+      ).timeout(const Duration(seconds: 8));
       if (response.statusCode < 200 || response.statusCode >= 300) return null;
       final decoded = jsonDecode(response.body);
       if (decoded is! Map) return null;
@@ -538,6 +539,24 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   }
 
   Future<void> _sendSelected() async {
+    if (_sending || _preparingSend) return;
+    setState(() {
+      _preparingSend = true;
+      _error = null;
+    });
+    try {
+      await _reviewAndSendSelected();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = _isSpanish
+          ? 'No se pudo completar el proceso de envío. Revisa el historial antes de volver a enviar.'
+          : 'The sending process could not be completed. Check the history before sending again.');
+    } finally {
+      if (mounted) setState(() => _preparingSend = false);
+    }
+  }
+
+  Future<void> _reviewAndSendSelected() async {
     final groups = _groupedInvoices;
     final clientsById = {
       for (final client in widget.clients) client.id: client
@@ -550,7 +569,12 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
         .where((entry) => entry.value.isNotEmpty)
         .where((entry) => clientsById[entry.key] != null)
         .toList(growable: false);
-    if (selected.isEmpty) return;
+    if (selected.isEmpty) {
+      setState(() => _error = _isSpanish
+          ? 'No hay facturas disponibles para enviar en la selección. Actualiza y revisa los clientes seleccionados.'
+          : 'There are no sendable invoices in this selection. Refresh and review the selected customers.');
+      return;
+    }
     final sender = _senderLabel;
     if (sender == null || _loadingAccount) {
       setState(() => _error = _isSpanish
@@ -1866,6 +1890,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                           ),
                           FilledButton.icon(
                             onPressed: _sending ||
+                                    _preparingSend ||
                                     selectedCount == 0 ||
                                     _loadingAccount ||
                                     _senderAddress == null ||
@@ -1873,9 +1898,17 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                     _templateLoadFailed
                                 ? null
                                 : _sendSelected,
-                            icon: const Icon(Icons.send_outlined, size: 17),
+                            icon: _preparingSend
+                                ? const SizedBox(
+                                    width: 17,
+                                    height: 17,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.send_outlined, size: 17),
                             label: Text(
-                              _tab == 2
+                              _preparingSend
+                                  ? (_isSpanish ? 'Preparando…' : 'Preparing…')
+                                  : _tab == 2
                                   ? (_isSpanish
                                       ? 'Revisar reintento'
                                       : 'Review retry')

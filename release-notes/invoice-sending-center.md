@@ -1,7 +1,7 @@
 ---
 announcement_key: invoice-sending-center
 status: draft
-verification: focused_widget_test_passed
+verification: latest_send_feedback_changes_not_runtime_verified
 release_status: unreleased
 category: feature
 visibility: authenticated
@@ -14,6 +14,14 @@ notify_users: false
 ## English
 
 Internal verification scope: the new server recommendation flow and live delivery have not been verified. Publication remains pending.
+
+Additional pending fix: duplicate invoice email requests explicitly report that no new email was sent and preserve the original send timestamp. After an issued invoice is edited and saved as a new version, that revised version can be emailed again while duplicate protection remains active for each unchanged version. This prevents an earlier send record from blocking a corrected invoice or being presented as a fresh send. SMTP acceptance still does not confirm inbox delivery. Reviewed against a read-only production record; runtime verification and deployment remain pending.
+
+Corrección adicional pendiente: las solicitudes duplicadas de envío de facturas indican expresamente que no se ha enviado otro correo y conservan la fecha del envío anterior. Después de editar una factura emitida y guardar una nueva versión, esa versión corregida puede enviarse otra vez, mientras la protección contra duplicados sigue activa para cada versión sin cambios. Así, un registro anterior no bloquea una factura corregida ni se presenta como un nuevo envío. La aceptación SMTP no confirma la entrega en la bandeja del destinatario. Revisado con un registro de producción en modo de solo lectura; quedan pendientes la verificación en ejecución y el despliegue.
+
+Pending send-feedback fix: preparation is visible while the optional signature preview loads, with a bounded wait and protection against repeated clicks. Composer errors remain visible beside Send, attachment uploads explain their temporary restriction, and invoice-count refresh no longer delays acknowledgement of a successful email request. Multiple typed recipients are recognized. These latest changes have not been tested on the VM or deployed; live email delivery remains unverified.
+
+Corrección pendiente del envío: la preparación se muestra mientras carga la vista previa opcional de la firma, con espera limitada y protección frente a clics repetidos. Los errores permanecen visibles junto a Enviar, la subida de adjuntos explica su bloqueo temporal y la actualización del recuento de facturas ya no retrasa la confirmación de una solicitud de correo aceptada. Se reconocen varios destinatarios escritos. Estos últimos cambios no se han probado en la máquina virtual ni desplegado; el envío real sigue sin verificarse.
 
 ### Title
 

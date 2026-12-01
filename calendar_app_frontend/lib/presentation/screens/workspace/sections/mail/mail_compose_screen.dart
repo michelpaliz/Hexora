@@ -151,6 +151,7 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
   bool _includeInvoiceLinks = false;
   bool _applyDefaultFooter = true;
   bool _sending = false;
+  String? _sendError;
   bool _confirmingSend = false;
   bool _uploadingAttachment = false;
   bool _showCc = false;
@@ -434,6 +435,7 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
 
   Future<void> _send() async {
     if (_sending || _confirmingSend || _uploadingAttachment) return;
+    setState(() => _sendError = null);
     final l = AppLocalizations.of(context)!;
     _flushRecipientInputs();
     _applySelectedClientEmailIfNeeded();
@@ -501,7 +503,7 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
     }
     if (_useClientMode && !hasDocumentIds && _attachments.isEmpty) {
       final isSpanish = l.localeName.toLowerCase().startsWith('es');
-      _confirmingSend = true;
+      setState(() => _confirmingSend = true);
       bool? confirmed;
       try {
         confirmed = await showHexoraDialog<bool>(
@@ -529,7 +531,7 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
           ),
         );
       } finally {
-        _confirmingSend = false;
+        if (mounted) setState(() => _confirmingSend = false);
       }
       if (!mounted || confirmed != true) return;
     }
@@ -539,9 +541,9 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
       return;
     }
 
-    final mailDomain = context.read<MailDomain>();
     setState(() => _sending = true);
     try {
+      final mailDomain = context.read<MailDomain>();
       final wordPresupuestoAttachments =
           await _prepareWordPresupuestoAttachments(wordPresupuestoIds);
       debugPrint('[MailCompose] send requested '
@@ -593,7 +595,8 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
         receiptIds: receiptIds,
         loadReceipt: _receiptsApi.getById,
       );
-      await _loadClientUnsentDocumentCounts(groupId, force: true);
+      // Refreshing the picker must not delay acknowledgement of a sent email.
+      unawaited(_loadClientUnsentDocumentCounts(groupId, force: true));
       if (!mounted) return;
       if (refreshedReceipts.isNotEmpty) {
         setState(() {
@@ -731,6 +734,7 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
       _includeInvoiceLinks = false;
       _applyDefaultFooter = true;
       _sending = false;
+      _sendError = null;
       _showCc = false;
       _showBcc = false;
       _invoiceExpanded = false;
@@ -756,6 +760,8 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
   }
 
   void _showError(String message) {
+    if (!mounted) return;
+    setState(() => _sendError = message);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
@@ -1222,7 +1228,11 @@ class _MailComposeScreenState extends State<MailComposeScreen> {
   bool _hasRecipientCandidate() {
     if (_toList.isNotEmpty) return true;
     final pending = _toCtrl.text.trim();
-    if (pending.isNotEmpty && _isValidEmail(pending)) return true;
+    final addresses = pending
+        .split(RegExp(r'[;,\s]+'))
+        .where((value) => value.isNotEmpty)
+        .toList();
+    if (addresses.isNotEmpty && addresses.every(_isValidEmail)) return true;
     return _useClientMode && _selectedRecipientClientEmail() != null;
   }
 
