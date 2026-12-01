@@ -15,6 +15,10 @@ notify_users: false
 
 Internal verification scope: the new server recommendation flow and live delivery have not been verified. Publication remains pending.
 
+Pending resend correction: an edited invoice can be sent when an old duplicate request left a misleading sent marker but no successful email was recorded after the edit. A successful send of the current revision is still protected from duplication. The correction has been checked against the invoice record and email history; deployment and live sending remain unverified.
+
+Corrección pendiente del reenvío: una factura editada puede enviarse cuando una solicitud duplicada anterior dejó una marca de enviado engañosa, pero no hay ningún correo enviado correctamente después de la edición. Un envío real de la versión actual sigue protegido contra duplicados. La corrección se ha contrastado con el registro de la factura y el historial de correos; quedan pendientes el despliegue y la comprobación de un envío real.
+
 Pending footer improvement: the invoice sending center shows the business email footer, lets staff create or edit it, and offers an attach control before reviewing and sending. The preview reflects that choice. HTML footers are included even when the chosen email message has only plain text. Runtime delivery and deployment remain unverified.
 
 Mejora pendiente del pie de correo: el centro de envíos muestra el pie del negocio, permite crearlo o editarlo y ofrece un control para adjuntarlo antes de revisar y enviar. La vista previa refleja esa elección. Los pies HTML se incluyen aunque el mensaje elegido solo tenga texto plano. Quedan pendientes la verificación del envío real y el despliegue.
