@@ -47,6 +47,8 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   _InvoiceEmailFooter? _emailFooter;
   final Set<String> _selectedClientIds = <String>{};
   final Set<String> _localFailedClientIds = <String>{};
+  final Set<String> _markingManualInvoiceIds = <String>{};
+  final InvoicesApi _invoicesApi = InvoicesApi();
   bool _loadingTemplates = true;
   bool _templateLoadFailed = false;
   bool _loadingAccount = true;
@@ -521,6 +523,61 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     return status == 'sent' ||
         status == 'delivered' ||
         status == 'confirmed_delivered';
+  }
+
+  Future<void> _markInvoiceSentManually(Invoice invoice) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_isSpanish ? 'Registrar envío manual' : 'Record manual send'),
+        content: Text(_isSpanish
+            ? '¿Ya has enviado la factura ${invoice.invoiceNumber} fuera de Hexora? Esto solo actualiza su estado; no envía ningún correo.'
+            : 'Have you already sent invoice ${invoice.invoiceNumber} outside Hexora? This only updates its status; it does not send an email.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_isSpanish ? 'Cancelar' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_isSpanish ? 'Marcar como enviada' : 'Mark as sent'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _markingManualInvoiceIds.contains(invoice.id)) return;
+    setState(() => _markingManualInvoiceIds.add(invoice.id));
+    try {
+      await _invoicesApi.markInvoiceSent(invoice.id, channel: 'manual');
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_isSpanish
+            ? 'No se pudo actualizar el estado de envío: $error'
+            : 'Could not update send status: $error'),
+      ));
+      return;
+    } finally {
+      if (mounted) setState(() => _markingManualInvoiceIds.remove(invoice.id));
+    }
+    try {
+      await widget.onRefresh();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_isSpanish
+            ? 'Envío manual registrado. Actualiza la lista para ver el estado.'
+            : 'Manual send recorded. Refresh the list to see its status.'),
+      ));
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _selectedClientIds.clear());
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(_isSpanish
+          ? 'Factura ${invoice.invoiceNumber} marcada como enviada manualmente.'
+          : 'Invoice ${invoice.invoiceNumber} marked as sent manually.'),
+    ));
   }
 
   bool _isInProgress(Invoice invoice) {
@@ -1939,6 +1996,43 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                                         Text('PDF',
                                                             style: t.caption),
                                                       ],
+                                                      if (invoice.deliveryChannel ==
+                                                          'manual')
+                                                        Tooltip(
+                                                          message: _isSpanish
+                                                              ? 'Envío registrado manualmente'
+                                                              : 'Send recorded manually',
+                                                          child: const Padding(
+                                                            padding:
+                                                                EdgeInsets.only(left: 8),
+                                                            child: Icon(
+                                                              Icons.person_outline,
+                                                              size: 16,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      if (_tab != 1 &&
+                                                          !_isDelivered(invoice))
+                                                        IconButton(
+                                                          key: ValueKey(
+                                                              'invoice-mark-manual-${invoice.id}'),
+                                                          tooltip: _isSpanish
+                                                              ? 'Marcar como enviada manualmente'
+                                                              : 'Mark as sent manually',
+                                                          visualDensity:
+                                                              VisualDensity.compact,
+                                                          onPressed: _sending ||
+                                                                  _markingManualInvoiceIds
+                                                                      .contains(invoice.id)
+                                                              ? null
+                                                              : () =>
+                                                                  _markInvoiceSentManually(
+                                                                      invoice),
+                                                          icon: const Icon(
+                                                            Icons.task_alt,
+                                                            size: 18,
+                                                          ),
+                                                        ),
                                                     ],
                                                   );
                                                 },

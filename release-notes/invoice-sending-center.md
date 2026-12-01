@@ -15,9 +15,13 @@ notify_users: false
 
 Internal verification scope: the new server recommendation flow and live delivery have not been verified. Publication remains pending.
 
-Pending resend correction: an edited invoice can be sent when an old duplicate request left a misleading sent marker but no successful email was recorded after the edit. A successful send of the current revision is still protected from duplication. The correction has been checked against the invoice record and email history; deployment and live sending remain unverified.
+Resend correction: an edited invoice can be sent when an old duplicate request left a misleading sent marker but no successful email was recorded after the edit. A successful send of the current revision is still protected from duplication. The backend correction is deployed and the invoice record and email history were checked; live sending remains unverified.
 
-Corrección pendiente del reenvío: una factura editada puede enviarse cuando una solicitud duplicada anterior dejó una marca de enviado engañosa, pero no hay ningún correo enviado correctamente después de la edición. Un envío real de la versión actual sigue protegido contra duplicados. La corrección se ha contrastado con el registro de la factura y el historial de correos; quedan pendientes el despliegue y la comprobación de un envío real.
+Corrección del reenvío: una factura editada puede enviarse cuando una solicitud duplicada anterior dejó una marca de enviado engañosa, pero no hay ningún correo enviado correctamente después de la edición. Un envío real de la versión actual sigue protegido contra duplicados. La corrección del backend está desplegada y se han contrastado el registro de la factura y el historial de correos; queda pendiente la comprobación de un envío real.
+
+Pending manual-send improvement: an invoice sent outside Hexora can be marked as sent from the sending center after confirmation. This records the manual channel and removes the invoice from Pending without claiming that Hexora sent an email. The new control has not been deployed or verified in the running app.
+
+Mejora pendiente del envío manual: una factura enviada fuera de Hexora puede marcarse como enviada desde el centro de envíos después de confirmarlo. Se registra el canal manual y la factura sale de Pendientes sin afirmar que Hexora haya enviado un correo. El nuevo control aún no se ha desplegado ni comprobado en la aplicación en ejecución.
 
 Pending footer improvement: the invoice sending center shows the business email footer, lets staff create or edit it, and offers an attach control before reviewing and sending. The preview reflects that choice. HTML footers are included even when the chosen email message has only plain text. Runtime delivery and deployment remain unverified.
 
