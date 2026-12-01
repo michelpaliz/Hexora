@@ -44,11 +44,15 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
 
   List<Map<String, dynamic>> _templates = const [];
   Map<String, dynamic>? _mailAccount;
+  _InvoiceEmailFooter? _emailFooter;
   final Set<String> _selectedClientIds = <String>{};
   final Set<String> _localFailedClientIds = <String>{};
   bool _loadingTemplates = true;
   bool _templateLoadFailed = false;
   bool _loadingAccount = true;
+  bool _loadingFooter = true;
+  bool _footerLoadFailed = false;
+  bool _attachFooter = true;
   bool _sending = false;
   bool _preparingSend = false;
   String _search = '';
@@ -62,6 +66,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   static const int _pageSize = 20;
   int _templateLoadGeneration = 0;
   int _accountLoadGeneration = 0;
+  int _footerLoadGeneration = 0;
   _InvoiceSendBatchProgress? _sendProgress;
   late ValueNotifier<_InvoiceSendBatchProgress?> _progressNotifier;
 
@@ -133,6 +138,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     context.read<MailDomain>().setGroupScope(widget.groupId);
     _loadTemplates();
     _loadMailAccount();
+    _loadEmailFooter();
   }
 
   @override
@@ -163,12 +169,15 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     _localFailedClientIds.clear();
     _templates = const [];
     _mailAccount = null;
+    _emailFooter = null;
+    _attachFooter = true;
     _accountError = null;
     _startDate = null;
     _endDate = null;
     _tab = 0;
     _loadTemplates();
     _loadMailAccount();
+    _loadEmailFooter();
   }
 
   void _publishSendProgress(
@@ -270,6 +279,68 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
     if (address == null) return null;
     final name = (_mailAccount?['displayName'] ?? '').toString().trim();
     return name.isEmpty ? address : '$name <$address>';
+  }
+
+  Uri get _defaultFooterUri {
+    final base = ApiConstants.baseUrl.endsWith('/api')
+        ? ApiConstants.baseUrl
+        : '${ApiConstants.baseUrl}/api';
+    return Uri.parse('$base/mail/footers/default')
+        .replace(queryParameters: {'groupId': widget.groupId});
+  }
+
+  Future<void> _loadEmailFooter() async {
+    final generation = ++_footerLoadGeneration;
+    setState(() {
+      _loadingFooter = true;
+      _footerLoadFailed = false;
+    });
+    try {
+      final response = await AuthenticatedHttpClient.get(_defaultFooterUri);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(
+            response.body.isNotEmpty ? response.body : response.reasonPhrase);
+      }
+      final decoded = jsonDecode(response.body);
+      final raw = decoded is Map ? decoded['footer'] : null;
+      if (!mounted || generation != _footerLoadGeneration) return;
+      setState(() {
+        _footerLoadFailed = false;
+        _emailFooter = raw is Map
+            ? _InvoiceEmailFooter.fromJson(
+                Map<String, dynamic>.from(raw),
+              )
+            : null;
+      });
+    } catch (_) {
+      if (!mounted || generation != _footerLoadGeneration) return;
+      setState(() {
+        _emailFooter = null;
+        _footerLoadFailed = true;
+      });
+    } finally {
+      if (mounted && generation == _footerLoadGeneration) {
+        setState(() => _loadingFooter = false);
+      }
+    }
+  }
+
+  Future<void> _openEmailFooterManager() async {
+    final result = await showDialog<_InvoiceEmailFooterResult>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _InvoiceEmailFooterDialog(
+        groupId: widget.groupId,
+        initialFooter: _emailFooter,
+        initiallyAttached: _attachFooter,
+        isSpanish: _isSpanish,
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _emailFooter = result.footer;
+      _attachFooter = result.attached;
+    });
   }
 
   Uri get _templatesUri {
@@ -499,25 +570,25 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
   }
 
   Future<String?> _loadDefaultFooterPreview() async {
-    try {
-      final response = await AuthenticatedHttpClient.post(
-        _footerPreviewUri,
-        body: jsonEncode({
-          'groupId': widget.groupId,
-          'useSystemDefault': true,
-        }),
-      ).timeout(const Duration(seconds: 8));
-      if (response.statusCode < 200 || response.statusCode >= 300) return null;
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map) return null;
-      final html =
-          (decoded['previewHtml'] ?? decoded['html'] ?? '').toString().trim();
-      return html.isEmpty ? null : html;
-    } catch (_) {
-      // Footer preview is supplementary; sending still uses the backend's
-      // configured default footer through applyDefaultFooter.
-      return null;
+    final footer = _emailFooter;
+    if (!_attachFooter || footer == null) return null;
+    final response = await AuthenticatedHttpClient.post(
+      _footerPreviewUri,
+      body: jsonEncode({
+        'groupId': widget.groupId,
+        'text': footer.text,
+        'html': footer.html,
+      }),
+    ).timeout(const Duration(seconds: 8));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError('Footer preview unavailable');
     }
+    final decoded = jsonDecode(response.body);
+    final html = decoded is Map
+        ? (decoded['previewHtml'] ?? decoded['html'] ?? '').toString().trim()
+        : '';
+    if (html.isEmpty) throw StateError('Footer preview unavailable');
+    return html;
   }
 
   Future<void> _previewInvoicePdf(Invoice invoice) async {
@@ -588,6 +659,13 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
           : 'Messages could not be loaded. Refresh before sending.');
       return;
     }
+    if (_loadingFooter || _footerLoadFailed) {
+      setState(() => _error = _isSpanish
+          ? 'No se pudo comprobar el pie de correo. Actualiza antes de enviar.'
+          : 'The email footer could not be checked. Refresh before sending.');
+      return;
+    }
+    final attachFooter = _attachFooter && _emailFooter != null;
     var prepared = selected.map((entry) {
       final client = clientsById[entry.key]!;
       final invoices = entry.value;
@@ -607,12 +685,26 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
           templateId: message.templateId,
           invoiceIds: invoices.map((invoice) => invoice.id).toList(),
           attachInvoicePdf: true,
-          applyDefaultFooter: true,
+          applyDefaultFooter: attachFooter,
+          footerId: attachFooter && !_emailFooter!.isSystemDefault
+              ? _emailFooter!.id
+              : null,
           locale: _documentLocale(invoices),
         ),
       );
     }).toList(growable: false);
-    final footerHtml = await _loadDefaultFooterPreview();
+    String? footerHtml;
+    if (attachFooter) {
+      try {
+        footerHtml = await _loadDefaultFooterPreview();
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _error = _isSpanish
+            ? 'No se pudo mostrar el pie. Revisa el pie o actualiza antes de enviar.'
+            : 'The footer could not be previewed. Check the footer or refresh before sending.');
+        return;
+      }
+    }
     if (!mounted) return;
     final includedClientIds = await showDialog<Set<String>>(
       context: context,
@@ -983,6 +1075,7 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                           await Future.wait([
                             _loadTemplates(),
                             _loadMailAccount(),
+                            _loadEmailFooter(),
                           ]);
                         },
                   icon: const Icon(Icons.refresh, size: 19),
@@ -1069,6 +1162,62 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                 ),
               ),
               const SizedBox(width: 8),
+              FilterChip(
+                key: const ValueKey('invoice-send-attach-footer'),
+                selected: _attachFooter && _emailFooter != null,
+                onSelected: _sending || _loadingFooter || _footerLoadFailed
+                    ? null
+                    : (selected) {
+                        if (_emailFooter == null) {
+                          _openEmailFooterManager();
+                          return;
+                        }
+                        setState(() => _attachFooter = selected);
+                      },
+                avatar: Icon(
+                  Icons.attach_file_rounded,
+                  size: 15,
+                  color: _attachFooter && _emailFooter != null
+                      ? cs.primary
+                      : cs.onSurfaceVariant,
+                ),
+                label: Text(
+                  _loadingFooter
+                      ? (_isSpanish ? 'Pie…' : 'Footer…')
+                      : _footerLoadFailed
+                          ? (_isSpanish
+                              ? 'Pie no disponible'
+                              : 'Footer unavailable')
+                          : _emailFooter == null
+                              ? (_isSpanish ? 'Crear pie' : 'Create footer')
+                              : _attachFooter
+                                  ? (_isSpanish
+                                      ? 'Pie adjunto'
+                                      : 'Footer attached')
+                                  : (_isSpanish
+                                      ? 'Adjuntar pie'
+                                      : 'Attach footer'),
+                  style: t.caption.copyWith(fontWeight: FontWeight.w600),
+                ),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              IconButton(
+                key: const ValueKey('invoice-send-manage-footer'),
+                tooltip: _emailFooter == null
+                    ? (_isSpanish
+                        ? 'Crear pie de correo'
+                        : 'Create email footer')
+                    : (_isSpanish
+                        ? 'Ver o editar ${_emailFooter!.name}'
+                        : 'View or edit ${_emailFooter!.name}'),
+                visualDensity: VisualDensity.compact,
+                onPressed: _sending || _loadingFooter || _footerLoadFailed
+                    ? null
+                    : _openEmailFooterManager,
+                icon: const Icon(Icons.edit_note_rounded, size: 19),
+              ),
+              const SizedBox(width: 4),
               InkWell(
                 onTap: _showSenderDetails,
                 borderRadius: BorderRadius.circular(6),
@@ -1902,19 +2051,20 @@ class _InvoiceSendsScreenState extends State<InvoiceSendsScreen> {
                                 ? const SizedBox(
                                     width: 17,
                                     height: 17,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
                                   )
                                 : const Icon(Icons.send_outlined, size: 17),
                             label: Text(
                               _preparingSend
                                   ? (_isSpanish ? 'Preparando…' : 'Preparing…')
                                   : _tab == 2
-                                  ? (_isSpanish
-                                      ? 'Revisar reintento'
-                                      : 'Review retry')
-                                  : (_isSpanish
-                                      ? 'Revisar envío'
-                                      : 'Review sending'),
+                                      ? (_isSpanish
+                                          ? 'Revisar reintento'
+                                          : 'Review retry')
+                                      : (_isSpanish
+                                          ? 'Revisar envío'
+                                          : 'Review sending'),
                             ),
                             style: FilledButton.styleFrom(
                               minimumSize: const Size(0, 34),
@@ -2198,6 +2348,396 @@ class _SummaryCard extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+class _InvoiceEmailFooter {
+  const _InvoiceEmailFooter({
+    required this.id,
+    required this.name,
+    required this.text,
+    required this.html,
+    required this.isSystemDefault,
+  });
+
+  factory _InvoiceEmailFooter.fromJson(Map<String, dynamic> json) {
+    final id = (json['id'] ?? '').toString();
+    return _InvoiceEmailFooter(
+      id: id,
+      name: (json['name'] ?? 'Email footer').toString(),
+      text: json['text']?.toString(),
+      html: json['html']?.toString(),
+      isSystemDefault: json['isSystemDefault'] == true || id == 'system',
+    );
+  }
+
+  final String id;
+  final String name;
+  final String? text;
+  final String? html;
+  final bool isSystemDefault;
+}
+
+class _InvoiceEmailFooterResult {
+  const _InvoiceEmailFooterResult({
+    required this.footer,
+    required this.attached,
+  });
+
+  final _InvoiceEmailFooter? footer;
+  final bool attached;
+}
+
+class _InvoiceEmailFooterDialog extends StatefulWidget {
+  const _InvoiceEmailFooterDialog({
+    required this.groupId,
+    required this.initialFooter,
+    required this.initiallyAttached,
+    required this.isSpanish,
+  });
+
+  final String groupId;
+  final _InvoiceEmailFooter? initialFooter;
+  final bool initiallyAttached;
+  final bool isSpanish;
+
+  @override
+  State<_InvoiceEmailFooterDialog> createState() =>
+      _InvoiceEmailFooterDialogState();
+}
+
+class _InvoiceEmailFooterDialogState extends State<_InvoiceEmailFooterDialog> {
+  late _InvoiceEmailFooter? _footer;
+  late bool _attached;
+  late bool _editing;
+  late final TextEditingController _nameController;
+  late final TextEditingController _textController;
+  late final TextEditingController _htmlController;
+  String? _previewHtml;
+  String? _error;
+  bool _loadingPreview = false;
+  bool _saving = false;
+
+  bool get _isSpanish => widget.isSpanish;
+
+  String get _apiBase => ApiConstants.baseUrl.endsWith('/api')
+      ? ApiConstants.baseUrl
+      : '${ApiConstants.baseUrl}/api';
+
+  @override
+  void initState() {
+    super.initState();
+    _footer = widget.initialFooter;
+    _attached = widget.initiallyAttached && _footer != null;
+    _editing = _footer == null;
+    final editableFooter = _footer?.isSystemDefault == false ? _footer : null;
+    _nameController = TextEditingController(text: editableFooter?.name ?? '');
+    _textController = TextEditingController(text: editableFooter?.text ?? '');
+    _htmlController = TextEditingController(text: editableFooter?.html ?? '');
+    if (_footer != null) _previewFooter(_footer!);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _textController.dispose();
+    _htmlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _previewFooter(_InvoiceEmailFooter footer) async {
+    setState(() {
+      _loadingPreview = true;
+      _error = null;
+    });
+    try {
+      final response = await AuthenticatedHttpClient.post(
+        Uri.parse('$_apiBase/mail/footers/preview'),
+        body: jsonEncode({
+          'groupId': widget.groupId,
+          'text': footer.text,
+          'html': footer.html,
+        }),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(
+            response.body.isNotEmpty ? response.body : response.reasonPhrase);
+      }
+      final decoded = jsonDecode(response.body);
+      if (!mounted) return;
+      setState(() {
+        _previewHtml = decoded is Map
+            ? (decoded['previewHtml'] ?? decoded['html'])?.toString()
+            : null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _loadingPreview = false);
+    }
+  }
+
+  void _startEditing() {
+    final footer = _footer;
+    if (footer != null && !footer.isSystemDefault) {
+      _nameController.text = footer.name;
+      _textController.text = footer.text ?? '';
+      _htmlController.text = footer.html ?? '';
+    } else {
+      _nameController.clear();
+      _textController.clear();
+      _htmlController.clear();
+    }
+    setState(() {
+      _editing = true;
+      _error = null;
+    });
+  }
+
+  Future<void> _saveFooter() async {
+    final name = _nameController.text.trim();
+    final text = _textController.text.trim();
+    final html = _htmlController.text.trim();
+    if (name.isEmpty || (text.isEmpty && html.isEmpty)) {
+      setState(() => _error = _isSpanish
+          ? 'Escribe un nombre y el contenido del pie.'
+          : 'Enter a name and footer content.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final canUpdate = _footer != null && !_footer!.isSystemDefault;
+      final uri = canUpdate
+          ? Uri.parse('$_apiBase/mail/footers/${_footer!.id}')
+          : Uri.parse('$_apiBase/mail/footers');
+      final body = jsonEncode({
+        'groupId': widget.groupId,
+        'name': name,
+        'text': text.isEmpty ? null : text,
+        'html': html.isEmpty ? null : html,
+        'isDefault': true,
+      });
+      final response = canUpdate
+          ? await AuthenticatedHttpClient.patch(uri, body: body)
+          : await AuthenticatedHttpClient.post(uri, body: body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(
+            response.body.isNotEmpty ? response.body : response.reasonPhrase);
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map) throw const FormatException('Invalid footer');
+      final saved =
+          _InvoiceEmailFooter.fromJson(Map<String, dynamic>.from(decoded));
+      if (!mounted) return;
+      setState(() {
+        _footer = saved;
+        _attached = true;
+        _editing = false;
+      });
+      await _previewFooter(saved);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _close() {
+    Navigator.pop(
+      context,
+      _InvoiceEmailFooterResult(footer: _footer, attached: _attached),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = AppTypography.of(context);
+    final footer = _footer;
+    return AlertDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.draw_outlined, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(_isSpanish ? 'Pie de correo' : 'Email footer'),
+          ),
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).closeButtonLabel,
+            onPressed: _saving ? null : _close,
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 680,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SwitchListTile.adaptive(
+                key: const ValueKey('invoice-footer-attach-switch'),
+                value: _attached,
+                onChanged: footer == null
+                    ? null
+                    : (value) => setState(() => _attached = value),
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.attach_file_rounded),
+                title: Text(_isSpanish
+                    ? 'Adjuntar este pie a los correos de facturas'
+                    : 'Attach this footer to invoice emails'),
+                subtitle: Text(_attached
+                    ? (_isSpanish
+                        ? 'Se añadirá al final de cada correo.'
+                        : 'It will be added to the end of each email.')
+                    : (_isSpanish
+                        ? 'Los correos se enviarán sin pie.'
+                        : 'Emails will be sent without a footer.')),
+              ),
+              const SizedBox(height: 8),
+              if (_editing) ...[
+                TextField(
+                  controller: _nameController,
+                  decoration: InputDecoration(
+                    labelText: _isSpanish ? 'Nombre del pie' : 'Footer name',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _textController,
+                  minLines: 3,
+                  maxLines: 5,
+                  decoration: InputDecoration(
+                    labelText: _isSpanish ? 'Texto del pie' : 'Footer text',
+                    helperText: _isSpanish
+                        ? 'Se usa en correos de texto plano.'
+                        : 'Used in plain-text emails.',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _htmlController,
+                  minLines: 4,
+                  maxLines: 8,
+                  decoration: InputDecoration(
+                    labelText: _isSpanish
+                        ? 'HTML del pie (opcional)'
+                        : 'Footer HTML (optional)',
+                    helperText: _isSpanish
+                        ? 'Si se añade, se usa en los correos con formato.'
+                        : 'When provided, this is used in formatted emails.',
+                  ),
+                ),
+              ] else ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            footer?.name ??
+                                (_isSpanish
+                                    ? 'Sin pie configurado'
+                                    : 'No footer configured'),
+                            style: t.bodyMedium
+                                .copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          if (footer?.isSystemDefault == true)
+                            Text(
+                              _isSpanish
+                                  ? 'Pie predeterminado del sistema'
+                                  : 'System default footer',
+                              style: t.bodySmall
+                                  .copyWith(color: cs.onSurfaceVariant),
+                            ),
+                        ],
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _startEditing,
+                      icon: Icon(
+                        footer == null || footer.isSystemDefault
+                            ? Icons.add_rounded
+                            : Icons.edit_outlined,
+                        size: 17,
+                      ),
+                      label: Text(footer == null || footer.isSystemDefault
+                          ? (_isSpanish ? 'Crear pie' : 'Create footer')
+                          : (_isSpanish ? 'Editar' : 'Edit')),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  constraints:
+                      const BoxConstraints(minHeight: 100, maxHeight: 280),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHighest.withValues(alpha: .4),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: cs.outlineVariant),
+                  ),
+                  child: _loadingPreview
+                      ? const Center(child: CircularProgressIndicator())
+                      : _previewHtml == null || _previewHtml!.trim().isEmpty
+                          ? Center(
+                              child: Text(
+                                _isSpanish
+                                    ? 'Crea un pie para verlo aquí.'
+                                    : 'Create a footer to preview it here.',
+                                style: t.bodySmall
+                                    .copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            )
+                          : SingleChildScrollView(
+                              child: HtmlWidget(_previewHtml!),
+                            ),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(_error!, style: t.bodySmall.copyWith(color: cs.error)),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        if (_editing && footer != null)
+          TextButton(
+            onPressed: _saving
+                ? null
+                : () => setState(() {
+                      _editing = false;
+                      _error = null;
+                    }),
+            child: Text(_isSpanish ? 'Cancelar edición' : 'Cancel editing'),
+          ),
+        if (_editing)
+          FilledButton.icon(
+            onPressed: _saving ? null : _saveFooter,
+            icon: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save_outlined, size: 17),
+            label: Text(_isSpanish ? 'Guardar pie' : 'Save footer'),
+          )
+        else
+          FilledButton(
+            onPressed: _close,
+            child: Text(_isSpanish ? 'Listo' : 'Done'),
+          ),
+      ],
     );
   }
 }

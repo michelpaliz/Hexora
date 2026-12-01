@@ -45,6 +45,7 @@ class MailSendRequest {
   final bool? attachReceiptPdf;
   final bool? includeInvoiceLinks;
   final bool? applyDefaultFooter;
+  final String? footerId;
   final String? templateId;
   final String? locale;
   final Map<String, dynamic>? templateVars;
@@ -67,6 +68,7 @@ class MailSendRequest {
     this.attachReceiptPdf,
     this.includeInvoiceLinks,
     this.applyDefaultFooter,
+    this.footerId,
     this.templateId,
     this.locale,
     this.templateVars,
@@ -94,6 +96,7 @@ class MailSendRequest {
       if (includeInvoiceLinks != null)
         'includeInvoiceLinks': includeInvoiceLinks,
       if (applyDefaultFooter != null) 'applyDefaultFooter': applyDefaultFooter,
+      if (footerId != null && footerId!.isNotEmpty) 'footerId': footerId,
       if (templateId != null && templateId!.isNotEmpty)
         'templateId': templateId,
       if (locale != null) 'locale': locale,

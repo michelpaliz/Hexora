@@ -27,6 +27,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Invoice sending now shows the business email footer, lets users create or edit it in place, and provides an explicit control to attach or omit it from the emails being reviewed. (`invoice-sending-center`)
+
 - Invoice-wide notes now have a consistent editable field in the invoice form and AI review, with customer visibility guidance, removal with undo, and an unsaved-change indicator. (`invoice-global-notes`)
 - Invoice AI now offers an unsaved PDF preview beside the line editor, using the current invoice template and proposed lines, totals, discounts, and invoice-wide note. (`invoice-ai-live-preview`)
 - Invoice AI chat now displays its written reply beside each proposed draft and flags units left unresolved when users ask for a unit review. (`invoice-global-notes`, `invoice-line-measurement-units`)

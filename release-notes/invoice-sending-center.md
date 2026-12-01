@@ -15,6 +15,10 @@ notify_users: false
 
 Internal verification scope: the new server recommendation flow and live delivery have not been verified. Publication remains pending.
 
+Pending footer improvement: the invoice sending center shows the business email footer, lets staff create or edit it, and offers an attach control before reviewing and sending. The preview reflects that choice. HTML footers are included even when the chosen email message has only plain text. Runtime delivery and deployment remain unverified.
+
+Mejora pendiente del pie de correo: el centro de envíos muestra el pie del negocio, permite crearlo o editarlo y ofrece un control para adjuntarlo antes de revisar y enviar. La vista previa refleja esa elección. Los pies HTML se incluyen aunque el mensaje elegido solo tenga texto plano. Quedan pendientes la verificación del envío real y el despliegue.
+
 Additional pending fix: duplicate invoice email requests explicitly report that no new email was sent and preserve the original send timestamp. After an issued invoice is edited and saved as a new version, that revised version can be emailed again while duplicate protection remains active for each unchanged version. This prevents an earlier send record from blocking a corrected invoice or being presented as a fresh send. SMTP acceptance still does not confirm inbox delivery. Reviewed against a read-only production record; runtime verification and deployment remain pending.
 
 Corrección adicional pendiente: las solicitudes duplicadas de envío de facturas indican expresamente que no se ha enviado otro correo y conservan la fecha del envío anterior. Después de editar una factura emitida y guardar una nueva versión, esa versión corregida puede enviarse otra vez, mientras la protección contra duplicados sigue activa para cada versión sin cambios. Así, un registro anterior no bloquea una factura corregida ni se presenta como un nuevo envío. La aceptación SMTP no confirma la entrega en la bandeja del destinatario. Revisado con un registro de producción en modo de solo lectura; quedan pendientes la verificación en ejecución y el despliegue.
