@@ -35,6 +35,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - Invoice AI now creates standard items within the selected grouping, keeps existing custom groups and informational blocks when applying suggestions, and previews proposals with the selected grouping. (`invoice-flat-grouping`)
 
+- Invoice editors can add multiple independent date or unit groups, including empty groups, and add items that inherit the selected group value. (`invoice-flat-grouping`)
+
 - Invoice blocks now use readable labels above compact inputs, clearer unit selection, and contextual header chips for unit codes, dates, discounts and non-billable status across desktop and mobile layouts. (`invoice-block-input-clarity`)
 
 - Invoice creation now starts with Ítem for labour and other charges; Checklist, Nota and Estructura show only informational controls, while existing Trabajador data is preserved. (`invoice-block-action-simplification`)
@@ -117,6 +119,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Supplier-invoice totals now remain visible in a sticky footer aligned with their table columns while reviewing expenses.
 
 ### Bug Fix
+
+- Date group and item calendars now open safely for older or future service dates, and temporary empty groups no longer carry over when switching invoices. (`invoice-flat-grouping`)
 
 - Pressing Enter in an invoice work concept now adds another concept line instead of moving into Detail; reopening a multi-concept item no longer repeats its first concept as Detail. (`invoice-block-action-simplification`)
 

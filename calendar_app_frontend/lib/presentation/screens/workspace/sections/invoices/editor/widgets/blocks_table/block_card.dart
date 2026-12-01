@@ -356,18 +356,23 @@ class BlockCardState extends State<BlockCard> {
       }
       if (widget.groupingMode == 'custom') {
         chips.add(PopupMenuButton<String>(
-          tooltip: currentLang.startsWith('es') ? 'Asignar grupo' : 'Assign group',
+          tooltip:
+              currentLang.startsWith('es') ? 'Asignar grupo' : 'Assign group',
           onSelected: (value) {
             block.customGroup = value.isEmpty ? null : value;
             widget.onChanged();
           },
           itemBuilder: (_) => [
-            PopupMenuItem(value: '', child: Text(currentLang.startsWith('es') ? 'Sin grupo' : 'Ungrouped')),
+            PopupMenuItem(
+                value: '',
+                child: Text(
+                    currentLang.startsWith('es') ? 'Sin grupo' : 'Ungrouped')),
             for (final name in widget.customGroups)
               PopupMenuItem(value: name, child: Text(name)),
           ],
-          child: infoChip(block.customGroup ??
-              (currentLang.startsWith('es') ? 'Sin grupo' : 'Ungrouped'),
+          child: infoChip(
+              block.customGroup ??
+                  (currentLang.startsWith('es') ? 'Sin grupo' : 'Ungrouped'),
               icon: Icons.folder_outlined),
         ));
       }
@@ -501,11 +506,16 @@ class BlockCardState extends State<BlockCard> {
                 final current = cleanInvoiceServiceDate(
                   block.serviceDateCtrl.text,
                 );
+                final initialDate = DateTime.tryParse(current ?? '') ?? now;
                 final selected = await showDatePicker(
                   context: context,
-                  initialDate: DateTime.tryParse(current ?? '') ?? now,
-                  firstDate: DateTime(now.year - 10),
-                  lastDate: DateTime(now.year + 5),
+                  initialDate: initialDate,
+                  firstDate: initialDate.isBefore(DateTime(now.year - 10))
+                      ? DateTime(initialDate.year - 1)
+                      : DateTime(now.year - 10),
+                  lastDate: initialDate.isAfter(DateTime(now.year + 5))
+                      ? DateTime(initialDate.year + 1)
+                      : DateTime(now.year + 5),
                 );
                 if (selected == null) return;
 
