@@ -1159,6 +1159,8 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
                   child: DocumentWizardRail(
                     keyPrefix: 'budget-editor',
+                    toggleAtTop: true,
+                    followNavigationPreference: false,
                     title: _isEditingBudget
                         ? (_isSpanishLocale
                             ? 'Editar presupuesto' : 'Edit quote')
@@ -1184,7 +1186,7 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
                     selectedSectionId: _budgetContentMode,
                     groupExpanded: _budgetLineMethodsExpanded,
                     collapsed: _budgetWizardRailCollapsed,
-                    expandedWidth: 174,
+                    expandedWidth: 200,
                     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                     afterStepBuilder: selectedClientName.isEmpty ||
                             _visibleStep == 0

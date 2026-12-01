@@ -53,6 +53,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Recibo para'), findsOneWidget);
+    final toggle = find.byKey(const ValueKey('receipt-editor-rail-toggle'));
+    final rail = find.byKey(const ValueKey('receipt-editor-rail'));
+    final firstStep = find.byKey(const ValueKey('receipt-editor-step-0'));
+    expect(tester.getSize(rail).width, 200);
+    expect(tester.getBottomLeft(toggle).dy,
+        lessThanOrEqualTo(tester.getTopLeft(firstStep).dy));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(rail).width, 52);
+    expect(tester.getBottomLeft(toggle).dy,
+        lessThanOrEqualTo(tester.getTopLeft(firstStep).dy));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(rail).width, 200);
     expect(find.text('Facturar a'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('receipt-editor-step-0')));
     await tester.pumpAndSettle();

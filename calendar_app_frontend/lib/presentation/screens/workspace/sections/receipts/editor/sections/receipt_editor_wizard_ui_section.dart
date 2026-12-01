@@ -755,6 +755,7 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
                 children: [
                   DocumentWizardRail(
                     keyPrefix: 'receipt-editor',
+                    toggleAtTop: true,
                     title: _draftReceipt?.status == 'issued'
                         ? (l.localeName.startsWith('es')
                             ? 'Editar recibo' : 'Edit receipt')
@@ -788,7 +789,7 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
                         [_linesInputTabIndex],
                     groupExpanded: _lineMethodsExpanded,
                     collapsed: _wizardRailCollapsed,
-                    expandedWidth: 174,
+                    expandedWidth: 200,
                     followNavigationPreference: false,
                     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                     onStepSelected: _tryGoToStep,

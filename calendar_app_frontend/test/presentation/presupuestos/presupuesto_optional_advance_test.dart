@@ -84,6 +84,25 @@ Future<void> _pumpEditor(
 }
 
 void main() {
+  testWidgets('quote menu toggles above the steps like invoice navigation',
+      (tester) async {
+    await _pumpEditor(tester, _Api(null), createNew: true);
+    final toggle = find.byKey(const ValueKey('budget-editor-rail-toggle'));
+    final rail = find.byKey(const ValueKey('budget-editor-rail'));
+    final step = find.byKey(const ValueKey('budget-editor-step-0'));
+    expect(tester.getSize(rail).width, 200);
+    expect(tester.getBottomLeft(toggle).dy,
+        lessThanOrEqualTo(tester.getTopLeft(step).dy));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(rail).width, 52);
+    expect(tester.getBottomLeft(toggle).dy,
+        lessThanOrEqualTo(tester.getTopLeft(step).dy));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(rail).width, 200);
+    expect(tester.takeException(), isNull);
+  });
   setUp(() => TokenService.configureStore(_Tokens()));
   tearDown(() => TokenService.configureStore(SecureTokenStore()));
   final advance = find.byKey(const ValueKey('budget_advance_percent'));

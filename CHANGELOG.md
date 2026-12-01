@@ -33,6 +33,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Receipt and quotation creation menus now match invoice navigation sizing, with expand/collapse above the steps and independent menu state.
+
 - Invoices, receipts and quotations share creation-mode controls and responsive chat/draft navigation. Receipt conversations survive mode switches, and receipt/quotation editors fit the available workspace while keeping document-specific actions. (`document-creation-ai-chat`)
 
 - Receipt and quotation creation now use the invoice editor's Manual / AI chat / JSON menu and an inline conversation and draft workspace, so users can review proposals without leaving the document step. (`document-creation-ai-chat`)
