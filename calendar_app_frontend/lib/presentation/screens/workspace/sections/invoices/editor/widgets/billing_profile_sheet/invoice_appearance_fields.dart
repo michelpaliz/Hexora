@@ -19,6 +19,8 @@ class InvoiceAppearanceFields extends StatelessWidget {
   final BillingProfileApi previewApi;
   final TextEditingController colorController;
   final TextEditingController layoutController;
+  final TextEditingController? fontController;
+  final TextEditingController? sizeController;
   final bool enabled;
 
   /// Logo configuration shown first in the controls column.
@@ -33,6 +35,8 @@ class InvoiceAppearanceFields extends StatelessWidget {
     required this.previewApi,
     required this.colorController,
     required this.layoutController,
+    this.fontController,
+    this.sizeController,
     this.enabled = true,
     this.logo,
     this.issuer = const DocumentPreviewIssuer(),
@@ -54,8 +58,8 @@ class InvoiceAppearanceFields extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           es
-              ? 'Elige el formato y el color para facturas, recibos y presupuestos.'
-              : 'Choose the format and color for invoices, receipts and quotations.',
+              ? 'Elige el formato, color, tipografía y tamaño del texto para facturas, recibos y presupuestos.'
+              : 'Choose the format, color, font and text size for invoices, receipts and quotations.',
           style: textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
         ),
       ],
@@ -74,6 +78,33 @@ class InvoiceAppearanceFields extends StatelessWidget {
         controller: colorController,
         enabled: enabled,
       ),
+      if (fontController != null) ...[
+        const SizedBox(height: 16),
+        ValueListenableBuilder<TextEditingValue>(valueListenable: fontController!,
+          builder: (context, value, _) => DropdownButtonFormField<String>(
+            key: ValueKey('document-font-${value.text}'),
+            initialValue: value.text,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: es ? 'Tipografía' : 'Font'),
+            items: [for (final font in const ['Inter', 'Lato', 'DejaVu Serif'])
+              DropdownMenuItem(value: font, child: Text(font, style: TextStyle(fontFamily: font)))],
+            onChanged: !enabled ? null : (font) { if (font != null) fontController!.text = font; },
+          )),
+      ],
+      if (sizeController != null) ...[
+        const SizedBox(height: 16),
+        ValueListenableBuilder<TextEditingValue>(valueListenable: sizeController!,
+          builder: (context, value, _) => DropdownButtonFormField<double>(
+            key: ValueKey('document-text-size-${value.text}'),
+            initialValue: double.tryParse(value.text) ?? 1,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: es ? 'Tamaño del texto' : 'Text size',
+              helperText: es ? 'Los tamaños mayores pueden añadir páginas.' : 'Larger text may add pages.'),
+            items: [for (final size in const [0.9, 1.0, 1.1, 1.2])
+              DropdownMenuItem(value: size, child: Text('${(size * 100).round()}%'))],
+            onChanged: !enabled ? null : (size) { if (size != null) sizeController!.text = size.toString(); },
+          )),
+      ],
     ];
 
     return LayoutBuilder(
@@ -93,6 +124,8 @@ class InvoiceAppearanceFields extends StatelessWidget {
                   previewApi: previewApi,
                   colorController: colorController,
                   layoutController: layoutController,
+                  fontController: fontController,
+                  sizeController: sizeController,
                   issuer: issuer,
                   maxPageHeight: 560,
                 ),
@@ -127,6 +160,8 @@ class InvoiceAppearanceFields extends StatelessWidget {
                   previewApi: previewApi,
                   colorController: colorController,
                   layoutController: layoutController,
+                  fontController: fontController,
+                  sizeController: sizeController,
                   issuer: issuer,
                   maxPageHeight: 620,
                 ),

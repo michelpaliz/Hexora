@@ -61,6 +61,8 @@ class DocumentDesignPreview extends StatefulWidget {
     this.previewApi,
     required this.colorController,
     required this.layoutController,
+    this.fontController,
+    this.sizeController,
     this.issuer = const DocumentPreviewIssuer(),
     this.maxPageHeight,
     this.showExpandAction = true,
@@ -70,6 +72,8 @@ class DocumentDesignPreview extends StatefulWidget {
 
   final TextEditingController colorController;
   final TextEditingController layoutController;
+  final TextEditingController? fontController;
+  final TextEditingController? sizeController;
   final String groupId;
   final BillingProfileApi? previewApi;
   final DocumentPreviewIssuer issuer;
@@ -102,6 +106,8 @@ class _DocumentDesignPreviewState extends State<DocumentDesignPreview> {
     super.initState();
     widget.colorController.addListener(_scheduleUpdate);
     widget.layoutController.addListener(_scheduleUpdate);
+    widget.fontController?.addListener(_scheduleUpdate);
+    widget.sizeController?.addListener(_scheduleUpdate);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _schedulePdfPreview();
     });
@@ -118,6 +124,14 @@ class _DocumentDesignPreviewState extends State<DocumentDesignPreview> {
       oldWidget.layoutController.removeListener(_scheduleUpdate);
       widget.layoutController.addListener(_scheduleUpdate);
     }
+    if (oldWidget.fontController != widget.fontController) {
+      oldWidget.fontController?.removeListener(_scheduleUpdate);
+      widget.fontController?.addListener(_scheduleUpdate);
+    }
+    if (oldWidget.sizeController != widget.sizeController) {
+      oldWidget.sizeController?.removeListener(_scheduleUpdate);
+      widget.sizeController?.addListener(_scheduleUpdate);
+    }
     if (oldWidget.groupId != widget.groupId ||
         oldWidget.previewApi != widget.previewApi ||
         oldWidget.issuer.language != widget.issuer.language) {
@@ -131,6 +145,8 @@ class _DocumentDesignPreviewState extends State<DocumentDesignPreview> {
     _pdfDebounce?.cancel();
     widget.colorController.removeListener(_scheduleUpdate);
     widget.layoutController.removeListener(_scheduleUpdate);
+    widget.fontController?.removeListener(_scheduleUpdate);
+    widget.sizeController?.removeListener(_scheduleUpdate);
     super.dispose();
   }
 
@@ -174,6 +190,8 @@ class _DocumentDesignPreviewState extends State<DocumentDesignPreview> {
       final bytes = await widget.previewApi!.previewInvoiceDesign(
         groupId: widget.groupId,
         layout: widget.layoutController.text,
+        fontFamily: widget.fontController?.text ?? 'Inter',
+        fontScale: double.tryParse(widget.sizeController?.text ?? '1') ?? 1,
         accentColor: widget.colorController.text.trim().toUpperCase(),
         language: _spanish(context, widget.issuer) ? 'es' : 'en',
       );
@@ -211,6 +229,8 @@ class _DocumentDesignPreviewState extends State<DocumentDesignPreview> {
         invoicePdf: _invoicePdf,
         colorController: widget.colorController,
         layoutController: widget.layoutController,
+        fontController: widget.fontController,
+        sizeController: widget.sizeController,
         issuer: widget.issuer,
         initialKind: _kind,
       ),
@@ -297,6 +317,8 @@ class _DocumentDesignPreviewState extends State<DocumentDesignPreview> {
             child: DocumentSamplePage(
               kind: _kind,
               layout: _layout,
+              fontFamily: widget.fontController?.text ?? 'Inter',
+              fontScale: double.tryParse(widget.sizeController?.text ?? '1') ?? 1,
               accent: _accent,
               issuer: widget.issuer,
               spanish: es,
@@ -540,6 +562,8 @@ class _FullScreenDocumentPreview extends StatefulWidget {
     required this.invoicePdf,
     required this.colorController,
     required this.layoutController,
+    this.fontController,
+    this.sizeController,
     required this.issuer,
     required this.initialKind,
   });
@@ -547,6 +571,8 @@ class _FullScreenDocumentPreview extends StatefulWidget {
   final TextEditingController colorController;
   final Uint8List? invoicePdf;
   final TextEditingController layoutController;
+  final TextEditingController? fontController;
+  final TextEditingController? sizeController;
   final DocumentPreviewIssuer issuer;
   final DocumentPreviewKind initialKind;
 
@@ -623,6 +649,8 @@ class _FullScreenDocumentPreviewState
                           child: DocumentSamplePage(
                             kind: _kind,
                             layout: widget.layoutController.text,
+        fontFamily: widget.fontController?.text ?? 'Inter',
+        fontScale: double.tryParse(widget.sizeController?.text ?? '1') ?? 1,
                             accent: accent,
                             issuer: widget.issuer,
                             spanish: es,
@@ -660,6 +688,8 @@ class DocumentSamplePage extends StatelessWidget {
     super.key,
     required this.kind,
     required this.layout,
+    this.fontFamily = 'Inter',
+    this.fontScale = 1,
     required this.accent,
     required this.issuer,
     required this.spanish,
@@ -670,6 +700,8 @@ class DocumentSamplePage extends StatelessWidget {
 
   final DocumentPreviewKind kind;
   final String layout;
+  final String fontFamily;
+  final double fontScale;
   final Color accent;
   final DocumentPreviewIssuer issuer;
   final bool spanish;
@@ -685,7 +717,7 @@ class DocumentSamplePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = _compact ? 8.5 : 9.5;
+    final base = (_compact ? 8.5 : 9.5) * fontScale;
     final margin = _compact ? 28.0 : 40.0;
     final gap = _compact ? 12.0 : 20.0;
     final onAccent =
@@ -706,6 +738,7 @@ class DocumentSamplePage extends StatelessWidget {
     final total = subtotal + vat;
 
     final style = TextStyle(
+      fontFamily: fontFamily,
       fontSize: base,
       color: _ink,
       height: 1.35,
@@ -726,7 +759,7 @@ class DocumentSamplePage extends StatelessWidget {
               else
                 Padding(
                   padding: EdgeInsets.fromLTRB(margin, margin, margin, 0),
-                  child: _plainHeader(base),
+                  child: _compact ? _compactHeader(base) : _plainHeader(base),
                 ),
               Expanded(
                 child: Padding(
@@ -889,10 +922,36 @@ class DocumentSamplePage extends StatelessWidget {
     );
   }
 
+  Widget _compactHeader(double base) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        _logo(30),
+        const SizedBox(width: 8),
+        Expanded(child: Text(
+          issuer.legalName.trim().isEmpty ? _t('Tu empresa S.L.', 'Your Company Ltd.') : issuer.legalName,
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: base),
+        )),
+        const SizedBox(width: 16),
+        Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(_title, style: TextStyle(color: accent, fontSize: base * 1.8,
+            fontWeight: FontWeight.w800, letterSpacing: .6)),
+          Text(_number, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Wrap(spacing: 8, runSpacing: 2, alignment: WrapAlignment.end, children: [
+            for (final (label, value) in _meta)
+              Text('$label: $value', style: TextStyle(color: _muted, fontSize: base * .9)),
+          ]),
+        ])),
+      ]),
+      const SizedBox(height: 8),
+      Container(height: 1.5, color: accent),
+    ]);
+  }
+
   Widget _modernHeader(double base, double margin, Color onAccent) {
     return Container(
-      color: accent,
-      padding: EdgeInsets.fromLTRB(margin, margin * 0.8, margin, margin * 0.6),
+      margin: EdgeInsets.fromLTRB(margin, margin * .7, margin, 0),
+      decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(10)),
+      padding: const EdgeInsets.all(18),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -904,8 +963,13 @@ class DocumentSamplePage extends StatelessWidget {
             ),
             child: _logo(40),
           ),
-          const Spacer(),
-          _titleBlock(base, color: onAccent),
+          const SizedBox(width: 12),
+          Expanded(child: Text(
+            issuer.legalName.trim().isEmpty ? _t('Tu empresa S.L.', 'Your Company Ltd.') : issuer.legalName,
+            style: TextStyle(color: onAccent, fontWeight: FontWeight.w700, fontSize: base),
+          )),
+          const SizedBox(width: 20),
+          Flexible(child: _titleBlock(base, color: onAccent)),
         ],
       ),
     );
@@ -946,8 +1010,8 @@ class DocumentSamplePage extends StatelessWidget {
                   color: accent)),
           SizedBox(height: base * 0.35),
           Text(name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              maxLines: _modern ? null : 1,
+              overflow: _modern ? TextOverflow.visible : TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w700)),
           for (final line in lines)
             Text(line,
@@ -956,7 +1020,22 @@ class DocumentSamplePage extends StatelessWidget {
                 style: const TextStyle(color: _muted)),
         ],
       );
-      if (_compact) return box;
+      if (_compact) {
+        return Container(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _rule))),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 78, child: Text(label.toUpperCase(), style: TextStyle(
+              color: accent, fontSize: base * .8, fontWeight: FontWeight.w800))),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Wrap(spacing: 12, runSpacing: 2, children: [
+                for (final line in lines) Text(line, style: TextStyle(color: _muted, fontSize: base * .92)),
+              ]),
+            ])),
+          ]),
+        );
+      }
       return Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
@@ -966,6 +1045,13 @@ class DocumentSamplePage extends StatelessWidget {
         ),
         child: box,
       );
+    }
+
+    if (_compact) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        party(_t('Emisor', 'From'), issuerName, issuerLines),
+        party(customerLabel, _t('Cliente Ejemplo S.L.', 'Sample Client Ltd.'), customerLines),
+      ]);
     }
 
     return IntrinsicHeight(
@@ -1027,7 +1113,7 @@ class DocumentSamplePage extends StatelessWidget {
       children: [
         Container(
           decoration: BoxDecoration(
-            color: _modern ? accent : null,
+            color: _modern ? accent : _compact ? const Color(0xFFEEF1F4) : null,
             borderRadius: _modern ? BorderRadius.circular(4) : null,
             border: _modern
                 ? null

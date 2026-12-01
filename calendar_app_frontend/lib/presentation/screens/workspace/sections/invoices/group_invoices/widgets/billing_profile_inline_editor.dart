@@ -142,6 +142,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
   late final TextEditingController _language;
   late final TextEditingController _invoiceAccentColor;
   late final TextEditingController _invoiceLayout;
+  late final TextEditingController _documentFontFamily;
+  late final TextEditingController _documentFontScale;
   bool _saving = false;
   bool _logoBusy = false;
   String? _logoPreviewSourceUrl;
@@ -212,6 +214,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
     _invoiceAccentColor =
         TextEditingController(text: p?.invoiceAccentColor ?? '#2F7D2C');
     _invoiceLayout = TextEditingController(text: p?.invoiceLayout ?? 'classic');
+    _documentFontFamily = TextEditingController(text: p?.documentFontFamily ?? 'Inter');
+    _documentFontScale = TextEditingController(text: (p?.documentFontScale ?? 1).toString());
 
     for (final c in [
       _legalName,
@@ -231,6 +235,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
       _language,
       _invoiceAccentColor,
       _invoiceLayout,
+      _documentFontFamily,
+      _documentFontScale,
     ]) {
       c.addListener(_recomputeDirty);
     }
@@ -260,6 +266,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
     _language.text = p?.language ?? '';
     _invoiceAccentColor.text = p?.invoiceAccentColor ?? '#2F7D2C';
     _invoiceLayout.text = p?.invoiceLayout ?? 'classic';
+    _documentFontFamily.text = p?.documentFontFamily ?? 'Inter';
+    _documentFontScale.text = (p?.documentFontScale ?? 1).toString();
     _applyPostalAutofill();
     _recomputeDirty();
   }
@@ -330,6 +338,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
             sameNullable(initial.language, _language.text) &&
             _invoiceAccentColor.text.trim().toUpperCase() ==
                 initial.invoiceAccentColor.toUpperCase() &&
+            _documentFontFamily.text == initial.documentFontFamily &&
+            double.tryParse(_documentFontScale.text) == initial.documentFontScale &&
             _invoiceLayout.text == initial.invoiceLayout);
 
     final nextCompletion = _calculateCompletionPercent();
@@ -361,6 +371,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
     _language.dispose();
     _invoiceAccentColor.dispose();
     _invoiceLayout.dispose();
+    _documentFontFamily.dispose();
+    _documentFontScale.dispose();
     super.dispose();
   }
 
@@ -486,7 +498,9 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
           sameNullable(initial.language, _language.text) &&
           _invoiceAccentColor.text.trim().toUpperCase() ==
               initial.invoiceAccentColor.toUpperCase() &&
-          _invoiceLayout.text == initial.invoiceLayout;
+          _documentFontFamily.text == initial.documentFontFamily &&
+            double.tryParse(_documentFontScale.text) == initial.documentFontScale &&
+            _invoiceLayout.text == initial.invoiceLayout;
 
       if (websiteOnlyChange) {
         final updated = await widget.api.updateWebsite(
@@ -521,6 +535,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
         language: _language.text.trim().isEmpty ? null : _language.text.trim(),
         invoiceAccentColor: _invoiceAccentColor.text.trim().toUpperCase(),
         invoiceLayout: _invoiceLayout.text,
+        documentFontFamily: _documentFontFamily.text,
+        documentFontScale: double.tryParse(_documentFontScale.text) ?? 1,
       );
       final saved = await widget.api.upsert(profile);
       if (!mounted) return;
@@ -977,6 +993,8 @@ class _BillingProfileInlineEditorState extends State<BillingProfileInlineEditor>
           previewApi: widget.api,
           colorController: _invoiceAccentColor,
           layoutController: _invoiceLayout,
+          fontController: _documentFontFamily,
+          sizeController: _documentFontScale,
           enabled: !_saving,
           logo: _buildLogoSection(),
           issuer: _previewIssuer(),

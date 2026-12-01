@@ -6,6 +6,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Feature
 
+- Businesses can choose Inter, Lato or DejaVu Serif and adjust document text size from 90% to 120%, with previews and saved typography for newly issued standard documents. (`unified-commercial-document-design`; draft in backend `release-notes/unified-commercial-document-design.md`)
+
 - New invoices can mix standalone concepts with independent date, property and custom groups; groups and concepts can be reordered, moved and ungrouped while preserving their values. Organization, including empty groups, is saved and reflected in the PDF. (`invoice-flat-grouping`)
 
 - Receipt and quotation editors now offer a visible AI creation chat with PDF/image attachments, editable line proposals and an unsaved PDF preview before applying changes. (`document-creation-ai-chat`)
@@ -34,6 +36,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 ### Improvement
 
 - Receipt and quotation creation menus now match invoice navigation sizing, with expand/collapse above the steps and independent menu state.
+
+- Document design samples show a distinct Compact arrangement and a refined Modern header with readable business names across invoices, receipts and quotations. (`unified-commercial-document-design`; draft in backend `release-notes/unified-commercial-document-design.md`)
 
 - Invoices, receipts and quotations share creation-mode controls and responsive chat/draft navigation. Receipt conversations survive mode switches, and receipt/quotation editors fit the available workspace while keeping document-specific actions. (`document-creation-ai-chat`)
 
@@ -125,6 +129,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Supplier-invoice totals now remain visible in a sticky footer aligned with their table columns while reviewing expenses.
 
 ### Bug Fix
+
+- Font and text-size controls are available in the main document settings screen as well as the billing-profile dialog, with saved values restored when reopening settings. (`unified-commercial-document-design`)
 
 - AI proposals for independent invoice groups reject repeated or invalid existing-item references before changing the editor, preventing silent loss of concepts. (`invoice-flat-grouping`)
 

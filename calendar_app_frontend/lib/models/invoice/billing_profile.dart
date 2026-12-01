@@ -18,6 +18,8 @@ class BillingProfile {
   final num vatRate;
   final String? language;
   final String invoiceAccentColor;
+  final String documentFontFamily;
+  final double documentFontScale;
   final String invoiceLayout;
   final bool? isComplete;
   final DateTime? updatedAt;
@@ -43,6 +45,8 @@ class BillingProfile {
     this.vatRate = 21,
     this.language,
     this.invoiceAccentColor = '#2F7D2C',
+    this.documentFontFamily = 'Inter',
+    this.documentFontScale = 1,
     this.invoiceLayout = 'classic',
     this.isComplete,
     this.updatedAt,
@@ -69,6 +73,8 @@ class BillingProfile {
     num? vatRate,
     String? language,
     String? invoiceAccentColor,
+    String? documentFontFamily,
+    double? documentFontScale,
     String? invoiceLayout,
     bool? isComplete,
     DateTime? updatedAt,
@@ -94,6 +100,8 @@ class BillingProfile {
       vatRate: vatRate ?? this.vatRate,
       language: language ?? this.language,
       invoiceAccentColor: invoiceAccentColor ?? this.invoiceAccentColor,
+      documentFontFamily: documentFontFamily ?? this.documentFontFamily,
+      documentFontScale: documentFontScale ?? this.documentFontScale,
       invoiceLayout: invoiceLayout ?? this.invoiceLayout,
       isComplete: isComplete ?? this.isComplete,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -130,6 +138,8 @@ class BillingProfile {
       language: json['language']?.toString(),
       invoiceAccentColor:
           (json['invoiceAccentColor'] ?? '#2F7D2C').toString().toUpperCase(),
+      documentFontFamily: (json['documentFontFamily'] ?? 'Inter').toString(),
+      documentFontScale: (json['documentFontScale'] as num?)?.toDouble() ?? 1,
       invoiceLayout: (json['invoiceLayout'] ?? 'classic').toString(),
       isComplete:
           json['isComplete'] is bool ? json['isComplete'] as bool : null,
@@ -158,6 +168,8 @@ class BillingProfile {
         if (language != null) 'language': language,
         'invoiceAccentColor': invoiceAccentColor,
         'invoiceLayout': invoiceLayout,
+        'documentFontFamily': documentFontFamily,
+        'documentFontScale': documentFontScale,
         if (isComplete != null) 'isComplete': isComplete,
         if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
         if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
@@ -184,6 +196,8 @@ class BillingProfile {
       'language': clean(language),
       'invoiceAccentColor': invoiceAccentColor.toUpperCase(),
       'invoiceLayout': invoiceLayout,
+        'documentFontFamily': documentFontFamily,
+        'documentFontScale': documentFontScale,
     };
   }
 }

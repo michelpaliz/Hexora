@@ -42,6 +42,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
   late final TextEditingController _language;
   late final TextEditingController _invoiceAccentColor;
   late final TextEditingController _invoiceLayout;
+  late final TextEditingController _documentFontFamily;
+  late final TextEditingController _documentFontScale;
   bool _saving = false;
   bool _logoBusy = false;
   bool _hasChanges = false;
@@ -83,6 +85,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
     _invoiceAccentColor =
         TextEditingController(text: p?.invoiceAccentColor ?? '#2F7D2C');
     _invoiceLayout = TextEditingController(text: p?.invoiceLayout ?? 'classic');
+    _documentFontFamily = TextEditingController(text: p?.documentFontFamily ?? 'Inter');
+    _documentFontScale = TextEditingController(text: (p?.documentFontScale ?? 1).toString());
 
     for (final c in [
       _legalName,
@@ -102,6 +106,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
       _language,
       _invoiceAccentColor,
       _invoiceLayout,
+      _documentFontFamily,
+      _documentFontScale,
     ]) {
       c.addListener(_recomputeDirty);
     }
@@ -157,6 +163,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
             sameNullable(initial.language, _language.text) &&
             _invoiceAccentColor.text.trim().toUpperCase() ==
                 initial.invoiceAccentColor.toUpperCase() &&
+            _documentFontFamily.text == initial.documentFontFamily &&
+            double.tryParse(_documentFontScale.text) == initial.documentFontScale &&
             _invoiceLayout.text == initial.invoiceLayout);
 
     if (!mounted) return;
@@ -184,6 +192,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
     _language.dispose();
     _invoiceAccentColor.dispose();
     _invoiceLayout.dispose();
+    _documentFontFamily.dispose();
+    _documentFontScale.dispose();
     super.dispose();
   }
 
@@ -360,7 +370,9 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
           sameNullable(initial.language, _language.text) &&
           _invoiceAccentColor.text.trim().toUpperCase() ==
               initial.invoiceAccentColor.toUpperCase() &&
-          _invoiceLayout.text == initial.invoiceLayout;
+          _documentFontFamily.text == initial.documentFontFamily &&
+            double.tryParse(_documentFontScale.text) == initial.documentFontScale &&
+            _invoiceLayout.text == initial.invoiceLayout;
 
       if (websiteOnlyChange) {
         final updated = await widget.api.updateWebsite(
@@ -395,6 +407,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
         language: _language.text.trim().isEmpty ? null : _language.text.trim(),
         invoiceAccentColor: _invoiceAccentColor.text.trim().toUpperCase(),
         invoiceLayout: _invoiceLayout.text,
+        documentFontFamily: _documentFontFamily.text,
+        documentFontScale: double.tryParse(_documentFontScale.text) ?? 1,
       );
       final saved = await widget.api.upsert(profile);
       if (!mounted) return;
@@ -441,6 +455,8 @@ class _BillingProfileSheetState extends State<BillingProfileSheet> {
           language: _language,
           invoiceAccentColor: _invoiceAccentColor,
           invoiceLayout: _invoiceLayout,
+          documentFontFamily: _documentFontFamily,
+          documentFontScale: _documentFontScale,
         ),
         saving: _saving,
         hasChanges: _hasChanges,

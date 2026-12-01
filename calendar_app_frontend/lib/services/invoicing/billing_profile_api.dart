@@ -62,6 +62,8 @@ class BillingProfileApi {
     required String groupId,
     required String layout,
     required String accentColor,
+    String? fontFamily,
+    double? fontScale,
     required String language,
   }) async {
     final response = await AuthenticatedHttpClient.post(
@@ -70,6 +72,8 @@ class BillingProfileApi {
       body: jsonEncode({
         'layout': layout,
         'accentColor': accentColor,
+        if (fontFamily != null) 'fontFamily': fontFamily,
+        if (fontScale != null) 'fontScale': fontScale,
         'language': language,
       }),
     );

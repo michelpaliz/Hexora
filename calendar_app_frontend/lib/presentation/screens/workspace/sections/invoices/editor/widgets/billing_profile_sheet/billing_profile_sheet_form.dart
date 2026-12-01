@@ -26,6 +26,8 @@ class BillingProfileControllers {
   final TextEditingController language;
   final TextEditingController invoiceAccentColor;
   final TextEditingController invoiceLayout;
+  final TextEditingController documentFontFamily;
+  final TextEditingController documentFontScale;
 
   BillingProfileControllers({
     required this.legalName,
@@ -45,6 +47,8 @@ class BillingProfileControllers {
     required this.language,
     required this.invoiceAccentColor,
     required this.invoiceLayout,
+    required this.documentFontFamily,
+    required this.documentFontScale,
   });
 }
 
@@ -682,6 +686,8 @@ class BillingProfileSheetForm extends StatelessWidget {
             previewApi: previewApi,
             colorController: controllers.invoiceAccentColor,
             layoutController: controllers.invoiceLayout,
+            fontController: controllers.documentFontFamily,
+            sizeController: controllers.documentFontScale,
             enabled: !saving,
             issuer: DocumentPreviewIssuer(
               legalName: controllers.legalName.text,

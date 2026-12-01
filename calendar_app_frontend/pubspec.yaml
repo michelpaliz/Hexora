@@ -128,6 +128,18 @@ flutter:
     - assets/images/home_page/
 
   fonts:
+    - family: Lato
+      fonts:
+        - asset: assets/fonts/documents/Lato-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/documents/Lato-Bold.ttf
+          weight: 700
+    - family: DejaVu Serif
+      fonts:
+        - asset: assets/fonts/documents/DejaVuSerif.ttf
+          weight: 400
+        - asset: assets/fonts/documents/DejaVuSerif-Bold.ttf
+          weight: 700
     - family: Inter
       fonts:
         - asset: assets/fonts/inter/Inter-Regular.ttf
