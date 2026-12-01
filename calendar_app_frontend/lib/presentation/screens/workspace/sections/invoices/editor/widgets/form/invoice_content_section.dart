@@ -7,6 +7,7 @@ import 'package:hexora/services/invoicing/models/manual_editor_capabilities.dart
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/sections/invoice_editor_controller.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/invoice_payment_editor.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/blocks_table_editor.dart';
+import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/compact_invoice_field.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/invoice_form_sheet/invoice_blocks_editor.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/widgets/lines_json_import_panel.dart';
 import 'package:hexora/presentation/shared/utils/formatting/money_format_utils.dart';
@@ -267,7 +268,8 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
     final availableBlockTypes = [
       ...(_capabilities ?? ManualEditorCapabilities.fallback())
           .enabledBlockTypes(lang: currentLang)
-          .where((capability) => capability.id != InvoiceBlockType.date &&
+          .where((capability) =>
+              capability.id != InvoiceBlockType.date &&
               capability.id != InvoiceBlockType.worker),
     ]..sort((a, b) {
         int score(ManualEditorBlockTypeCapability c) {
@@ -627,6 +629,10 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
       final isSpanish = currentLang.startsWith('es');
       final setPercentMode =
           controller?.setDiscountModePercent ?? config!.onModePercentChanged;
+      final discountBorder = OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: cs.outlineVariant),
+      );
 
       String? validateDiscount(String? raw) {
         final text = (raw ?? '').trim();
@@ -719,32 +725,48 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
             ),
             SizedBox(
               width: 150,
-              child: TextFormField(
-                key: const ValueKey('invoice-discount-field'),
-                controller:
-                    usePercent ? discountPercentCtrl : discountAmountCtrl,
-                enabled: !readOnly,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                validator: validateDiscount,
-                decoration: InputDecoration(
-                  labelText: usePercent
-                      ? (isSpanish ? 'Porcentaje' : 'Percent')
-                      : (isSpanish ? 'Importe' : 'Amount'),
-                  suffixText: usePercent ? '%' : 'EUR',
-                  isDense: true,
-                  border: const OutlineInputBorder(),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 9,
+              child: CompactInvoiceField(
+                label: usePercent
+                    ? (isSpanish ? 'Porcentaje' : 'Percent')
+                    : (isSpanish ? 'Importe' : 'Amount'),
+                child: TextFormField(
+                  key: const ValueKey('invoice-discount-field'),
+                  controller:
+                      usePercent ? discountPercentCtrl : discountAmountCtrl,
+                  enabled: !readOnly,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  textAlign: TextAlign.right,
+                  validator: validateDiscount,
+                  decoration: InputDecoration(
+                    suffixText: usePercent ? '%' : 'EUR',
+                    isDense: true,
+                    filled: true,
+                    fillColor: cs.surface,
+                    border: discountBorder,
+                    enabledBorder: discountBorder,
+                    focusedBorder: discountBorder.copyWith(
+                      borderSide: BorderSide(color: cs.primary, width: 1.5),
+                    ),
+                    errorBorder: discountBorder.copyWith(
+                      borderSide: BorderSide(color: cs.error),
+                    ),
+                    focusedErrorBorder: discountBorder.copyWith(
+                      borderSide: BorderSide(color: cs.error, width: 1.5),
+                    ),
+                    constraints: const BoxConstraints(minHeight: 36),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                   ),
+                  onChanged: usePercent
+                      ? (controller?.setDiscountPercentText ??
+                          config!.onPercentChanged)
+                      : (controller?.setDiscountAmountText ??
+                          config!.onAmountChanged),
                 ),
-                onChanged: usePercent
-                    ? (controller?.setDiscountPercentText ??
-                        config!.onPercentChanged)
-                    : (controller?.setDiscountAmountText ??
-                        config!.onAmountChanged),
               ),
             ),
             Text.rich(

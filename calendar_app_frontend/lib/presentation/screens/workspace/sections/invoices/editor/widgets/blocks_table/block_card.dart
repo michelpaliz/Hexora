@@ -4,6 +4,7 @@ import 'package:hexora/models/invoice/invoice_block.dart';
 import 'package:hexora/models/invoice/invoice_concept_utils.dart';
 import 'package:hexora/services/invoicing/models/manual_editor_capabilities.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/invoice_form_sheet/invoice_blocks_editor.dart';
+import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/compact_invoice_field.dart';
 import 'package:hexora/presentation/shared/utils/formatting/money_format_utils.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/l10n/app_localizations.dart';
@@ -70,27 +71,34 @@ class BlockCardState extends State<BlockCard> {
 
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)),
+      borderSide: BorderSide(color: cs.outlineVariant),
     );
 
-    // Compact label style for all fieldDec decorations.
-    const labelStyle = TextStyle(fontSize: 11);
-
-    InputDecoration fieldDec({required String label, String? suffixText}) {
+    InputDecoration fieldDec({String? hintText, String? suffixText}) {
       return InputDecoration(
-        labelText: label,
+        hintText: hintText,
         suffixText: suffixText,
-        labelStyle: labelStyle.copyWith(color: cs.onSurfaceVariant),
-        floatingLabelStyle: labelStyle.copyWith(
-          color: cs.onSurfaceVariant,
-          fontSize: 10,
-        ),
+        hintStyle: t.bodySmall.copyWith(color: cs.onSurfaceVariant),
+        filled: true,
+        fillColor: cs.surface,
+        border: inputBorder,
         enabledBorder: inputBorder,
+        disabledBorder: inputBorder.copyWith(
+          borderSide:
+              BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)),
+        ),
+        errorBorder: inputBorder.copyWith(
+          borderSide: BorderSide(color: cs.error),
+        ),
+        focusedErrorBorder: inputBorder.copyWith(
+          borderSide: BorderSide(color: cs.error, width: 1.5),
+        ),
         focusedBorder: inputBorder.copyWith(
           borderSide: BorderSide(color: cs.primary, width: 1.5),
         ),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+        constraints: const BoxConstraints(minHeight: 36),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       );
     }
 
@@ -172,7 +180,8 @@ class BlockCardState extends State<BlockCard> {
       if (block.type == InvoiceBlockType.worker) {
         return Tooltip(
           message: typeLabel(block.type),
-          child: Icon(typeIcon(block.type), size: 18, color: cs.onSurfaceVariant),
+          child:
+              Icon(typeIcon(block.type), size: 18, color: cs.onSurfaceVariant),
         );
       }
       // Use whatever the server returned — no hardcoded list.
@@ -266,20 +275,18 @@ class BlockCardState extends State<BlockCard> {
     }
 
     String? itemMeta() {
-      if (!block.isBillableLine) return null;
+      if (block.type != InvoiceBlockType.item) return null;
       final qty = block.qty ?? 1;
       final price = block.unitPrice ?? 0;
-      final discountRate = block.discountRate ?? 0;
       final unit = block.unitCtrl.text.trim();
       final qtyText =
           unit.isEmpty ? numFmt.format(qty) : '${numFmt.format(qty)} $unit';
-      final discountText =
-          discountRate > 0 ? ' · Dto. ${numFmt.format(discountRate)}%' : '';
-      return '$qtyText × ${money(price)}$discountText';
+      return '$qtyText × ${money(price)}';
     }
 
     String? itemTotalText() {
-      if (!block.isBillableLine) return null;
+      if (block.type != InvoiceBlockType.item) return null;
+      if (!block.isBillable) return money(0);
       final qty = block.qty ?? 1;
       final price = block.unitPrice ?? 0;
       final discountRate = block.discountRate ?? 0;
@@ -291,34 +298,121 @@ class BlockCardState extends State<BlockCard> {
       return money(total);
     }
 
+    Widget infoChip(String value, {IconData? icon, bool highlighted = false}) {
+      return Container(
+        height: 23,
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        decoration: BoxDecoration(
+          color: highlighted
+              ? cs.primaryContainer.withValues(alpha: 0.38)
+              : cs.surfaceContainerHighest.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 12, color: cs.onSurfaceVariant),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              value,
+              style: t.bodySmall.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color:
+                    highlighted ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    List<Widget> metadataChips() {
+      if (block.type != InvoiceBlockType.item) return const [];
+      final chips = <Widget>[];
+      final unitCode = block.conceptTitleCtrl.text.trim();
+      if (isInvoiceUnitCode(unitCode)) {
+        chips.add(infoChip(unitCode, icon: Icons.home_outlined));
+      }
+      final serviceDate = cleanInvoiceServiceDate(block.serviceDateCtrl.text);
+      if (serviceDate != null) {
+        final parsed = DateTime.tryParse(serviceDate);
+        chips.add(infoChip(
+          parsed == null
+              ? serviceDate
+              : DateFormat.yMd(localeName).format(parsed),
+          icon: Icons.event_outlined,
+        ));
+      }
+      if (!block.isBillable) {
+        chips.add(infoChip(
+          currentLang.startsWith('es') ? 'No facturable' : 'Non-billable',
+          icon: Icons.money_off_outlined,
+        ));
+      } else if ((block.discountRate ?? 0) > 0) {
+        chips.add(infoChip(
+          '-${numFmt.format(block.discountRate)}%',
+          icon: Icons.percent,
+          highlighted: true,
+        ));
+      }
+      return chips;
+    }
+
     bool shouldShowLevel() {
       return block.levelCtrl.text.trim().isNotEmpty;
     }
 
     Widget itemFields({String? descriptionLabel}) {
+      String unitOptionLabel(String unit) {
+        final isEs = currentLang.startsWith('es');
+        final name = switch (unit) {
+          'ud' => isEs ? 'Unidad' : 'Unit',
+          'h' => isEs ? 'Hora' : 'Hour',
+          'trabj' => isEs ? 'Trabajo' : 'Job',
+          'kg' => isEs ? 'Kilogramo' : 'Kilogram',
+          'm' => isEs ? 'Metro' : 'Metre',
+          'm2' => isEs ? 'Metro cuadrado' : 'Square metre',
+          'm3' => isEs ? 'Metro cúbico' : 'Cubic metre',
+          'l' => isEs ? 'Litro' : 'Litre',
+          _ => unit,
+        };
+        return '$unit · $name';
+      }
+
       // ── Compact unit-dropdown suffix ──────────────────────────────────────
-      Widget unitField() => TextFormField(
-            controller: block.unitCtrl,
-            decoration: fieldDec(label: l.invoiceBlockUnitLabel).copyWith(
-              suffixIcon: PopupMenuButton<String>(
-                tooltip: l.invoiceBlockUnitLabel,
-                icon: const Icon(Icons.arrow_drop_down, size: 18),
-                onSelected: (value) {
-                  block.unitCtrl.text = value;
-                  block.unitCtrl.selection =
-                      TextSelection.collapsed(offset: value.length);
-                  widget.onChanged();
-                },
-                itemBuilder: (_) => [
-                  for (final unit in _unitOptions)
-                    PopupMenuItem<String>(
-                      value: unit,
-                      child: Text(unit),
-                    ),
-                ],
+      Widget unitField() => CompactInvoiceField(
+            label: l.invoiceBlockUnitLabel,
+            child: TextFormField(
+              controller: block.unitCtrl,
+              decoration: fieldDec().copyWith(
+                suffixIcon: PopupMenuButton<String>(
+                  tooltip: l.invoiceBlockUnitLabel,
+                  icon: const Icon(Icons.arrow_drop_down, size: 18),
+                  onSelected: (value) {
+                    block.unitCtrl.text = value;
+                    block.unitCtrl.selection =
+                        TextSelection.collapsed(offset: value.length);
+                    widget.onChanged();
+                  },
+                  itemBuilder: (_) => [
+                    for (final unit in _unitOptions)
+                      PopupMenuItem<String>(
+                        value: unit,
+                        child: Text(unitOptionLabel(unit)),
+                      ),
+                  ],
+                ),
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: 30,
+                  maxWidth: 30,
+                  minHeight: 36,
+                ),
               ),
+              onChanged: (_) => widget.onChanged(),
             ),
-            onChanged: (_) => widget.onChanged(),
           );
 
       final isEs = currentLang.startsWith('es');
@@ -336,40 +430,45 @@ class BlockCardState extends State<BlockCard> {
                   .length;
               final isComposite = conceptItemCount > 1 ||
                   block.conceptItemsCtrl.text.contains('\n');
-              final unitCodeField = TextFormField(
-                controller: block.conceptTitleCtrl,
-                decoration: fieldDec(
-                  label: titleLooksLikeUnit
-                      ? (isEs ? 'Vivienda / unidad' : 'Unit code')
-                      : (isEs ? 'Título' : 'Title'),
-                ).copyWith(hintText: titleLooksLikeUnit ? 'B30' : 'Materiales'),
-                textCapitalization: TextCapitalization.characters,
-                onChanged: (_) {
-                  block.syncConceptMetadata();
-                  widget.onChanged();
-                },
-              );
-              final conceptField = TextFormField(
-                controller: block.conceptItemsCtrl,
-                decoration: fieldDec(
-                  label: isComposite
-                      ? (isEs
-                          ? 'Conceptos, uno por línea'
-                          : 'Concepts, one per line')
-                      : (isEs ? 'Concepto de trabajo' : 'Work concept'),
-                ).copyWith(
-                  hintText: isEs
-                      ? 'Sustitución de ruedas de mampara'
-                      : 'Shower screen wheel replacement',
+              final unitCodeLabel = titleLooksLikeUnit
+                  ? (isEs ? 'Vivienda / unidad' : 'Unit code')
+                  : (isEs ? 'Título' : 'Title');
+              final unitCodeField = CompactInvoiceField(
+                label: unitCodeLabel,
+                child: TextFormField(
+                  controller: block.conceptTitleCtrl,
+                  decoration: fieldDec(
+                    hintText: titleLooksLikeUnit ? 'B30' : 'Materiales',
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                  onChanged: (_) {
+                    block.syncConceptMetadata();
+                    widget.onChanged();
+                  },
                 ),
-                keyboardType: TextInputType.multiline,
-                textInputAction: TextInputAction.newline,
-                minLines: 1,
-                maxLines: 5,
-                onChanged: (_) {
-                  block.syncConceptMetadata();
-                  widget.onChanged();
-                },
+              );
+              final conceptField = CompactInvoiceField(
+                label: isComposite
+                    ? (isEs
+                        ? 'Conceptos, uno por línea'
+                        : 'Concepts, one per line')
+                    : (isEs ? 'Concepto de trabajo' : 'Work concept'),
+                child: TextFormField(
+                  controller: block.conceptItemsCtrl,
+                  decoration: fieldDec().copyWith(
+                    hintText: isEs
+                        ? 'Sustitución de ruedas de mampara'
+                        : 'Shower screen wheel replacement',
+                  ),
+                  keyboardType: TextInputType.multiline,
+                  textInputAction: TextInputAction.newline,
+                  minLines: 1,
+                  maxLines: 5,
+                  onChanged: (_) {
+                    block.syncConceptMetadata();
+                    widget.onChanged();
+                  },
+                ),
               );
 
               Future<void> pickServiceDate() async {
@@ -392,41 +491,53 @@ class BlockCardState extends State<BlockCard> {
                 if (mounted) setState(() {});
               }
 
-              final serviceDateField = TextFormField(
-                controller: block.serviceDateCtrl,
-                decoration: fieldDec(
-                  label: isEs ? 'Fecha servicio' : 'Service date',
-                ).copyWith(
-                  hintText: isEs ? 'Seleccionar fecha' : 'Select date',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  prefixIcon: IconButton(
-                    tooltip: isEs ? 'Seleccionar fecha' : 'Select date',
-                    onPressed: pickServiceDate,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 32,
-                      height: 32,
+              final serviceDateField = CompactInvoiceField(
+                label: isEs ? 'Fecha servicio' : 'Service date',
+                child: TextFormField(
+                  controller: block.serviceDateCtrl,
+                  decoration: fieldDec().copyWith(
+                    hintText: isEs ? 'dd/mm/aaaa' : 'dd/mm/yyyy',
+                    prefixIcon: IconButton(
+                      tooltip: isEs ? 'Seleccionar fecha' : 'Select date',
+                      onPressed: pickServiceDate,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 32,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 15,
+                      ),
                     ),
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(
-                      Icons.calendar_today_outlined,
-                      size: 15,
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 34,
+                      minHeight: 32,
                     ),
                   ),
-                  prefixIconConstraints: const BoxConstraints(
-                    minWidth: 34,
-                    minHeight: 32,
-                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9/-]')),
+                    LengthLimitingTextInputFormatter(10),
+                  ],
+                  onChanged: (_) {
+                    block.syncConceptMetadata();
+                    widget.onChanged();
+                  },
                 ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9/-]')),
-                  LengthLimitingTextInputFormatter(10),
-                ],
-                onChanged: (_) {
-                  block.syncConceptMetadata();
-                  widget.onChanged();
-                },
               );
+              if (constraints.maxWidth < 440) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    unitCodeField,
+                    const SizedBox(height: 6),
+                    conceptField,
+                    const SizedBox(height: 6),
+                    serviceDateField,
+                  ],
+                );
+              }
               if (!wide) {
                 return Column(
                   children: [
@@ -455,25 +566,26 @@ class BlockCardState extends State<BlockCard> {
             },
           );
 
-      Widget detailField() => TextFormField(
-            controller: block.description,
-            decoration: fieldDec(
-              label: descriptionLabel ?? (isEs ? 'Detalle' : 'Detail'),
-            ).copyWith(
-              hintText: isEs
-                  ? 'Corrección de deslizamiento y ajuste.'
-                  : 'Alignment correction and adjustment.',
+      Widget detailField() => CompactInvoiceField(
+            label: descriptionLabel ?? (isEs ? 'Detalle' : 'Detail'),
+            child: TextFormField(
+              controller: block.description,
+              decoration: fieldDec().copyWith(
+                hintText: isEs
+                    ? 'Corrección de deslizamiento y ajuste.'
+                    : 'Alignment correction and adjustment.',
+              ),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (v) {
+                final hasDetail = v?.trim().isNotEmpty == true;
+                final hasConcept =
+                    block.conceptTitleCtrl.text.trim().isNotEmpty ||
+                        block.conceptItemsCtrl.text.trim().isNotEmpty;
+                return hasDetail || hasConcept ? null : l.fieldIsRequired;
+              },
+              onChanged: (_) => widget.onChanged(),
+              maxLines: 1,
             ),
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            validator: (v) {
-              final hasDetail = v?.trim().isNotEmpty == true;
-              final hasConcept =
-                  block.conceptTitleCtrl.text.trim().isNotEmpty ||
-                      block.conceptItemsCtrl.text.trim().isNotEmpty;
-              return hasDetail || hasConcept ? null : l.fieldIsRequired;
-            },
-            onChanged: (_) => widget.onChanged(),
-            maxLines: 1,
           );
 
       Widget numericField({
@@ -481,21 +593,27 @@ class BlockCardState extends State<BlockCard> {
         required String label,
         required String? Function(String?) validator,
       }) =>
-          TextFormField(
-            controller: controller,
-            textAlign: TextAlign.right,
-            decoration: fieldDec(label: label),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-            ],
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            validator: validator,
-            onChanged: (_) => widget.onChanged(),
+          CompactInvoiceField(
+            label: label,
+            child: TextFormField(
+              controller: controller,
+              textAlign: TextAlign.right,
+              decoration: fieldDec(),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: validator,
+              onChanged: (_) => widget.onChanged(),
+            ),
           );
 
       Widget valuesRow() => LayoutBuilder(
             builder: (context, constraints) {
+              double fit(double width) =>
+                  constraints.maxWidth < width ? constraints.maxWidth : width;
               Widget quantity() => numericField(
                     controller: block.qtyCtrl,
                     label: l.lineQuantity,
@@ -527,11 +645,11 @@ class BlockCardState extends State<BlockCard> {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        SizedBox(width: 86, child: quantity()),
-                        SizedBox(width: 82, child: unitField()),
-                        SizedBox(width: 130, child: price()),
-                        SizedBox(width: 104, child: discount()),
-                        SizedBox(width: 78, child: tax()),
+                        SizedBox(width: fit(76), child: quantity()),
+                        SizedBox(width: fit(136), child: unitField()),
+                        SizedBox(width: fit(122), child: price()),
+                        SizedBox(width: fit(104), child: discount()),
+                        SizedBox(width: fit(76), child: tax()),
                       ],
                     ),
                   ],
@@ -542,15 +660,15 @@ class BlockCardState extends State<BlockCard> {
                 children: [
                   Expanded(flex: 5, child: detailField()),
                   const SizedBox(width: 6),
-                  SizedBox(width: 68, child: quantity()),
+                  SizedBox(width: 76, child: quantity()),
                   const SizedBox(width: 6),
-                  SizedBox(width: 68, child: unitField()),
+                  SizedBox(width: 136, child: unitField()),
                   const SizedBox(width: 6),
-                  SizedBox(width: 112, child: price()),
+                  SizedBox(width: 122, child: price()),
                   const SizedBox(width: 6),
                   SizedBox(width: 104, child: discount()),
                   const SizedBox(width: 6),
-                  SizedBox(width: 66, child: tax()),
+                  SizedBox(width: 76, child: tax()),
                 ],
               );
             },
@@ -576,17 +694,21 @@ class BlockCardState extends State<BlockCard> {
     }
 
     Widget titleField({required String label}) {
-      return TextFormField(
-        controller: block.title,
-        decoration: fieldDec(label: label),
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        validator: (v) =>
-            (v == null || v.trim().isEmpty) ? l.fieldIsRequired : null,
-        onChanged: (_) => widget.onChanged(),
+      return CompactInvoiceField(
+        label: label,
+        child: TextFormField(
+          controller: block.title,
+          decoration: fieldDec(),
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          validator: (v) =>
+              (v == null || v.trim().isEmpty) ? l.fieldIsRequired : null,
+          onChanged: (_) => widget.onChanged(),
+        ),
       );
     }
 
-    Widget sectionFields() => titleField(label: l.invoiceBlockTitleLabelSection);
+    Widget sectionFields() =>
+        titleField(label: l.invoiceBlockTitleLabelSection);
 
     Widget dateField() {
       final locale = Localizations.localeOf(context);
@@ -631,14 +753,16 @@ class BlockCardState extends State<BlockCard> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextFormField(
-            controller: block.title,
-            decoration: fieldDec(label: l.invoiceBlockTitleLabelDate)
-                .copyWith(hintText: placeholder),
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? l.fieldIsRequired : null,
-            onChanged: (_) => widget.onChanged(),
+          CompactInvoiceField(
+            label: l.invoiceBlockTitleLabelDate,
+            child: TextFormField(
+              controller: block.title,
+              decoration: fieldDec(hintText: placeholder),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? l.fieldIsRequired : null,
+              onChanged: (_) => widget.onChanged(),
+            ),
           ),
           const SizedBox(height: 8),
           Row(
@@ -660,28 +784,34 @@ class BlockCardState extends State<BlockCard> {
     }
 
     Widget textField({required String label}) {
-      return TextFormField(
-        controller: block.text,
-        decoration: fieldDec(label: label),
-        maxLines: 3,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        validator: (v) =>
-            (v == null || v.trim().isEmpty) ? l.fieldIsRequired : null,
-        onChanged: (_) => widget.onChanged(),
+      return CompactInvoiceField(
+        label: label,
+        child: TextFormField(
+          controller: block.text,
+          decoration: fieldDec(),
+          maxLines: 3,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          validator: (v) =>
+              (v == null || v.trim().isEmpty) ? l.fieldIsRequired : null,
+          onChanged: (_) => widget.onChanged(),
+        ),
       );
     }
 
     Widget levelField() {
       return SizedBox(
         width: 120,
-        child: TextFormField(
-          controller: block.levelCtrl,
-          decoration: fieldDec(label: l.invoiceBlockLevelLabel),
-          keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
-          ],
-          onChanged: (_) => widget.onChanged(),
+        child: CompactInvoiceField(
+          label: l.invoiceBlockLevelLabel,
+          child: TextFormField(
+            controller: block.levelCtrl,
+            decoration: fieldDec(),
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
+            ],
+            onChanged: (_) => widget.onChanged(),
+          ),
         ),
       );
     }
@@ -717,14 +847,17 @@ class BlockCardState extends State<BlockCard> {
                 children: [
                   const SizedBox(width: 12),
                   Expanded(
-                    child: TextFormField(
-                      controller: block.checklistItems[i].text,
-                      decoration: fieldDec(label: l.invoiceBlockChecklistItemLabel),
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? l.fieldIsRequired
-                          : null,
-                      onChanged: (_) => widget.onChanged(),
+                    child: CompactInvoiceField(
+                      label: l.invoiceBlockChecklistItemLabel,
+                      child: TextFormField(
+                        controller: block.checklistItems[i].text,
+                        decoration: fieldDec(),
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? l.fieldIsRequired
+                            : null,
+                        onChanged: (_) => widget.onChanged(),
+                      ),
                     ),
                   ),
                   IconButton(
@@ -789,6 +922,125 @@ class BlockCardState extends State<BlockCard> {
       return const SizedBox.shrink();
     }
 
+    Widget headerSummary(double availableWidth) {
+      final chips = metadataChips();
+      final meta = itemMeta();
+      final total = itemTotalText();
+      final title = Text(
+        summaryText(),
+        style: t.bodySmall.copyWith(
+          fontWeight: FontWeight.w600,
+          color: cs.onSurface,
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+      final totalWidget = total == null
+          ? null
+          : Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: cs.primaryContainer.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                total,
+                style: t.bodySmall.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: cs.onPrimaryContainer,
+                  fontSize: 12,
+                ),
+              ),
+            );
+      final arrow = AnimatedRotation(
+        turns: _expanded ? 0.5 : 0,
+        duration: const Duration(milliseconds: 150),
+        child: Icon(
+          Icons.keyboard_arrow_down,
+          size: 16,
+          color: cs.onSurfaceVariant,
+        ),
+      );
+      final metaWidget = meta == null
+          ? null
+          : Text(
+              meta,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.bodySmall
+                  .copyWith(fontSize: 11, color: cs.onSurfaceVariant),
+            );
+
+      if (availableWidth >= 850) {
+        return Row(
+          children: [
+            typePicker(),
+            const SizedBox(width: 8),
+            Expanded(flex: 4, child: title),
+            if (chips.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 3,
+                child: Wrap(spacing: 4, runSpacing: 4, children: chips),
+              ),
+            ],
+            if (metaWidget != null) ...[
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 175),
+                child: metaWidget,
+              ),
+            ],
+            if (totalWidget != null) ...[
+              const SizedBox(width: 8),
+              totalWidget,
+            ],
+            const SizedBox(width: 5),
+            arrow,
+          ],
+        );
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              typePicker(),
+              const SizedBox(width: 8),
+              Expanded(child: title),
+              if (totalWidget != null && availableWidth >= 260) ...[
+                const SizedBox(width: 6),
+                totalWidget,
+              ],
+              const SizedBox(width: 5),
+              arrow,
+            ],
+          ),
+          if (chips.isNotEmpty ||
+              metaWidget != null ||
+              (totalWidget != null && availableWidth < 260)) ...[
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 5,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ...chips,
+                if (totalWidget != null && availableWidth < 260) totalWidget,
+                if (metaWidget != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: availableWidth),
+                    child: metaWidget,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      );
+    }
+
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -843,65 +1095,9 @@ class BlockCardState extends State<BlockCard> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 5, vertical: 2),
-                        child: Row(
-                          children: [
-                            typePicker(),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                summaryText(),
-                                style: t.bodySmall.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: cs.onSurface,
-                                ),
-                                maxLines: _expanded ? 2 : 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (itemMeta() != null) ...[
-                              const SizedBox(width: 8),
-                              Text(
-                                itemMeta()!,
-                                style: t.bodySmall.copyWith(
-                                  fontSize: 11,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                            if (itemTotalText() != null) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: cs.primaryContainer
-                                      .withValues(alpha: 0.45),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  itemTotalText()!,
-                                  style: t.bodySmall.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: cs.onPrimaryContainer,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(width: 4),
-                            AnimatedRotation(
-                              turns: _expanded ? 0.5 : 0,
-                              duration: const Duration(milliseconds: 150),
-                              child: Icon(
-                                Icons.keyboard_arrow_down,
-                                size: 16,
-                                color:
-                                    cs.onSurfaceVariant.withValues(alpha: 0.5),
-                              ),
-                            ),
-                          ],
+                        child: LayoutBuilder(
+                          builder: (context, constraints) =>
+                              headerSummary(constraints.maxWidth),
                         ),
                       ),
                     ),
@@ -910,37 +1106,54 @@ class BlockCardState extends State<BlockCard> {
                   if (block.type == InvoiceBlockType.item) ...[
                     const SizedBox(width: 4),
                     Tooltip(
-                      message: l.invoiceBlockBillableLabel,
+                      message: block.isBillable
+                          ? (currentLang.startsWith('es')
+                              ? 'Facturable. Pulsa para marcar como no facturable.'
+                              : 'Billable. Tap to mark as non-billable.')
+                          : (currentLang.startsWith('es')
+                              ? 'No facturable. Pulsa para marcar como facturable.'
+                              : 'Non-billable. Tap to mark as billable.'),
                       waitDuration: const Duration(milliseconds: 400),
-                      child: InkWell(
-                        onTap: () {
-                          setState(() => block.isBillable = !block.isBillable);
-                          widget.onChanged();
-                        },
-                        borderRadius: BorderRadius.circular(6),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: block.isBillable
-                                ? cs.primaryContainer.withValues(alpha: 0.55)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
+                      child: Semantics(
+                        button: true,
+                        toggled: block.isBillable,
+                        label: l.invoiceBlockBillableLabel,
+                        child: InkWell(
+                          onTap: () {
+                            setState(
+                                () => block.isBillable = !block.isBillable);
+                            widget.onChanged();
+                          },
+                          borderRadius: BorderRadius.circular(6),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            width: MediaQuery.sizeOf(context).width < 600
+                                ? 40
+                                : 32,
+                            height: MediaQuery.sizeOf(context).width < 600
+                                ? 40
+                                : 32,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
                               color: block.isBillable
-                                  ? cs.primary.withValues(alpha: 0.4)
-                                  : cs.outlineVariant.withValues(alpha: 0.35),
+                                  ? cs.primaryContainer.withValues(alpha: 0.55)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: block.isBillable
+                                    ? cs.primary.withValues(alpha: 0.4)
+                                    : cs.outlineVariant.withValues(alpha: 0.35),
+                              ),
                             ),
-                          ),
-                          child: Icon(
-                            block.isBillable
-                                ? Icons.euro_rounded
-                                : Icons.euro_outlined,
-                            size: 13,
-                            color: block.isBillable
-                                ? cs.primary
-                                : cs.onSurfaceVariant.withValues(alpha: 0.45),
+                            child: Icon(
+                              block.isBillable
+                                  ? Icons.euro_rounded
+                                  : Icons.euro_outlined,
+                              size: 16,
+                              color: block.isBillable
+                                  ? cs.primary
+                                  : cs.onSurfaceVariant.withValues(alpha: 0.45),
+                            ),
                           ),
                         ),
                       ),
@@ -997,6 +1210,7 @@ class _ActionStrip extends StatelessWidget {
     required String tooltip,
     VoidCallback? onTap,
     Color? color,
+    double dimension = 26,
   }) {
     return Tooltip(
       message: tooltip,
@@ -1005,7 +1219,7 @@ class _ActionStrip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(5),
         child: SizedBox.square(
-          dimension: 26,
+          dimension: dimension,
           child: Center(
             child: Icon(
               icon,
@@ -1022,6 +1236,7 @@ class _ActionStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dimension = MediaQuery.sizeOf(context).width < 600 ? 40.0 : 26.0;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1029,11 +1244,13 @@ class _ActionStrip extends StatelessWidget {
           icon: Icons.keyboard_arrow_up,
           tooltip: l.invoiceBlockMoveUp,
           onTap: index == 0 ? null : onMoveUp,
+          dimension: dimension,
         ),
         _btn(
           icon: Icons.keyboard_arrow_down,
           tooltip: l.invoiceBlockMoveDown,
           onTap: index == total - 1 ? null : onMoveDown,
+          dimension: dimension,
         ),
         SizedBox(
           height: 14,
@@ -1048,6 +1265,7 @@ class _ActionStrip extends StatelessWidget {
           tooltip: l.remove,
           onTap: onDelete,
           color: cs.error.withValues(alpha: 0.78),
+          dimension: dimension,
         ),
       ],
     );
