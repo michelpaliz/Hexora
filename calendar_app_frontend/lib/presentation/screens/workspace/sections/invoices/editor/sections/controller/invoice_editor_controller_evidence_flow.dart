@@ -699,6 +699,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
           sku: block.sku,
           conceptItems: block.conceptItems,
           conceptTitle: block.conceptTitle,
+          customGroup: block.customGroup,
           serviceDate: block.serviceDate,
           serviceDateCleared: block.serviceDateCleared,
           isCompositeConcept: block.isCompositeConcept,
@@ -739,7 +740,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
       if (type == InvoiceBlockType.worker) return block;
       return InvoiceBlock(type: type);
     }).toList();
-    return buildInvoiceBlocksPayload(sanitized);
+    return groupingMode == null ? buildInvoiceBlocksPayload(sanitized) : sanitized;
   }
 
   Map<String, dynamic> _buildDraftUpdatePayload(List<InvoiceBlock> blocks) {
@@ -758,6 +759,10 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
       if (_documentLanguage != null) 'documentLanguage': _documentLanguage,
       ...buildDiscountPayload(),
       'blocks': blocks.map((b) => b.toJson()).toList(),
+      if (groupingMode != null) 'grouping': {
+        'mode': groupingMode,
+        'customGroups': customGroups,
+      },
       if (!_useBlocks && draftLines.isNotEmpty) ...{
         'draftLines': draftLines,
         'lines': draftLines,
@@ -809,6 +814,10 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
       payload.addAll({
         ...buildDiscountPayload(),
         'blocks': blocks.map((b) => b.toJson()).toList(),
+        if (groupingMode != null) 'grouping': {
+          'mode': groupingMode,
+          'customGroups': customGroups,
+        },
         if (!_useBlocks) 'lines': draftLines,
       });
     }

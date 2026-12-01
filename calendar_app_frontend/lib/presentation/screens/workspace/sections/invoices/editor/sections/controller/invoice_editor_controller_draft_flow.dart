@@ -134,6 +134,8 @@ extension InvoiceEditorControllerDraftFlow on InvoiceEditorController {
                 ? discountPercentValue
                 : null,
         blocks: sanitizedBlocks,
+        groupingMode: groupingMode,
+        customGroups: List<String>.from(customGroups),
         lines: draftLines,
         documentLanguage: _documentLanguage,
       );

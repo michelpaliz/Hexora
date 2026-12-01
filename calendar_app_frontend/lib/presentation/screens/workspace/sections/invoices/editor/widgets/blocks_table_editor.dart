@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:hexora/models/invoice/invoice_block.dart';
+import 'package:hexora/models/invoice/invoice_concept_utils.dart';
 import 'package:hexora/services/invoicing/models/manual_editor_capabilities.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/invoice_form_sheet/invoice_blocks_editor.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/l10n/app_localizations.dart';
+import 'package:intl/intl.dart';
 
 import 'blocks_table/block_card.dart';
 
@@ -14,6 +16,8 @@ class BlocksTableEditor extends StatefulWidget {
   final int? selectedIndex;
   final ValueChanged<int?> onSelectionChanged;
   final List<ManualEditorBlockTypeCapability> availableBlockTypes;
+  final String? groupingMode;
+  final List<String> customGroups;
 
   const BlocksTableEditor({
     super.key,
@@ -22,6 +26,8 @@ class BlocksTableEditor extends StatefulWidget {
     required this.selectedIndex,
     required this.onSelectionChanged,
     required this.availableBlockTypes,
+    this.groupingMode,
+    this.customGroups = const [],
   });
 
   @override
@@ -30,6 +36,68 @@ class BlocksTableEditor extends StatefulWidget {
 
 class _BlocksTableEditorState extends State<BlocksTableEditor> {
   static const _wrapperIndent = 16.0;
+  final Set<String> _collapsedGroups = {};
+
+  String _groupKey(InvoiceBlockDraft block, String mode) {
+    if (mode == 'date') {
+      return cleanInvoiceServiceDate(block.serviceDateCtrl.text) ?? '';
+    }
+    if (mode == 'unit') {
+      final value = block.conceptTitleCtrl.text.trim();
+      return isInvoiceUnitCode(value) ? value : '';
+    }
+    return block.customGroup?.trim() ?? '';
+  }
+
+  Future<void> _renameGroup(String mode, String oldKey, bool isEs) async {
+    final controller = TextEditingController(text: oldKey);
+    final newValue = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isEs ? 'Cambiar grupo' : 'Change group'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(isEs
+              ? 'Se actualizarán todos los ítems de este grupo.'
+              : 'All items in this group will be updated.'),
+          const SizedBox(height: 12),
+          TextField(controller: controller, autofocus: true, maxLength: 100),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: Text(isEs ? 'Cancelar' : 'Cancel')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+              child: Text(isEs ? 'Actualizar' : 'Update')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted) return;
+    if (newValue == null || newValue.isEmpty || newValue == oldKey) return;
+    final normalized = mode == 'date' ? cleanInvoiceServiceDate(newValue) : newValue;
+    if (normalized == null || normalized.isEmpty ||
+        (mode == 'unit' && !isInvoiceUnitCode(normalized))) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(isEs ? 'Introduce una fecha o unidad válida.'
+              : 'Enter a valid date or unit.'),
+        ));
+      }
+      return;
+    }
+    for (final block in widget.blocks) {
+      if (block.type != InvoiceBlockType.item || _groupKey(block, mode) != oldKey) continue;
+      if (mode == 'date') block.serviceDateCtrl.text = normalized;
+      if (mode == 'unit') block.conceptTitleCtrl.text = normalized;
+      if (mode == 'custom') block.customGroup = normalized;
+      block.syncConceptMetadata();
+    }
+    if (mode == 'custom') {
+      final index = widget.customGroups.indexOf(oldKey);
+      if (index >= 0) widget.customGroups[index] = normalized;
+    }
+    widget.onChanged();
+    _scheduleRebuild();
+  }
 
   void _scheduleRebuild() {
     if (!mounted) return;
@@ -194,6 +262,8 @@ class _BlocksTableEditorState extends State<BlocksTableEditor> {
             block: block,
             selected: widget.selectedIndex == blockIdx,
             availableBlockTypes: widget.availableBlockTypes,
+            groupingMode: widget.groupingMode,
+            customGroups: widget.customGroups,
             onSelect: () {
               final idx = _indexOfBlock(block);
               if (idx < 0) return;
@@ -269,6 +339,8 @@ class _BlocksTableEditorState extends State<BlocksTableEditor> {
           block: headerBlock,
           selected: widget.selectedIndex == headerIdx,
           availableBlockTypes: widget.availableBlockTypes,
+          groupingMode: widget.groupingMode,
+          customGroups: widget.customGroups,
           onSelect: () {
             final idx = _indexOfBlock(headerBlock);
             if (idx < 0) return;
@@ -447,6 +519,125 @@ class _BlocksTableEditorState extends State<BlocksTableEditor> {
       );
     }
 
+    final mode = widget.groupingMode;
+    final hasLegacyStructure = widget.blocks.any((b) => _isWrapperType(b.type) || b.type == InvoiceBlockType.divider);
+    if (mode != null && mode != 'none' && !hasLegacyStructure) {
+      final isEs = lang.startsWith('es');
+      final rows = <Widget>[];
+      var index = 0;
+      while (index < widget.blocks.length) {
+        final block = widget.blocks[index];
+        if (block.type != InvoiceBlockType.item) {
+          rows.addAll(buildRange(index, index + 1, 0));
+          index++;
+          continue;
+        }
+        final start = index;
+        final key = _groupKey(block, mode);
+        while (index < widget.blocks.length &&
+            widget.blocks[index].type == InvoiceBlockType.item &&
+            _groupKey(widget.blocks[index], mode) == key) {
+          index++;
+        }
+        final end = index;
+        final groupId = '$mode:$key:$start';
+        final collapsed = _collapsedGroups.contains(groupId);
+        final title = key.isEmpty
+            ? (mode == 'date' ? (isEs ? 'Sin fecha' : 'No date')
+                : mode == 'unit' ? (isEs ? 'Sin vivienda / unidad' : 'No property / unit')
+                : (isEs ? 'Sin grupo' : 'Ungrouped'))
+            : mode == 'date'
+                ? DateFormat.yMMMd(lang).format(DateTime.tryParse(key) ?? DateTime.now())
+                : key;
+        rows.add(Container(
+          margin: const EdgeInsets.only(bottom: 6, top: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: cs.primaryContainer.withValues(alpha: 0.30),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(children: [
+            IconButton(
+              tooltip: collapsed ? (isEs ? 'Expandir' : 'Expand') : (isEs ? 'Contraer' : 'Collapse'),
+              onPressed: () => setState(() => collapsed
+                  ? _collapsedGroups.remove(groupId)
+                  : _collapsedGroups.add(groupId)),
+              icon: Icon(collapsed ? Icons.chevron_right : Icons.expand_more, size: 18),
+            ),
+            Expanded(child: Text(title, style: t.bodySmall.copyWith(fontWeight: FontWeight.w700))),
+            Text('${end - start}', style: t.bodySmall.copyWith(color: cs.onSurfaceVariant)),
+            if (key.isNotEmpty)
+              IconButton(
+                tooltip: isEs ? 'Cambiar este grupo' : 'Change this group',
+                onPressed: () => _renameGroup(mode, key, isEs),
+                icon: const Icon(Icons.edit_outlined, size: 17),
+              ),
+            IconButton(
+              tooltip: isEs ? 'Añadir ítem al grupo' : 'Add item to group',
+              onPressed: () {
+                final draft = InvoiceBlockDraft.item();
+                if (mode == 'date') draft.serviceDateCtrl.text = key;
+                if (mode == 'unit') draft.conceptTitleCtrl.text = key;
+                if (mode == 'custom') draft.customGroup = key.isEmpty ? null : key;
+                draft.syncConceptMetadata();
+                widget.blocks.insert(end, draft);
+                widget.onSelectionChanged(end);
+                widget.onChanged();
+                _scheduleRebuild();
+              },
+              icon: const Icon(Icons.add, size: 18),
+            ),
+          ]),
+        ));
+        if (!collapsed) rows.addAll(buildRange(start, end, 0));
+      }
+      if (mode == 'custom') {
+        for (final name in widget.customGroups.where((name) =>
+            !widget.blocks.any((block) =>
+                block.type == InvoiceBlockType.item && block.customGroup == name))) {
+          rows.add(Container(
+            margin: const EdgeInsets.only(bottom: 6, top: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: cs.primaryContainer.withValues(alpha: 0.30),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(children: [
+              const SizedBox(width: 48),
+              Expanded(child: Text(name,
+                  style: t.bodySmall.copyWith(fontWeight: FontWeight.w700))),
+              Text('0', style: t.bodySmall.copyWith(color: cs.onSurfaceVariant)),
+              IconButton(
+                tooltip: isEs ? 'Cambiar este grupo' : 'Change this group',
+                onPressed: () => _renameGroup(mode, name, isEs),
+                icon: const Icon(Icons.edit_outlined, size: 17),
+              ),
+              IconButton(
+                tooltip: isEs ? 'Eliminar grupo vacío' : 'Remove empty group',
+                onPressed: () {
+                  widget.customGroups.remove(name);
+                  widget.onChanged();
+                  _scheduleRebuild();
+                },
+                icon: const Icon(Icons.close, size: 17),
+              ),
+              IconButton(
+                tooltip: isEs ? 'Añadir ítem al grupo' : 'Add item to group',
+                onPressed: () {
+                  final draft = InvoiceBlockDraft.item()..customGroup = name;
+                  widget.blocks.add(draft);
+                  widget.onSelectionChanged(widget.blocks.length - 1);
+                  widget.onChanged();
+                  _scheduleRebuild();
+                },
+                icon: const Icon(Icons.add, size: 18),
+              ),
+            ]),
+          ));
+        }
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: buildRange(0, widget.blocks.length, 0),

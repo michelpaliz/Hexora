@@ -6,6 +6,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Feature
 
+- New invoices can organize items by service date, property/unit or named groups in the editor and PDF, while keeping item order and totals; existing Demo invoices can opt in through an explicit edit. (`invoice-flat-grouping`)
+
 - Business members can choose and reorder the four shortcuts beside Home in the mobile bottom menu for each business, with their choices synced across devices. (`custom-mobile-bottom-navigation`)
 - Calendar administrators can open the existing AI visit planner directly from the calendar, dictate a request when speech recognition is available, and review multi-visit route proposals with numbered map stops, road-based travel estimates, manual ordering, conflict checks, and explicit confirmation in the current application language. (`calendar-ai-assistant-entry`)
 - Registration now preserves a validated sales referral code so the backend can attribute the user's first business to the responsible commercial agent. (`sales-management-platform`)

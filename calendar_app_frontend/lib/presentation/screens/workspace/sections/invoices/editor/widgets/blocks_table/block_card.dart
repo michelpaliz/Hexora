@@ -16,6 +16,8 @@ class BlockCard extends StatefulWidget {
   final InvoiceBlockDraft block;
   final bool selected;
   final List<ManualEditorBlockTypeCapability> availableBlockTypes;
+  final String? groupingMode;
+  final List<String> customGroups;
   final VoidCallback onSelect;
   final VoidCallback onDelete;
   final VoidCallback onMoveUp;
@@ -31,6 +33,8 @@ class BlockCard extends StatefulWidget {
     required this.block,
     required this.selected,
     required this.availableBlockTypes,
+    this.groupingMode,
+    this.customGroups = const [],
     required this.onSelect,
     required this.onDelete,
     required this.onMoveUp,
@@ -177,7 +181,11 @@ class BlockCardState extends State<BlockCard> {
     }
 
     Widget typePicker() {
-      if (block.type == InvoiceBlockType.worker) {
+      if (block.type == InvoiceBlockType.worker ||
+          block.type == InvoiceBlockType.date ||
+          block.type == InvoiceBlockType.section ||
+          block.type == InvoiceBlockType.subsection ||
+          block.type == InvoiceBlockType.divider) {
         return Tooltip(
           message: typeLabel(block.type),
           child:
@@ -333,17 +341,34 @@ class BlockCardState extends State<BlockCard> {
       if (block.type != InvoiceBlockType.item) return const [];
       final chips = <Widget>[];
       final unitCode = block.conceptTitleCtrl.text.trim();
-      if (isInvoiceUnitCode(unitCode)) {
+      if (isInvoiceUnitCode(unitCode) && widget.groupingMode != 'unit') {
         chips.add(infoChip(unitCode, icon: Icons.home_outlined));
       }
       final serviceDate = cleanInvoiceServiceDate(block.serviceDateCtrl.text);
-      if (serviceDate != null) {
+      if (serviceDate != null && widget.groupingMode != 'date') {
         final parsed = DateTime.tryParse(serviceDate);
         chips.add(infoChip(
           parsed == null
               ? serviceDate
               : DateFormat.yMd(localeName).format(parsed),
           icon: Icons.event_outlined,
+        ));
+      }
+      if (widget.groupingMode == 'custom') {
+        chips.add(PopupMenuButton<String>(
+          tooltip: currentLang.startsWith('es') ? 'Asignar grupo' : 'Assign group',
+          onSelected: (value) {
+            block.customGroup = value.isEmpty ? null : value;
+            widget.onChanged();
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(value: '', child: Text(currentLang.startsWith('es') ? 'Sin grupo' : 'Ungrouped')),
+            for (final name in widget.customGroups)
+              PopupMenuItem(value: name, child: Text(name)),
+          ],
+          child: infoChip(block.customGroup ??
+              (currentLang.startsWith('es') ? 'Sin grupo' : 'Ungrouped'),
+              icon: Icons.folder_outlined),
         ));
       }
       if (!block.isBillable) {

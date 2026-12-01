@@ -141,6 +141,8 @@ class Invoice {
   final ClientBilling? clientSnapshot;
   final List<InvoiceLine> lines;
   final List<InvoiceBlock> blocks;
+  final String? groupingMode;
+  final List<String> customGroups;
   final List<String> conceptSummaries;
   final String? deliveryStatus;
   final DateTime? sentAt;
@@ -202,6 +204,8 @@ class Invoice {
     this.clientSnapshot,
     this.lines = const [],
     this.blocks = const [],
+    this.groupingMode,
+    this.customGroups = const [],
     this.conceptSummaries = const [],
     this.deliveryStatus,
     this.sentAt,
@@ -264,6 +268,8 @@ class Invoice {
     ClientBilling? clientSnapshot,
     List<InvoiceLine>? lines,
     List<InvoiceBlock>? blocks,
+    String? groupingMode,
+    List<String>? customGroups,
     List<String>? conceptSummaries,
     String? deliveryStatus,
     DateTime? sentAt,
@@ -325,6 +331,8 @@ class Invoice {
       clientSnapshot: clientSnapshot ?? this.clientSnapshot,
       lines: lines ?? this.lines,
       blocks: blocks ?? this.blocks,
+      groupingMode: groupingMode ?? this.groupingMode,
+      customGroups: customGroups ?? this.customGroups,
       conceptSummaries: conceptSummaries ?? this.conceptSummaries,
       deliveryStatus: deliveryStatus ?? this.deliveryStatus,
       sentAt: sentAt ?? this.sentAt,
@@ -670,6 +678,14 @@ class Invoice {
           : null,
       lines: effectiveLines,
       blocks: parsedBlocks,
+      groupingMode: json['grouping'] is Map
+          ? (json['grouping'] as Map)['mode']?.toString()
+          : null,
+      customGroups: json['grouping'] is Map &&
+              (json['grouping'] as Map)['customGroups'] is List
+          ? ((json['grouping'] as Map)['customGroups'] as List)
+              .map((value) => value.toString()).toList()
+          : const [],
       conceptSummaries:
           usesConceptFallback ? parsedConceptSummaries : const <String>[],
       deliveryStatus: json['deliveryStatus']?.toString(),
@@ -748,6 +764,10 @@ class Invoice {
         if (clientSnapshot != null) 'clientSnapshot': clientSnapshot!.toJson(),
         if (lines.isNotEmpty) 'lines': lines.map((l) => l.toJson()).toList(),
         if (blocks.isNotEmpty) 'blocks': blocks.map((b) => b.toJson()).toList(),
+        if (groupingMode != null) 'grouping': {
+          'mode': groupingMode,
+          'customGroups': customGroups,
+        },
         if (conceptSummaries.isNotEmpty) 'concepts': conceptSummaries,
         if (deliveryStatus != null) 'deliveryStatus': deliveryStatus,
         if (sentAt != null) 'sentAt': sentAt!.toIso8601String(),
@@ -803,6 +823,10 @@ class Invoice {
       if (occurrenceDate != null)
         'occurrenceDate': occurrenceDate!.toUtc().toIso8601String(),
       if (blocks.isNotEmpty) 'blocks': blocks.map((b) => b.toJson()).toList(),
+      if (groupingMode != null) 'grouping': {
+        'mode': groupingMode,
+        'customGroups': customGroups,
+      },
       if (blocks.isEmpty && draftLinesPayload.isNotEmpty)
         'draftLines': draftLinesPayload,
     };

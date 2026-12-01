@@ -51,6 +51,7 @@ class InvoiceBlock {
   final String? sku;
   final List<String>? conceptItems;
   final String? conceptTitle;
+  final String? customGroup;
   final String? serviceDate;
   final bool serviceDateCleared;
   final bool? isCompositeConcept;
@@ -77,6 +78,7 @@ class InvoiceBlock {
     this.sku,
     this.conceptItems,
     this.conceptTitle,
+    this.customGroup,
     this.serviceDate,
     this.serviceDateCleared = false,
     this.isCompositeConcept,
@@ -104,6 +106,7 @@ class InvoiceBlock {
     Map<String, dynamic>? legacyPayload,
     List<String>? conceptItems,
     String? conceptTitle,
+    String? customGroup,
     Object? serviceDate = _unchangedServiceDate,
     bool? isCompositeConcept,
     String? description,
@@ -129,6 +132,7 @@ class InvoiceBlock {
       sku: sku ?? this.sku,
       conceptItems: conceptItems ?? this.conceptItems,
       conceptTitle: conceptTitle ?? this.conceptTitle,
+      customGroup: customGroup ?? this.customGroup,
       serviceDate: identical(serviceDate, _unchangedServiceDate)
           ? this.serviceDate
           : serviceDate as String?,
@@ -169,6 +173,7 @@ class InvoiceBlock {
           ? rawConceptItems.map((item) => item.toString()).toList()
           : null,
       conceptTitle: json['conceptTitle']?.toString(),
+      customGroup: json['customGroup']?.toString(),
       serviceDate: cleanInvoiceServiceDate(json['serviceDate']),
       serviceDateCleared: json['serviceDateCleared'] == true,
       isCompositeConcept: json['isCompositeConcept'] is bool
@@ -222,6 +227,8 @@ class InvoiceBlock {
       if (cleanSku != null && isInvoiceUnitCode(cleanSku)) 'sku': cleanSku,
       if (conceptItemsPayload != null) 'conceptItems': conceptItemsPayload,
       if (title != null) 'conceptTitle': title,
+      if (cleanInvoiceText(customGroup) != null)
+        'customGroup': cleanInvoiceText(customGroup),
       if (date != null || serviceDateCleared) 'serviceDate': date,
       if (serviceDateCleared && date == null) 'serviceDateCleared': true,
       if (isCompositeConcept != null)

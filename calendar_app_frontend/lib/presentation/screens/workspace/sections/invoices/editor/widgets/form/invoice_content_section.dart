@@ -118,6 +118,36 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
   int? _selectedIndex;
   String _contentMode = 'manual';
 
+  Future<String?> _askGroupName(bool isEs) async {
+    final input = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isEs ? 'Nombre del grupo' : 'Group name'),
+        content: TextField(
+          controller: input,
+          autofocus: true,
+          maxLength: 100,
+          decoration: InputDecoration(
+            hintText: isEs ? 'Jardinería' : 'Gardening',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(isEs ? 'Cancelar' : 'Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, input.text.trim()),
+            child: Text(isEs ? 'Crear' : 'Create'),
+          ),
+        ],
+      ),
+    );
+    input.dispose();
+    return value == null || value.isEmpty ? null : value;
+  }
+
   ManualEditorCapabilities? _capabilities;
   bool _loadingCapabilities = false;
 
@@ -269,8 +299,9 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
       ...(_capabilities ?? ManualEditorCapabilities.fallback())
           .enabledBlockTypes(lang: currentLang)
           .where((capability) =>
-              capability.id != InvoiceBlockType.date &&
-              capability.id != InvoiceBlockType.worker),
+              capability.id == InvoiceBlockType.item ||
+              capability.id == InvoiceBlockType.checklist ||
+              capability.id == InvoiceBlockType.note),
     ]..sort((a, b) {
         int score(ManualEditorBlockTypeCapability c) {
           if (c.recommended && c.billable) return 3;
@@ -284,31 +315,18 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
         return a.sortOrder.compareTo(b.sortOrder);
       });
 
-    // Primary toolbar actions: billable items and informational checklist.
-    // Content (Nota) also sits in the toolbar; structural and any other types
-    // go into the "Estructura" dropdown.
+    // Only the supported creation actions appear in this toolbar.
     String toolSectionId(ManualEditorBlockTypeCapability cap) {
       if (cap.id == InvoiceBlockType.item ||
           cap.id == InvoiceBlockType.checklist) {
         return 'primary';
       }
-      switch (cap.id) {
-        case InvoiceBlockType.note:
-          return 'content';
-        case InvoiceBlockType.date:
-        case InvoiceBlockType.section:
-        case InvoiceBlockType.subsection:
-        case InvoiceBlockType.divider:
-          return 'structure';
-      }
-      return 'other';
+      return 'content';
     }
 
     final groupedBlockTypes = <String, List<ManualEditorBlockTypeCapability>>{
       'primary': [],
       'content': [],
-      'structure': [],
-      'other': [],
     };
     for (final cap in availableBlockTypes) {
       groupedBlockTypes[toolSectionId(cap)]!.add(cap);
@@ -493,8 +511,6 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
       final isEs = currentLang.startsWith('es');
       final primaryTypes = groupedBlockTypes['primary']!;
       final contentTypes = groupedBlockTypes['content']!;
-      final structureTypes = groupedBlockTypes['structure']!;
-      final otherTypes = groupedBlockTypes['other']!;
       final fallbackType = availableBlockTypes.isEmpty
           ? ManualEditorCapabilities.fallback()
               .enabledBlockTypes(lang: currentLang)
@@ -509,47 +525,54 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
             onPressed: () => insertBlock(cap.id),
           );
 
-      final menuTypes = [...structureTypes, ...otherTypes];
-      final structureMenu = menuTypes.isEmpty
+      final groupingController = widget.controller;
+      final isDemoGroup = groupingController?.group.name ==
+          'Jardines del Mediterráneo (Demo)';
+      final groupingMenu = groupingController == null ||
+              groupingController.financialFieldsReadOnly ||
+              (groupingController.groupingMode == null && !isDemoGroup)
           ? null
-          : MenuAnchor(
-              alignmentOffset: const Offset(0, 4),
-              style: MenuStyle(
-                padding: const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(vertical: 4),
-                ),
-                shape: WidgetStatePropertyAll(
-                  RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: cs.outlineVariant.withValues(alpha: 0.5),
-                    ),
+          : PopupMenuButton<String>(
+              tooltip: isEs ? 'Organizar conceptos' : 'Organize items',
+              onSelected: (mode) async {
+                if (mode == 'add-custom') {
+                  final name = await _askGroupName(isEs);
+                  if (name == null || !mounted) return;
+                  if (!groupingController.customGroups.contains(name)) {
+                    groupingController.customGroups.add(name);
+                  }
+                  groupingController.groupingMode = 'custom';
+                } else {
+                  groupingController.groupingMode = mode;
+                }
+                widget.onChanged();
+                setState(() {});
+              },
+              itemBuilder: (_) => [
+                for (final mode in const ['none', 'date', 'unit', 'custom'])
+                  PopupMenuItem(
+                    value: mode,
+                    child: Text({
+                      'none': isEs ? 'Sin agrupación' : 'No grouping',
+                      'date': isEs ? 'Por fecha' : 'By service date',
+                      'unit': isEs ? 'Por vivienda / unidad' : 'By property / unit',
+                      'custom': isEs ? 'Grupos personalizados' : 'Custom groups',
+                    }[mode]!),
                   ),
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'add-custom',
+                  child: Text(isEs ? 'Crear grupo' : 'Create group'),
                 ),
-              ),
-              menuChildren: [
-                for (final cap in menuTypes)
-                  Tooltip(
-                    message: blockTypeTooltip(cap),
-                    waitDuration: const Duration(milliseconds: 600),
-                    child: MenuItemButton(
-                      key: ValueKey('invoice-toolbar-add-${cap.id}'),
-                      leadingIcon: Icon(blockTypeIcon(cap.id), size: 16),
-                      onPressed: () => insertBlock(cap.id),
-                      child: Text(blockTypeLabel(cap)),
-                    ),
-                  ),
               ],
-              builder: (context, menu, _) => toolbarAction(
-                key: const ValueKey('invoice-toolbar-structure'),
-                icon: LucideIcons.layoutList,
-                label: isEs ? 'Estructura' : 'Structure',
-                tooltip: isEs
-                    ? 'Insertar sección, subsección o divisor'
-                    : 'Insert section, subsection or divider',
-                active: menu.isOpen,
-                onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-                trailing: const Icon(LucideIcons.chevronDown, size: 14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(LucideIcons.layoutList, size: 16),
+                  const SizedBox(width: 6),
+                  Text(isEs ? 'Agrupar' : 'Group by'),
+                  const Icon(LucideIcons.chevronDown, size: 14),
+                ]),
               ),
             );
 
@@ -571,7 +594,7 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
             onPressed: () => setState(() => _discountOpen = !discountOpen),
           ),
         for (final cap in contentTypes) insertAction(cap),
-        if (structureMenu != null) ...[toolbarDivider(), structureMenu],
+        if (groupingMenu != null) ...[toolbarDivider(), groupingMenu],
       ];
 
       return Container(
@@ -885,6 +908,8 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
             onSelectionChanged: (index) =>
                 setState(() => _selectedIndex = index),
             availableBlockTypes: availableBlockTypes,
+            groupingMode: widget.controller?.groupingMode,
+            customGroups: widget.controller?.customGroups ?? const [],
           ),
           if (widget.controller != null) ...[
             const SizedBox(height: 8),

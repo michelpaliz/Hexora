@@ -93,6 +93,8 @@ class InvoiceEditorController extends ChangeNotifier {
   final List<InvoiceBlockDraft> blocks = <InvoiceBlockDraft>[
     InvoiceBlockDraft.item()
   ];
+  String? groupingMode = 'none';
+  final List<String> customGroups = [];
 
   String? _clientId;
   bool _saving = false;
@@ -801,6 +803,8 @@ class InvoiceEditorController extends ChangeNotifier {
   }
 
   void _applyInitialInvoice(Invoice invoice) {
+    groupingMode = invoice.groupingMode;
+    customGroups..clear()..addAll(invoice.customGroups);
     _savedInvoice = invoice;
     _documentLanguage = invoice.documentLanguage;
     _usesBusinessDefaultLanguage = false;
@@ -1044,6 +1048,7 @@ class InvoiceEditorController extends ChangeNotifier {
       sku: block.sku,
       conceptItems: block.conceptItems,
       conceptTitle: block.conceptTitle,
+      customGroup: block.customGroup,
       serviceDate: block.serviceDate,
       serviceDateCleared: block.serviceDateCleared,
       isCompositeConcept: block.isCompositeConcept,

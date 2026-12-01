@@ -30,6 +30,7 @@ class InvoiceBlockDraft {
   final TextEditingController sku;
   List<String>? conceptItems;
   String? conceptTitle;
+  String? customGroup;
   String? serviceDate;
   bool serviceDateCleared;
   bool? isCompositeConcept;
@@ -55,6 +56,7 @@ class InvoiceBlockDraft {
     String? sku,
     this.conceptItems,
     this.conceptTitle,
+    this.customGroup,
     this.serviceDate,
     this.serviceDateCleared = false,
     this.isCompositeConcept,
@@ -181,6 +183,7 @@ class InvoiceBlockDraft {
       sku: clean(sku.text),
       conceptItems: _conceptItemsFromText(conceptItemsCtrl.text),
       conceptTitle: clean(conceptTitleCtrl.text) ?? conceptTitle,
+      customGroup: isItem ? customGroup : null,
       serviceDate: clean(serviceDateCtrl.text),
       serviceDateCleared: clean(serviceDateCtrl.text) == null &&
           (serviceDateCleared || serviceDate != null),
