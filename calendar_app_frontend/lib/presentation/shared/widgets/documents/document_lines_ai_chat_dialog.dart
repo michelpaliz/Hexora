@@ -32,6 +32,7 @@ class DocumentLinesAiChatDialog extends StatefulWidget {
     this.preview,
     this.issued = false,
     this.showTax = false,
+    this.embedded = false,
   });
 
   final String documentName;
@@ -41,6 +42,7 @@ class DocumentLinesAiChatDialog extends StatefulWidget {
   final DocumentLinesAiPreview? preview;
   final bool issued;
   final bool showTax;
+  final bool embedded;
 
   @override
   State<DocumentLinesAiChatDialog> createState() =>
@@ -97,6 +99,16 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
     _lines = widget.initialLines
         .map((line) => Map<String, dynamic>.from(line))
         .toList();
+  }
+
+  @override
+  void didUpdateWidget(covariant DocumentLinesAiChatDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_messages.isEmpty && !_hasApplicableDraft && !_sending) {
+      _lines = widget.initialLines
+          .map((line) => Map<String, dynamic>.from(line))
+          .toList();
+    }
   }
 
   @override
@@ -330,29 +342,142 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
     }
   }
 
-  Widget _chatPanel(ColorScheme cs) => ListView(
-    controller: _scroll,
-    children: [
-      if (_messages.isEmpty)
-        Text(_isEs
-            ? 'Ejemplo: añade 12 horas de mantenimiento a 35 € por hora.'
-            : 'Example: add 12 hours of maintenance at €35 per hour.'),
-      for (final message in _messages)
-        Align(
-          alignment: message['role'] == 'user'
-              ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
-            margin: const EdgeInsets.only(top: 8),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: message['role'] == 'user'
-                  ? cs.primaryContainer : cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
+  Widget _chatPanel(ColorScheme cs) => Column(children: [
+    Expanded(child: ListView(
+      controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      children: [
+        if (_messages.isEmpty) _initialChatState(cs),
+        for (final message in _messages)
+          Align(
+            alignment: message['role'] == 'user'
+                ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: message['role'] == 'user'
+                    ? cs.primaryContainer : cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(message['text'] ?? ''),
             ),
-            child: Text(message['text'] ?? ''),
+          ),
+        if (_sending) const Padding(
+          padding: EdgeInsets.all(12),
+          child: Align(alignment: Alignment.centerLeft,
+              child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+      ],
+    )),
+    if (_error != null) Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: cs.errorContainer,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(_error!, style: TextStyle(color: cs.onErrorContainer)),
+      ),
+    ),
+    _composer(cs),
+  ]);
+
+  Widget _initialChatState(ColorScheme cs) {
+    final title = widget.issued
+        ? (_isEs ? '¿Qué quieres cambiar en este ${widget.documentName}?'
+            : 'What would you like to change in this ${widget.documentName}?')
+        : (_isEs ? '¿Qué quieres incluir en el ${widget.documentName}?'
+            : 'What would you like to include in the ${widget.documentName}?');
+    final prompts = _isEs
+        ? const ['Añade estos trabajos y precios', 'Revisa mi borrador',
+            'Extrae las líneas del archivo adjunto']
+        : const ['Add these jobs and prices', 'Review my draft',
+            'Extract lines from the attached file'];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 18, 12, 10),
+      child: Column(children: [
+        Icon(Icons.auto_awesome_rounded, size: 26, color: cs.primary),
+        const SizedBox(height: 10),
+        Text(title, textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800)),
+        const SizedBox(height: 5),
+        Text(_isEs
+            ? 'Describe los trabajos o adjunta una imagen o PDF.'
+            : 'Describe the work or attach an image or PDF.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: cs.onSurfaceVariant)),
+        const SizedBox(height: 14),
+        Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 7,
+          children: [for (final prompt in prompts) ActionChip(
+            visualDensity: VisualDensity.compact,
+            label: Text(prompt),
+            onPressed: _sending ? null : () => setState(() => _message.text = prompt),
+          )]),
+      ]),
+    );
+  }
+
+  Widget _composer(ColorScheme cs) => Container(
+    margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+    padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+    decoration: BoxDecoration(
+      color: Theme.of(context).brightness == Brightness.light
+          ? Colors.white : cs.surface,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: cs.outlineVariant.withValues(alpha: .65)),
+    ),
+    child: Column(children: [
+      if (_attachment != null) Align(
+        alignment: Alignment.centerLeft,
+        child: InputChip(
+          label: Text(_attachment!.name, overflow: TextOverflow.ellipsis),
+          onDeleted: _sending ? null : () => setState(() => _attachment = null),
+        ),
+      ),
+      TextField(
+        controller: _message,
+        enabled: !_sending,
+        minLines: 1,
+        maxLines: 5,
+        onSubmitted: (_) => _send(),
+        decoration: InputDecoration(
+          hintText: _isEs
+              ? 'Describe el ${widget.documentName} que quieres crear…'
+              : 'Describe the ${widget.documentName} you want to create…',
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          filled: false,
+          isDense: true,
+        ),
+      ),
+      Row(children: [
+        IconButton(
+          tooltip: _isEs ? 'Adjuntar PDF o imagen' : 'Attach PDF or image',
+          onPressed: _sending ? null : _pickAttachment,
+          icon: const Icon(Icons.attach_file_rounded, size: 18),
+        ),
+        const Spacer(),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _message,
+          builder: (_, value, __) => IconButton.filled(
+            tooltip: _isEs ? 'Enviar' : 'Send',
+            onPressed: _sending ||
+                (value.text.trim().isEmpty && _attachment == null)
+                ? null : _send,
+            icon: _sending
+                ? const SizedBox(width: 18, height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.send_rounded, size: 18),
           ),
         ),
-    ],
+      ]),
+    ]),
   );
 
   Widget _proposalPanel(ColorScheme cs) => Column(
@@ -400,6 +525,30 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
           textAlign: TextAlign.end,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8,
+        children: [
+          if (widget.preview != null) OutlinedButton.icon(
+            onPressed: _sending || !_hasApplicableDraft ||
+                    !_proposalComplete || _previewing
+                ? null : _previewProposal,
+            icon: _previewing
+                ? const SizedBox(width: 16, height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.picture_as_pdf_outlined),
+            label: Text(_isEs ? 'Vista previa PDF' : 'PDF preview'),
+          ),
+          HexoraButton(
+            onPressed: _sending || !_hasApplicableDraft || !_proposalComplete
+                ? null : () {
+                    widget.onApply(_lines);
+                    if (!widget.embedded) Navigator.pop(context);
+                  },
+            icon: Icons.playlist_add_check_rounded,
+            label: _isEs ? 'Aplicar al editor' : 'Apply to editor',
+          ),
+        ],
+      ),
     ],
   );
 
@@ -409,136 +558,78 @@ class _DocumentLinesAiChatDialogState extends State<DocumentLinesAiChatDialog> {
     final title = _isEs
         ? '${widget.issued ? 'Editar' : 'Crear'} ${widget.documentName} con IA'
         : '${widget.issued ? 'Edit' : 'Create'} ${widget.documentName} with AI';
-    return Dialog(
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 900, maxHeight: 760),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.auto_awesome_rounded, color: cs.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(title,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            )),
-                  ),
-                  IconButton(
-                    onPressed: _sending ? null : () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
+    final workspace = Padding(
+      padding: EdgeInsets.all(widget.embedded ? 12 : 20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!widget.embedded) ...[
+          Row(children: [
+            Icon(Icons.auto_awesome_outlined, color: cs.primary),
+            const SizedBox(width: 10),
+            Expanded(child: Text(title,
+              style: Theme.of(context).textTheme.titleLarge)),
+            IconButton(
+              tooltip: _isEs ? 'Cerrar' : 'Close',
+              onPressed: _sending ? null : () => Navigator.pop(context),
+              icon: const Icon(Icons.close),
+            ),
+          ]),
+          const SizedBox(height: 12),
+        ],
+        Expanded(child: LayoutBuilder(builder: (_, size) {
+          if (size.maxWidth >= 980) {
+            return Row(crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: _lines.isEmpty ? 1 : 2,
+                  child: _chatPanel(cs)),
+                if (_lines.isNotEmpty) ...[
+                  VerticalDivider(width: 13, thickness: 1,
+                    color: cs.outlineVariant.withValues(alpha: .55)),
+                  Expanded(flex: 3, child: _proposalPanel(cs)),
                 ],
-              ),
-              Text(
-                widget.issued
-                    ? (_isEs
-                        ? 'La IA propondrá cambios sobre las líneas actuales. Al guardar el documento se pedirá el motivo y se registrará una nueva versión.'
-                        : 'AI will revise the current lines. Saving the document will require a reason and record a new version.')
-                    : (_isEs
-                        ? 'Describe los cambios y revisa todas las líneas antes de aplicarlas.'
-                        : 'Describe the changes and review every line before applying them.'),
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: cs.onSurfaceVariant),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: LayoutBuilder(builder: (_, size) {
-                  if (size.maxWidth >= 680) {
-                    return Row(children: [
-                      Expanded(child: _chatPanel(cs)),
-                      const VerticalDivider(width: 24),
-                      Expanded(child: _proposalPanel(cs)),
-                    ]);
-                  }
-                  return Column(children: [
-                    Expanded(child: _chatPanel(cs)),
-                    const Divider(height: 16),
-                    Expanded(child: _proposalPanel(cs)),
-                  ]);
-                }),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(_error!, style: TextStyle(color: cs.error)),
               ],
-              const SizedBox(height: 12),
-              if (_attachment != null) Align(
-                alignment: Alignment.centerLeft,
-                child: InputChip(
-                  label: Text(_attachment!.name,
-                      overflow: TextOverflow.ellipsis),
-                  onDeleted: _sending ? null : () => setState(() => _attachment = null),
-                ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _message,
-                      enabled: !_sending,
-                      minLines: 1,
-                      maxLines: 3,
-                      onSubmitted: (_) => _send(),
-                      decoration: InputDecoration(
-                        hintText: _isEs
-                            ? 'Escribe los cambios que necesitas…'
-                            : 'Describe the changes you need…',
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: _isEs ? 'Adjuntar PDF o imagen' : 'Attach PDF or image',
-                    onPressed: _sending ? null : _pickAttachment,
-                    icon: const Icon(Icons.attach_file_rounded),
-                  ),
-                  IconButton.filled(
-                    onPressed: _sending ? null : _send,
-                    icon: _sending
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.send_rounded),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8,
-                children: [
-                  if (widget.preview != null) OutlinedButton.icon(
-                    onPressed: _sending || !_hasApplicableDraft ||
-                            !_proposalComplete || _previewing
-                        ? null : _previewProposal,
-                    icon: _previewing
-                        ? const SizedBox(width: 16, height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.picture_as_pdf_outlined),
-                    label: Text(_isEs ? 'Vista previa PDF' : 'PDF preview'),
-                  ),
-                  HexoraButton(
-                    onPressed: _sending || !_hasApplicableDraft || !_proposalComplete
-                        ? null : () {
-                            widget.onApply(_lines);
-                            Navigator.pop(context);
-                          },
-                    icon: Icons.playlist_add_check_rounded,
-                    label: _isEs ? 'Aplicar al editor' : 'Apply to editor',
-                  ),
-                ],
-              ),
-            ],
-          ),
+            );
+          }
+          return DefaultTabController(length: 2, child: Column(children: [
+            SizedBox(height: 38, child: TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.center,
+              dividerColor: Colors.transparent,
+              tabs: [
+                Tab(child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+                  const SizedBox(width: 6),
+                  Text(_isEs ? 'Conversación' : 'Conversation'),
+                ])),
+                Tab(child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.receipt_long_outlined, size: 17),
+                  const SizedBox(width: 6),
+                  Text(_isEs ? 'Borrador' : 'Draft'),
+                  if (_lines.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Text('${_lines.length}'),
+                  ],
+                ])),
+              ],
+            )),
+            const SizedBox(height: 4),
+            Expanded(child: TabBarView(children: [
+              _chatPanel(cs),
+              _proposalPanel(cs),
+            ])),
+          ]));
+        })),
+      ]),
+    );
+    if (widget.embedded) return workspace;
+    final screen = MediaQuery.sizeOf(context);
+    return Dialog(
+      insetPadding: const EdgeInsets.all(12),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: screen.width < 820 ? screen.width - 24 : 1100,
+          maxHeight: screen.height * .9,
         ),
+        child: workspace,
       ),
     );
   }

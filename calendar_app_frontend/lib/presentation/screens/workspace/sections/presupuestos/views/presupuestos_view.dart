@@ -215,6 +215,8 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
   bool _useBlocks = true;
   int _visibleStep = 0;
   bool _budgetWizardRailCollapsed = false;
+  bool _budgetLineMethodsExpanded = true;
+  String _budgetContentMode = 'manual';
   String? _error;
   bool _confirmPreview = false;
   bool _useBudgetDiscountPercent = false;
@@ -605,6 +607,7 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
     _conversionTarget = _PresupuestoConversionTarget.invoice;
     _confirmPreview = false;
     _visibleStep = 0;
+    _budgetContentMode = 'manual';
     _applyPresupuestoPayload(const <String, dynamic>{});
   }
 
@@ -1149,18 +1152,30 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
                   child: DocumentWizardRail(
                     keyPrefix: 'budget-editor',
-                    title:
-                        _isSpanishLocale ? 'Nuevo presupuesto' : 'New estimate',
+                    title: _isEditingBudget
+                        ? (_isSpanishLocale
+                            ? 'Editar presupuesto' : 'Edit quote')
+                        : (_isSpanishLocale
+                            ? 'Nuevo presupuesto' : 'New quote'),
                     steps: [
-                      for (final step in editorSteps)
+                      for (var index = 0; index < editorSteps.length; index++)
                         DocumentWizardStep(
-                          label: step.label,
-                          icon: step.icon ?? Icons.circle_outlined,
+                          label: editorSteps[index].label,
+                          icon: editorSteps[index].icon ?? Icons.circle_outlined,
+                          sections: index == 2 ? [
+                            const DocumentWizardSection(id: 'manual',
+                              label: 'Manual', icon: Icons.edit_note_outlined),
+                            DocumentWizardSection(id: 'photo',
+                              label: _isSpanishLocale ? 'Chat IA' : 'AI chat',
+                              icon: Icons.auto_awesome_outlined),
+                            const DocumentWizardSection(id: 'json',
+                              label: 'JSON', icon: Icons.data_object_rounded),
+                          ] : const [],
                         ),
                     ],
                     currentStep: _visibleStep,
-                    selectedSectionId: null,
-                    groupExpanded: false,
+                    selectedSectionId: _budgetContentMode,
+                    groupExpanded: _budgetLineMethodsExpanded,
                     collapsed: _budgetWizardRailCollapsed,
                     expandedWidth: 174,
                     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -1185,8 +1200,19 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
                         if (target == 3) _createDraftAndPreparePreview();
                       }
                     },
-                    onSectionSelected: (_) {},
-                    onToggleGroup: () {},
+                    onSectionSelected: (mode) {
+                      if (_maxAllowedStep < 2 ||
+                          (_visibleStep < 2 && !_validateCurrentStep())) {
+                        return;
+                      }
+                      setState(() {
+                        _setVisibleStep(2);
+                        _budgetContentMode = mode;
+                      });
+                    },
+                    onToggleGroup: () => setState(() {
+                      _budgetLineMethodsExpanded = !_budgetLineMethodsExpanded;
+                    }),
                     onToggleCollapsed: () => setState(() {
                       _budgetWizardRailCollapsed = !_budgetWizardRailCollapsed;
                     }),

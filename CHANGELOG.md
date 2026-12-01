@@ -31,6 +31,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Receipt and quotation creation now use the invoice editor's Manual / AI chat / JSON menu and an inline conversation and draft workspace, so users can review proposals without leaving the document step. (`document-creation-ai-chat`)
+
 - Invoice AI now creates standard items within the selected grouping, keeps existing custom groups and informational blocks when applying suggestions, and previews proposals with the selected grouping. (`invoice-flat-grouping`)
 
 - Invoice blocks now use readable labels above compact inputs, clearer unit selection, and contextual header chips for unit codes, dates, discounts and non-billable status across desktop and mobile layouts. (`invoice-block-input-clarity`)

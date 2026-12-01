@@ -59,7 +59,11 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
       }
       next.addAll(replacements.skip(index));
       _budgetBlocks..clear()..addAll(next);
-      setState(() { _markDraftDirty(); _error = null; });
+      setState(() {
+        _budgetContentMode = 'manual';
+        _markDraftDirty();
+        _error = null;
+      });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         for (final block in removed) { block.dispose(); }
       });
@@ -83,6 +87,7 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
     if (_budgetLines.isEmpty) _budgetLines.add(LineDraft(position: 1));
     setState(() {
       _useBlocks = false;
+      _budgetContentMode = 'manual';
       _markDraftDirty();
       _error = null;
     });
@@ -115,19 +120,23 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
     return blocks;
   }
 
-  Future<void> _openPresupuestoAiChat() async {
-    final id = await _ensureWritableDraftForImport();
-    if (!mounted || id.isEmpty) return;
+  Widget _buildPresupuestoAiWorkspace() {
     final isEs = _isSpanishLocale;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => DocumentLinesAiChatDialog(
-        documentName: isEs ? 'presupuesto' : 'quote',
-        initialLines: _presupuestoAiLines(),
-        issued: _isIssuedEditable,
-        showTax: true,
-        send: (message, currentLines, history, attachment) =>
-            _presupuestosApi.chatAboutLines(
+    return DocumentLinesAiChatDialog(
+      key: const ValueKey('budget-ai-inline-workspace'),
+      embedded: true,
+      documentName: isEs ? 'presupuesto' : 'quote',
+      initialLines: _presupuestoAiLines(),
+      issued: _isIssuedEditable,
+      showTax: true,
+      send: (message, currentLines, history, attachment) async {
+        final id = await _ensureWritableDraftForImport();
+        if (id.isEmpty) {
+          throw StateError(isEs
+              ? 'No se pudo preparar el borrador.'
+              : 'Could not prepare the draft.');
+        }
+        return _presupuestosApi.chatAboutLines(
           id: id,
           message: message,
           currentLines: currentLines,
@@ -135,13 +144,22 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
           locale: isEs ? 'es' : 'en',
           fileBytes: attachment?.bytes,
           fileName: attachment?.name,
-        ),
-        preview: (lines) => _presupuestosApi.previewAiProposal(
-            id, _presupuestoAiPreviewBlocks(lines),
-            notes: _budgetNotesCtrl.text,
-            advancePercent: (_budgetAdvancePercent ?? 0).toDouble()),
-        onApply: _applyPresupuestoAiLines,
-      ),
+        );
+      },
+      preview: (lines) async {
+        final id = await _ensureWritableDraftForImport();
+        if (id.isEmpty) {
+          throw StateError(isEs
+              ? 'No se pudo preparar el borrador.'
+              : 'Could not prepare the draft.');
+        }
+        return _presupuestosApi.previewAiProposal(
+          id, _presupuestoAiPreviewBlocks(lines),
+          notes: _budgetNotesCtrl.text,
+          advancePercent: (_budgetAdvancePercent ?? 0).toDouble(),
+        );
+      },
+      onApply: _applyPresupuestoAiLines,
     );
   }
 

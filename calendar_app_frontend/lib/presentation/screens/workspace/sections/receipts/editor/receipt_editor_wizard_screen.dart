@@ -21,6 +21,7 @@ import 'package:hexora/presentation/shared/widgets/feedback/snack_helper.dart';
 import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
 import 'package:hexora/presentation/shared/widgets/documents/pdf_inline_preview.dart';
 import 'package:hexora/presentation/shared/widgets/documents/document_editor_components.dart';
+import 'package:hexora/presentation/shared/widgets/documents/document_wizard_navigation.dart';
 import 'package:hexora/presentation/shared/widgets/documents/document_client_step.dart';
 import 'package:hexora/presentation/shared/widgets/documents/document_lines_ai_chat_dialog.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
@@ -83,6 +84,8 @@ class _ReceiptEditorWizardScreenState extends State<ReceiptEditorWizardScreen> {
   bool _jsonImporting = false;
   bool _jsonPromptLoading = false;
   int _linesInputTabIndex = 0;
+  bool _lineMethodsExpanded = true;
+  bool _wizardRailCollapsed = false;
   String? _jsonImportError;
   String? _jsonImportFileName;
   String? _jsonImportFileContent;

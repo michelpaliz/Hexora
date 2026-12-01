@@ -277,13 +277,6 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                       ),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: _savingDraft ? null : _openReceiptAiChat,
-                      icon: const Icon(Icons.auto_awesome_outlined, size: 17),
-                      label: Text(_draftReceipt?.status == 'issued'
-                          ? (isEs ? 'Editar con IA' : 'Edit with AI')
-                          : (isEs ? 'Crear con IA' : 'Create with AI')),
-                    ),
                   ],
                 ),
               ),
@@ -312,6 +305,11 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
                 ),
                 ButtonSegment<int>(
                   value: 1,
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 16),
+                  label: Text(isEs ? 'Chat IA' : 'AI chat'),
+                ),
+                ButtonSegment<int>(
+                  value: 2,
                   label: Text(l.invoiceLinesModeJson),
                 ),
               ],
@@ -351,6 +349,12 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
                 _lines.add(ReceiptLineDraft.empty());
                 _markDraftDirty();
               }),
+            )
+          else if (_linesInputTabIndex == 1)
+            SizedBox(
+              height: (MediaQuery.sizeOf(context).height - 280)
+                  .clamp(480.0, 760.0),
+              child: _buildReceiptAiWorkspace(),
             )
           else
             Column(
@@ -778,12 +782,55 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    width: 174,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 2, right: 10),
-                      child: _buildStepIndicator(context, vertical: true),
-                    ),
+                  DocumentWizardRail(
+                    keyPrefix: 'receipt-editor',
+                    title: _draftReceipt?.status == 'issued'
+                        ? (l.localeName.startsWith('es')
+                            ? 'Editar recibo' : 'Edit receipt')
+                        : (l.localeName.startsWith('es')
+                            ? 'Nuevo recibo' : 'New receipt'),
+                    steps: [
+                      DocumentWizardStep(
+                        label: l.localeName.startsWith('es')
+                            ? 'Recibo para' : 'Receipt for',
+                        icon: Icons.person_outline_rounded,
+                      ),
+                      DocumentWizardStep(
+                        label: l.receiptLinesTitle,
+                        icon: Icons.format_list_bulleted_rounded,
+                        sections: [
+                          const DocumentWizardSection(id: 'manual',
+                            label: 'Manual', icon: Icons.edit_note_outlined),
+                          DocumentWizardSection(id: 'photo',
+                            label: l.localeName.startsWith('es')
+                                ? 'Chat IA' : 'AI chat',
+                            icon: Icons.auto_awesome_outlined),
+                          const DocumentWizardSection(id: 'json',
+                            label: 'JSON', icon: Icons.data_object_rounded),
+                        ],
+                      ),
+                      DocumentWizardStep(label: l.preview,
+                        icon: Icons.picture_as_pdf_outlined),
+                    ],
+                    currentStep: _step,
+                    selectedSectionId: const ['manual', 'photo', 'json']
+                        [_linesInputTabIndex],
+                    groupExpanded: _lineMethodsExpanded,
+                    collapsed: _wizardRailCollapsed,
+                    expandedWidth: 174,
+                    followNavigationPreference: false,
+                    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                    onStepSelected: _tryGoToStep,
+                    onSectionSelected: (mode) async {
+                      if (_step != 1) await _tryGoToStep(1);
+                      if (!mounted || _step != 1) return;
+                      setState(() => _linesInputTabIndex =
+                          const ['manual', 'photo', 'json'].indexOf(mode));
+                    },
+                    onToggleGroup: () => setState(() =>
+                        _lineMethodsExpanded = !_lineMethodsExpanded),
+                    onToggleCollapsed: () => setState(() =>
+                        _wizardRailCollapsed = !_wizardRailCollapsed),
                   ),
                   const VerticalDivider(width: 1),
                   const SizedBox(width: 12),

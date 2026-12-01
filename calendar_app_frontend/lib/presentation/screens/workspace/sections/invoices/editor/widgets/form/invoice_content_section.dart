@@ -66,6 +66,7 @@ class InvoiceContentSection extends StatefulWidget {
   final String? Function(String rawText)? jsonTextValidator;
   final dynamic ocrState;
   final Widget? photoExtractionPanel;
+  final Widget? jsonPanelFooter;
   final Future<void> Function()? onPickImageForLineExtraction;
   final VoidCallback? onApplyExtractedLines;
   final VoidCallback? onClearExtractedLines;
@@ -102,6 +103,7 @@ class InvoiceContentSection extends StatefulWidget {
     List<dynamic>? lines,
     this.ocrState,
     this.photoExtractionPanel,
+    this.jsonPanelFooter,
     this.onPickImageForLineExtraction,
     this.onApplyExtractedLines,
     this.onClearExtractedLines,
@@ -879,7 +881,7 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
           widget.onImportJsonFromText != null &&
           widget.onImportJsonFromFile != null &&
           widget.onCopyJsonPrompt != null) {
-        return LinesJsonImportPanel(
+        final panel = LinesJsonImportPanel(
           loading: widget.jsonImportLoading,
           loadingPrompt: widget.jsonPromptLoading,
           disabled: widget.jsonImportDisabled,
@@ -893,6 +895,11 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
           onCopyPrompt: widget.onCopyJsonPrompt!,
           textValidator: widget.jsonTextValidator,
         );
+        if (widget.jsonPanelFooter == null) return panel;
+        return SingleChildScrollView(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [panel, widget.jsonPanelFooter!],
+        ));
       }
 
       return const InvoiceJsonImportUnavailablePanel();

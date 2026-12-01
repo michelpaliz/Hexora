@@ -246,17 +246,6 @@ extension _GroupInvoicesBudgetsViewStepContentSection
           child: SizedBox(
             height: editorHeight,
             child: Column(children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: _issuing ? null : _openPresupuestoAiChat,
-                  icon: const Icon(Icons.auto_awesome_outlined),
-                  label: Text(_isIssuedEditable
-                      ? (_isSpanishLocale ? 'Editar con IA' : 'Edit with AI')
-                      : (_isSpanishLocale ? 'Crear con IA' : 'Create with AI')),
-                ),
-              ),
-              const SizedBox(height: 8),
               Expanded(child: InvoiceContentSection(
               useBlocks: _useBlocks,
               onModeChanged: (value) => setState(() {
@@ -271,6 +260,9 @@ extension _GroupInvoicesBudgetsViewStepContentSection
                 _error = null;
               }),
               total: total,
+              contentMode: _budgetContentMode,
+              onContentModeChanged: (mode) =>
+                  setState(() => _budgetContentMode = mode),
               discountConfig: InvoiceContentDiscountConfig(
                 readOnly: !_isDraftEditable,
                 usePercent: _useBudgetDiscountPercent,
@@ -306,7 +298,8 @@ extension _GroupInvoicesBudgetsViewStepContentSection
                 defaultTaxRate: defaultTaxRate,
               ),
               onCopyJsonPrompt: _copyBudgetPromptTemplate,
-              photoExtractionPanel: _buildBudgetOpenAiExtractPanel(context),
+              photoExtractionPanel: _buildPresupuestoAiWorkspace(),
+              jsonPanelFooter: _buildBudgetOpenAiExtractPanel(context),
               onSaveDraft: _saveDraftOnly,
               saveDraftLabel: _isIssuedEditable
                   ? (_isSpanishLocale
