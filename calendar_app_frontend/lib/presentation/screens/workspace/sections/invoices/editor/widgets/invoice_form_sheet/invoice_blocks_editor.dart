@@ -44,6 +44,7 @@ class InvoiceBlockDraft {
   late final TextEditingController taxRateCtrl;
   late final TextEditingController levelCtrl;
   bool isBillable;
+  final InvoiceBlock? legacyBlock;
   late final TextEditingController title;
   String? dateValue;
   late final TextEditingController text;
@@ -65,6 +66,7 @@ class InvoiceBlockDraft {
     String? taxRate,
     String? level,
     this.isBillable = true,
+    this.legacyBlock,
     String? title,
     this.dateValue,
     String? text,
@@ -152,35 +154,21 @@ class InvoiceBlockDraft {
   bool get isSection => type == InvoiceBlockType.section;
   bool get isChecklist => type == InvoiceBlockType.checklist;
   bool get isBillableItem => isItem && isBillable;
-  bool get isBillableSection => isSection && isBillable;
-  bool get isBillableChecklist => isChecklist && isBillable;
-  bool get isBillableLine => (isItem || isSection || isChecklist) && isBillable;
+  bool get isBillableLine => isBillableItem;
 
   bool get hasBillableContent {
-    if (isBillableItem) {
-      final hasConcept = description.text.trim().isNotEmpty ||
-          conceptTitleCtrl.text.trim().isNotEmpty ||
-          conceptItemsCtrl.text.trim().isNotEmpty;
-      return hasConcept && (unitPrice ?? 0) > 0 && (qty ?? 0) >= 0;
-    }
-    if (isBillableSection) {
-      return title.text.trim().isNotEmpty &&
-          (unitPrice ?? 0) > 0 &&
-          (qty ?? 0) >= 0;
-    }
-    if (isBillableChecklist) {
-      final titleText = title.text.trim();
-      final firstItem = checklistItems.isNotEmpty
-          ? checklistItems.first.text.text.trim()
-          : '';
-      return (titleText.isNotEmpty || firstItem.isNotEmpty) &&
-          (unitPrice ?? 0) > 0 &&
-          (qty ?? 0) >= 0;
-    }
-    return false;
+    if (!isBillableItem) return false;
+    final hasConcept = description.text.trim().isNotEmpty ||
+        conceptTitleCtrl.text.trim().isNotEmpty ||
+        conceptItemsCtrl.text.trim().isNotEmpty;
+    return hasConcept && (unitPrice ?? 0) > 0 && (qty ?? 0) >= 0;
   }
 
   InvoiceBlock toBlock() {
+    // Legacy worker fields are not editable here. Preserve them verbatim.
+    if (type == InvoiceBlockType.worker && legacyBlock != null) {
+      return legacyBlock!;
+    }
     String? clean(String? v) => v?.trim().isEmpty ?? true ? null : v?.trim();
     final parsedQty = qty;
     final parsedUnitPrice = unitPrice;
@@ -201,11 +189,11 @@ class InvoiceBlockDraft {
               ? true
               : null),
       description: clean(description.text),
-      qty: parsedQty,
-      unit: clean(unitCtrl.text),
-      unitPrice: parsedUnitPrice,
+      qty: isItem ? parsedQty : null,
+      unit: isItem ? clean(unitCtrl.text) : null,
+      unitPrice: isItem ? parsedUnitPrice : null,
       discountRate: isBillableLine ? parsedDiscountRate : null,
-      taxRate: parsedTaxRate,
+      taxRate: isItem ? parsedTaxRate : null,
       level: parsedLevel,
       isBillable: isBillableLine ? isBillable : null,
       title: clean(title.text),

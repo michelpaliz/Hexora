@@ -383,7 +383,7 @@ class ManualEditorCapabilities {
       ),
       ManualEditorBlockTypeCapability(
         id: 'worker',
-        enabled: true,
+        enabled: false,
         recommended: false,
         billable: true,
         sortOrder: 8,
@@ -431,7 +431,10 @@ class ManualEditorCapabilities {
             .compareTo(b.label.resolve(lang, fallback: b.id));
       });
     if (enabled.isNotEmpty) return enabled;
-    return ManualEditorCapabilities.fallback().blockTypes;
+    return ManualEditorCapabilities.fallback()
+        .blockTypes
+        .where((item) => item.enabled)
+        .toList(growable: false);
   }
 
   String? labelFor(String blockTypeId, {String lang = 'es'}) {

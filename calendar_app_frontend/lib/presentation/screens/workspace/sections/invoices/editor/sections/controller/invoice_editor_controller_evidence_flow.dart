@@ -2,6 +2,9 @@ part of '../invoice_editor_controller.dart';
 
 extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
   bool _isPlaceholderBlock(InvoiceBlockDraft block) {
+    if (block.type == InvoiceBlockType.worker && block.legacyBlock != null) {
+      return false;
+    }
     final hasDescription = block.description.text.trim().isNotEmpty;
     final hasTitle = block.title.text.trim().isNotEmpty;
     final hasText = block.text.text.trim().isNotEmpty;
@@ -690,10 +693,6 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
         draftBlocks.where((draft) => !_isPlaceholderBlock(draft)).map((draft) {
       final block = draft.toBlock();
       final type = block.type;
-      final sectionHasBillableValue =
-          type == InvoiceBlockType.section && (block.unitPrice ?? 0) > 0;
-      final checklistHasBillableValue =
-          type == InvoiceBlockType.checklist && (block.unitPrice ?? 0) > 0;
       if (type == InvoiceBlockType.item) {
         return InvoiceBlock(
           type: type,
@@ -707,6 +706,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
           qty: block.qty,
           unit: block.unit,
           unitPrice: block.unitPrice,
+          discountRate: block.discountRate,
           taxRate: block.taxRate,
           level: block.level,
           isBillable: block.isBillable,
@@ -715,29 +715,9 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
       if (type == InvoiceBlockType.date ||
           type == InvoiceBlockType.section ||
           type == InvoiceBlockType.subsection) {
-        if (type == InvoiceBlockType.section &&
-            block.isBillable == true &&
-            sectionHasBillableValue) {
-          return InvoiceBlock(
-            type: InvoiceBlockType.item,
-            description: block.title,
-            qty: block.qty,
-            unit: block.unit,
-            unitPrice: block.unitPrice,
-            taxRate: block.taxRate,
-            isBillable: true,
-          );
-        }
         return InvoiceBlock(
           type: type,
           title: block.title,
-          qty: type == InvoiceBlockType.section ? block.qty : null,
-          unit: type == InvoiceBlockType.section ? block.unit : null,
-          unitPrice: type == InvoiceBlockType.section ? block.unitPrice : null,
-          taxRate: type == InvoiceBlockType.section ? block.taxRate : null,
-          isBillable: type == InvoiceBlockType.section
-              ? (block.isBillable == true && sectionHasBillableValue)
-              : null,
           level: type == InvoiceBlockType.subsection ? block.level : null,
         );
       }
@@ -749,37 +729,14 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
         );
       }
       if (type == InvoiceBlockType.checklist) {
-        final itemTexts = (block.items ?? const [])
-            .map((item) => item.text.trim())
-            .where((text) => text.isNotEmpty)
-            .toList();
-        final title = (block.title ?? '').trim();
-        final checklistDescription = () {
-          if (itemTexts.isEmpty) return title;
-          final lines = <String>[];
-          if (title.isNotEmpty) {
-            lines.add(title);
-          }
-          lines.addAll(itemTexts.map((item) => '- $item'));
-          return lines.join('\n');
-        }();
-        if (block.isBillable == true && checklistHasBillableValue) {
-          return InvoiceBlock(
-            type: InvoiceBlockType.item,
-            description: checklistDescription,
-            qty: block.qty,
-            unit: block.unit,
-            unitPrice: block.unitPrice,
-            taxRate: block.taxRate,
-            isBillable: true,
-          );
-        }
         return InvoiceBlock(
           type: type,
           items: block.items,
           level: block.level,
         );
       }
+      // Preserve unsupported historical block fields rather than rebuilding them.
+      if (type == InvoiceBlockType.worker) return block;
       return InvoiceBlock(type: type);
     }).toList();
     return buildInvoiceBlocksPayload(sanitized);
@@ -873,7 +830,7 @@ extension InvoiceEditorControllerEvidenceFlow on InvoiceEditorController {
       if (block.type != InvoiceBlockType.item) inheritedServiceDate = null;
       if (itemsOnly && block.type != InvoiceBlockType.item) continue;
       final isBillable =
-          block.isBillable == true || block.type == InvoiceBlockType.item;
+          block.type == InvoiceBlockType.item && block.isBillable != false;
       if (!isBillable || (block.unitPrice ?? 0) <= 0) continue;
       final description =
           (block.description ?? block.title ?? block.text ?? '').trim();

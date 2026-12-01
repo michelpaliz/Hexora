@@ -27,6 +27,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Invoice creation now starts with Ítem for labour and other charges; Checklist, Nota and Estructura show only informational controls, while existing Trabajador data is preserved. (`invoice-block-action-simplification`)
+
 - In the invoice sending center, an invoice sent outside Hexora can be marked as sent manually after confirmation, so it leaves the pending list without claiming that Hexora sent another email. (`invoice-sending-center`)
 
 - Invoice sending now shows the business email footer, lets users create or edit it in place, and provides an explicit control to attach or omit it from the emails being reviewed. (`invoice-sending-center`)

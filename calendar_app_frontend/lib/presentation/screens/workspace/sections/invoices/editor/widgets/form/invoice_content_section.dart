@@ -267,7 +267,8 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
     final availableBlockTypes = [
       ...(_capabilities ?? ManualEditorCapabilities.fallback())
           .enabledBlockTypes(lang: currentLang)
-          .where((capability) => capability.id != InvoiceBlockType.date),
+          .where((capability) => capability.id != InvoiceBlockType.date &&
+              capability.id != InvoiceBlockType.worker),
     ]..sort((a, b) {
         int score(ManualEditorBlockTypeCapability c) {
           if (c.recommended && c.billable) return 3;
@@ -281,13 +282,12 @@ class _InvoiceContentSectionState extends State<InvoiceContentSection> {
         return a.sortOrder.compareTo(b.sortOrder);
       });
 
-    // Primary toolbar actions: billable lines (Ítem, Trabajo…) and checklist.
+    // Primary toolbar actions: billable items and informational checklist.
     // Content (Nota) also sits in the toolbar; structural and any other types
     // go into the "Estructura" dropdown.
     String toolSectionId(ManualEditorBlockTypeCapability cap) {
-      if (cap.billable ||
-          cap.id == InvoiceBlockType.checklist ||
-          cap.id == InvoiceBlockType.worker) {
+      if (cap.id == InvoiceBlockType.item ||
+          cap.id == InvoiceBlockType.checklist) {
         return 'primary';
       }
       switch (cap.id) {

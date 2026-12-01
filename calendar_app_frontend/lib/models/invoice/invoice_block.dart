@@ -47,6 +47,7 @@ class InvoiceChecklistItem {
 
 class InvoiceBlock {
   final String type;
+  final Map<String, dynamic>? legacyPayload;
   final String? sku;
   final List<String>? conceptItems;
   final String? conceptTitle;
@@ -72,6 +73,7 @@ class InvoiceBlock {
 
   const InvoiceBlock({
     required this.type,
+    this.legacyPayload,
     this.sku,
     this.conceptItems,
     this.conceptTitle,
@@ -99,6 +101,7 @@ class InvoiceBlock {
   InvoiceBlock copyWith({
     String? type,
     String? sku,
+    Map<String, dynamic>? legacyPayload,
     List<String>? conceptItems,
     String? conceptTitle,
     Object? serviceDate = _unchangedServiceDate,
@@ -122,6 +125,7 @@ class InvoiceBlock {
   }) {
     return InvoiceBlock(
       type: type ?? this.type,
+      legacyPayload: legacyPayload ?? this.legacyPayload,
       sku: sku ?? this.sku,
       conceptItems: conceptItems ?? this.conceptItems,
       conceptTitle: conceptTitle ?? this.conceptTitle,
@@ -157,6 +161,9 @@ class InvoiceBlock {
     final rawFormatted = json['formatted'];
     return InvoiceBlock(
       type: (json['type'] ?? '').toString(),
+      legacyPayload: json['type'] == InvoiceBlockType.worker
+          ? Map<String, dynamic>.from(json)
+          : null,
       sku: json['sku']?.toString(),
       conceptItems: rawConceptItems is List
           ? rawConceptItems.map((item) => item.toString()).toList()
@@ -199,6 +206,9 @@ class InvoiceBlock {
   }
 
   Map<String, dynamic> toJson() {
+    if (type == InvoiceBlockType.worker && legacyPayload != null) {
+      return Map<String, dynamic>.from(legacyPayload!);
+    }
     final cleanSku = cleanInvoiceText(sku);
     final title = invoiceConceptTitleFrom(
       conceptTitle: conceptTitle,

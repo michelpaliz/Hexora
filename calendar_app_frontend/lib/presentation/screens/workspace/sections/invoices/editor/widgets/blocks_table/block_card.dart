@@ -169,6 +169,12 @@ class BlockCardState extends State<BlockCard> {
     }
 
     Widget typePicker() {
+      if (block.type == InvoiceBlockType.worker) {
+        return Tooltip(
+          message: typeLabel(block.type),
+          child: Icon(typeIcon(block.type), size: 18, color: cs.onSurfaceVariant),
+        );
+      }
       // Use whatever the server returned — no hardcoded list.
       final types = widget.availableBlockTypes.isNotEmpty
           ? widget.availableBlockTypes
@@ -559,10 +565,11 @@ class BlockCardState extends State<BlockCard> {
     }
 
     Widget workerFields() {
-      return itemFields(
-        descriptionLabel: currentLang.startsWith('es')
-            ? 'Nombre / descripción del trabajador'
-            : 'Worker name / description',
+      return Text(
+        currentLang.startsWith('es')
+            ? 'Bloque Trabajador heredado. Se conserva sin cambios; el PDF actual no lo muestra. Usa Ítem para nueva mano de obra.'
+            : 'Legacy Worker block. Its data is preserved; the current PDF does not display it. Use Item for new labour charges.',
+        style: t.bodySmall.copyWith(color: cs.error),
       );
     }
 
@@ -577,75 +584,7 @@ class BlockCardState extends State<BlockCard> {
       );
     }
 
-    Widget sectionFields() {
-      block.qtyCtrl.text = '1';
-      block.unitCtrl.text = '';
-      block.taxRateCtrl.text = '0';
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          titleField(label: l.invoiceBlockTitleLabelSection),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Switch(
-                value: block.isBillable,
-                onChanged: (v) {
-                  setState(() => block.isBillable = v);
-                  widget.onChanged();
-                },
-              ),
-              Text(
-                l.invoiceBlockBillableLabel,
-                style: t.bodySmall.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          if (block.isBillable) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                SizedBox(
-                  width: 200,
-                  child: TextFormField(
-                    controller: block.unitPriceCtrl,
-                    decoration: fieldDec(
-                      label: currentLang.startsWith('es')
-                          ? 'Precio del paquete'
-                          : 'Package price',
-                    ),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    validator: nonNegativeValidator,
-                    onChanged: (_) => widget.onChanged(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 90,
-                  child: TextFormField(
-                    controller: block.discountRateCtrl,
-                    decoration: fieldDec(label: 'Dto. %'),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    validator: discountValidator,
-                    onChanged: (_) => widget.onChanged(),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      );
-    }
+    Widget sectionFields() => titleField(label: l.invoiceBlockTitleLabelSection);
 
     Widget dateField() {
       final locale = Localizations.localeOf(context);
@@ -746,316 +685,39 @@ class BlockCardState extends State<BlockCard> {
     }
 
     Widget checklistFields() {
-      if (block.qtyCtrl.text.trim().isEmpty) block.qtyCtrl.text = '1';
-      if (block.unitCtrl.text.trim().isEmpty) block.unitCtrl.text = 'ud';
-      if (block.taxRateCtrl.text.trim().isEmpty) block.taxRateCtrl.text = '21';
-
-      Widget checklistUnitField() => TextFormField(
-            controller: block.unitCtrl,
-            decoration: fieldDec(label: l.invoiceBlockUnitLabel).copyWith(
-              suffixIcon: PopupMenuButton<String>(
-                tooltip: l.invoiceBlockUnitLabel,
-                icon: const Icon(Icons.arrow_drop_down, size: 18),
-                onSelected: (value) {
-                  block.unitCtrl.text = value;
-                  block.unitCtrl.selection =
-                      TextSelection.collapsed(offset: value.length);
-                  widget.onChanged();
-                },
-                itemBuilder: (_) => [
-                  for (final unit in _unitOptions)
-                    PopupMenuItem<String>(
-                      value: unit,
-                      child: Text(unit),
-                    ),
-                ],
-              ),
-            ),
-            onChanged: (_) => widget.onChanged(),
-          );
-
-      Widget compactChecklistFields() {
-        // Small inline + button that sits before the title field.
-        Widget addBtn() => Tooltip(
-              message: l.invoiceBlockAddChecklistItem,
-              waitDuration: const Duration(milliseconds: 400),
-              child: InkWell(
-                onTap: widget.onAddChecklistItem,
-                borderRadius: BorderRadius.circular(7),
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(7),
-                    color: cs.primaryContainer.withValues(alpha: 0.35),
-                    border: Border.all(
-                      color: cs.primary.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Icon(Icons.add, size: 15, color: cs.primary),
-                ),
-              ),
-            );
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Title row: [+] [Título de lista] + billing fields if billable
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                addBtn(),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 4,
-                  child: titleField(
-                    label: currentLang.startsWith('es')
-                        ? 'Título de lista'
-                        : 'List title',
-                  ),
-                ),
-                if (block.isBillable) ...[
-                  const SizedBox(width: 6),
-                  SizedBox(
-                    width: 74,
-                    child: TextFormField(
-                      controller: block.qtyCtrl,
-                      decoration: fieldDec(label: l.lineQuantity),
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                      ],
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      validator: nonNegativeValidator,
-                      onChanged: (_) => widget.onChanged(),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  SizedBox(width: 72, child: checklistUnitField()),
-                  const SizedBox(width: 6),
-                  SizedBox(
-                    width: 118,
-                    child: TextFormField(
-                      controller: block.unitPriceCtrl,
-                      decoration: fieldDec(label: l.lineUnitPrice),
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                      ],
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      validator: nonNegativeValidator,
-                      onChanged: (_) => widget.onChanged(),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  SizedBox(
-                    width: 70,
-                    child: TextFormField(
-                      controller: block.discountRateCtrl,
-                      decoration: fieldDec(label: 'Dto. %'),
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                      ],
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      validator: discountValidator,
-                      onChanged: (_) => widget.onChanged(),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  SizedBox(
-                    width: 64,
-                    child: TextFormField(
-                      controller: block.taxRateCtrl,
-                      decoration: fieldDec(label: '${l.taxRateShort}%'),
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                      ],
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      validator: taxValidator,
-                      onChanged: (_) => widget.onChanged(),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            if (shouldShowLevel()) ...[
-              const SizedBox(height: 6),
-              SizedBox(width: 80, child: levelField()),
-            ],
-            if (block.checklistItems.isNotEmpty) const SizedBox(height: 8),
-            for (int i = 0; i < block.checklistItems.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: block.checklistItems[i].text,
-                        decoration:
-                            fieldDec(label: l.invoiceBlockChecklistItemLabel),
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? l.fieldIsRequired
-                            : null,
-                        onChanged: (_) => widget.onChanged(),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: l.remove,
-                      onPressed: () => widget.onRemoveChecklistItem(i),
-                      icon: Icon(Icons.delete_outline,
-                          size: 16, color: cs.error.withValues(alpha: 0.7)),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      }
-
-      bool useCompactChecklistLayout() => true;
-      if (useCompactChecklistLayout()) return compactChecklistFields();
-
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Billable toggle at the top — determines whether billing fields show
           Row(
             children: [
-              Switch(
-                value: block.isBillable,
-                onChanged: (v) {
-                  setState(() => block.isBillable = v);
-                  widget.onChanged();
-                },
+              IconButton(
+                tooltip: l.invoiceBlockAddChecklistItem,
+                onPressed: widget.onAddChecklistItem,
+                icon: const Icon(Icons.add, size: 18),
               ),
-              Text(
-                l.invoiceBlockBillableLabel,
-                style: t.bodySmall.copyWith(fontWeight: FontWeight.w700),
+              Expanded(
+                child: titleField(
+                  label: currentLang.startsWith('es')
+                      ? 'Título de lista'
+                      : 'List title',
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          titleField(
-            label:
-                currentLang.startsWith('es') ? 'Título de lista' : 'List title',
-          ),
-          if (block.isBillable) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                SizedBox(
-                  width: 140,
-                  child: TextFormField(
-                    controller: block.qtyCtrl,
-                    decoration: fieldDec(label: l.lineQuantity),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    validator: nonNegativeValidator,
-                    onChanged: (_) => widget.onChanged(),
-                  ),
-                ),
-                SizedBox(
-                  width: 140,
-                  child: TextFormField(
-                    controller: block.unitCtrl,
-                    decoration:
-                        fieldDec(label: l.invoiceBlockUnitLabel).copyWith(
-                      suffixIcon: PopupMenuButton<String>(
-                        tooltip: l.invoiceBlockUnitLabel,
-                        icon: const Icon(Icons.arrow_drop_down),
-                        onSelected: (value) {
-                          block.unitCtrl.text = value;
-                          block.unitCtrl.selection =
-                              TextSelection.collapsed(offset: value.length);
-                          widget.onChanged();
-                        },
-                        itemBuilder: (_) => [
-                          for (final unit in _unitOptions)
-                            PopupMenuItem<String>(
-                              value: unit,
-                              child: Text(unit),
-                            ),
-                        ],
-                      ),
-                    ),
-                    onChanged: (_) => widget.onChanged(),
-                  ),
-                ),
-                SizedBox(
-                  width: 160,
-                  child: TextFormField(
-                    controller: block.unitPriceCtrl,
-                    decoration: fieldDec(label: l.lineUnitPrice),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    validator: nonNegativeValidator,
-                    onChanged: (_) => widget.onChanged(),
-                  ),
-                ),
-                SizedBox(
-                  width: 100,
-                  child: TextFormField(
-                    controller: block.discountRateCtrl,
-                    decoration: fieldDec(label: 'Dto. %'),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    validator: discountValidator,
-                    onChanged: (_) => widget.onChanged(),
-                  ),
-                ),
-                SizedBox(
-                  width: 120,
-                  child: TextFormField(
-                    controller: block.taxRateCtrl,
-                    decoration: fieldDec(label: '${l.taxRateShort}%'),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    validator: taxValidator,
-                    onChanged: (_) => widget.onChanged(),
-                  ),
-                ),
-              ],
-            ),
+          if (shouldShowLevel()) ...[
+            const SizedBox(height: 6),
+            SizedBox(width: 80, child: levelField()),
           ],
-          const SizedBox(height: 8),
           for (int i = 0; i < block.checklistItems.length; i++)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: 6),
               child: Row(
                 children: [
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextFormField(
                       controller: block.checklistItems[i].text,
-                      decoration:
-                          fieldDec(label: l.invoiceBlockChecklistItemLabel),
+                      decoration: fieldDec(label: l.invoiceBlockChecklistItemLabel),
                       autovalidateMode: AutovalidateMode.onUserInteraction,
                       validator: (v) => (v == null || v.trim().isEmpty)
                           ? l.fieldIsRequired
@@ -1066,16 +728,12 @@ class BlockCardState extends State<BlockCard> {
                   IconButton(
                     tooltip: l.remove,
                     onPressed: () => widget.onRemoveChecklistItem(i),
-                    icon: Icon(Icons.delete_outline, color: cs.error),
+                    icon: Icon(Icons.delete_outline,
+                        size: 16, color: cs.error.withValues(alpha: 0.7)),
                   ),
                 ],
               ),
             ),
-          TextButton.icon(
-            onPressed: widget.onAddChecklistItem,
-            icon: const Icon(Icons.add),
-            label: Text(l.invoiceBlockAddChecklistItem),
-          ),
         ],
       );
     }
@@ -1247,10 +905,7 @@ class BlockCardState extends State<BlockCard> {
                     ),
                   ), // Expanded (InkWell)
                   // ── Billable toggle icon ─────────────────────────────────────
-                  if (block.type == InvoiceBlockType.item ||
-                      block.type == InvoiceBlockType.worker ||
-                      block.type == InvoiceBlockType.section ||
-                      block.type == InvoiceBlockType.checklist) ...[
+                  if (block.type == InvoiceBlockType.item) ...[
                     const SizedBox(width: 4),
                     Tooltip(
                       message: l.invoiceBlockBillableLabel,

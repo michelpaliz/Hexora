@@ -945,30 +945,12 @@ class InvoiceEditorController extends ChangeNotifier {
   }
 
   bool _blockHasBillableContent(InvoiceBlock block) {
-    final type = block.type.trim().toLowerCase();
-    final isBillable = block.isBillable ??
-        InvoiceBlockDraft.defaultBillableForType(block.type);
-    if (!isBillable) return false;
-    if (type == InvoiceBlockType.item) {
-      return (block.description ?? '').trim().isNotEmpty &&
-          (block.unitPrice ?? 0) > 0 &&
-          (block.qty ?? 0) >= 0;
+    if (block.type != InvoiceBlockType.item || block.isBillable == false) {
+      return false;
     }
-    if (type == InvoiceBlockType.section) {
-      return (block.title ?? '').trim().isNotEmpty &&
-          (block.unitPrice ?? 0) > 0 &&
-          (block.qty ?? 0) >= 0;
-    }
-    if (type == InvoiceBlockType.checklist) {
-      final title = (block.title ?? '').trim();
-      final firstItem = (block.items ?? const <InvoiceChecklistItem>[])
-          .map((item) => item.text.trim())
-          .firstWhere((text) => text.isNotEmpty, orElse: () => '');
-      return (title.isNotEmpty || firstItem.isNotEmpty) &&
-          (block.unitPrice ?? 0) > 0 &&
-          (block.qty ?? 0) >= 0;
-    }
-    return false;
+    return (block.description ?? '').trim().isNotEmpty &&
+        (block.unitPrice ?? 0) > 0 &&
+        (block.qty ?? 0) >= 0;
   }
 
   void _resetDraftLines() {
@@ -1058,6 +1040,7 @@ class InvoiceEditorController extends ChangeNotifier {
   InvoiceBlockDraft _draftFromBlock(InvoiceBlock block) {
     final draft = InvoiceBlockDraft(
       type: block.type,
+      legacyBlock: block.type == InvoiceBlockType.worker ? block : null,
       sku: block.sku,
       conceptItems: block.conceptItems,
       conceptTitle: block.conceptTitle,
