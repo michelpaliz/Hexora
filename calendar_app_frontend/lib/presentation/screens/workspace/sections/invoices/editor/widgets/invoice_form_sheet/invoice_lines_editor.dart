@@ -483,8 +483,10 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
                                 BorderSide(color: cs.primary, width: 1.5),
                           ),
                         ),
-                        minLines: isComposite ? 3 : 1,
-                        maxLines: isComposite ? 5 : 1,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
+                        minLines: 1,
+                        maxLines: 5,
                         onChanged: (_) {
                           line.syncConceptMetadata();
                           widget.onChanged();

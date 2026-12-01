@@ -362,8 +362,10 @@ class BlockCardState extends State<BlockCard> {
                       ? 'Sustitución de ruedas de mampara'
                       : 'Shower screen wheel replacement',
                 ),
-                minLines: isComposite ? 3 : 1,
-                maxLines: isComposite ? 5 : 1,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                minLines: 1,
+                maxLines: 5,
                 onChanged: (_) {
                   block.syncConceptMetadata();
                   widget.onChanged();

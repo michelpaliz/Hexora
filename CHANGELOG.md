@@ -108,6 +108,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Pressing Enter in an invoice work concept now adds another concept line instead of moving into Detail; reopening a multi-concept item no longer repeats its first concept as Detail. (`invoice-block-action-simplification`)
+
 - Previously recorded invoice emails no longer produce a new-send success message when the server skips a duplicate request; an English or Spanish message explains that no new email was sent. (`invoice-sending-center`)
 
 - Invoice email sending now shows preparation feedback while loading the optional signature preview, prevents duplicate review dialogs, and displays composer errors next to Send. Attachment uploads explain why sending is temporarily unavailable, and refreshing invoice counts no longer delays send confirmation. (`invoice-sending-center`)

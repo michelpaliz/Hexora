@@ -982,7 +982,7 @@ class InvoiceEditorController extends ChangeNotifier {
         .map((item) => item.trim())
         .where((item) => item.isNotEmpty)
         .toList(growable: false);
-    if (items.length == 1 &&
+    if (items.isNotEmpty &&
         detail.toLowerCase() == items.first.toLowerCase()) {
       return '';
     }
