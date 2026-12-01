@@ -140,7 +140,9 @@ extension _GroupInvoicesBudgetsViewFlowSection
                     : fallbackLinesFromBlocks)
                 : null,
             blocks: withContent
-                ? _buildBlocksPayload(includeDraftPlaceholders: true)
+                ? (_useBlocks
+                    ? _buildBlocksPayload(includeDraftPlaceholders: false)
+                    : _buildBlocksFromLinesPayload(linesPayload))
                 : null,
           );
         }

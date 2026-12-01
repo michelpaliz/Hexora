@@ -245,7 +245,19 @@ extension _GroupInvoicesBudgetsViewStepContentSection
           opacity: (_isDraftEditable || _isIssuedEditable) ? 1 : 0.7,
           child: SizedBox(
             height: editorHeight,
-            child: InvoiceContentSection(
+            child: Column(children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _issuing ? null : _openPresupuestoAiChat,
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  label: Text(_isIssuedEditable
+                      ? (_isSpanishLocale ? 'Editar con IA' : 'Edit with AI')
+                      : (_isSpanishLocale ? 'Crear con IA' : 'Create with AI')),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(child: InvoiceContentSection(
               useBlocks: _useBlocks,
               onModeChanged: (value) => setState(() {
                 _useBlocks = value;
@@ -310,7 +322,8 @@ extension _GroupInvoicesBudgetsViewStepContentSection
                       ),
               onClearExtractedLines: _clearBudgetExtractedBlocks,
               showSaveDraftButton: true,
-            ),
+              )),
+            ]),
           ),
         ),
       );

@@ -224,6 +224,7 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
 
   Widget _buildDetailsStep(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final isEs = l.localeName.toLowerCase().startsWith('es');
     final t = AppTypography.of(context);
     final cs = Theme.of(context).colorScheme;
     final dateLabel = _issueDate == null
@@ -275,6 +276,13 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                       ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _savingDraft ? null : _openReceiptAiChat,
+                      icon: const Icon(Icons.auto_awesome_outlined, size: 17),
+                      label: Text(_draftReceipt?.status == 'issued'
+                          ? (isEs ? 'Editar con IA' : 'Edit with AI')
+                          : (isEs ? 'Crear con IA' : 'Create with AI')),
                     ),
                   ],
                 ),
@@ -411,18 +419,6 @@ extension _ReceiptEditorWizardUiSection on _ReceiptEditorWizardScreenState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          OutlinedButton.icon(
-            onPressed: _savingDraft ? null : _openReceiptAiChat,
-            icon: const Icon(Icons.auto_awesome_outlined),
-            label: Text(_draftReceipt?.status == 'issued'
-                ? (l.localeName.startsWith('es')
-                    ? 'Editar recibo con IA'
-                    : 'Edit receipt with AI')
-                : (l.localeName.startsWith('es')
-                    ? 'Crear recibo con IA'
-                    : 'Create receipt with AI')),
-          ),
-          const SizedBox(height: 10),
           Text(
             '${l.invoiceLinesPhotoTitle} (OpenAI)',
             style: t.bodyLarge.copyWith(fontWeight: FontWeight.w800),

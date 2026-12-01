@@ -6,6 +6,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Feature
 
+- Receipt and quotation editors now offer a visible AI creation chat with PDF/image attachments, editable line proposals and an unsaved PDF preview before applying changes. (`document-creation-ai-chat`)
+
 - New invoices can organize items by service date, property/unit or named groups in the editor and PDF, while keeping item order and totals; existing Demo invoices can opt in through an explicit edit. (`invoice-flat-grouping`)
 
 - Business members can choose and reorder the four shortcuts beside Home in the mobile bottom menu for each business, with their choices synced across devices. (`custom-mobile-bottom-navigation`)

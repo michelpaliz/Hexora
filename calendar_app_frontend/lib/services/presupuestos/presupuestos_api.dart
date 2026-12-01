@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:hexora/services/auth/token/authenticated_http_client.dart';
 import 'package:hexora/services/config/api_constants.dart';
@@ -1032,18 +1033,47 @@ class PresupuestosApi {
     required List<Map<String, dynamic>> currentLines,
     required List<Map<String, String>> history,
     required String locale,
+    Uint8List? fileBytes,
+    String? fileName,
   }) async {
-    final response = await AuthenticatedHttpClient.post(
-      _u('/$id/lines/ai-chat'),
-      headers: _headers(),
-      body: jsonEncode({
+    final payload = {
         'message': message,
         'currentLines': currentLines,
         'history': history,
         'locale': locale,
-      }),
-    );
+    };
+    final http.Response response;
+    if (fileBytes == null) {
+      response = await AuthenticatedHttpClient.post(
+        _u('/$id/lines/ai-chat'), headers: _headers(), body: jsonEncode(payload));
+    } else {
+      final headers = await AuthenticatedHttpClient.authorizedHeaders(
+        includeJsonContentType: false);
+      final request = http.MultipartRequest('POST', _u('/$id/lines/ai-chat'))
+        ..headers.addAll(headers)
+        ..fields.addAll(payload.map((key, value) => MapEntry(
+            key, value is String ? value : jsonEncode(value))))
+        ..files.add(http.MultipartFile.fromBytes('file', fileBytes,
+            filename: fileName ?? 'document.pdf'));
+      response = await http.Response.fromStream(await request.send());
+    }
     return _decodeMap(response);
+  }
+
+  Future<Uint8List> previewAiProposal(String id,
+      List<Map<String, dynamic>> blocks, {String? notes, double? advancePercent}) async {
+    final response = await AuthenticatedHttpClient.post(
+      _u('/$id/lines/ai-preview'), headers: _headers(),
+      body: jsonEncode({'blocks': blocks,
+        if (notes != null) 'notes': notes,
+        if (advancePercent != null) 'advancePercent': advancePercent}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300 ||
+        response.bodyBytes.length < 5 ||
+        ascii.decode(response.bodyBytes.sublist(0, 5), allowInvalid: true) != '%PDF-') {
+      throw Exception('Could not preview quote proposal');
+    }
+    return response.bodyBytes;
   }
 
   Future<String> _requireAuthToken({

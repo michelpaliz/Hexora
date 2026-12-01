@@ -5,18 +5,13 @@ part of '../presupuestos_view.dart';
 extension _GroupInvoicesBudgetsViewImportExtractSection
     on _GroupInvoicesBudgetsViewState {
   List<Map<String, dynamic>> _presupuestoAiLines() {
-    final payload = _buildBudgetDraftUpdatePayload(
-      includeDraftPlaceholders: false,
-    );
-    final source = _useBlocks ? payload['blocks'] : payload['lines'];
-    if (source is! List) return const [];
-    final lines = source
-        .whereType<Map>()
-        .map((line) => Map<String, dynamic>.from(line))
-        .where((line) {
-      final type = (line['type'] ?? 'item').toString();
-      return type == 'item' || type == 'worker';
-    }).toList(growable: false);
+    final lines = _useBlocks
+        ? _budgetBlocks
+            .where((block) => block.type == InvoiceBlockType.item &&
+                block.isBillable && block.hasBillableContent)
+            .map(_sanitizedBudgetBlockPayload)
+            .toList(growable: false)
+        : _buildLinesPayload();
     return [
       for (var index = 0; index < lines.length; index++)
         {...lines[index], 'draftId': 'presupuesto-${index + 1}'},
@@ -24,6 +19,52 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
   }
 
   void _applyPresupuestoAiLines(List<Map<String, dynamic>> lines) {
+    if (_useBlocks) {
+      final existing = _budgetBlocks.where((block) =>
+          block.type == InvoiceBlockType.item && block.isBillable &&
+          block.hasBillableContent).toList();
+      final replacements = <InvoiceBlockDraft>[
+        for (var index = 0; index < lines.length; index++)
+          () {
+            final line = lines[index];
+            final match = RegExp(r'^presupuesto-(\d+)$')
+                .firstMatch((line['draftId'] ?? '').toString());
+            final sourceIndex = match == null
+                ? (lines.length == existing.length ? index : -1)
+                : (int.tryParse(match.group(1) ?? '') ?? 0) - 1;
+            final source = sourceIndex >= 0 && sourceIndex < existing.length
+                ? existing[sourceIndex] : null;
+            return _blockDraftFromMap({
+              if (source != null) ..._sanitizedBudgetBlockPayload(source),
+              ...line,
+              'type': InvoiceBlockType.item,
+              'discountRate': line['discountRate'] ??
+                  source?.discountRateCtrl.text ?? 0,
+              'isBillable': true,
+            });
+          }(),
+      ];
+      final previous = List<InvoiceBlockDraft>.of(_budgetBlocks);
+      final next = <InvoiceBlockDraft>[];
+      final removed = <InvoiceBlockDraft>[];
+      var index = 0;
+      for (final block in previous) {
+        if (block.type == InvoiceBlockType.item && block.isBillable &&
+            block.hasBillableContent) {
+          if (index < replacements.length) next.add(replacements[index++]);
+          removed.add(block);
+        } else {
+          next.add(block);
+        }
+      }
+      next.addAll(replacements.skip(index));
+      _budgetBlocks..clear()..addAll(next);
+      setState(() { _markDraftDirty(); _error = null; });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final block in removed) { block.dispose(); }
+      });
+      return;
+    }
     for (final line in _budgetLines) {
       line.dispose();
     }
@@ -47,6 +88,33 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
     });
   }
 
+  List<Map<String, dynamic>> _presupuestoAiPreviewBlocks(
+      List<Map<String, dynamic>> lines) {
+    final proposed = [
+      for (final line in lines) <String, dynamic>{
+        ...line,
+        'type': InvoiceBlockType.item,
+        'qty': line['quantity'] ?? line['qty'] ?? 1,
+        'isBillable': true,
+      },
+    ];
+    if (!_useBlocks) return proposed;
+    final blocks = <Map<String, dynamic>>[];
+    var index = 0;
+    for (final block in _budgetBlocks) {
+      if (block.type == InvoiceBlockType.item && block.isBillable &&
+          block.hasBillableContent) {
+        if (index < proposed.length) blocks.add(proposed[index++]);
+      } else if (block.type != InvoiceBlockType.item ||
+          block.hasBillableContent ||
+          (!block.isBillable && block.description.text.trim().isNotEmpty)) {
+        blocks.add(_sanitizedBudgetBlockPayload(block));
+      }
+    }
+    blocks.addAll(proposed.skip(index));
+    return blocks;
+  }
+
   Future<void> _openPresupuestoAiChat() async {
     final id = await _ensureWritableDraftForImport();
     if (!mounted || id.isEmpty) return;
@@ -58,14 +126,20 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
         initialLines: _presupuestoAiLines(),
         issued: _isIssuedEditable,
         showTax: true,
-        send: (message, currentLines, history) =>
+        send: (message, currentLines, history, attachment) =>
             _presupuestosApi.chatAboutLines(
           id: id,
           message: message,
           currentLines: currentLines,
           history: history,
           locale: isEs ? 'es' : 'en',
+          fileBytes: attachment?.bytes,
+          fileName: attachment?.name,
         ),
+        preview: (lines) => _presupuestosApi.previewAiProposal(
+            id, _presupuestoAiPreviewBlocks(lines),
+            notes: _budgetNotesCtrl.text,
+            advancePercent: (_budgetAdvancePercent ?? 0).toDouble()),
         onApply: _applyPresupuestoAiLines,
       ),
     );
@@ -610,18 +684,6 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          OutlinedButton.icon(
-            onPressed: _issuing ? null : _openPresupuestoAiChat,
-            icon: const Icon(Icons.auto_awesome_outlined),
-            label: Text(_isIssuedEditable
-                ? (_isSpanishLocale
-                    ? 'Editar presupuesto con IA'
-                    : 'Edit quote with AI')
-                : (_isSpanishLocale
-                    ? 'Crear presupuesto con IA'
-                    : 'Create quote with AI')),
-          ),
-          const SizedBox(height: 10),
           Text(
             'Importar lineas por foto/PDF',
             style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w800),

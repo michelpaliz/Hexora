@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:hexora/models/receipt/receipt.dart';
 import 'package:hexora/services/auth/token/authenticated_http_client.dart';
@@ -408,20 +409,47 @@ class ReceiptsApi {
     required List<Map<String, dynamic>> currentLines,
     required List<Map<String, String>> history,
     required String locale,
+    Uint8List? fileBytes,
+    String? fileName,
   }) async {
-    final response = await AuthenticatedHttpClient.post(
-      _u('/$id/lines/ai-chat'),
-      headers: _headers(),
-      body: jsonEncode({
+    final payload = {
         'message': message,
         'currentLines': currentLines,
         'history': history,
         'locale': locale,
-      }),
-    );
+    };
+    final http.Response response;
+    if (fileBytes == null) {
+      response = await AuthenticatedHttpClient.post(
+        _u('/$id/lines/ai-chat'), headers: _headers(), body: jsonEncode(payload));
+    } else {
+      final headers = await AuthenticatedHttpClient.authorizedHeaders(
+        includeJsonContentType: false);
+      final request = http.MultipartRequest('POST', _u('/$id/lines/ai-chat'))
+        ..headers.addAll(headers)
+        ..fields.addAll(payload.map((key, value) => MapEntry(
+            key, value is String ? value : jsonEncode(value))))
+        ..files.add(http.MultipartFile.fromBytes('file', fileBytes,
+            filename: fileName ?? 'document.pdf'));
+      response = await http.Response.fromStream(await request.send());
+    }
     return _decode<Map<String, dynamic>>(response, (json) {
       if (json is Map) return Map<String, dynamic>.from(json);
       throw Exception('Unexpected receipt AI response');
     });
+  }
+
+  Future<Uint8List> previewAiProposal(String id,
+      List<Map<String, dynamic>> lines) async {
+    final response = await AuthenticatedHttpClient.post(
+      _u('/$id/lines/ai-preview'), headers: _headers(),
+      body: jsonEncode({'draftLines': lines}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300 ||
+        response.bodyBytes.length < 5 ||
+        ascii.decode(response.bodyBytes.sublist(0, 5), allowInvalid: true) != '%PDF-') {
+      throw Exception('Could not preview receipt proposal');
+    }
+    return response.bodyBytes;
   }
 }

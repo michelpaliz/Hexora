@@ -38,13 +38,16 @@ extension _ReceiptEditorWizardImportExtractSection
         documentName: isEs ? 'recibo' : 'receipt',
         initialLines: _receiptAiLines(),
         issued: receipt.status == 'issued',
-        send: (message, currentLines, history) => _receiptsApi.chatAboutLines(
+        send: (message, currentLines, history, attachment) => _receiptsApi.chatAboutLines(
           id: receipt.id,
           message: message,
           currentLines: currentLines,
           history: history,
           locale: isEs ? 'es' : 'en',
+          fileBytes: attachment?.bytes,
+          fileName: attachment?.name,
         ),
+        preview: (lines) => _receiptsApi.previewAiProposal(receipt.id, lines),
         onApply: _applyReceiptAiLines,
       ),
     );
