@@ -34,6 +34,9 @@ class InsightsChatSheet extends StatefulWidget {
     this.embedded = false,
     this.voiceEnabled = false,
     this.onOpenNewInvoice,
+    this.planningDate,
+    this.initialInput = '',
+    this.onInputChanged,
   });
 
   final String groupId;
@@ -41,6 +44,9 @@ class InsightsChatSheet extends StatefulWidget {
   final bool embedded;
   final bool voiceEnabled;
   final VoidCallback? onOpenNewInvoice;
+  final DateTime? planningDate;
+  final String initialInput;
+  final ValueChanged<String>? onInputChanged;
 
   @override
   State<InsightsChatSheet> createState() => _InsightsChatSheetState();
@@ -75,6 +81,7 @@ class _InsightsChatSheetState extends InsightsChatSheetStateBase
     initVoiceInput();
     runtime = widget.runtime;
     runtime.addListener(onRuntimeChanged);
+    inputCtrl.text = widget.initialInput;
     inputCtrl.addListener(onComposerChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -103,6 +110,7 @@ class _InsightsChatSheetState extends InsightsChatSheetStateBase
   }
 
   void onComposerChanged() {
+    widget.onInputChanged?.call(inputCtrl.text);
     if (mounted) setState(() {});
   }
 

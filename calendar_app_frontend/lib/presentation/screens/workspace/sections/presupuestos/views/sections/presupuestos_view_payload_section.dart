@@ -273,8 +273,7 @@ extension _GroupInvoicesBudgetsViewPayloadSection
           'serviceDate': line['serviceDate'],
         'qty': line['quantity'] ?? line['qty'] ?? 1,
         'unitPrice': line['unitPrice'] ?? 0,
-        'discountRate':
-            line['discountRate'] ?? line['discountPercent'] ?? 0,
+        'discountRate': line['discountRate'] ?? line['discountPercent'] ?? 0,
         'taxRate': line['taxRate'] ?? 21,
         'isBillable': line['isBillable'] != false,
       };
@@ -684,7 +683,9 @@ extension _GroupInvoicesBudgetsViewPayloadSection
     final previousStep = _visibleStep;
     final previousConfirmPreview = _confirmPreview;
     payload = _budgetPayloadData(payload);
-    _draftId = _extractIdFromPayload(payload);
+    final incomingId = _extractIdFromPayload(payload);
+    if (_draftId != null && _draftId != incomingId) _aiEditorGeneration++;
+    _draftId = incomingId;
     _editableBudgetStatus = (payload['status'] ?? 'draft').toString().trim();
     _editableBudgetVersion = int.tryParse(
       (payload['currentVersion'] ?? payload['version'] ?? '').toString(),

@@ -354,7 +354,7 @@ class InvoicePhotoExtractPanel extends StatelessWidget {
     if (controller == null) return extractionPanel;
 
     return InvoiceAiChatDialog(
-      key: const ValueKey('invoice-ai-inline-workspace'),
+      key: ObjectKey(controller),
       controller: controller!,
       embedded: true,
     );

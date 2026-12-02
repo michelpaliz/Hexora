@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/chat/hexora_chat_style.dart';
 
 import 'widgets/channel_avatar.dart';
 
@@ -67,11 +68,11 @@ class _CompactConversationTileState extends State<CompactConversationTile> {
         color: widget.selected
             ? (widget.navySurface
                 ? cs.primary.withValues(alpha: .28)
-                : cs.surface)
+                : HexoraChatStyle.functional(context))
             : (_hovering || _focused)
                 ? (widget.navySurface
                     ? Colors.white.withValues(alpha: .07)
-                    : cs.surfaceContainerHighest.withValues(alpha: .35))
+                    : HexoraChatStyle.hover(context))
                 : Colors.transparent,
         child: FocusableActionDetector(
           onShowFocusHighlight: (focused) => setState(() => _focused = focused),
@@ -87,6 +88,10 @@ class _CompactConversationTileState extends State<CompactConversationTile> {
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   child: Row(
                     children: [
+                      if (widget.selected) ...[
+                        Container(width: 3, height: 36, color: cs.primary),
+                        const SizedBox(width: 6),
+                      ],
                       ChannelAvatar(
                         icon: widget.icon,
                         muted: widget.muted,

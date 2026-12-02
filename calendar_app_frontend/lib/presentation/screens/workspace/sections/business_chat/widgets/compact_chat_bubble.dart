@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/chat/hexora_chat_style.dart';
 
 /// Content-sized chat bubble for the message thread.
 ///
@@ -25,15 +26,11 @@ class CompactChatBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     // Derive both sides from the selected appearance. This keeps neutral
     // light, blue light and dark chat surfaces consistent with the workspace.
     final Color background = mine
-        ? Color.alphaBlend(
-            cs.primary.withValues(alpha: .14),
-            cs.surface,
-          )
-        : cs.surfaceContainerLow;
+        ? HexoraChatStyle.outgoing(context)
+        : HexoraChatStyle.functional(context);
     const double big = 16;
     const double small = 5;
     // Flatten the corner on the side that connects to the sender's other

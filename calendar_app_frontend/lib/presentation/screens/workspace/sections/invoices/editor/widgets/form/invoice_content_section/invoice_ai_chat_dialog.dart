@@ -1,6 +1,7 @@
 import 'package:hexora/presentation/shared/widgets/documents/document_ai_workspace.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/chat/hexora_chat_style.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/invoice_note_editor.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/sections/invoice_editor_controller.dart';
@@ -528,7 +529,8 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         for (final draft in sentDrafts) draft: _draftIds[draft]!,
       };
       final sentLines = List<OcrExtractedLineDraft>.of(_suggestedLines);
-      final sentInvoiceNote = _suggestedInvoiceNote ?? widget.controller.notes.text;
+      final sentInvoiceNote =
+          _suggestedInvoiceNote ?? widget.controller.notes.text;
       final response = await _service.chatAboutInvoice(
         invoiceId: draftId,
         message: text,
@@ -557,9 +559,11 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         caseSensitive: false,
       ).hasMatch(text);
       final unitReviewCount = asksAboutUnits
-          ? response.draftLines.where((line) =>
-              (line.unit ?? '').trim().isEmpty &&
-              (line.unitLabel ?? '').trim().isEmpty).length
+          ? response.draftLines
+              .where((line) =>
+                  (line.unit ?? '').trim().isEmpty &&
+                  (line.unitLabel ?? '').trim().isEmpty)
+              .length
           : 0;
       final hasLineRevision =
           !_sameBillableLines(sentLines, response.draftLines);
@@ -623,11 +627,13 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
             'reviewCount': reviewCount.toString(),
           if (!response.requiresSingleInvoice && !response.outOfScope)
             'unitReviewCount': unitReviewCount.toString(),
-          if (!response.requiresSingleInvoice && !response.outOfScope &&
+          if (!response.requiresSingleInvoice &&
+              !response.outOfScope &&
               asksAboutUnits)
             'unitSpecifiedCount':
                 (response.draftLines.length - unitReviewCount).toString(),
-          if (!response.requiresSingleInvoice && !response.outOfScope &&
+          if (!response.requiresSingleInvoice &&
+              !response.outOfScope &&
               response.invoiceNote != null &&
               response.invoiceNote != sentInvoiceNote)
             'noteAction': response.invoiceNote!.isEmpty ? 'removed' : 'updated',
@@ -682,8 +688,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       if (!await widget.controller.prepareAiSave(context)) return;
       if (!mounted) return;
       if (!_appliedToEditor) {
-        if (_suggestedLines.isNotEmpty && !_sameBillableLines(
-            widget.controller.aiChatCurrentLines(), _suggestedLines)) {
+        if (_suggestedLines.isNotEmpty &&
+            !_sameBillableLines(
+                widget.controller.aiChatCurrentLines(), _suggestedLines)) {
           widget.controller.applyAiSuggestedLines(_suggestedLines);
         }
         if (_suggestedInvoiceNote != null) {
@@ -705,21 +712,24 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       ));
     } catch (error) {
       if (!mounted) return;
-      final appearanceFailure = error.toString().contains('DOCUMENT_APPEARANCE_IMMUTABLE') ||
-          error.toString().contains('Finalized document appearance cannot be changed');
+      final appearanceFailure =
+          error.toString().contains('DOCUMENT_APPEARANCE_IMMUTABLE') ||
+              error
+                  .toString()
+                  .contains('Finalized document appearance cannot be changed');
       final message = appearanceFailure
           ? (isEs
               ? 'Los cambios siguen en el editor. No se pudo guardar la revisión conservando el diseño original. Vuelve a intentarlo; si continúa, contacta con soporte.'
               : 'Your changes are still in the editor. The revision could not be saved while preserving the original design. Try again; if this continues, contact support.')
           : _appliedToEditor
-          ? (isEs
-              ? (_editingIssued
-                  ? 'Las líneas están en el editor, pero no se actualizó la factura. Corrige los datos y vuelve a guardar: $error'
-                  : 'Las líneas están en el editor, pero no se guardó el borrador. Corrige los datos y vuelve a guardar: $error')
-              : (_editingIssued
-                  ? 'The lines are in the editor, but the invoice was not updated. Correct the details and save again: $error'
-                  : 'The lines are in the editor, but the draft was not saved. Correct the details and save again: $error'))
-          : error.toString();
+              ? (isEs
+                  ? (_editingIssued
+                      ? 'Las líneas están en el editor, pero no se actualizó la factura. Corrige los datos y vuelve a guardar: $error'
+                      : 'Las líneas están en el editor, pero no se guardó el borrador. Corrige los datos y vuelve a guardar: $error')
+                  : (_editingIssued
+                      ? 'The lines are in the editor, but the invoice was not updated. Correct the details and save again: $error'
+                      : 'The lines are in the editor, but the draft was not saved. Correct the details and save again: $error'))
+              : error.toString();
       setState(() => _error = message);
       messenger.showSnackBar(SnackBar(content: Text(message)));
     } finally {
@@ -747,7 +757,7 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.auto_awesome_rounded, size: 26, color: colors.primary),
+          const HexoraAIAvatar(size: 36),
           const SizedBox(height: 10),
           Text(
             _editingIssued
@@ -819,10 +829,9 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child:
-              Icon(Icons.auto_awesome_rounded, size: 18, color: colors.primary),
+        const Padding(
+          padding: EdgeInsets.only(top: 2),
+          child: HexoraAIAvatar(),
         ),
         const SizedBox(width: 9),
         Expanded(
@@ -982,9 +991,14 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                 const SizedBox(height: 4),
                 Text(
                   noteAction == 'removed'
-                      ? (isEs ? 'Se propone quitar la nota general.' : 'The invoice-wide note is proposed for removal.')
-                      : (isEs ? 'Se propone actualizar la nota general.' : 'The invoice-wide note is proposed for an update.'),
-                  style: textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                      ? (isEs
+                          ? 'Se propone quitar la nota general.'
+                          : 'The invoice-wide note is proposed for removal.')
+                      : (isEs
+                          ? 'Se propone actualizar la nota general.'
+                          : 'The invoice-wide note is proposed for an update.'),
+                  style: textTheme.bodySmall
+                      ?.copyWith(color: colors.onSurfaceVariant),
                 ),
               ],
               if ((item['text'] ?? '').trim().isNotEmpty) ...[
@@ -1003,26 +1017,8 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   }
 
   Widget _buildProcessingIndicator(bool isEs) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return Row(
-      key: const ValueKey('invoice-ai-processing-indicator'),
-      children: [
-        SizedBox(
-          width: 14,
-          height: 14,
-          child:
-              CircularProgressIndicator(strokeWidth: 2, color: colors.primary),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          isEs ? 'Analizando...' : 'Analyzing...',
-          style: textTheme.bodySmall?.copyWith(
-            color: colors.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+    return const HexoraChatLoading(
+      key: ValueKey('invoice-ai-processing-indicator'),
     );
   }
 
@@ -1141,26 +1137,10 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: Container(
+              child: HexoraChatComposerSurface(
                 key: const ValueKey('invoice-ai-composer'),
                 margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.light
-                      ? Colors.white
-                      : colors.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: colors.outlineVariant.withValues(alpha: .65),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colors.shadow.withValues(alpha: .035),
-                      blurRadius: 6,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -1591,9 +1571,12 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
   }) {
     final colors = Theme.of(context).colorScheme;
     final tabs = [
-      (Icons.edit_note_rounded, _showEditor
-          ? (isEs ? 'Editar líneas' : 'Edit lines')
-          : (isEs ? 'Líneas' : 'Lines')),
+      (
+        Icons.edit_note_rounded,
+        _showEditor
+            ? (isEs ? 'Editar líneas' : 'Edit lines')
+            : (isEs ? 'Líneas' : 'Lines')
+      ),
       (Icons.picture_as_pdf_outlined, isEs ? 'Vista previa' : 'Preview'),
     ];
     return Column(
@@ -1618,7 +1601,8 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
                         ? colors.primaryContainer.withValues(alpha: .42)
                         : null,
                     shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+                      borderRadius:
+                          BorderRadius.vertical(top: Radius.circular(8)),
                     ),
                   ),
                 ),
@@ -1645,10 +1629,15 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
     final requestId = (_proposalPreviewRequestId ?? 0) + 1;
     _proposalPreviewRequestId = requestId;
     final invoiceId = _draftId;
-    if (invoiceId == null || _suggestedLines.isEmpty ||
-        _suggestedLines.any((line) => line.description.trim().isEmpty ||
-            line.quantity <= 0 || line.unitPrice < 0 || line.needsPrice ||
-            line.taxRate < 0 || line.taxRate > 100)) {
+    if (invoiceId == null ||
+        _suggestedLines.isEmpty ||
+        _suggestedLines.any((line) =>
+            line.description.trim().isEmpty ||
+            line.quantity <= 0 ||
+            line.unitPrice < 0 ||
+            line.needsPrice ||
+            line.taxRate < 0 ||
+            line.taxRate > 100)) {
       if (mounted) {
         setState(() {
           _proposalPdfBytes = null;
@@ -1670,7 +1659,8 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         invoiceNote: _suggestedInvoiceNote ?? widget.controller.notes.text,
         locale: _isSpanish ? 'es' : 'en',
         discountAmount: widget.controller.discountAmountValue?.toDouble() ?? 0,
-        discountPercent: widget.controller.discountPercentValue?.toDouble() ?? 0,
+        discountPercent:
+            widget.controller.discountPercentValue?.toDouble() ?? 0,
         groupingMode: widget.controller.groupingMode,
         organizationBlocks: widget.controller.aiOrganizationBlocks(),
       );
@@ -1703,10 +1693,12 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
-              isEs ? 'PDF de la propuesta · sin guardar' : 'Proposal PDF · unsaved',
+              isEs
+                  ? 'PDF de la propuesta · sin guardar'
+                  : 'Proposal PDF · unsaved',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+                    color: colors.onSurfaceVariant,
+                  ),
             ),
           ),
           Expanded(
@@ -1721,9 +1713,10 @@ class _InvoiceAiChatDialogState extends State<InvoiceAiChatDialog>
         ],
       );
     }
-    final message = _proposalPreviewError ?? (isEs
-        ? 'Completa las líneas antes de previsualizar el PDF.'
-        : 'Complete the lines before previewing the PDF.');
+    final message = _proposalPreviewError ??
+        (isEs
+            ? 'Completa las líneas antes de previsualizar el PDF.'
+            : 'Complete the lines before previewing the PDF.');
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -2228,7 +2221,7 @@ class _InvoiceAiUserMessageBubbleState
           key: const ValueKey('invoice-ai-user-message'),
           padding: const EdgeInsets.fromLTRB(11, 8, 9, 7),
           decoration: BoxDecoration(
-            color: colors.primaryContainer.withValues(alpha: .32),
+            color: HexoraChatStyle.outgoing(context),
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(12),
               topRight: Radius.circular(12),
@@ -2240,6 +2233,9 @@ class _InvoiceAiUserMessageBubbleState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: HexoraChatUserAvatar()),
               AnimatedSize(
                 duration: const Duration(milliseconds: 160),
                 alignment: Alignment.topCenter,

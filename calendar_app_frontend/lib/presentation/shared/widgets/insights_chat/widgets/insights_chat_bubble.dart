@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/chat/hexora_chat_style.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/l10n/app_localizations.dart';
@@ -106,10 +107,8 @@ class _ChatBubbleState extends State<ChatBubble> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final message = widget.message;
     final isUser = message.isUser;
-    final bg = isUser
-        ? cs.primary
-        : (isDark ? cs.surfaceContainerHighest : cs.surface);
-    final fg = isUser ? cs.onPrimary : cs.onSurface;
+    final bg = isUser ? HexoraChatStyle.outgoing(context) : Colors.transparent;
+    final fg = cs.onSurface;
     final l = AppLocalizations.of(context)!;
     final showCopyAction = _hovering || _copied;
     final showExportAction = !isUser && widget.canExportToExcel;
@@ -196,10 +195,10 @@ class _ChatBubbleState extends State<ChatBubble> {
                                       text: TextSpan(
                                         children: widget.markdownBoldSpans(
                                           text: visibleText,
-                                          baseStyle: t.bodySmall.copyWith(
+                                          baseStyle:
+                                              HexoraChatStyle.message(context)
+                                                  .copyWith(
                                             color: fg,
-                                            height: 1.45,
-                                            fontSize: isUser ? 12.5 : 13,
                                             fontWeight: isUser
                                                 ? FontWeight.w500
                                                 : FontWeight.w400,
@@ -324,23 +323,7 @@ class _MessageIdentityAvatar extends StatelessWidget {
                 borderColor: cs.outlineVariant.withValues(alpha: 0.6),
                 borderWidth: 1,
               )
-            : Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer.withValues(alpha: 0.72),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: cs.primary.withValues(alpha: 0.18),
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 15,
-                  color: cs.primary,
-                ),
-              ),
+            : const HexoraAIAvatar(),
       ),
     );
   }

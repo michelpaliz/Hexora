@@ -51,6 +51,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - Business document design settings use the available workspace width, keeping controls compact and giving the preview more room on wide screens.
 
+- AI, document and team conversations share clearer chat surfaces and inputs. Calendar planning retains selected-date context in an adaptable panel, and quotation-template proposals can be reviewed on narrow screens. (`global-chat-design-system`)
+
 - Receipt and quotation creation menus now match invoice navigation sizing, with expand/collapse above the steps and independent menu state.
 
 - Document design samples show a distinct Compact arrangement and a refined Modern header with readable business names across invoices, receipts and quotations. (`unified-commercial-document-design`; draft in backend `release-notes/unified-commercial-document-design.md`)
@@ -148,6 +150,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 ### Bug Fix
 
 - Business document categories no longer repeat the main Menu header; the category sidebar keeps its own collapse control without duplicating workspace navigation.
+- Chat dictation waits for the microphone to start asynchronously and displays recognized speech in the message field without discarding the session prematurely. (`chat-live-dictation`)
 
 - Font and text-size controls are available in the main document settings screen as well as the billing-profile dialog, with saved values restored when reopening settings. (`unified-commercial-document-design`)
 

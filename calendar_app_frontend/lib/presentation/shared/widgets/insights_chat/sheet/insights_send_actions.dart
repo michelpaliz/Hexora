@@ -204,11 +204,12 @@ mixin InsightsSendActions on InsightsChatSheetStateBase {
       );
       return;
     }
-    if (shouldUseEventPreview(text)) {
+    if (widget.planningDate != null || shouldUseEventPreview(text)) {
       await runtime.previewEventRequest(
         context: context,
         text: text,
         groupId: widget.groupId,
+        planningDate: widget.planningDate,
       );
       return;
     }

@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/chat/hexora_chat_style.dart';
 import 'package:intl/intl.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/presentation/shared/widgets/hexora_segmented_control.dart';
@@ -113,6 +114,9 @@ class _MainCalendarViewState extends State<MainCalendarView> {
   bool _isBootstrapped = false;
   bool _weatherIconsEnabled = true;
   String? _selectedUserFilter;
+  bool _calendarChatOpen = false;
+  String _calendarChatDraft = '';
+  String? _calendarChatDraftScope;
   _SidePanelView _panelView = _SidePanelView.upcoming;
   bool _leftCollapsed = false;
   bool _rightPanelCollapsed = false;
@@ -251,25 +255,100 @@ class _MainCalendarViewState extends State<MainCalendarView> {
   }
 
   Future<void> _openCalendarChat(Group group) async {
+    if (_calendarChatOpen) return;
     final userId = context.read<UserDomain>().user?.id;
     final allowed =
         canManagePremiumFeature(group, userId, PremiumFeature.aiChat);
-    final runtime = InsightsChatRuntime.instanceFor('panel::${group.id}');
-    await showModalBottomSheet<void>(
-      sheetAnimationStyle: HexoraMotion.sheetStyle(context),
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => allowed
-          ? InsightsChatSheet(
-              groupId: group.id, runtime: runtime, voiceEnabled: true)
-          : PremiumFeatureRequestScreen(
-              group: group,
-              feature: PremiumFeatureRequest.aiChat,
-              embedded: true,
+    final scope = '$userId::${group.id}';
+    if (_calendarChatDraftScope != scope) {
+      _calendarChatDraftScope = scope;
+      _calendarChatDraft = '';
+    }
+    final date = _c.calendarUI?.selectedDateNotifier.value ?? DateTime.now();
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    final renderObject = context.findRenderObject();
+    final availableWidth = renderObject is RenderBox && renderObject.hasSize
+        ? renderObject.size.width
+        : MediaQuery.sizeOf(context).width;
+    final wide = availableWidth >= 1100;
+    var expanded = false;
+    _calendarChatOpen = true;
+    try {
+      await showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel:
+            MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        barrierColor: Colors.black.withValues(alpha: .12),
+        pageBuilder: (panelContext, _, __) => StatefulBuilder(
+          builder: (panelContext, setPanelState) => SafeArea(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: wide && !expanded
+                    ? 520
+                    : MediaQuery.sizeOf(panelContext).width,
+                child: Material(
+                  color: HexoraChatStyle.canvas(panelContext),
+                  child: Column(children: [
+                    HexoraChatHeader(
+                      leading: const HexoraAIAvatar(),
+                      title: isEs ? 'Planificar con IA' : 'Plan with AI',
+                      subtitle:
+                          DateFormat.yMMMd(isEs ? 'es' : 'en').format(date),
+                      actions: [
+                        if (wide)
+                          IconButton(
+                            tooltip: expanded
+                                ? (isEs
+                                    ? 'Contraer asistente'
+                                    : 'Collapse assistant')
+                                : (isEs
+                                    ? 'Expandir asistente'
+                                    : 'Expand assistant'),
+                            onPressed: () =>
+                                setPanelState(() => expanded = !expanded),
+                            icon: Icon(expanded
+                                ? Icons.close_fullscreen
+                                : Icons.open_in_full),
+                          ),
+                        IconButton(
+                          tooltip:
+                              isEs ? 'Cerrar asistente' : 'Close assistant',
+                          onPressed: () => Navigator.pop(panelContext),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    Expanded(
+                        child: allowed
+                            ? InsightsChatSheet(
+                                key: ValueKey('calendar-ai::$scope'),
+                                groupId: group.id,
+                                runtime: InsightsChatRuntime.instanceFor(
+                                    'panel::${group.id}'),
+                                voiceEnabled: true,
+                                embedded: true,
+                                planningDate: date,
+                                initialInput: _calendarChatDraft,
+                                onInputChanged: (value) =>
+                                    _calendarChatDraft = value,
+                              )
+                            : PremiumFeatureRequestScreen(
+                                group: group,
+                                feature: PremiumFeatureRequest.aiChat,
+                                embedded: true,
+                              )),
+                  ]),
+                ),
+              ),
             ),
-    );
+          ),
+        ),
+      );
+    } finally {
+      _calendarChatOpen = false;
+    }
   }
 
   void _openAddEventForRange(DateTime start, DateTime end) {

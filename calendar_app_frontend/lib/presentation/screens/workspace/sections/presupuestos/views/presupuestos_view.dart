@@ -222,6 +222,7 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
   bool _useBudgetDiscountPercent = false;
   bool _issuing = false;
   String? _draftId;
+  int _aiEditorGeneration = 0;
   Future<String>? _draftCreateInFlight;
   String? _issuedPresupuestoNumber;
   DateTime? _budgetIssueDate = DateUtils.dateOnly(DateTime.now());
@@ -583,6 +584,7 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
   }
 
   void _resetEditableBudgetState() {
+    _aiEditorGeneration++;
     _editableBudgetStatus = null;
     _editableBudgetError = null;
     _loadingEditableBudget = false;
@@ -1130,7 +1132,8 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
                           Expanded(child: _buildStepContent(cs, l)),
                           if (_visibleStep == 2 && _error != null)
                             _BudgetInlineErrorCard(
-                              message: _error!, visibleStep: _visibleStep,
+                              message: _error!,
+                              visibleStep: _visibleStep,
                               isSpanishLocale: _isSpanishLocale,
                             ),
                         ]),
@@ -1163,23 +1166,35 @@ class _GroupInvoicesBudgetsViewState extends State<GroupInvoicesBudgetsView> {
                     followNavigationPreference: false,
                     title: _isEditingBudget
                         ? (_isSpanishLocale
-                            ? 'Editar presupuesto' : 'Edit quote')
+                            ? 'Editar presupuesto'
+                            : 'Edit quote')
                         : (_isSpanishLocale
-                            ? 'Nuevo presupuesto' : 'New quote'),
+                            ? 'Nuevo presupuesto'
+                            : 'New quote'),
                     steps: [
                       for (var index = 0; index < editorSteps.length; index++)
                         DocumentWizardStep(
                           label: editorSteps[index].label,
-                          icon: editorSteps[index].icon ?? Icons.circle_outlined,
-                          sections: index == 2 ? [
-                            const DocumentWizardSection(id: 'manual',
-                              label: 'Manual', icon: Icons.edit_note_outlined),
-                            DocumentWizardSection(id: 'photo',
-                              label: _isSpanishLocale ? 'Chat IA' : 'AI chat',
-                              icon: Icons.auto_awesome_outlined),
-                            const DocumentWizardSection(id: 'json',
-                              label: 'JSON', icon: Icons.data_object_rounded),
-                          ] : const [],
+                          icon:
+                              editorSteps[index].icon ?? Icons.circle_outlined,
+                          sections: index == 2
+                              ? [
+                                  const DocumentWizardSection(
+                                      id: 'manual',
+                                      label: 'Manual',
+                                      icon: Icons.edit_note_outlined),
+                                  DocumentWizardSection(
+                                      id: 'photo',
+                                      label: _isSpanishLocale
+                                          ? 'Chat IA'
+                                          : 'AI chat',
+                                      icon: Icons.auto_awesome_outlined),
+                                  const DocumentWizardSection(
+                                      id: 'json',
+                                      label: 'JSON',
+                                      icon: Icons.data_object_rounded),
+                                ]
+                              : const [],
                         ),
                     ],
                     currentStep: _visibleStep,

@@ -148,13 +148,28 @@ class _TemplateAiChatDialogState extends State<_TemplateAiChatDialog> {
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: item['role'] == 'user'
-                          ? colors.primaryContainer
-                          : colors.surfaceContainerHighest,
+                          ? HexoraChatStyle.outgoing(context)
+                          : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(item['text'] ?? ''),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (item['role'] != 'user')
+                            const Padding(
+                                padding: EdgeInsets.only(bottom: 6),
+                                child: HexoraAIAvatar()),
+                          if (item['role'] == 'user')
+                            const Padding(
+                                padding: EdgeInsets.only(bottom: 6),
+                                child: HexoraChatUserAvatar()),
+                          Text(item['text'] ?? '',
+                              style: Theme.of(context).textTheme.bodyMedium),
+                        ]),
                   ),
                 ),
+              if (_sending) const HexoraChatLoading(),
             ],
           ),
         ),
@@ -163,7 +178,8 @@ class _TemplateAiChatDialogState extends State<_TemplateAiChatDialog> {
           Text(_error!, style: TextStyle(color: colors.error)),
         ],
         const SizedBox(height: 8),
-        TextField(
+        HexoraChatComposerSurface(
+            child: TextField(
           controller: _message,
           enabled: !_sending,
           minLines: 1,
@@ -173,8 +189,12 @@ class _TemplateAiChatDialogState extends State<_TemplateAiChatDialog> {
             hintText: _isEs
                 ? 'Ej. crea una plantilla para mantenimiento mensual…'
                 : 'E.g. create a monthly maintenance template…',
-            border: const OutlineInputBorder(),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
             suffixIcon: IconButton(
+              tooltip: _isEs ? 'Enviar mensaje' : 'Send message',
               onPressed: _sending ? null : _send,
               icon: _sending
                   ? const Padding(
@@ -184,7 +204,7 @@ class _TemplateAiChatDialogState extends State<_TemplateAiChatDialog> {
                   : const Icon(Icons.send_rounded),
             ),
           ),
-        ),
+        )),
       ],
     );
   }
@@ -262,6 +282,7 @@ class _TemplateAiChatDialogState extends State<_TemplateAiChatDialog> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Dialog(
+      backgroundColor: HexoraChatStyle.canvas(context),
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1050, maxHeight: 780),
@@ -270,21 +291,21 @@ class _TemplateAiChatDialogState extends State<_TemplateAiChatDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.auto_awesome_rounded, color: colors.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _isEs
-                          ? 'Crear plantilla con IA'
-                          : 'Create template with AI',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                    ),
-                  ),
+              HexoraChatHeader(
+                leading: const HexoraAIAvatar(),
+                title: _isEs
+                    ? 'Diseñar plantilla con IA'
+                    : 'Design template with AI',
+                subtitle: _hasApplicableDraft
+                    ? (_isEs
+                        ? 'Plantilla reutilizable · Cambios pendientes de aplicar'
+                        : 'Reusable template · Changes pending application')
+                    : (_isEs
+                        ? 'Diseña contenido y estructura reutilizables'
+                        : 'Design reusable content and structure'),
+                actions: [
                   IconButton(
+                    tooltip: _isEs ? 'Cerrar asistente' : 'Close assistant',
                     onPressed: _sending ? null : () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
                   ),
@@ -292,31 +313,22 @@ class _TemplateAiChatDialogState extends State<_TemplateAiChatDialog> {
               ),
               const SizedBox(height: 10),
               Expanded(
-                child: LayoutBuilder(
-                  builder: (_, constraints) {
-                    if (constraints.maxWidth < 760) {
-                      return _conversation(colors);
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: _conversation(colors)),
-                        const VerticalDivider(width: 28),
-                        Expanded(child: _outline(colors)),
-                      ],
-                    );
-                  },
+                child: DocumentAiWorkspace(
+                  chat: _conversation(colors),
+                  draft: _outline(colors),
+                  lineCount: _sections.length,
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   TextButton(
                     onPressed: _sending ? null : () => Navigator.pop(context),
                     child: Text(_isEs ? 'Cancelar' : 'Cancel'),
                   ),
-                  const SizedBox(width: 8),
                   FilledButton.icon(
                     onPressed: _sending || !_hasApplicableDraft
                         ? null

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/presentation/screens/workspace/dashboard/tabs/workspace_content.dart';
@@ -11,8 +10,8 @@ import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
 import 'package:hexora/services/insights/insights_api.dart';
 import 'package:hexora/theme/colors/app_colors.dart';
 import 'package:hexora/theme/components/hexora_ai_output_tokens.dart';
-import 'package:hexora/theme/themes/navigation_theme.dart';
-import 'package:hexora/theme/themes/theme_variant.dart';
+import 'package:hexora/theme/themes/navigation_tokens.dart';
+import 'package:hexora/presentation/shared/widgets/chat/hexora_chat_style.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 
 import '../insights_chat_enums.dart';
@@ -69,6 +68,10 @@ mixin InsightsChatSheetShell on InsightsChatSheetStateBase {
                               item['updatedAt']?.toString() ?? '',
                             );
                             return ListTile(
+                              selected: id == runtime.conversationId,
+                              selectedTileColor:
+                                  HexoraChatStyle.functional(context),
+                              tileColor: Colors.transparent,
                               leading: const Icon(Icons.chat_bubble_outline),
                               title: Text(
                                 title?.isNotEmpty == true
@@ -198,42 +201,7 @@ mixin InsightsChatSheetShell on InsightsChatSheetStateBase {
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context);
-    final neutralLight =
-        base.extension<HexoraThemeVariant>()?.neutralLight == true;
-    final navy = kIsWeb &&
-        widget.embedded &&
-        MediaQuery.sizeOf(context).width >= 1180 &&
-        !neutralLight;
-    if (!navy) return _buildShell(context, base, navy: false);
-    final navigation = navigationTheme(base);
-    final chatTheme = navigation.copyWith(
-      colorScheme: navigation.colorScheme.copyWith(
-        onPrimary: Colors.white,
-        surfaceContainerLowest: AppColors.dashboardTopBar,
-        surfaceContainerLow: const Color(0xFF1C3047),
-        surfaceContainer: const Color(0xFF223750),
-        surfaceContainerHigh: const Color(0xFF293F59),
-      ),
-      popupMenuTheme: navigation.popupMenuTheme.copyWith(
-        color: const Color(0xFF1C3047),
-        surfaceTintColor: Colors.transparent,
-        textStyle: navigation.textTheme.bodySmall,
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-      )),
-      inputDecorationTheme: navigation.inputDecorationTheme.copyWith(
-        hintStyle: navigation.textTheme.bodySmall
-            ?.copyWith(color: const Color(0xFFAFBFD4)),
-      ),
-    );
-    return Theme(
-        data: chatTheme,
-        child: Builder(
-          builder: (context) => _buildShell(context, base, navy: true),
-        ));
+    return _buildShell(context, base, navy: false);
   }
 
   Widget _buildShell(BuildContext context, ThemeData resultsTheme,
@@ -243,7 +211,7 @@ mixin InsightsChatSheetShell on InsightsChatSheetStateBase {
     final cs = Theme.of(context).colorScheme;
     // Keep the pale workspace canvas visible behind chat and structured
     // results instead of turning the whole assistant into one large card.
-    final canvas = resultsTheme.scaffoldBackgroundColor;
+    final canvas = HexoraChatStyle.canvas(context);
     final t = AppTypography.of(context);
     final l = AppLocalizations.of(context)!;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
@@ -1275,10 +1243,8 @@ mixin InsightsChatSheetShell on InsightsChatSheetStateBase {
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? cs.primary.withValues(alpha: isDark ? 0.13 : 0.08)
-                    : cs.surfaceContainerHighest.withValues(
-                        alpha: isDark ? 0.22 : 0.32,
-                      ),
+                    ? HexoraChatStyle.functional(context)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: isSelected
@@ -1307,27 +1273,7 @@ mixin InsightsChatSheetShell on InsightsChatSheetStateBase {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      cs.primary.withValues(alpha: 0.22),
-                                      cs.primary.withValues(alpha: 0.09),
-                                    ],
-                                  ),
-                                  shape: BoxShape.circle,
-                                ),
-                                alignment: Alignment.center,
-                                child: Icon(
-                                  Icons.person_rounded,
-                                  size: 14,
-                                  color: cs.primary,
-                                ),
-                              ),
+                              const HexoraChatUserAvatar(),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(

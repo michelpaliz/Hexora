@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../chat/hexora_chat_style.dart';
 
 /// Common chat/draft navigation, independent of document models and operations.
 class DocumentAiWorkspace extends StatelessWidget {
@@ -23,10 +24,14 @@ class DocumentAiWorkspace extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final es = Localizations.localeOf(context).languageCode == 'es';
+    final conversation =
+        ColoredBox(color: HexoraChatStyle.canvas(context), child: chat);
+    final proposal = HexoraProposalSurface(child: draft);
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth >= 980) {
         return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(flex: lineCount > 0 && !collapsed ? 2 : 1, child: chat),
+          Expanded(
+              flex: lineCount > 0 && !collapsed ? 2 : 1, child: conversation),
           if (lineCount > 0) ...[
             VerticalDivider(
                 width: 13,
@@ -43,7 +48,7 @@ class DocumentAiWorkspace extends StatelessWidget {
                           icon: const Icon(Icons.chevron_left_rounded,
                               size: 19))))
             else
-              Expanded(flex: 3, child: draft),
+              Expanded(flex: 3, child: proposal),
           ],
         ]);
       }
@@ -93,8 +98,8 @@ class DocumentAiWorkspace extends StatelessWidget {
             )),
         const SizedBox(height: 4),
         Expanded(
-            child:
-                TabBarView(controller: tabController, children: [chat, draft])),
+            child: TabBarView(
+                controller: tabController, children: [conversation, proposal])),
       ]);
       return tabController == null
           ? DefaultTabController(length: 2, child: content)

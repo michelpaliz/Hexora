@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/chat/hexora_chat_style.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -19,6 +22,7 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
   String _voicePrefix = '';
   bool _voiceIsSpanish = false;
   int _voiceSession = 0;
+  Timer? _voiceStartTimeout;
 
   void initVoiceInput() {
     _speechStatus.addListener(_onSpeechStatus);
@@ -27,11 +31,15 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
 
   void _onSpeechStatus() {
     if (!mounted || _speechOwner != this || !_listening) return;
+    if (_speechStatus.value == SpeechToText.listeningStatus) {
+      _voiceStartTimeout?.cancel();
+    }
     if (_speechStatus.value == SpeechToText.doneStatus) _finishVoice();
   }
 
   void _finishVoice() {
     if (!mounted || _speechOwner != this) return;
+    _voiceStartTimeout?.cancel();
     _voiceSession++;
     _speechOwner = null;
     setState(() {
@@ -56,6 +64,7 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
   }
 
   void disposeVoiceInput() {
+    _voiceStartTimeout?.cancel();
     _speechStatus.removeListener(_onSpeechStatus);
     _speechFailed.removeListener(_onSpeechFailed);
     _voiceSession++;
@@ -92,7 +101,7 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
       }
       return;
     }
-    if (_sharedSpeech.isListening) {
+    if (_speechOwner != null || _sharedSpeech.isListening) {
       _voiceNotice(isEs
           ? 'Ya hay otro dictado en curso.'
           : 'Another dictation is already in progress.');
@@ -130,6 +139,7 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
       _voicePrefix = inputCtrl.text.trimRight();
       _voiceIsSpanish = isEs;
       _speechFailed.value = false;
+      _speechStatus.value = '';
       _speechOwner = this;
       final session = ++_voiceSession;
       setState(() => _listening = true);
@@ -139,12 +149,15 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
           listenFor: const Duration(seconds: 45),
           pauseFor: const Duration(seconds: 3),
           partialResults: true,
+          listenMode: ListenMode.dictation,
         ),
         onResult: (result) {
           if (!mounted || _speechOwner != this || session != _voiceSession) {
             return;
           }
+          _voiceStartTimeout?.cancel();
           final spoken = result.recognizedWords.trim();
+          if (spoken.isEmpty) return;
           final text = [
             if (_voicePrefix.isNotEmpty) _voicePrefix,
             if (spoken.isNotEmpty) spoken,
@@ -155,13 +168,30 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
           );
         },
       );
-      if (mounted && session == _voiceSession && !_sharedSpeech.isListening) {
-        _finishVoice();
-        if (!_speechFailed.value && inputCtrl.text == _voicePrefix) {
-          _voiceNotice(isEs
-              ? 'No se pudo iniciar el dictado. Inténtalo de nuevo.'
-              : 'Could not start dictation. Try again.');
-        }
+      // On web, listen() returns before the browser's asynchronous onstart.
+      // Keep this session alive so its interim and final results can arrive.
+      if (mounted &&
+          _speechOwner == this &&
+          session == _voiceSession &&
+          !_sharedSpeech.isListening &&
+          _speechStatus.value.isEmpty) {
+        _voiceStartTimeout = Timer(const Duration(seconds: 15), () async {
+          if (!mounted || _speechOwner != this || session != _voiceSession) {
+            return;
+          }
+          try {
+            await _sharedSpeech.cancel();
+          } catch (_) {
+            // Release the composer even if the platform cannot cancel startup.
+          } finally {
+            if (mounted && _speechOwner == this && session == _voiceSession) {
+              _finishVoice();
+              _voiceNotice(isEs
+                  ? 'No se pudo iniciar el dictado. Revisa el permiso del micrófono e inténtalo de nuevo.'
+                  : 'Could not start dictation. Check microphone permission and try again.');
+            }
+          }
+        });
       }
     } catch (_) {
       if (mounted) {
@@ -271,16 +301,8 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
               duration: const Duration(milliseconds: 140),
               curve: Curves.easeOut,
               constraints: const BoxConstraints(minHeight: 58, maxHeight: 190),
-              decoration: BoxDecoration(
-                color: cs.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: _composerFocused
-                      ? cs.primary
-                      : cs.outlineVariant.withValues(alpha: 0.55),
-                  width: 1,
-                ),
-              ),
+              decoration:
+                  HexoraChatStyle.composer(context, focused: _composerFocused),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -288,7 +310,8 @@ mixin InsightsComposer on InsightsChatSheetStateBase {
                     child: TextField(
                       controller: inputCtrl,
                       focusNode: chatComposerFocusNode,
-                      enabled: !sending && !_listening,
+                      enabled: !sending,
+                      readOnly: _listening || _startingVoice,
                       minLines: 1,
                       maxLines: MediaQuery.sizeOf(context).height -
                                   MediaQuery.viewInsetsOf(context).bottom <

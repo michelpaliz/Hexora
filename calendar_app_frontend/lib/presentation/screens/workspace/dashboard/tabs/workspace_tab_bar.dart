@@ -29,7 +29,7 @@ String _localizedWorkspaceTabTitle(BuildContext context, WorkspaceTab tab) {
     Sections.calendar => l?.calendar ?? (es ? 'Calendario' : 'Calendar'),
     Sections.quickNotes => es ? 'Notas rápidas' : 'Quick notes',
     Sections.budgets => es ? 'Propuestas' : 'Proposals',
-    Sections.businessChat => 'Chat',
+    Sections.businessChat => es ? 'Chat de empresa' : 'Business Chat',
     Sections.maps => es ? 'Mapa' : 'Map',
     Sections.emails => es ? 'Correos' : 'Emails',
     Sections.workers => es ? 'Trabajadores' : 'Workers',

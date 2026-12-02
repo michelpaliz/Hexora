@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/chat/hexora_chat_style.dart';
 import 'package:flutter/services.dart';
 
 /// Unified message composer: [+] [input] [send].
@@ -129,16 +130,7 @@ class _ChatComposerState extends State<ChatComposer> {
       curve: Curves.easeOutCubic,
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: focused
-              ? cs.primary.withValues(alpha: .85)
-              : cs.outlineVariant.withValues(alpha: .75),
-          width: focused ? 1.4 : 1,
-        ),
-      ),
+      decoration: HexoraChatStyle.composer(context, focused: focused),
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         IconButton(
           key: widget.plusKey,

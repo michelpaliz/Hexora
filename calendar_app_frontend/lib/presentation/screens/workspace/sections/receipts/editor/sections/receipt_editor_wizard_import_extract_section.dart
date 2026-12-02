@@ -31,19 +31,20 @@ extension _ReceiptEditorWizardImportExtractSection
   Widget _buildReceiptAiWorkspace() {
     final isEs = Localizations.localeOf(context).languageCode == 'es';
     return DocumentLinesAiChatDialog(
-        key: const ValueKey('receipt-ai-inline-workspace'),
-        embedded: true,
-        documentName: isEs ? 'recibo' : 'receipt',
-        initialLines: _receiptAiLines(),
-        issued: _draftReceipt?.status == 'issued',
-        send: (message, currentLines, history, attachment) async {
-          final receipt = await _ensureDraftForImport();
-          if (receipt == null) {
-            throw StateError(isEs
-                ? 'No se pudo preparar el borrador.'
-                : 'Could not prepare the draft.');
-          }
-          return _receiptsApi.chatAboutLines(
+      key: ValueKey(
+          'receipt-ai::${widget.group.id}::${widget.initialReceipt?.id ?? 'new'}'),
+      embedded: true,
+      documentName: isEs ? 'recibo' : 'receipt',
+      initialLines: _receiptAiLines(),
+      issued: _draftReceipt?.status == 'issued',
+      send: (message, currentLines, history, attachment) async {
+        final receipt = await _ensureDraftForImport();
+        if (receipt == null) {
+          throw StateError(isEs
+              ? 'No se pudo preparar el borrador.'
+              : 'Could not prepare the draft.');
+        }
+        return _receiptsApi.chatAboutLines(
           id: receipt.id,
           message: message,
           currentLines: currentLines,
@@ -52,17 +53,17 @@ extension _ReceiptEditorWizardImportExtractSection
           fileBytes: attachment?.bytes,
           fileName: attachment?.name,
         );
-        },
-        preview: (lines) async {
-          final receipt = await _ensureDraftForImport();
-          if (receipt == null) {
-            throw StateError(isEs
-                ? 'No se pudo preparar el borrador.'
-                : 'Could not prepare the draft.');
-          }
-          return _receiptsApi.previewAiProposal(receipt.id, lines);
-        },
-        onApply: _applyReceiptAiLines,
+      },
+      preview: (lines) async {
+        final receipt = await _ensureDraftForImport();
+        if (receipt == null) {
+          throw StateError(isEs
+              ? 'No se pudo preparar el borrador.'
+              : 'Could not prepare the draft.');
+        }
+        return _receiptsApi.previewAiProposal(receipt.id, lines);
+      },
+      onApply: _applyReceiptAiLines,
     );
   }
 

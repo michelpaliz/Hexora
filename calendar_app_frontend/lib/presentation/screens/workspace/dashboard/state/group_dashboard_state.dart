@@ -590,7 +590,10 @@ class GroupDashboardState extends ChangeNotifier {
           LucideIcons.fileText,
           es ? 'Propuestas' : 'Proposals'
         ),
-      Sections.businessChat => (LucideIcons.messageCircle, 'Chat'),
+      Sections.businessChat => (
+          LucideIcons.messageCircle,
+          es ? 'Chat de empresa' : 'Business Chat'
+        ),
       Sections.maps => (LucideIcons.map, es ? 'Mapa' : 'Map'),
       Sections.emails => (LucideIcons.mail, 'Emails'),
       Sections.workers => (LucideIcons.users, es ? 'Trabajadores' : 'Workers'),

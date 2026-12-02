@@ -403,8 +403,10 @@ class InsightsChatRuntime extends ChangeNotifier {
           groupId: groupId,
           scopeKey: _remoteScopeKey,
         );
-        final active = history.where((item) =>
-            item['conversationId']?.toString() == _conversationId).toList();
+        final active = history
+            .where(
+                (item) => item['conversationId']?.toString() == _conversationId)
+            .toList();
         final candidates = active.isNotEmpty ? active : history;
         final latest = candidates.isEmpty ? null : candidates.first;
         final remote = latest == null
@@ -1565,6 +1567,7 @@ class InsightsChatRuntime extends ChangeNotifier {
     required BuildContext context,
     required String text,
     required String groupId,
+    DateTime? planningDate,
     InsightsSendSource source = InsightsSendSource.typedInput,
     String? conversationIdOverride,
     String? displayTextOverride,
@@ -1635,7 +1638,10 @@ class InsightsChatRuntime extends ChangeNotifier {
     try {
       final response = await _api.previewChatEvent(
         groupId: resolvedGroupId,
-        message: trimmed,
+        message: planningDate == null
+            ? trimmed
+            : 'Calendar context: selected date ${planningDate.year}-${planningDate.month.toString().padLeft(2, '0')}-${planningDate.day.toString().padLeft(2, '0')}. '
+                'Use this date only when the request does not specify another date. Request: $trimmed',
         locale: Localizations.localeOf(context).languageCode,
         requestHistory: requestHistory,
         proposedClientIds: proposedClientIds,

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/chat/hexora_chat_style.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:flutter/services.dart';
@@ -535,60 +536,62 @@ class _TelegramChatViewState extends State<TelegramChatView> {
         );
         final showComposer = widget.domain.isConnected;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (widget.showHeader) ...[
-              _TelegramChatHeader(
-                chat: widget.chat,
-                forumTopic: widget.forumTopic,
-                detail: detail,
-                loading: loadingInitial || polling,
-                onRefresh: _handleRefresh,
-                onExportChat: widget.onExportChat,
-              ),
-              const SizedBox(height: 6),
-            ],
-            if (error != null && messages.isNotEmpty) ...[
-              _MessageErrorBanner(
-                message: error,
-                onRetry: _handleRefresh,
-              ),
-              const SizedBox(height: 10),
-            ],
-            Expanded(
-              child: _buildMessageBody(
-                context: context,
-                messages: messages,
-                loadingInitial: loadingInitial,
-                loadingOlder: loadingOlder,
-                hasMoreHistory: hasMoreHistory,
-                error: error,
-                replyTarget: replyTarget,
-                allowReply: showComposer,
-              ),
-            ),
-            if (!phone) const SizedBox(height: 6),
-            if (showComposer)
-              TelegramChatComposer(
-                controller: _composerController,
-                focusNode: _composerFocusNode,
-                enabled: showComposer,
-                isSending: sending,
-                error: sendError,
-                replyTarget: replyTarget,
-                attachments: attachments,
-                onSend: _handleSend,
-                onPickAttachment: _handlePickAttachment,
-                onPickClientDocument: _handlePickClientDocument,
-                onPickWorkerDocument: _handlePickWorkerDocument,
-                onPickIssuedPresupuesto: _handlePickIssuedPresupuesto,
-                onRemoveAttachment: _handleRemoveAttachment,
-                onClearReply: _handleClearReply,
-                onKeyEvent: _handleComposerKey,
-              ),
-          ],
-        );
+        return ColoredBox(
+            color: HexoraChatStyle.canvas(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (widget.showHeader) ...[
+                  _TelegramChatHeader(
+                    chat: widget.chat,
+                    forumTopic: widget.forumTopic,
+                    detail: detail,
+                    loading: loadingInitial || polling,
+                    onRefresh: _handleRefresh,
+                    onExportChat: widget.onExportChat,
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                if (error != null && messages.isNotEmpty) ...[
+                  _MessageErrorBanner(
+                    message: error,
+                    onRetry: _handleRefresh,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                Expanded(
+                  child: _buildMessageBody(
+                    context: context,
+                    messages: messages,
+                    loadingInitial: loadingInitial,
+                    loadingOlder: loadingOlder,
+                    hasMoreHistory: hasMoreHistory,
+                    error: error,
+                    replyTarget: replyTarget,
+                    allowReply: showComposer,
+                  ),
+                ),
+                if (!phone) const SizedBox(height: 6),
+                if (showComposer)
+                  TelegramChatComposer(
+                    controller: _composerController,
+                    focusNode: _composerFocusNode,
+                    enabled: showComposer,
+                    isSending: sending,
+                    error: sendError,
+                    replyTarget: replyTarget,
+                    attachments: attachments,
+                    onSend: _handleSend,
+                    onPickAttachment: _handlePickAttachment,
+                    onPickClientDocument: _handlePickClientDocument,
+                    onPickWorkerDocument: _handlePickWorkerDocument,
+                    onPickIssuedPresupuesto: _handlePickIssuedPresupuesto,
+                    onRemoveAttachment: _handleRemoveAttachment,
+                    onClearReply: _handleClearReply,
+                    onKeyEvent: _handleComposerKey,
+                  ),
+              ],
+            ));
       },
     );
   }
@@ -1382,24 +1385,8 @@ class TelegramChatComposer extends StatelessWidget {
       builder: (context, child) => AnimatedContainer(
         key: const ValueKey('telegram-composer-surface'),
         duration: const Duration(milliseconds: 120),
-        decoration: phone
-            ? BoxDecoration(
-                color: cs.surface,
-                border: Border(
-                  top: BorderSide(
-                      color: cs.outlineVariant.withValues(alpha: 0.7)),
-                ),
-              )
-            : BoxDecoration(
-                color: cs.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: focusNode.hasFocus
-                      ? cs.primary.withValues(alpha: 0.6)
-                      : cs.outlineVariant.withValues(alpha: 0.6),
-                  width: focusNode.hasFocus ? 1.4 : 1,
-                ),
-              ),
+        decoration:
+            HexoraChatStyle.composer(context, focused: focusNode.hasFocus),
         padding: phone
             ? const EdgeInsets.fromLTRB(10, 8, 10, 8)
             : const EdgeInsets.fromLTRB(6, 6, 6, 6),
@@ -2007,11 +1994,8 @@ class TelegramMessageItem extends StatelessWidget {
     final showAvatar = !isOutgoing;
 
     final bubbleColor = isOutgoing
-        ? Color.alphaBlend(
-            cs.primary.withValues(alpha: isDark ? 0.22 : 0.10),
-            cs.surface,
-          )
-        : cs.surface;
+        ? HexoraChatStyle.outgoing(context)
+        : HexoraChatStyle.functional(context);
     final borderColor = replying
         ? cs.primary.withValues(alpha: isDark ? 0.6 : 0.45)
         : isOutgoing

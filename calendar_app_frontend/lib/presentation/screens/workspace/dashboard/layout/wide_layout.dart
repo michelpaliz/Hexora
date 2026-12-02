@@ -1055,10 +1055,10 @@ List<HexoraNavDestination> _dashboardDestinations(
         label: es ? 'Propuestas' : 'Proposals',
       ),
     ],
-    const HexoraNavDestination(
+    HexoraNavDestination(
       id: Sections.businessChat,
       icon: LucideIcons.messageCircle,
-      label: 'Chat',
+      label: es ? 'Chat de empresa' : 'Business Chat',
     ),
     HexoraNavDestination(
       id: Sections.maps,

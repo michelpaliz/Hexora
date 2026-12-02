@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/presentation/shared/widgets/chat/hexora_chat_style.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 
 import '../insights_action_tokens.dart';
@@ -16,6 +17,48 @@ mixin InsightsStarterMenuUi on InsightsChatSheetStateBase {
     required AppTypography t,
     required bool isEs,
   }) {
+    final planningDate = widget.planningDate;
+    if (planningDate != null) {
+      final date =
+          MaterialLocalizations.of(context).formatMediumDate(planningDate);
+      final prompt =
+          isEs ? 'Planifica visitas para el $date.' : 'Plan visits for $date.';
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const HexoraAIAvatar(size: 32),
+              const SizedBox(height: 8),
+              Text(
+                  isEs
+                      ? 'Organiza las visitas de tu equipo'
+                      : 'Plan your team’s visits',
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 6),
+              Text(isEs
+                  ? 'Indica cliente, servicio, horario y equipo. Revisa la propuesta antes de crear los eventos.'
+                  : 'Describe the customer, service, schedule and crew. Review the proposal before creating events.'),
+              const SizedBox(height: 8),
+              HexoraChatContextChip(
+                  label: isEs
+                      ? 'Fecha seleccionada: $date'
+                      : 'Selected date: $date'),
+              const SizedBox(height: 8),
+              ActionChip(
+                  label: Text(isEs ? 'Planificar visitas' : 'Plan visits'),
+                  onPressed: runtime.sending
+                      ? null
+                      : () {
+                          inputCtrl.text = prompt;
+                          inputCtrl.selection =
+                              TextSelection.collapsed(offset: prompt.length);
+                          chatComposerFocusNode.requestFocus();
+                        }),
+            ]),
+      );
+    }
     final openQuestions =
         runtime.interactionMode == InsightsInteractionMode.openQuestions;
     final options = <InsightsMenuOption>[
@@ -41,20 +84,7 @@ mixin InsightsStarterMenuUi on InsightsChatSheetStateBase {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 16,
-                      color: cs.primary,
-                    ),
-                  ),
+                  const HexoraAIAvatar(size: 30),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -119,18 +149,18 @@ mixin InsightsStarterMenuUi on InsightsChatSheetStateBase {
                         },
                         avatar: CircleAvatar(
                           radius: 10,
-                          backgroundColor: const Color(0xFFD5E7FF),
+                          backgroundColor: HexoraChatStyle.outgoing(context),
                           child: Text(
                             '${option.index}',
                             style: t.bodySmall.copyWith(
-                              color: const Color(0xFF1457C5),
+                              color: cs.primary,
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
-                        backgroundColor: const Color(0xFFEAF2FF),
-                        disabledColor: const Color(0xFFEAF2FF),
+                        backgroundColor: HexoraChatStyle.outgoing(context),
+                        disabledColor: HexoraChatStyle.outgoing(context),
                         side: BorderSide.none,
                         label: Text(
                           option.label,

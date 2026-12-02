@@ -7,8 +7,10 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
   List<Map<String, dynamic>> _presupuestoAiLines() {
     final lines = _useBlocks
         ? _budgetBlocks
-            .where((block) => block.type == InvoiceBlockType.item &&
-                block.isBillable && block.hasBillableContent)
+            .where((block) =>
+                block.type == InvoiceBlockType.item &&
+                block.isBillable &&
+                block.hasBillableContent)
             .map(_sanitizedBudgetBlockPayload)
             .toList(growable: false)
         : _buildLinesPayload();
@@ -20,9 +22,12 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
 
   void _applyPresupuestoAiLines(List<Map<String, dynamic>> lines) {
     if (_useBlocks) {
-      final existing = _budgetBlocks.where((block) =>
-          block.type == InvoiceBlockType.item && block.isBillable &&
-          block.hasBillableContent).toList();
+      final existing = _budgetBlocks
+          .where((block) =>
+              block.type == InvoiceBlockType.item &&
+              block.isBillable &&
+              block.hasBillableContent)
+          .toList();
       final replacements = <InvoiceBlockDraft>[
         for (var index = 0; index < lines.length; index++)
           () {
@@ -33,13 +38,14 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
                 ? (lines.length == existing.length ? index : -1)
                 : (int.tryParse(match.group(1) ?? '') ?? 0) - 1;
             final source = sourceIndex >= 0 && sourceIndex < existing.length
-                ? existing[sourceIndex] : null;
+                ? existing[sourceIndex]
+                : null;
             return _blockDraftFromMap({
               if (source != null) ..._sanitizedBudgetBlockPayload(source),
               ...line,
               'type': InvoiceBlockType.item,
-              'discountRate': line['discountRate'] ??
-                  source?.discountRateCtrl.text ?? 0,
+              'discountRate':
+                  line['discountRate'] ?? source?.discountRateCtrl.text ?? 0,
               'isBillable': true,
             });
           }(),
@@ -49,7 +55,8 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
       final removed = <InvoiceBlockDraft>[];
       var index = 0;
       for (final block in previous) {
-        if (block.type == InvoiceBlockType.item && block.isBillable &&
+        if (block.type == InvoiceBlockType.item &&
+            block.isBillable &&
             block.hasBillableContent) {
           if (index < replacements.length) next.add(replacements[index++]);
           removed.add(block);
@@ -58,14 +65,18 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
         }
       }
       next.addAll(replacements.skip(index));
-      _budgetBlocks..clear()..addAll(next);
+      _budgetBlocks
+        ..clear()
+        ..addAll(next);
       setState(() {
         _budgetContentMode = 'manual';
         _markDraftDirty();
         _error = null;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        for (final block in removed) { block.dispose(); }
+        for (final block in removed) {
+          block.dispose();
+        }
       });
       return;
     }
@@ -96,18 +107,20 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
   List<Map<String, dynamic>> _presupuestoAiPreviewBlocks(
       List<Map<String, dynamic>> lines) {
     final proposed = [
-      for (final line in lines) <String, dynamic>{
-        ...line,
-        'type': InvoiceBlockType.item,
-        'qty': line['quantity'] ?? line['qty'] ?? 1,
-        'isBillable': true,
-      },
+      for (final line in lines)
+        <String, dynamic>{
+          ...line,
+          'type': InvoiceBlockType.item,
+          'qty': line['quantity'] ?? line['qty'] ?? 1,
+          'isBillable': true,
+        },
     ];
     if (!_useBlocks) return proposed;
     final blocks = <Map<String, dynamic>>[];
     var index = 0;
     for (final block in _budgetBlocks) {
-      if (block.type == InvoiceBlockType.item && block.isBillable &&
+      if (block.type == InvoiceBlockType.item &&
+          block.isBillable &&
           block.hasBillableContent) {
         if (index < proposed.length) blocks.add(proposed[index++]);
       } else if (block.type != InvoiceBlockType.item ||
@@ -123,7 +136,7 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
   Widget _buildPresupuestoAiWorkspace() {
     final isEs = _isSpanishLocale;
     return DocumentLinesAiChatDialog(
-      key: const ValueKey('budget-ai-inline-workspace'),
+      key: ValueKey('budget-ai::${widget.groupId}::$_aiEditorGeneration'),
       embedded: true,
       documentName: isEs ? 'presupuesto' : 'quote',
       initialLines: _presupuestoAiLines(),
@@ -154,7 +167,8 @@ extension _GroupInvoicesBudgetsViewImportExtractSection
               : 'Could not prepare the draft.');
         }
         return _presupuestosApi.previewAiProposal(
-          id, _presupuestoAiPreviewBlocks(lines),
+          id,
+          _presupuestoAiPreviewBlocks(lines),
           notes: _budgetNotesCtrl.text,
           advancePercent: (_budgetAdvancePercent ?? 0).toDouble(),
         );
