@@ -265,8 +265,8 @@ class WorkerDirectoryCard extends StatelessWidget {
       ])),
     ]);
     return HexoraListRow(
+      key: ValueKey('worker-list-row-${worker.id}'),
       selected: selected,
-      separatorWidth: 0,
       onTap: onTap ?? onEdit,
       child: LayoutBuilder(builder: (context, constraints) {
         final stacked = grid ||

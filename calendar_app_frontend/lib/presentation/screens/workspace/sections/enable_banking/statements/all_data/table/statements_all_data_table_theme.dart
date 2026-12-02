@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:hexora/theme/colors/app_colors.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/theme/typography/hexora_design_tokens.dart';
 
 /// Banking retains its surface toggle while using the application palette.
@@ -41,20 +41,15 @@ class StatementsTableTheme {
 
   factory StatementsTableTheme._fromScheme(ColorScheme cs,
       {required bool elevated}) {
-    // Keep the transaction table on the same light-blue canvas used by the
-    // surrounding workspace sections. Semantic badges and selected rows retain
-    // their own colors for hierarchy.
-    final surface = cs.brightness == Brightness.light
-        ? AppColors.workspaceCanvas
-        : cs.surfaceContainerLow;
+    final surfaces = WorkspaceSurfaces.fromScheme(cs);
     return StatementsTableTheme(
-      headerBg: surface,
+      headerBg: surfaces.functional,
       headerText: cs.onSurfaceVariant,
-      rowBg: surface,
-      rowBgAlt: surface,
-      rowHover: Color.alphaBlend(cs.primary.withValues(alpha: .04), surface),
-      rowSelected: Color.alphaBlend(cs.primary.withValues(alpha: .10), surface),
-      rowActive: Color.alphaBlend(cs.primary.withValues(alpha: .20), surface),
+      rowBg: surfaces.inactiveRow,
+      rowBgAlt: surfaces.inactiveRow,
+      rowHover: surfaces.hover,
+      rowSelected: surfaces.selectedRow,
+      rowActive: surfaces.selectedRow,
       border: cs.outlineVariant
           .withValues(alpha: HexoraTableTokens.separatorOpacity),
       textPrimary: cs.onSurface,

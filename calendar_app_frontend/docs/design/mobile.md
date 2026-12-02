@@ -1,5 +1,11 @@
 # Native mobile design
 
+The mandatory cross-platform [surface hierarchy](surfaces.md) takes precedence
+over older surface mappings below. Use `WorkspaceSurfaces.canvas` for screens,
+`functional` for compact cards/dialogs/toolbars and `selectedRow` for selected
+data rows; never use full-height white grouped-list containers. Platform-specific
+spacing, touch targets and typography below remain unchanged.
+
 `AppTheme` selects `MobileTheme` only for native Android and iOS. Web (including
 mobile browsers) and native desktop retain the existing light/dark themes.
 The saved light/dark/system preference continues to apply.

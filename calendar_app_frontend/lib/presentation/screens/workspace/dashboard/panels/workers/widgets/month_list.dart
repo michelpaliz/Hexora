@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/presentation/screens/workspace/sections/workers/worker/monthly_overview/widgets/month_tile_content.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:intl/intl.dart';
@@ -128,10 +129,8 @@ class _MonthRow extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     final bgColor = isSelected
-        ? cs.primary.withValues(alpha: 0.10)
-        : isCurrentMonth
-            ? cs.surfaceContainerHighest.withValues(alpha: 0.5)
-            : Colors.transparent;
+        ? WorkspaceSurfaces.of(context).selectedRow
+        : WorkspaceSurfaces.of(context).inactiveRow;
 
     final nameColor = isSelected
         ? cs.primary
@@ -151,6 +150,7 @@ class _MonthRow extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
+            hoverColor: WorkspaceSurfaces.of(context).hover,
             borderRadius: BorderRadius.circular(8),
             onTap: onTap,
             child: AnimatedContainer(
@@ -177,9 +177,8 @@ class _MonthRow extends StatelessWidget {
                           Icon(
                             Icons.calendar_today_rounded,
                             size: 16,
-                            color: isSelected
-                                ? cs.primary
-                                : cs.onSurfaceVariant,
+                            color:
+                                isSelected ? cs.primary : cs.onSurfaceVariant,
                           ),
                           const SizedBox(width: 12),
                           Expanded(

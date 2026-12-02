@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/components/workspace_surface.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/models/workers/worker.dart';
 import 'package:hexora/services/time_tracking/repository/time_tracking_repository.dart';
@@ -43,9 +44,8 @@ class WorkersFormPanel extends StatelessWidget {
     final t = AppTypography.of(context);
     final cs = Theme.of(context).colorScheme;
 
-    // Neutral surface, no colored card wrapper around the whole form.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
       child: Column(
         children: [
           HexoraSectionTabs(
@@ -303,145 +303,188 @@ class _WorkerEditorFormState extends State<_WorkerEditorForm> {
           return SingleChildScrollView(
             padding: const EdgeInsets.only(top: 2, bottom: 8),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ClientFormFields(
-                    firstFlex: 3,
-                    secondFlex: 2,
-                    gap: 12,
-                    first: TextFormField(
-                      controller: _nameCtrl,
-                      style: text.bodyLarge,
-                      textInputAction: TextInputAction.next,
-                      decoration: buildInputDecoration(
-                        context,
-                        label: l.workerNameLabel,
-                        prefixIcon: const Icon(Icons.person_outline),
-                        isFilled: _nameCtrl.text.trim().isNotEmpty,
-                        isRequired: widget.isCreate,
-                      ),
-                      validator: (value) {
-                        if (widget.isCreate &&
-                            (value == null || value.trim().isEmpty)) {
-                          return l.displayNameRequired;
-                        }
-                        return null;
-                      },
-                    ),
-                    second: TextFormField(
-                      controller: _roleTagCtrl,
-                      style: text.bodyLarge,
-                      decoration: buildInputDecoration(
-                        context,
-                        label: l.roleLabel,
-                        prefixIcon: const Icon(Icons.badge_outlined),
-                        isFilled: _roleTagCtrl.text.trim().isNotEmpty,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ClientFormFields(
-                    gap: 12,
-                    first: TextFormField(
-                      controller: _rateCtrl,
-                      style: text.bodyLarge,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: buildInputDecoration(
-                        context,
-                        label: l.hourlyRateLabel,
-                        prefixIcon: const Icon(Icons.payments_outlined),
-                        isFilled: _rateCtrl.text.trim().isNotEmpty,
-                      ),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return null;
-                        final n = double.tryParse(v.replaceAll(',', '.'));
-                        if (n == null || n < 0) return l.invalidRate;
-                        return null;
-                      },
-                    ),
-                    second: DropdownButtonFormField<String>(
-                      initialValue: _currency,
-                      isExpanded: true,
-                      style: text.bodyLarge,
-                      items: workerCurrencyOptions
-                          .map(
-                              (c) => DropdownMenuItem(value: c, child: Text(c)))
-                          .toList(),
-                      onChanged: (v) => setState(
-                          () => _currency = v ?? defaultWorkerCurrency),
-                      decoration: buildInputDecoration(
-                        context,
-                        label: l.currencyLabel,
-                        prefixIcon:
-                            const Icon(Icons.currency_exchange_outlined),
-                        isFilled: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: SizedBox(
-                      width: 150,
-                      child: ActiveSwitch(
-                        value: _status == WorkerStatus.active,
-                        showIcon: false,
-                        showDescription: false,
-                        compact: true,
-                        onChanged: (isActive) => setState(() => _status =
-                            isActive
-                                ? WorkerStatus.active
-                                : WorkerStatus.archived),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: _notesCtrl,
-                    style: text.bodyLarge,
-                    minLines: 3,
-                    maxLines: 6,
-                    decoration: buildInputDecoration(
-                      context,
-                      label: l.notesLabel,
-                      hintText: isSpanish
-                          ? 'Añadir notas opcionales...'
-                          : 'Add optional notes...',
-                      isFilled: _notesCtrl.text.trim().isNotEmpty,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      if (!widget.isCreate &&
-                          widget.worker.status == WorkerStatus.active) ...[
-                        HexoraButton(
-                          icon: Icons.person_remove_outlined,
-                          label: isSpanish
-                              ? 'Eliminar trabajador'
-                              : 'Remove worker',
-                          variant: HexoraButtonVariant.danger,
-                          size: HexoraButtonSize.compact,
-                          onPressed: _saving ? null : _removeWorker,
+            child: WorkspaceSurface(
+              key: ValueKey(widget.isCreate
+                  ? 'worker-create-form-surface'
+                  : 'worker-edit-form-surface'),
+              padding: const EdgeInsets.all(16),
+              role: WorkspaceSurfaceRole.editing,
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 20,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primaryContainer,
+                          child: Icon(
+                              widget.isCreate
+                                  ? Icons.person_add_alt_outlined
+                                  : Icons.person_outline,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            widget.isCreate
+                                ? l.createWorkerCta
+                                : (widget.worker.displayName ?? l.editWorker),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
                       ],
-                      HexoraButton(
-                        icon: Icons.save_outlined,
-                        label:
-                            widget.isCreate ? l.createWorkerCta : l.saveChanges,
-                        size: HexoraButtonSize.compact,
-                        loading: _saving,
-                        onPressed: _saving ? null : _save,
+                    ),
+                    const SizedBox(height: 20),
+                    ClientFormFields(
+                      firstFlex: 3,
+                      secondFlex: 2,
+                      gap: 12,
+                      first: TextFormField(
+                        controller: _nameCtrl,
+                        style: text.bodyLarge,
+                        textInputAction: TextInputAction.next,
+                        decoration: buildInputDecoration(
+                          context,
+                          label: l.workerNameLabel,
+                          prefixIcon: const Icon(Icons.person_outline),
+                          isFilled: _nameCtrl.text.trim().isNotEmpty,
+                          isRequired: widget.isCreate,
+                        ),
+                        validator: (value) {
+                          if (widget.isCreate &&
+                              (value == null || value.trim().isEmpty)) {
+                            return l.displayNameRequired;
+                          }
+                          return null;
+                        },
                       ),
-                    ],
-                  ),
-                ],
+                      second: TextFormField(
+                        controller: _roleTagCtrl,
+                        style: text.bodyLarge,
+                        decoration: buildInputDecoration(
+                          context,
+                          label: l.roleLabel,
+                          prefixIcon: const Icon(Icons.badge_outlined),
+                          isFilled: _roleTagCtrl.text.trim().isNotEmpty,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ClientFormFields(
+                      gap: 12,
+                      first: TextFormField(
+                        controller: _rateCtrl,
+                        style: text.bodyLarge,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: buildInputDecoration(
+                          context,
+                          label: l.hourlyRateLabel,
+                          prefixIcon: const Icon(Icons.payments_outlined),
+                          isFilled: _rateCtrl.text.trim().isNotEmpty,
+                        ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return null;
+                          final n = double.tryParse(v.replaceAll(',', '.'));
+                          if (n == null || n < 0) return l.invalidRate;
+                          return null;
+                        },
+                      ),
+                      second: DropdownButtonFormField<String>(
+                        initialValue: _currency,
+                        isExpanded: true,
+                        style: text.bodyLarge,
+                        items: workerCurrencyOptions
+                            .map((c) =>
+                                DropdownMenuItem(value: c, child: Text(c)))
+                            .toList(),
+                        onChanged: (v) => setState(
+                            () => _currency = v ?? defaultWorkerCurrency),
+                        decoration: buildInputDecoration(
+                          context,
+                          label: l.currencyLabel,
+                          prefixIcon:
+                              const Icon(Icons.currency_exchange_outlined),
+                          isFilled: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(
+                        width: 150,
+                        child: ActiveSwitch(
+                          value: _status == WorkerStatus.active,
+                          showIcon: false,
+                          showDescription: false,
+                          compact: true,
+                          onChanged: (isActive) => setState(() => _status =
+                              isActive
+                                  ? WorkerStatus.active
+                                  : WorkerStatus.archived),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _notesCtrl,
+                      style: text.bodyLarge,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: buildInputDecoration(
+                        context,
+                        label: l.notesLabel,
+                        hintText: isSpanish
+                            ? 'Añadir notas opcionales...'
+                            : 'Add optional notes...',
+                        isFilled: _notesCtrl.text.trim().isNotEmpty,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (!widget.isCreate &&
+                            widget.worker.status == WorkerStatus.active) ...[
+                          TextButton.icon(
+                            icon: const Icon(Icons.person_remove_outlined,
+                                size: 18),
+                            label: Text(isSpanish
+                                ? 'Eliminar trabajador'
+                                : 'Remove worker'),
+                            style: TextButton.styleFrom(
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.error,
+                            ),
+                            onPressed: _saving ? null : _removeWorker,
+                          ),
+                        ],
+                        HexoraButton(
+                          icon: Icons.save_outlined,
+                          label: widget.isCreate
+                              ? l.createWorkerCta
+                              : l.saveChanges,
+                          size: HexoraButtonSize.compact,
+                          loading: _saving,
+                          onPressed: _saving ? null : _save,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           );

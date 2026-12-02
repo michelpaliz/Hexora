@@ -1,6 +1,7 @@
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:flutter/material.dart';
+import 'workspace_surface_theme.dart';
 
 /// Navigation-only sizing. Do not apply these values to forms or body text.
 abstract final class NavigationTokens {
@@ -91,9 +92,9 @@ class NavigationColors {
   Color get createActionIcon => scheme.primary.withValues(alpha: 0.9);
 
   Color get selectedBackground =>
-      Color.alphaBlend(scheme.primary.withValues(alpha: 0.16), scheme.surface);
+      WorkspaceSurfaces.fromScheme(scheme).selectedTab;
   Color get indicator => scheme.primary;
-  Color get hover => scheme.primary.withValues(alpha: 0.08);
+  Color get hover => WorkspaceSurfaces.fromScheme(scheme).hover;
   Color get focus => scheme.primary.withValues(alpha: 0.16);
   Color get pressed => scheme.primary.withValues(alpha: 0.20);
   Color get disabled => scheme.onSurface.withValues(alpha: 0.38);

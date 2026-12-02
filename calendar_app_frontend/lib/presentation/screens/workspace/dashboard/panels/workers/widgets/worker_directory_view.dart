@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/components/workspace_surface.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/l10n/build_context_locale.dart';
 import 'package:hexora/models/groups/group.dart';
@@ -238,68 +239,78 @@ class _WorkerDirectoryViewState extends State<WorkerDirectoryView> {
     ]);
 
     return LayoutBuilder(builder: (context, constraints) {
-      final inline = constraints.maxWidth >= 720 &&
+      final toolbarWidth = constraints.maxWidth - 16;
+      final inline = toolbarWidth >= 720 &&
           MediaQuery.textScalerOf(context).scale(1) < 1.5;
-      final fullToolbar = constraints.maxWidth >= 840 &&
+      final fullToolbar = toolbarWidth >= 840 &&
           MediaQuery.textScalerOf(context).scale(1) < 1.3;
       return SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ── tabs + add button ──
-            if (inline)
-              Row(children: [
-                Expanded(child: tabs),
-                const SizedBox(width: 8),
-                add,
-              ])
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [tabs, add],
-              ),
-            const SizedBox(height: 10),
-
-            if (fullToolbar)
-              Row(children: [
-                widget.monthSummary,
-                const SizedBox(width: 10),
-                statusFilters,
-                const SizedBox(width: 12),
-                Expanded(child: search),
-                const SizedBox(width: 10),
-                sorting,
-                const SizedBox(width: 6),
-                viewToggle,
-              ])
-            else if (inline)
-              Row(children: [
-                Expanded(child: search),
-                const SizedBox(width: 8),
-                widget.monthSummary,
-                const SizedBox(width: 8),
-                filters,
-                const SizedBox(width: 4),
-                options,
-              ])
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
+            WorkspaceSurface(
+              key: const ValueKey('workers-directory-toolbar-surface'),
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    width:
-                        (constraints.maxWidth - 24).clamp(160, 320).toDouble(),
-                    child: search,
-                  ),
-                  widget.monthSummary,
-                  filters,
-                  options,
+                  // ── tabs + add button ──
+                  if (inline)
+                    Row(children: [
+                      Expanded(child: tabs),
+                      const SizedBox(width: 8),
+                      add,
+                    ])
+                  else
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [tabs, add],
+                    ),
+                  const SizedBox(height: 10),
+
+                  if (fullToolbar)
+                    Row(children: [
+                      widget.monthSummary,
+                      const SizedBox(width: 10),
+                      statusFilters,
+                      const SizedBox(width: 12),
+                      Expanded(child: search),
+                      const SizedBox(width: 10),
+                      sorting,
+                      const SizedBox(width: 6),
+                      viewToggle,
+                    ])
+                  else if (inline)
+                    Row(children: [
+                      Expanded(child: search),
+                      const SizedBox(width: 8),
+                      widget.monthSummary,
+                      const SizedBox(width: 8),
+                      filters,
+                      const SizedBox(width: 4),
+                      options,
+                    ])
+                  else
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: (toolbarWidth - 24).clamp(160, 320).toDouble(),
+                          child: search,
+                        ),
+                        widget.monthSummary,
+                        filters,
+                        options,
+                      ],
+                    ),
                 ],
               ),
+            ),
             const SizedBox(height: 10),
 
             // ── worker list (flat) ──

@@ -17,6 +17,48 @@ import 'package:hexora/theme/themes/navigation_theme.dart';
 import 'package:hexora/theme/themes/theme_variant.dart';
 
 void main() {
+  testWidgets(
+      'nested category menu excludes workspace chrome and toggles locally',
+      (tester) async {
+    var collapsed = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SidebarHeaderScope(
+          integratesCollapseToggle: true,
+          builder: (_, __) => const Text('Global Menu'),
+          child: SidebarFooterScope(
+            builder: (_, __) => const Text('Workspace account'),
+            child: SecondarySidebarTopInsetScope(
+              topInset: 48,
+              title: 'Workspace title',
+              child: StatefulBuilder(
+                builder: (context, update) => SizedBox(
+                  width: collapsed ? 52 : 204,
+                  height: 400,
+                  child: SidebarEdgeShell(
+                    inheritWorkspaceNavigation: false,
+                    collapsed: collapsed,
+                    onToggle: () => update(() => collapsed = !collapsed),
+                    child: const Text('Categories'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Global Menu'), findsNothing);
+    expect(find.text('Workspace account'), findsNothing);
+    expect(find.text('Workspace title'), findsNothing);
+    expect(find.text('Categories'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Categories')).dy, 0);
+    await tester.tap(find.byType(SidebarCollapseToggle));
+    await tester.pumpAndSettle();
+    expect(collapsed, isTrue);
+    expect(find.byTooltip('Expand menu'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('unified menu grid keeps its size during rapid reversals',
       (tester) async {
     final controller = AnimationController(

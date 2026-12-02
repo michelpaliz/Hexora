@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/models/groups/group.dart';
@@ -45,6 +46,7 @@ void main() {
                     advanceAmount: 60,
                     roleTag: 'Jardinero')),
             showPartners: false,
+            selectedWorkerId: '0',
             onTabChanged: (_) {},
             monthSummary: const Text('octubre de 2026'),
             statusFilter: WorkerStatusFilter.all,
@@ -58,6 +60,29 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      final toolbar =
+          find.byKey(const ValueKey('workers-directory-toolbar-surface'));
+      final toolbarMaterial = tester.widget<Material>(
+          find.descendant(of: toolbar, matching: find.byType(Material)).first);
+      expect(toolbarMaterial.color,
+          WorkspaceSurfaces.of(tester.element(toolbar)).functional);
+      expect(tester.getSize(toolbar).height, lessThan(200));
+      expect(find.descendant(of: toolbar, matching: find.byType(TextField)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: toolbar, matching: find.byType(WorkerListSection)),
+          findsNothing);
+      final selectedRow = find.byKey(const ValueKey('worker-list-row-0'));
+      final idleRow = find.byKey(const ValueKey('worker-list-row-1'));
+      final selectedMaterial = tester.widget<Material>(find
+          .descendant(of: selectedRow, matching: find.byType(Material))
+          .first);
+      final idleMaterial = tester.widget<Material>(
+          find.descendant(of: idleRow, matching: find.byType(Material)).first);
+      expect(selectedMaterial.color,
+          WorkspaceSurfaces.of(tester.element(selectedRow)).selectedRow);
+      expect(idleMaterial.color, Colors.transparent);
       WorkerListSection list() =>
           tester.widget<WorkerListSection>(find.byType(WorkerListSection));
       expect(list().workers.length, 8);

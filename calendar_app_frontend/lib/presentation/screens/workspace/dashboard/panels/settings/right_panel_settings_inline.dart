@@ -484,7 +484,9 @@ class _SettingsInlinePanelState extends State<SettingsInlinePanel> {
         alignment: Alignment.topLeft,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: _selectedSection == 'sysconfig'
+            maxWidth: _selectedSection == 'billing'
+                ? double.infinity
+                : _selectedSection == 'sysconfig'
                 ? _personalSettingsMaxWidth
                 : _settingsContentMaxWidth,
           ),

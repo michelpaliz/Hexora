@@ -8,6 +8,8 @@ import 'package:hexora/presentation/shared/widgets/financial/hexora_financial_ta
 import 'package:hexora/presentation/shared/widgets/navigation_popup_menu_item.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/shared/delivery_status_badge.dart';
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
+import 'package:hexora/theme/components/workspace_surface.dart';
 import 'package:hexora/presentation/shared/widgets/documents/document_detail_tabs.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
@@ -647,16 +649,16 @@ class _PresupuestoDocumentActionsViewState
     }
     final documents = _visibleDocuments;
 
-    final cs = Theme.of(context).colorScheme;
     final narrow = MediaQuery.sizeOf(context).width < 760;
     final list = narrow
         ? ListView(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
             children: [
               if (_selected.isEmpty)
-                _mobileFilterToolbar(context, documents)
+                WorkspaceSurface(
+                    child: _mobileFilterToolbar(context, documents))
               else
-                _mobileSelectionToolbar(context),
+                WorkspaceSurface(child: _mobileSelectionToolbar(context)),
               const SizedBox(height: 8),
               _documentTable(documents),
             ],
@@ -666,17 +668,14 @@ class _PresupuestoDocumentActionsViewState
             children: [
               Container(
                 decoration: BoxDecoration(
-                  color: cs.surface,
+                  color: Colors.transparent,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.38),
-                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
+                    WorkspaceSurface(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                       child: _filterToolbar(context),
                     ),
@@ -1452,8 +1451,11 @@ class _DocumentRow extends StatelessWidget {
               fontSize: HexoraTypography.body,
               color: muted ? cs.onSurfaceVariant : cs.onSurface));
       return Material(
-        color: cs.surface,
+        color: selected
+            ? WorkspaceSurfaces.of(context).selectedRow
+            : WorkspaceSurfaces.of(context).inactiveRow,
         child: InkWell(
+            hoverColor: WorkspaceSurfaces.of(context).hover,
             onTap: onOpen,
             child: Container(
               constraints: const BoxConstraints(
@@ -1601,8 +1603,11 @@ class _DocumentRow extends StatelessWidget {
         ? ''
         : NumberFormat.currency(locale: 'es_ES', symbol: '€').format(amount);
     return Material(
-      color: selected ? cs.primary.withValues(alpha: 0.06) : Colors.transparent,
+      color: selected
+          ? WorkspaceSurfaces.of(context).selectedRow
+          : WorkspaceSurfaces.of(context).inactiveRow,
       child: InkWell(
+        hoverColor: WorkspaceSurfaces.of(context).hover,
         onTap: onOpen,
         child: Container(
           padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
@@ -1730,7 +1735,7 @@ class _DocumentRow extends StatelessWidget {
       tooltip: 'Más acciones',
       offset: const Offset(0, 46),
       elevation: 8,
-      color: cs.surfaceContainerLowest,
+      color: WorkspaceSurfaces.of(context).functional,
       surfaceTintColor: Colors.transparent,
       constraints: const BoxConstraints(minWidth: 220),
       shape: RoundedRectangleBorder(

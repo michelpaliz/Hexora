@@ -139,8 +139,8 @@ class InvoiceAppearanceFields extends StatelessWidget {
           key: const ValueKey('document-design-two-columns'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              flex: 4,
+            SizedBox(
+              width: ((constraints.maxWidth - 20) * .4).clamp(0, 420),
               child: Column(
                 key: const ValueKey('document-design-controls'),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -153,7 +153,6 @@ class InvoiceAppearanceFields extends StatelessWidget {
             ),
             const SizedBox(width: 20),
             Expanded(
-              flex: 6,
               child: _PreviewSurface(
                 child: DocumentDesignPreview(
                   groupId: groupId,

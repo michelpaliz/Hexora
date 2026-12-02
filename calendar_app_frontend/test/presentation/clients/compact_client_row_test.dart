@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/models/clients/client.dart';
@@ -50,6 +51,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.byType(HexoraStatusBadge), findsNothing);
+        final row = find.byType(HexoraListRow);
+        final material = tester.widget<Material>(
+            find.descendant(of: row, matching: find.byType(Material)).first);
+        expect(material.color,
+            WorkspaceSurfaces.of(tester.element(row)).selectedRow);
         if (scale == 1) {
           expect(tester.getSize(find.byType(HexoraListRow)).height,
               lessThanOrEqualTo(60));

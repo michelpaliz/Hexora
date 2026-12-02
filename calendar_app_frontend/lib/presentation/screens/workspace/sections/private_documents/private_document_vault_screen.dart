@@ -1,6 +1,7 @@
 import 'package:hexora/presentation/shared/widgets/sidebar_edge_shell.dart';
 import 'package:hexora/theme/themes/navigation_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/models/documents/private_document.dart';
 import 'package:hexora/services/documents/private_documents_api.dart';
@@ -625,6 +626,7 @@ class _CategoryRail extends StatelessWidget {
       curve: HexoraMotion.emphasized,
       width: collapsed ? NavigationTokens.railWidth : 204,
       child: SidebarEdgeShell(
+        inheritWorkspaceNavigation: false,
         collapsed: collapsed,
         onToggle: onToggleCollapse,
         backgroundColor: cs.surface,
@@ -878,10 +880,18 @@ class _DocumentTableRow extends StatelessWidget {
         : '—';
 
     return Material(
-      color: selected ? cs.primary.withValues(alpha: 0.08) : Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
+      color: selected
+          ? WorkspaceSurfaces.of(context).selectedRow
+          : WorkspaceSurfaces.of(context).inactiveRow,
+      shape: BorderDirectional(
+          start: BorderSide(
+              width: 2,
+              color: selected
+                  ? WorkspaceSurfaces.of(context).indicator
+                  : Colors.transparent)),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
+        hoverColor: WorkspaceSurfaces.of(context).hover,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
@@ -993,11 +1003,17 @@ class _DocumentListTile extends StatelessWidget {
 
     return Material(
       color: selected
-          ? cs.primary.withValues(alpha: 0.08)
-          : cs.surfaceContainerHighest.withValues(alpha: 0.22),
-      borderRadius: BorderRadius.circular(10),
+          ? WorkspaceSurfaces.of(context).selectedRow
+          : WorkspaceSurfaces.of(context).inactiveRow,
+      shape: BorderDirectional(
+          start: BorderSide(
+              width: 2,
+              color: selected
+                  ? WorkspaceSurfaces.of(context).indicator
+                  : Colors.transparent)),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
+        hoverColor: WorkspaceSurfaces.of(context).hover,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),

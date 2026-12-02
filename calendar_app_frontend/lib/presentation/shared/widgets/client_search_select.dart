@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/models/clients/client.dart';
 import 'package:hexora/presentation/screens/workspace/sections/services_clients/widgets/clients_search_filters.dart';
 import 'package:hexora/presentation/screens/workspace/sections/services_clients/widgets/common_views.dart';
@@ -450,7 +451,8 @@ class _ClientSearchSelectState extends State<ClientSearchSelect> {
                     fontWeight: FontWeight.w600,
                   ),
                   selected: selected,
-                  selectedBackgroundColor: cs.surface,
+                  selectedBackgroundColor:
+                      WorkspaceSurfaces.of(context).selectedRow,
                   showLeadingStripe: true,
                   borderRadius: BorderRadius.circular(8),
                   trailing: selected

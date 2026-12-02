@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/theme/themes/mobile_theme.dart';
 
 import 'package:hexora/theme/colors/app_colors.dart';
 
 class CardSurface {
   static Color bg(BuildContext context) {
-    if (MobileTheme.isActive(context)) {
-      return Theme.of(context).colorScheme.surfaceContainerLow;
-    }
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return isDark ? AppDarkColors.surface : AppColors.surface.withValues(alpha: 0.98);
+    return WorkspaceSurfaces.of(context).functional;
   }
 
   static Color border(BuildContext context) {
@@ -63,7 +60,7 @@ class ThemedCard extends StatelessWidget {
     this.margin = EdgeInsets.zero,
     this.padding,
     this.radius = 12,
-    this.elevation = 1.0,
+    this.elevation = 0,
     this.clip = Clip.antiAlias,
     this.child,
     this.constrainedMinHeight,

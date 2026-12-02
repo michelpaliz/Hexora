@@ -2,6 +2,7 @@ import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/components/workspace_surface.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/models/groups/group.dart';
@@ -653,7 +654,7 @@ class _WorkerTimeTrackingViewState extends State<_WorkerTimeTrackingView> {
         if (widget.embedded) {
           return Column(
             children: [
-              Padding(
+              WorkspaceSurface(
                 padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
                 child: Row(
                   children: [

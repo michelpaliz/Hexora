@@ -1257,7 +1257,6 @@ class _ClientRow extends StatelessWidget {
       verticalPadding: 2,
       separatorWidth: 0,
       margin: EdgeInsets.zero,
-      selectedBackgroundColor: cs.surface,
       selectedIndicatorWidth: 3,
       selectedEdgeColor: ClientsListPanel.selectionEdgeColor(cs),
       child: Row(children: [

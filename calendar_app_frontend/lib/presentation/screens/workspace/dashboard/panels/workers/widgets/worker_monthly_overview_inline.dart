@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
+import 'package:hexora/theme/components/workspace_surface.dart';
 import 'package:hexora/models/groups/group.dart';
 import 'package:hexora/models/workers/worker.dart';
 import 'package:hexora/services/time_tracking/repository/time_tracking_repository.dart';
@@ -452,6 +454,7 @@ class _WorkerMonthlyOverviewInlineState
                 // YearSwitcher.onBack), so the panel no longer renders its own
                 // standalone toolbar row and the wasted vertical space is gone.
                 showBorder: false,
+                backgroundColor: WorkspaceSurfaces.of(context).canvas,
                 showToolbarDivider: false,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -460,15 +463,18 @@ class _WorkerMonthlyOverviewInlineState
                       flex: 3,
                       child: Column(
                         children: [
-                          YearSwitcher(
-                            year: _year,
-                            onBack: widget.onBack,
-                            onYearChanged: (newYear) {
-                              setState(() => _year = newYear);
-                              widget.onPeriodChanged
-                                  ?.call(newYear, _selectedMonth);
-                              _loadAllMonths();
-                            },
+                          WorkspaceSurface(
+                            padding: EdgeInsets.zero,
+                            child: YearSwitcher(
+                              year: _year,
+                              onBack: widget.onBack,
+                              onYearChanged: (newYear) {
+                                setState(() => _year = newYear);
+                                widget.onPeriodChanged
+                                    ?.call(newYear, _selectedMonth);
+                                _loadAllMonths();
+                              },
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Expanded(

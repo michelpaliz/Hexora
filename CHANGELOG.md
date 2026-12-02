@@ -35,6 +35,22 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- Banking transaction lists now use transparent inactive rows, white selected/active rows with blue indicators and compact white headers, with equivalent dark-mode surfaces. (`workspace-surface-hierarchy`)
+
+- Worker monthly hours now keep unused space blue, with compact white year/detail controls and white selected months instead of a full-height white panel. (`workspace-surface-hierarchy`)
+
+- Propuestas now keeps its list on the blue workspace, with a compact white toolbar, transparent inactive rows and consistent selection colors across desktop and mobile. (`workspace-surface-hierarchy`)
+
+- Invoice, receipt and quotation rows, client search selections and service rows now share consistent selection surfaces; services retain clear selection in dark mode without hover shadows. (`workspace-surface-hierarchy`)
+
+- Business-document and review selections now use consistent white surfaces, invoice and expense review rows stay transparent when inactive, and client rows and Telegram filters follow the shared light/dark selection colors. (`workspace-surface-hierarchy`)
+
+- Shared navigation, lists, cards, search and table controls now use a consistent light-blue workspace with compact white functional surfaces and clearer selection states, including dark-mode equivalents. (`workspace-surface-hierarchy`)
+
+- Worker and partner directories use the blue workspace canvas with a compact white tabs-and-filters toolbar, white selected rows and content-sized editing forms, keeping unused space light while preserving compact details and responsive save/remove actions. (`workers-directory-detail-layout`)
+
+- Business document design settings use the available workspace width, keeping controls compact and giving the preview more room on wide screens.
+
 - Receipt and quotation creation menus now match invoice navigation sizing, with expand/collapse above the steps and independent menu state.
 
 - Document design samples show a distinct Compact arrangement and a refined Modern header with readable business names across invoices, receipts and quotations. (`unified-commercial-document-design`; draft in backend `release-notes/unified-commercial-document-design.md`)
@@ -42,6 +58,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Invoices, receipts and quotations share creation-mode controls and responsive chat/draft navigation. Receipt conversations survive mode switches, and receipt/quotation editors fit the available workspace while keeping document-specific actions. (`document-creation-ai-chat`)
 
 - Receipt and quotation creation now use the invoice editor's Manual / AI chat / JSON menu and an inline conversation and draft workspace, so users can review proposals without leaving the document step. (`document-creation-ai-chat`)
+- Converting a quotation into an invoice now shows clearer invoice-type choices, advance presets, estimated financial totals, billing progress and linked invoice history before the draft is created, while retaining backend-controlled availability and final calculations. (`quotation-invoice-conversion-review`)
 
 - Invoice AI now creates standard items within the selected grouping, keeps existing custom groups and informational blocks when applying suggestions, and previews proposals with the selected grouping. (`invoice-flat-grouping`)
 
@@ -130,6 +147,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Business document categories no longer repeat the main Menu header; the category sidebar keeps its own collapse control without duplicating workspace navigation.
+
 - Font and text-size controls are available in the main document settings screen as well as the billing-profile dialog, with saved values restored when reopening settings. (`unified-commercial-document-design`)
 
 - AI proposals for independent invoice groups reject repeated or invalid existing-item references before changing the editor, preventing silent loss of concepts. (`invoice-flat-grouping`)
@@ -141,6 +160,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Previously recorded invoice emails no longer produce a new-send success message when the server skips a duplicate request; an English or Spanish message explains that no new email was sent. (`invoice-sending-center`)
 
 - Invoice email sending now shows preparation feedback while loading the optional signature preview, prevents duplicate review dialogs, and displays composer errors next to Send. Attachment uploads explain why sending is temporarily unavailable, and refreshing invoice counts no longer delays send confirmation. (`invoice-sending-center`)
+- Invoice list controls now adapt to the available toolbar width without clipping or showing an overflow warning, and the redundant pending-sends shortcut has been removed from the list header.
 
 - Invoice AI displays a localized explanation when historical-design protection prevents saving, while retaining the user's edits for retry. (`invoice-global-notes`)
 - Invoice date fields now distinguish an unchanged value from an explicit removal when copying, saving and reopening blocks. (`invoice-global-notes`)

@@ -124,6 +124,60 @@ class _Repository implements ITimeTrackingRepository {
 }
 
 void main() {
+  testWidgets('worker editor actions fit a compact detail panel',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = TabController(length: 2, vsync: tester);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.fromBrightness(Brightness.light),
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+          body: Center(
+              child: SizedBox(
+        width: 350,
+        height: 850,
+        child: WorkersFormPanel(
+          group: Group(
+              id: 'group',
+              name: 'Team',
+              ownerId: 'owner',
+              userRoles: const {},
+              userIds: const [],
+              createdTime: DateTime(2026),
+              description: ''),
+          repo: _Repository(),
+          getToken: () async => 'test',
+          selectedWorker: const Worker(
+              id: 'worker',
+              groupId: 'group',
+              displayName: 'Trejo',
+              status: WorkerStatus.active),
+          allWorkers: const [],
+          onSaved: (_, __) {},
+          tabController: controller,
+        ),
+      ))),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Trejo'), findsWidgets);
+    final surface = find.byKey(const ValueKey('worker-edit-form-surface'));
+    expect(tester.getSize(surface).height, lessThan(750));
+    expect(tester.getTopLeft(surface).dy,
+        greaterThan(tester.getTopLeft(find.byType(WorkersFormPanel)).dy));
+    final remove = find.text('Eliminar trabajador');
+    await tester.ensureVisible(remove);
+    await tester.pumpAndSettle();
+    expect(remove, findsOneWidget);
+    expect(
+        find.widgetWithText(HexoraButton, 'Guardar cambios'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('workers panel uses compact navigation on mobile',
       (tester) async {
     tester.view.physicalSize = const Size(475, 844);
@@ -353,6 +407,15 @@ void main() {
     expect(tester.takeException(), isNull);
     final directoryRect = tester.getRect(find.byType(WorkerDirectoryView));
     final formRect = tester.getRect(find.byType(WorkersFormPanel));
+    expect(find.byKey(const ValueKey('workers-directory-surface')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('workers-details-surface')), findsOneWidget);
+    expect(
+        tester
+            .getSize(find.byKey(const ValueKey('workers-details-surface')))
+            .width,
+        lessThanOrEqualTo(520));
     expect(directoryRect.right, lessThan(formRect.left));
     expect(directoryRect.top, formRect.top);
     expect(directoryRect.width, greaterThan(formRect.width));

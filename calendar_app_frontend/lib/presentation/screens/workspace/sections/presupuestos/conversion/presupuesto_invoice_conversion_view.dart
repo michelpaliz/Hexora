@@ -21,6 +21,30 @@ enum _PresupuestoConversionType { advance, finalInvoice, fullFinalInvoice }
 
 enum _AdvanceAmountMode { percent, fixedGross }
 
+class _ConversionFinancialPreview {
+  const _ConversionFinancialPreview({
+    this.proposalBase,
+    this.proposalVat,
+    this.proposalGross,
+    this.previousGross,
+    this.currentBase,
+    this.currentVat,
+    this.currentGross,
+    this.remainingGross,
+    required this.isEstimate,
+  });
+
+  final double? proposalBase;
+  final double? proposalVat;
+  final double? proposalGross;
+  final double? previousGross;
+  final double? currentBase;
+  final double? currentVat;
+  final double? currentGross;
+  final double? remainingGross;
+  final bool isEstimate;
+}
+
 class PresupuestoInvoiceConversionView extends StatefulWidget {
   const PresupuestoInvoiceConversionView({
     super.key,
@@ -120,6 +144,87 @@ class _PresupuestoInvoiceConversionViewState
     final presupuesto = _selectedPresupuesto;
     if (presupuesto == null) return const <AdvanceInvoiceCandidate>[];
     return extractAdvanceInvoiceCandidatesFromPresupuesto(presupuesto);
+  }
+
+  _ConversionFinancialPreview get _financialPreview {
+    final presupuesto = _selectedPresupuesto;
+    if (presupuesto == null) {
+      return const _ConversionFinancialPreview(isEstimate: true);
+    }
+
+    double? valueFor(List<String> keys) {
+      for (final key in keys) {
+        final value = _toDouble(presupuesto[key]);
+        if (value != null) return value;
+      }
+      return null;
+    }
+
+    final proposalGross = _presupuestoTotal(presupuesto);
+    final proposalBase = valueFor(
+      const ['subtotal', 'taxableBase', 'baseAmount', 'netTotal'],
+    );
+    final proposalVat = valueFor(
+      const ['taxTotal', 'vatTotal', 'ivaTotal', 'totalTax'],
+    );
+    final knownAdvances = _selectedLinkedInvoices
+        .where((record) => record.isAdvance && record.total != null)
+        .map((record) => record.total!)
+        .toList(growable: false);
+    final previousGross = knownAdvances.isEmpty
+        ? null
+        : knownAdvances.fold<double>(0, (sum, value) => sum + value);
+
+    double? currentBase;
+    double? currentVat;
+    double? currentGross;
+    switch (_conversionType) {
+      case _PresupuestoConversionType.advance:
+        if (_advanceAmountMode == _AdvanceAmountMode.fixedGross) {
+          final fixed = _parseDouble(_advanceFixedAmountController.text);
+          currentGross = fixed != null && fixed > 0 ? fixed : null;
+        } else {
+          final percent = _parseDouble(_advancePercentController.text);
+          if (percent != null && percent > 0 && percent <= 100) {
+            final factor = percent / 100;
+            currentGross =
+                proposalGross == null ? null : proposalGross * factor;
+            currentBase = proposalBase == null ? null : proposalBase * factor;
+            currentVat = proposalVat == null ? null : proposalVat * factor;
+          }
+        }
+      case _PresupuestoConversionType.finalInvoice:
+        if (proposalGross != null && previousGross != null) {
+          currentGross = (proposalGross - previousGross)
+              .clamp(0, double.infinity)
+              .toDouble();
+        }
+      case _PresupuestoConversionType.fullFinalInvoice:
+        currentGross = proposalGross;
+        currentBase = proposalBase;
+        currentVat = proposalVat;
+    }
+
+    final invoicedAfterCurrent = (previousGross ?? 0) + (currentGross ?? 0);
+    final remainingGross = proposalGross == null || currentGross == null
+        ? null
+        : (proposalGross - invoicedAfterCurrent)
+            .clamp(0, double.infinity)
+            .toDouble();
+
+    return _ConversionFinancialPreview(
+      proposalBase: proposalBase,
+      proposalVat: proposalVat,
+      proposalGross: proposalGross,
+      previousGross: previousGross,
+      currentBase: currentBase,
+      currentVat: currentVat,
+      currentGross: currentGross,
+      remainingGross: remainingGross,
+      isEstimate:
+          _conversionType != _PresupuestoConversionType.fullFinalInvoice ||
+              _presupuestoVatRates(presupuesto).length > 1,
+    );
   }
 
   Future<void> _loadPresupuestos({required bool keepSelection}) async {
@@ -615,7 +720,9 @@ class _PresupuestoInvoiceConversionViewState
   }
 
   Future<void> _previewSelectedPresupuesto() async {
-    final pdfPrefix = Localizations.localeOf(context).languageCode == 'es' ? 'presupuesto' : 'budget';
+    final pdfPrefix = Localizations.localeOf(context).languageCode == 'es'
+        ? 'presupuesto'
+        : 'budget';
     final presupuesto = _selectedPresupuesto;
     final presupuestoId = _selectedPresupuestoId?.trim() ?? '';
     if (presupuesto == null || presupuestoId.isEmpty || _previewingPdf) return;
@@ -1208,6 +1315,10 @@ class _PresupuestoInvoiceConversionViewState
             ? 'Factura completa del presupuesto $presupuestoNumber'
             : 'Complete invoice from proposal $presupuestoNumber';
     }
+    final financialPreview = _financialPreview;
+    invoiceGross ??= financialPreview.currentGross;
+    invoiceBase ??= financialPreview.currentBase;
+    invoiceVat ??= financialPreview.currentVat;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -1471,93 +1582,19 @@ class _PresupuestoInvoiceConversionViewState
         };
       }
 
-      Widget typeLabel(
-        String label,
-        _PresupuestoConversionType type,
-        bool enabled,
-      ) =>
-          enabled
-              ? Text(label)
-              : Tooltip(
-                  message: disabledTypeReason(type),
-                  child: Text(label),
-                );
-
       final formContent = SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // â”€â”€ Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: cs.primaryContainer.withValues(alpha: 0.55),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Text(
-                      clientName.isNotEmpty ? clientName[0].toUpperCase() : '?',
-                      style: typo.bodyLarge.copyWith(
-                        fontWeight: FontWeight.w900,
-                        color: cs.primary,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        clientName,
-                        style: typo.bodyLarge.copyWith(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 14,
-                          color: cs.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              '${_presupuestoNumber(presupuesto)} · ${_formatDate(_presupuestoDate(presupuesto))}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: typo.bodySmall.copyWith(
-                                color: cs.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          _TinyPill(
-                            label: _formatStatusLabel(statusStr),
-                            background: statusColor.withValues(alpha: 0.14),
-                            foreground: statusColor,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                HexoraButton(
-                  onPressed: _showPresupuestoSelector,
-                  variant: HexoraButtonVariant.secondary,
-                  size: HexoraButtonSize.compact,
-                  icon: Icons.swap_horiz_rounded,
-                  label: _isSpanish ? 'Cambiar' : 'Change',
-                ),
-              ],
+            _buildSelectedQuotationHeader(
+              presupuesto: presupuesto,
+              clientName: clientName,
+              statusStr: statusStr,
+              statusColor: statusColor,
+              cs: cs,
+              typo: typo,
             ),
             const SizedBox(height: 8),
 
@@ -1569,7 +1606,7 @@ class _PresupuestoInvoiceConversionViewState
                       size: 13, color: cs.onSurfaceVariant),
                   const SizedBox(width: 5),
                   Text(
-                    _isSpanish ? 'Facturas enlazadas' : 'Linked invoices',
+                    _isSpanish ? 'Historial de facturación' : 'Billing history',
                     style: typo.bodySmall.copyWith(
                       fontWeight: FontWeight.w700,
                       color: cs.onSurfaceVariant,
@@ -1602,6 +1639,12 @@ class _PresupuestoInvoiceConversionViewState
                   child: _LinkedInvoiceCard(
                     record: record,
                     isSpanish: _isSpanish,
+                    dateLabel: record.issueDate == null
+                        ? null
+                        : _formatDate(record.issueDate),
+                    amountLabel: record.total == null
+                        ? null
+                        : _currencyFormatter.format(record.total),
                     onOpen: widget.onOpenInvoiceId != null
                         ? () => widget.onOpenInvoiceId!(record.id)
                         : null,
@@ -1683,64 +1726,88 @@ class _PresupuestoInvoiceConversionViewState
                         ),
                       ),
                       const SizedBox(height: 5),
-                      Tooltip(
-                        message: _isSpanish
-                            ? 'Las opciones desactivadas no están disponibles según las facturas ya vinculadas y el estado del presupuesto.'
-                            : 'Disabled options are unavailable because of the proposal status or its linked invoices.',
-                        child: SegmentedButton<_PresupuestoConversionType>(
-                          style: const ButtonStyle(
-                            visualDensity: VisualDensity.compact,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            minimumSize: WidgetStatePropertyAll(Size(0, 36)),
-                            padding: WidgetStatePropertyAll(
-                              EdgeInsets.symmetric(horizontal: 10),
-                            ),
-                          ),
-                          segments: [
-                            ButtonSegment<_PresupuestoConversionType>(
-                              value: _PresupuestoConversionType.advance,
-                              icon:
-                                  const Icon(Icons.percent_outlined, size: 15),
-                              label: typeLabel(
-                                _isSpanish ? 'Anticipo' : 'Advance',
-                                _PresupuestoConversionType.advance,
-                                actionState.canCreateAdvance,
-                              ),
-                              enabled: actionState.canCreateAdvance,
-                            ),
-                            ButtonSegment<_PresupuestoConversionType>(
-                              value: _PresupuestoConversionType.finalInvoice,
-                              icon: const Icon(Icons.receipt_long_outlined,
-                                  size: 15),
-                              label: typeLabel(
-                                _isSpanish ? 'Final' : 'Final',
-                                _PresupuestoConversionType.finalInvoice,
-                                actionState.canCreateFinal,
-                              ),
-                              enabled: actionState.canCreateFinal,
-                            ),
-                            ButtonSegment<_PresupuestoConversionType>(
-                              value:
-                                  _PresupuestoConversionType.fullFinalInvoice,
-                              icon:
-                                  const Icon(Icons.payments_outlined, size: 15),
-                              label: typeLabel(
-                                _isSpanish ? 'Completa' : 'Complete',
-                                _PresupuestoConversionType.fullFinalInvoice,
-                                actionState.canCreateFullFinal,
-                              ),
-                              enabled: actionState.canCreateFullFinal,
-                            ),
-                          ],
-                          selected: {_conversionType},
-                          onSelectionChanged: (selected) {
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          void select(_PresupuestoConversionType type) {
                             setState(() {
-                              _conversionType = selected.first;
+                              _conversionType = type;
                               _submitError = null;
                               _configurationDirty = true;
                             });
-                          },
-                        ),
+                          }
+
+                          final cards = <Widget>[
+                            _ConversionTypeCard(
+                              icon: Icons.percent_outlined,
+                              title: _isSpanish ? 'Anticipo' : 'Advance',
+                              subtitle: _isSpanish
+                                  ? 'Cobro parcial.'
+                                  : 'Partial billing.',
+                              selected: _conversionType ==
+                                  _PresupuestoConversionType.advance,
+                              enabled: actionState.canCreateAdvance,
+                              disabledReason: disabledTypeReason(
+                                _PresupuestoConversionType.advance,
+                              ),
+                              onTap: () => select(
+                                _PresupuestoConversionType.advance,
+                              ),
+                            ),
+                            _ConversionTypeCard(
+                              icon: Icons.receipt_long_outlined,
+                              title: 'Final',
+                              subtitle: _isSpanish
+                                  ? 'Liquidar anticipo.'
+                                  : 'Settle the advance.',
+                              selected: _conversionType ==
+                                  _PresupuestoConversionType.finalInvoice,
+                              enabled: actionState.canCreateFinal,
+                              disabledReason: disabledTypeReason(
+                                _PresupuestoConversionType.finalInvoice,
+                              ),
+                              onTap: () => select(
+                                _PresupuestoConversionType.finalInvoice,
+                              ),
+                            ),
+                            _ConversionTypeCard(
+                              icon: Icons.payments_outlined,
+                              title: _isSpanish ? 'Completa' : 'Complete',
+                              subtitle: _isSpanish
+                                  ? 'Importe íntegro.'
+                                  : 'Full amount.',
+                              selected: _conversionType ==
+                                  _PresupuestoConversionType.fullFinalInvoice,
+                              enabled: actionState.canCreateFullFinal,
+                              disabledReason: disabledTypeReason(
+                                _PresupuestoConversionType.fullFinalInvoice,
+                              ),
+                              onTap: () => select(
+                                _PresupuestoConversionType.fullFinalInvoice,
+                              ),
+                            ),
+                          ];
+                          if (constraints.maxWidth < 520) {
+                            return Column(
+                              children: [
+                                for (var i = 0; i < cards.length; i++) ...[
+                                  cards[i],
+                                  if (i < cards.length - 1)
+                                    const SizedBox(height: 6),
+                                ],
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var i = 0; i < cards.length; i++) ...[
+                                Expanded(child: cards[i]),
+                                if (i < cards.length - 1)
+                                  const SizedBox(width: 6),
+                              ],
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 10),
                       if (_submitError != null &&
@@ -1778,6 +1845,12 @@ class _PresupuestoInvoiceConversionViewState
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
+                  final currentTotal = _financialPreview.currentGross;
+                  final totalLabel = currentTotal == null
+                      ? (_isSpanish
+                          ? 'Total: se confirmará al crear'
+                          : 'Total: confirmed when created')
+                      : '${_isSpanish ? 'Total factura' : 'Invoice total'}: ${_currencyFormatter.format(currentTotal)}';
                   final button = HexoraButton(
                     onPressed: _canSubmitSelectedConversion
                         ? _selectedSubmitAction
@@ -1788,22 +1861,34 @@ class _PresupuestoInvoiceConversionViewState
                     size: HexoraButtonSize.compact,
                   );
                   if (constraints.maxWidth < 520) {
-                    return Align(
-                      alignment: Alignment.centerRight,
-                      child: button,
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          totalLabel,
+                          style: typo.bodySmall.copyWith(
+                            color: cs.onSurface,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: button,
+                        ),
+                      ],
                     );
                   }
                   return Row(
                     children: [
                       Expanded(
                         child: Text(
-                          _isSpanish
-                              ? 'La factura se creará como borrador.'
-                              : 'The invoice will be created as a draft.',
+                          totalLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: typo.bodySmall.copyWith(
-                            color: cs.onSurfaceVariant,
+                            color: cs.onSurface,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
@@ -1827,123 +1912,338 @@ class _PresupuestoInvoiceConversionViewState
     );
   }
 
+  Widget _buildSelectedQuotationHeader({
+    required Map<String, dynamic> presupuesto,
+    required String clientName,
+    required String statusStr,
+    required Color statusColor,
+    required ColorScheme cs,
+    required AppTypography typo,
+  }) {
+    final total = _presupuestoTotal(presupuesto);
+    final identity = Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: cs.primaryContainer.withValues(alpha: 0.55),
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            clientName.isNotEmpty ? clientName[0].toUpperCase() : '?',
+            style: typo.bodyLarge.copyWith(
+              fontWeight: FontWeight.w900,
+              color: cs.primary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                clientName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: typo.bodyLarge.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: cs.onSurface,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Wrap(
+                spacing: 7,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '${_presupuestoNumber(presupuesto)} · ${_formatDate(_presupuestoDate(presupuesto))}',
+                    style: typo.bodySmall.copyWith(
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  _TinyPill(
+                    label: _formatStatusLabel(statusStr),
+                    background: statusColor.withValues(alpha: 0.14),
+                    foreground: statusColor,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final actions = Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.end,
+      children: [
+        if (total != null)
+          Text(
+            _currencyFormatter.format(total),
+            style: typo.bodyLarge.copyWith(
+              color: cs.onSurface,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        IconButton(
+          tooltip: _isSpanish ? 'Abrir vista previa' : 'Open preview',
+          visualDensity: VisualDensity.compact,
+          onPressed: _previewingPdf ? null : _previewSelectedPresupuesto,
+          icon: const Icon(Icons.picture_as_pdf_outlined, size: 19),
+        ),
+        HexoraButton(
+          onPressed: _showPresupuestoSelector,
+          variant: HexoraButtonVariant.secondary,
+          size: HexoraButtonSize.compact,
+          icon: Icons.swap_horiz_rounded,
+          label: _isSpanish ? 'Cambiar' : 'Change',
+        ),
+      ],
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.35)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 620) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                identity,
+                const SizedBox(height: 8),
+                Align(
+                    alignment: AlignmentDirectional.centerEnd, child: actions),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: identity),
+              const SizedBox(width: 12),
+              actions,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildAmountPreview(
     BuildContext context,
     ColorScheme cs,
     AppTypography typo,
   ) {
-    final presupuesto = _selectedPresupuesto;
-    if (presupuesto == null) return const SizedBox.shrink();
+    final preview = _financialPreview;
+    final unavailable =
+        _isSpanish ? 'Se confirmará al crear' : 'Confirmed when created';
 
-    double? valueFor(List<String> keys) {
-      for (final key in keys) {
-        final value = _toDouble(presupuesto[key]);
-        if (value != null) return value;
-      }
-      return null;
-    }
-
-    final proposalGross = _presupuestoTotal(presupuesto);
-    final proposalBase = valueFor(
-      const ['subtotal', 'taxableBase', 'baseAmount', 'netTotal'],
-    );
-    final proposalVat = valueFor(
-      const ['taxTotal', 'vatTotal', 'ivaTotal', 'totalTax'],
-    );
-
-    double? gross;
-    double? base;
-    double? vat;
-    switch (_conversionType) {
-      case _PresupuestoConversionType.advance:
-        if (_advanceAmountMode == _AdvanceAmountMode.fixedGross) {
-          final fixed = _parseDouble(_advanceFixedAmountController.text);
-          gross = fixed != null && fixed > 0 ? fixed : null;
-        } else {
-          final percent = _parseDouble(_advancePercentController.text);
-          if (percent != null && percent > 0 && percent <= 100) {
-            final factor = percent / 100;
-            gross = proposalGross == null ? null : proposalGross * factor;
-            base = proposalBase == null ? null : proposalBase * factor;
-            vat = proposalVat == null ? null : proposalVat * factor;
-          }
-        }
-        break;
-      case _PresupuestoConversionType.finalInvoice:
-        // The final amount can depend on the selected advance invoice. The
-        // backend remains authoritative, so no speculative total is shown.
-        break;
-      case _PresupuestoConversionType.fullFinalInvoice:
-        gross = proposalGross;
-        base = proposalBase;
-        vat = proposalVat;
-        break;
-    }
-
-    if (gross == null) {
-      return const SizedBox.shrink();
-    }
-
-    Widget metric(String label, double value, {bool emphasized = false}) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '$label ',
-              style: typo.bodySmall.copyWith(
-                color: cs.onSurfaceVariant,
-                fontSize: 11,
-              ),
+    Widget amountRow(String label, double? value, {bool emphasized = false}) {
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: typo.bodySmall.copyWith(color: cs.onSurfaceVariant),
             ),
-            Text(
-              _currencyFormatter.format(value),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value == null ? unavailable : _currencyFormatter.format(value),
+              textAlign: TextAlign.end,
               style: typo.bodySmall.copyWith(
                 color: emphasized ? cs.primary : cs.onSurface,
-                fontWeight: FontWeight.w800,
+                fontWeight: emphasized ? FontWeight.w900 : FontWeight.w700,
                 fontSize: emphasized ? 13 : 11.5,
               ),
             ),
-          ],
-        );
-
-    final isAdvance = _conversionType == _PresupuestoConversionType.advance;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-      decoration: BoxDecoration(
-        color: cs.primaryContainer.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Wrap(
-        spacing: 14,
-        runSpacing: 5,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            isAdvance
-                ? (_isSpanish ? 'Estimación' : 'Estimate')
-                : (_isSpanish ? 'Resumen' : 'Summary'),
-            style: typo.bodySmall.copyWith(
-              color: cs.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (base != null)
-            metric(
-              isAdvance && _isSpanish ? 'Base estimada' : 'Base',
-              base,
-            ),
-          if (vat != null)
-            metric(
-              isAdvance && _isSpanish ? 'IVA estimado' : 'VAT',
-              vat,
-            ),
-          metric(
-            isAdvance && _isSpanish ? 'Total estimado' : 'Total',
-            gross,
-            emphasized: true,
           ),
         ],
-      ),
+      );
+    }
+
+    final previous = preview.previousGross ?? 0;
+    final current = preview.currentGross ?? 0;
+    final total = preview.proposalGross;
+    final previousFraction = total == null || total <= 0
+        ? 0.0
+        : (previous / total).clamp(0, 1).toDouble();
+    final currentFraction = total == null || total <= 0
+        ? 0.0
+        : (current / total).clamp(0, 1 - previousFraction).toDouble();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: cs.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: cs.outlineVariant.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _isSpanish ? 'Resumen financiero' : 'Financial summary',
+                      style: typo.bodyMedium.copyWith(
+                        color: cs.onSurface,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  if (preview.isEstimate)
+                    _TinyPill(
+                      label: _isSpanish ? 'Estimación' : 'Estimate',
+                      background: cs.primaryContainer.withValues(alpha: 0.4),
+                      foreground: cs.primary,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              amountRow(
+                _isSpanish
+                    ? 'Base imponible original'
+                    : 'Original taxable base',
+                preview.proposalBase,
+              ),
+              const SizedBox(height: 5),
+              amountRow(
+                _isSpanish ? 'Total presupuesto' : 'Proposal total',
+                preview.proposalGross,
+              ),
+              if (preview.previousGross != null) ...[
+                const SizedBox(height: 5),
+                amountRow(
+                  _isSpanish
+                      ? 'Anticipos facturados'
+                      : 'Previously invoiced advances',
+                  preview.previousGross,
+                ),
+              ],
+              Divider(
+                height: 18,
+                color: cs.outlineVariant.withValues(alpha: 0.3),
+              ),
+              amountRow(
+                _isSpanish ? 'Base factura actual' : 'Current taxable base',
+                preview.currentBase,
+              ),
+              const SizedBox(height: 5),
+              amountRow('IVA', preview.currentVat),
+              const SizedBox(height: 5),
+              amountRow(
+                _isSpanish ? 'Total factura actual' : 'Current invoice total',
+                preview.currentGross,
+                emphasized: true,
+              ),
+              const SizedBox(height: 5),
+              amountRow(
+                _isSpanish ? 'Pendiente de facturar' : 'Remaining to invoice',
+                preview.remainingGross,
+              ),
+            ],
+          ),
+        ),
+        if (preview.proposalGross != null) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: cs.primaryContainer.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _isSpanish ? 'Progreso de facturación' : 'Billing progress',
+                  style: typo.bodySmall.copyWith(
+                    color: cs.onSurface,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => SizedBox(
+                      height: 8,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: ColoredBox(
+                              color: cs.surfaceContainerHighest,
+                            ),
+                          ),
+                          if (previousFraction > 0)
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: SizedBox(
+                                width: constraints.maxWidth * previousFraction,
+                                child: ColoredBox(
+                                  color: cs.primary.withValues(alpha: 0.45),
+                                ),
+                              ),
+                            ),
+                          if (currentFraction > 0)
+                            PositionedDirectional(
+                              start: constraints.maxWidth * previousFraction,
+                              width: constraints.maxWidth * currentFraction,
+                              top: 0,
+                              bottom: 0,
+                              child: ColoredBox(color: cs.primary),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      '${_isSpanish ? 'Anterior' : 'Previous'}: ${_currencyFormatter.format(previous)}',
+                      style: typo.bodySmall.copyWith(fontSize: 10.5),
+                    ),
+                    Text(
+                      '${_isSpanish ? 'Ahora' : 'Current'}: ${preview.currentGross == null ? unavailable : _currencyFormatter.format(preview.currentGross)}',
+                      style: typo.bodySmall.copyWith(
+                        fontSize: 10.5,
+                        color: cs.primary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${_isSpanish ? 'Pendiente' : 'Remaining'}: ${preview.remainingGross == null ? unavailable : _currencyFormatter.format(preview.remainingGross)}',
+                      style: typo.bodySmall.copyWith(fontSize: 10.5),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -2015,6 +2315,20 @@ class _PresupuestoInvoiceConversionViewState
               });
             },
     );
+  }
+
+  void _setAdvancePercent(double percent) {
+    final digits = percent % 1 == 0 ? 0 : 2;
+    setState(() {
+      _advanceAmountMode = _AdvanceAmountMode.percent;
+      _advancePercentController.text = percent.toStringAsFixed(digits);
+      _configurationDirty = true;
+      if (!_advanceDescriptionEdited) {
+        _advanceDescriptionController.text = _isSpanish
+            ? 'Anticipo ${percent.toStringAsFixed(digits)}% del presupuesto'
+            : 'Advance ${percent.toStringAsFixed(digits)}% from quote';
+      }
+    });
   }
 
   Widget _buildAdvanceValueField() {
@@ -2091,8 +2405,27 @@ class _PresupuestoInvoiceConversionViewState
         LayoutBuilder(builder: (context, constraints) {
           final mode = _buildAdvanceModeSelector(presupuesto);
           final amount = SizedBox(
-            width: 150,
-            child: _buildAdvanceValueField(),
+            width: 190,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _advanceAmountMode == _AdvanceAmountMode.percent
+                      ? (_isSpanish ? 'Porcentaje' : 'Percentage')
+                      : (_isSpanish
+                          ? 'Importe fijo (IVA incluido)'
+                          : 'Fixed amount (VAT included)'),
+                  style: typo.bodySmall.copyWith(
+                    color: cs.onSurfaceVariant,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                _buildAdvanceValueField(),
+              ],
+            ),
           );
           if (constraints.maxWidth >= 430) {
             return Row(
@@ -2113,7 +2446,32 @@ class _PresupuestoInvoiceConversionViewState
             ],
           );
         }),
-        const SizedBox(height: 6),
+        if (_advanceAmountMode == _AdvanceAmountMode.percent) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final preset in const [25.0, 30.0, 50.0, 70.0])
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text('${preset.toStringAsFixed(0)}%'),
+                  onPressed:
+                      _submitting ? null : () => _setAdvancePercent(preset),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 10),
+        Text(
+          _isSpanish ? 'Descripción' : 'Description',
+          style: typo.bodySmall.copyWith(
+            fontWeight: FontWeight.w700,
+            color: cs.onSurfaceVariant,
+            fontSize: 11,
+          ),
+        ),
+        const SizedBox(height: 5),
         Align(
           alignment: AlignmentDirectional.topStart,
           child: ConstrainedBox(
@@ -2125,7 +2483,9 @@ class _PresupuestoInvoiceConversionViewState
                 _configurationDirty = true;
               },
               decoration: InputDecoration(
-                labelText: _isSpanish ? 'Descripción' : 'Description',
+                hintText: _isSpanish
+                    ? 'Descripción que aparecerá en la factura'
+                    : 'Description shown on the invoice',
                 isDense: true,
               ),
             ),

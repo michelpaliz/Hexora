@@ -4,11 +4,15 @@ class _LinkedInvoiceCard extends StatelessWidget {
   const _LinkedInvoiceCard({
     required this.record,
     required this.isSpanish,
+    this.dateLabel,
+    this.amountLabel,
     this.onOpen,
   });
 
   final PresupuestoLinkedInvoiceRecord record;
   final bool isSpanish;
+  final String? dateLabel;
+  final String? amountLabel;
   final VoidCallback? onOpen;
 
   String _typeLabel(bool isSpanish) {
@@ -120,6 +124,23 @@ class _LinkedInvoiceCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (dateLabel != null)
+                      Text(
+                        dateLabel!,
+                        style: typo.bodySmall.copyWith(
+                          fontSize: 10.5,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    if (amountLabel != null)
+                      Text(
+                        amountLabel!,
+                        style: typo.bodySmall.copyWith(
+                          fontSize: 10.5,
+                          color: cs.onSurface,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                   ],
                 ),
               ],
@@ -153,6 +174,99 @@ class _LinkedInvoiceCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _ConversionTypeCard extends StatelessWidget {
+  const _ConversionTypeCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.enabled,
+    required this.disabledReason,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final bool enabled;
+  final String disabledReason;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final typo = AppTypography.of(context);
+    final foreground = enabled
+        ? (selected ? cs.primary : cs.onSurface)
+        : cs.onSurfaceVariant.withValues(alpha: 0.62);
+
+    return Tooltip(
+      message: enabled ? '' : disabledReason,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        enabled: enabled,
+        label: '$title. $subtitle${enabled ? '' : '. $disabledReason'}',
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(10),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: BoxDecoration(
+              color: selected
+                  ? cs.primaryContainer.withValues(alpha: 0.42)
+                  : cs.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: selected
+                    ? cs.primary.withValues(alpha: 0.55)
+                    : cs.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: foreground),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: typo.bodySmall.copyWith(
+                          color: foreground,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        enabled ? subtitle : disabledReason,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: typo.bodySmall.copyWith(
+                          color: cs.onSurfaceVariant.withValues(
+                            alpha: enabled ? 1 : 0.68,
+                          ),
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (selected)
+                  Icon(Icons.check_circle_rounded, size: 16, color: cs.primary),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

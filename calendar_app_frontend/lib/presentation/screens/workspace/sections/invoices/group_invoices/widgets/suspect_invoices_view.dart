@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/services/invoicing/invoice_api.dart';
 import 'package:hexora/services/suspects/suspect_invoices_api.dart';
@@ -683,7 +684,9 @@ class _InvoiceSuspectCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected ? cs.primary.withValues(alpha: 0.06) : cs.surface,
+          color: selected
+              ? WorkspaceSurfaces.of(context).selectedRow
+              : WorkspaceSurfaces.of(context).inactiveRow,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected

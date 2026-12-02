@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexora/theme/themes/app_theme.dart';
 import 'package:hexora/theme/themes/dark_theme.dart';
-import 'package:hexora/theme/themes/light_theme.dart';
+import 'package:hexora/theme/themes/neutral_light_theme.dart';
 import 'package:hexora/theme/themes/mobile_theme.dart';
 
 // Test actual foreground/background pairs, including selected controls and errors.
@@ -52,12 +52,20 @@ void main() {
 
     testWidgets('$brightness preserves non-navigation desktop and web styling',
         (tester) async {
-      final original = brightness == Brightness.dark ? darkTheme : lightTheme;
+      final original =
+          brightness == Brightness.dark ? darkTheme : neutralLightTheme;
       void expectUnrelatedThemesUnchanged(ThemeData actual) {
         expect(actual.textTheme, original.textTheme);
         expect(actual.colorScheme, original.colorScheme);
         expect(actual.inputDecorationTheme, original.inputDecorationTheme);
-        expect(actual.dataTableTheme, original.dataTableTheme);
+        // Surface colors are deliberately shared across platforms; density and
+        // typography must still retain the desktop defaults.
+        expect(actual.dataTableTheme.dataRowMinHeight,
+            original.dataTableTheme.dataRowMinHeight);
+        expect(actual.dataTableTheme.headingRowHeight,
+            original.dataTableTheme.headingRowHeight);
+        expect(actual.dataTableTheme.dataTextStyle,
+            original.dataTableTheme.dataTextStyle);
         expect(actual.filledButtonTheme, original.filledButtonTheme);
         expect(actual.iconButtonTheme, original.iconButtonTheme);
         expect(actual.extension<MobileStatusColors>(), isNull);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 import 'package:hexora/models/telegram/telegram.dart';
@@ -214,6 +215,15 @@ void main() {
           brightness: brightness,
         ));
         final cs = Theme.of(tester.element(find.byType(Scaffold))).colorScheme;
+        final surfaces = WorkspaceSurfaces.of(
+            tester.element(find.byType(TelegramChatListWidget)));
+        expect(
+            find.byWidgetPredicate((widget) =>
+                widget is AnimatedContainer &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration! as BoxDecoration).color ==
+                    surfaces.selectedTab),
+            findsWidgets);
         Finder part(String id, Finder matching) => find
             .descendant(
               of: find.byKey(ValueKey('telegram-chat-row-$id')),
@@ -224,7 +234,8 @@ void main() {
         expect(
             _decoration(tester, part('a', find.byType(AnimatedContainer)))
                 .color,
-            cs.surface);
+            WorkspaceSurfaces.of(tester.element(find.byType(Scaffold)))
+                .selectedRow);
         expect(
             _decoration(tester, part('b', find.byType(AnimatedContainer)))
                 .color,

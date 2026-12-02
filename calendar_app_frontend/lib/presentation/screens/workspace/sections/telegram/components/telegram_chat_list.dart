@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/models/telegram/telegram.dart';
 import 'package:hexora/l10n/app_localizations.dart';
 
@@ -484,13 +485,13 @@ class _FilterChip extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
-          hoverColor: cs.primary.withValues(alpha: 0.05),
+          hoverColor: WorkspaceSurfaces.of(context).hover,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: selected
-                  ? cs.primary.withValues(alpha: 0.13)
+                  ? WorkspaceSurfaces.of(context).selectedTab
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
             ),
@@ -561,12 +562,14 @@ class _ChatListItem extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
-          hoverColor: cs.primary.withValues(alpha: 0.05),
+          hoverColor: WorkspaceSurfaces.of(context).hover,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: selected ? cs.surface : Colors.transparent,
+              color: selected
+                  ? WorkspaceSurfaces.of(context).selectedRow
+                  : WorkspaceSurfaces.of(context).inactiveRow,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: selected

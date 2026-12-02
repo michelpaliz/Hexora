@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexora/presentation/screens/workspace/sections/enable_banking/statements/all_data/table/statements_all_data_table_theme.dart';
 import 'package:hexora/theme/colors/app_colors.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 
 void main() {
   double contrastRatio(Color foreground, Color background) {
@@ -24,9 +25,10 @@ void main() {
 
     for (final theme in [standard, elevated]) {
       expect(theme.headerBg.computeLuminance(), lessThan(0.08));
-      expect(theme.rowBg.computeLuminance(), lessThan(0.04));
+      expect(theme.rowBg, Colors.transparent);
       expect(contrastRatio(theme.headerText, theme.headerBg), greaterThan(7));
-      expect(contrastRatio(theme.textPrimary, theme.rowBg), greaterThan(7));
+      expect(contrastRatio(theme.textPrimary, AppDarkColors.background),
+          greaterThan(7));
       expect(theme.chipBg.computeLuminance(), lessThan(0.06));
       expect(theme.amountPositive.b, greaterThan(theme.amountPositive.r));
     }
@@ -43,8 +45,12 @@ void main() {
     );
     final theme = StatementsTableTheme.light(colorScheme);
 
-    expect(theme.headerBg, AppColors.workspaceCanvas);
-    expect(theme.rowBg, AppColors.workspaceCanvas);
+    expect(
+        theme.headerBg, WorkspaceSurfaces.fromScheme(colorScheme).functional);
+    expect(theme.rowBg, Colors.transparent);
+    expect(theme.rowSelected, AppColors.surface);
+    expect(theme.rowActive, theme.rowSelected);
+    expect(theme.rowHover, WorkspaceSurfaces.fromScheme(colorScheme).hover);
     expect(theme.rowSelected, isNot(theme.rowBg));
   });
 }

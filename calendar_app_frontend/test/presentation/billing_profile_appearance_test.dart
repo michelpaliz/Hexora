@@ -16,6 +16,8 @@ class _PreviewBillingApi extends BillingProfileApi {
     required String groupId,
     required String layout,
     required String accentColor,
+    String? fontFamily,
+    double? fontScale,
     required String language,
   }) async =>
       Uint8List.fromList(ascii.encode('%PDF-test-preview'));

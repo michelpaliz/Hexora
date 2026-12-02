@@ -61,18 +61,21 @@ class PresupuestoLinkedInvoiceRecord {
   final String number;
   final String status;
   final String invoiceType;
+  final DateTime? issueDate;
+  final double? total;
 
   const PresupuestoLinkedInvoiceRecord({
     required this.id,
     required this.number,
     required this.status,
     required this.invoiceType,
+    this.issueDate,
+    this.total,
   });
 
   bool get isAdvance => invoiceType == 'advance';
   bool get isFinal => invoiceType == 'final';
-  bool get isStandard =>
-      invoiceType == 'standard' || invoiceType == 'invoice';
+  bool get isStandard => invoiceType == 'standard' || invoiceType == 'invoice';
 
   String get displayNumber => number.trim().isEmpty ? id : number;
 
@@ -221,6 +224,8 @@ List<PresupuestoLinkedInvoiceRecord> extractLinkedInvoiceRecordsFromPresupuesto(
     required String number,
     required String status,
     required String invoiceType,
+    DateTime? issueDate,
+    double? total,
   }) {
     final normalizedId = id.trim();
     if (normalizedId.isEmpty || seen.contains(normalizedId)) return;
@@ -229,17 +234,23 @@ List<PresupuestoLinkedInvoiceRecord> extractLinkedInvoiceRecordsFromPresupuesto(
         id: normalizedId,
         number: number.trim().isEmpty ? normalizedId : number.trim(),
         status: status.trim(),
-        invoiceType: invoiceType.trim().isEmpty ? 'invoice' : invoiceType.trim(),
+        invoiceType:
+            invoiceType.trim().isEmpty ? 'invoice' : invoiceType.trim(),
+        issueDate: issueDate,
+        total: total,
       ),
     );
     seen.add(normalizedId);
   }
 
   final buckets = <MapEntry<String, dynamic>>[
-    MapEntry<String, dynamic>('advanceInvoices', presupuesto['advanceInvoices']),
+    MapEntry<String, dynamic>(
+        'advanceInvoices', presupuesto['advanceInvoices']),
     MapEntry<String, dynamic>('finalInvoices', presupuesto['finalInvoices']),
-    MapEntry<String, dynamic>('standardInvoices', presupuesto['standardInvoices']),
-    MapEntry<String, dynamic>('relatedInvoices', presupuesto['relatedInvoices']),
+    MapEntry<String, dynamic>(
+        'standardInvoices', presupuesto['standardInvoices']),
+    MapEntry<String, dynamic>(
+        'relatedInvoices', presupuesto['relatedInvoices']),
     MapEntry<String, dynamic>('linkedInvoices', presupuesto['linkedInvoices']),
     MapEntry<String, dynamic>('invoices', presupuesto['invoices']),
   ];
@@ -271,6 +282,8 @@ List<PresupuestoLinkedInvoiceRecord> extractLinkedInvoiceRecordsFromPresupuesto(
         number: (map['invoiceNumber'] ?? map['number'] ?? id).toString(),
         status: (map['status'] ?? '').toString(),
         invoiceType: type,
+        issueDate: _recordDate(map),
+        total: _recordTotal(map),
       );
     }
   }
@@ -287,6 +300,8 @@ List<PresupuestoLinkedInvoiceRecord> extractLinkedInvoiceRecordsFromPresupuesto(
       number: _recordNumber(convertedAdvance),
       status: _recordStatus(convertedAdvance),
       invoiceType: 'advance',
+      issueDate: _recordDate(convertedAdvance),
+      total: _recordTotal(convertedAdvance),
     );
   }
   final convertedFinal = _asMap(presupuesto['convertedFinalInvoice']);
@@ -296,6 +311,8 @@ List<PresupuestoLinkedInvoiceRecord> extractLinkedInvoiceRecordsFromPresupuesto(
       number: _recordNumber(convertedFinal),
       status: _recordStatus(convertedFinal),
       invoiceType: 'final',
+      issueDate: _recordDate(convertedFinal),
+      total: _recordTotal(convertedFinal),
     );
   }
   final convertedInvoice = _asMap(presupuesto['convertedInvoice']);
@@ -305,6 +322,8 @@ List<PresupuestoLinkedInvoiceRecord> extractLinkedInvoiceRecordsFromPresupuesto(
       number: _recordNumber(convertedInvoice),
       status: _recordStatus(convertedInvoice),
       invoiceType: _recordInvoiceType(convertedInvoice, fallback: 'standard'),
+      issueDate: _recordDate(convertedInvoice),
+      total: _recordTotal(convertedInvoice),
     );
   }
 
@@ -332,9 +351,10 @@ List<PresupuestoLinkedInvoiceRecord> extractLinkedInvoiceRecordsFromPresupuesto(
   );
   addRecord(
     id: (presupuesto['finalInvoiceId'] ?? '').toString(),
-    number:
-        (presupuesto['finalInvoiceNumber'] ?? presupuesto['finalInvoiceId'] ?? '')
-            .toString(),
+    number: (presupuesto['finalInvoiceNumber'] ??
+            presupuesto['finalInvoiceId'] ??
+            '')
+        .toString(),
     status: (presupuesto['finalInvoiceStatus'] ?? '').toString(),
     invoiceType: 'final',
   );
@@ -380,7 +400,9 @@ List<PresupuestoLinkedInvoiceRecord> extractLinkedInvoiceRecordsFromPresupuesto(
     final numberCompare =
         compareInvoiceLikeNumberDesc(a.displayNumber, b.displayNumber);
     if (numberCompare != 0) return numberCompare;
-    return a.displayNumber.toLowerCase().compareTo(b.displayNumber.toLowerCase());
+    return a.displayNumber
+        .toLowerCase()
+        .compareTo(b.displayNumber.toLowerCase());
   });
   return items;
 }
@@ -390,8 +412,10 @@ List<AdvanceInvoiceCandidate> extractAdvanceInvoiceCandidatesFromPresupuesto(
 ) {
   final presupuestoId = _presupuestoObjectId(presupuesto);
   final buckets = <MapEntry<String, dynamic>>[
-    MapEntry<String, dynamic>('advanceInvoices', presupuesto['advanceInvoices']),
-    MapEntry<String, dynamic>('relatedInvoices', presupuesto['relatedInvoices']),
+    MapEntry<String, dynamic>(
+        'advanceInvoices', presupuesto['advanceInvoices']),
+    MapEntry<String, dynamic>(
+        'relatedInvoices', presupuesto['relatedInvoices']),
     MapEntry<String, dynamic>('linkedInvoices', presupuesto['linkedInvoices']),
     MapEntry<String, dynamic>('invoices', presupuesto['invoices']),
   ];
@@ -412,9 +436,8 @@ List<AdvanceInvoiceCandidate> extractAdvanceInvoiceCandidatesFromPresupuesto(
           .trim()
           .toLowerCase();
       if (bucketName != 'advanceInvoices' && type != 'advance') continue;
-      final number = (map['invoiceNumber'] ?? map['number'] ?? id)
-          .toString()
-          .trim();
+      final number =
+          (map['invoiceNumber'] ?? map['number'] ?? id).toString().trim();
       final status = (map['status'] ?? '').toString().trim();
       items.add(AdvanceInvoiceCandidate(
         id: id,
@@ -519,7 +542,8 @@ int compareInvoiceLikeNumberAsc(String a, String b) {
       .map((m) => int.tryParse(m.group(0) ?? '0') ?? 0)
       .toList(growable: false);
 
-  final common = aDigits.length < bDigits.length ? aDigits.length : bDigits.length;
+  final common =
+      aDigits.length < bDigits.length ? aDigits.length : bDigits.length;
   for (var i = 0; i < common; i++) {
     final compare = aDigits[i].compareTo(bDigits[i]);
     if (compare != 0) return compare;
@@ -555,6 +579,26 @@ String _recordStatus(Map<String, dynamic> record) {
   return (record['status'] ?? '').toString().trim();
 }
 
+DateTime? _recordDate(Map<String, dynamic> record) {
+  final raw = record['issueDate'] ??
+      record['issuedAt'] ??
+      record['registeredAt'] ??
+      record['createdAt'];
+  if (raw is DateTime) return raw;
+  return raw == null ? null : DateTime.tryParse(raw.toString());
+}
+
+double? _recordTotal(Map<String, dynamic> record) {
+  final raw = record['total'] ??
+      record['totalAmount'] ??
+      record['grandTotal'] ??
+      record['amount'];
+  if (raw is num) return raw.toDouble();
+  return raw == null
+      ? null
+      : double.tryParse(raw.toString().trim().replaceAll(',', '.'));
+}
+
 String _recordInvoiceType(
   Map<String, dynamic> record, {
   String fallback = '',
@@ -588,8 +632,9 @@ void _addRecordsFromConvertedInvoiceIds(
     required String number,
     required String status,
     required String invoiceType,
-  })
-      addRecord,
+    DateTime? issueDate,
+    double? total,
+  }) addRecord,
 }) {
   final convertedInvoiceIds = presupuesto['convertedInvoiceIds'];
   if (convertedInvoiceIds is! List) return;
@@ -616,7 +661,8 @@ void _addRecordsFromConvertedInvoiceIds(
   }
 }
 
-bool _hasLinkedInvoiceType(Map<String, dynamic> presupuesto, String expectedType) {
+bool _hasLinkedInvoiceType(
+    Map<String, dynamic> presupuesto, String expectedType) {
   final normalized = expectedType.trim().toLowerCase();
   final buckets = <dynamic>[
     presupuesto['relatedInvoices'],
@@ -627,8 +673,8 @@ bool _hasLinkedInvoiceType(Map<String, dynamic> presupuesto, String expectedType
   for (final bucket in buckets) {
     if (bucket is! List) continue;
     for (final raw in bucket.whereType<Map>()) {
-      if (!_matchesPresupuestoLink(raw.cast<String, dynamic>(),
-          _presupuestoObjectId(presupuesto))) {
+      if (!_matchesPresupuestoLink(
+          raw.cast<String, dynamic>(), _presupuestoObjectId(presupuesto))) {
         continue;
       }
       final type = (raw['invoiceType'] ?? raw['type'] ?? '')

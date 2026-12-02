@@ -76,20 +76,6 @@ extension _PresupuestoInvoiceConversionViewHelpers
     return '$number%';
   }
 
-  String _presupuestoVatSummaryLabel(Map<String, dynamic> item) {
-    final rates = _presupuestoVatRates(item);
-    if (rates.isEmpty) {
-      return _isSpanish
-          ? 'Calculado automáticamente'
-          : 'Calculated automatically';
-    }
-    if (rates.length == 1) {
-      return _formatVatRateLabel(rates.first);
-    }
-    final joined = rates.map(_formatVatRateLabel).join(', ');
-    return _isSpanish ? 'IVA mixto · $joined' : 'Mixed VAT · $joined';
-  }
-
   double? _presupuestoTotal(Map<String, dynamic> item) {
     final candidates = <dynamic>[
       item['total'],
@@ -106,7 +92,8 @@ extension _PresupuestoInvoiceConversionViewHelpers
 
   double? _toDouble(dynamic value) {
     if (value is num) return value.toDouble();
-    return double.tryParse((value ?? '').toString().trim().replaceAll(',', '.'));
+    return double.tryParse(
+        (value ?? '').toString().trim().replaceAll(',', '.'));
   }
 
   double? _parseDouble(String value) => _toDouble(value);

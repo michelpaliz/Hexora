@@ -11,7 +11,8 @@ void main() {
         ),
       );
       expect(payload['advanceConfig']['percent'], 70);
-      expect(payload['advanceConfig']['description'], 'Anticipo 70% presupuesto');
+      expect(
+          payload['advanceConfig']['description'], 'Anticipo 70% presupuesto');
     });
 
     test('throws for invalid percent', () {
@@ -46,7 +47,8 @@ void main() {
       expect(state.canCreateFullFinal, isFalse);
     });
 
-    test('enables complete final when issued without advance or final invoice', () {
+    test('enables complete final when issued without advance or final invoice',
+        () {
       final state = resolvePresupuestoInvoiceActionState(
         <String, dynamic>{'status': 'issued'},
       );
@@ -91,6 +93,31 @@ void main() {
         },
       );
       expect(state.canCreateFullFinal, isFalse);
+    });
+  });
+
+  group('extractLinkedInvoiceRecordsFromPresupuesto', () {
+    test('preserves linked invoice date and amount for billing history', () {
+      final records = extractLinkedInvoiceRecordsFromPresupuesto(
+        <String, dynamic>{
+          '_id': 'quote-1',
+          'advanceInvoices': [
+            <String, dynamic>{
+              '_id': 'advance-1',
+              'invoiceNumber': 'A-001',
+              'invoiceType': 'advance',
+              'status': 'issued',
+              'issueDate': '2026-11-28T00:00:00.000Z',
+              'totalAmount': 350.75,
+              'sourcePresupuestoId': 'quote-1',
+            },
+          ],
+        },
+      );
+
+      expect(records, hasLength(1));
+      expect(records.single.issueDate, DateTime.utc(2026, 11, 28));
+      expect(records.single.total, 350.75);
     });
   });
 }

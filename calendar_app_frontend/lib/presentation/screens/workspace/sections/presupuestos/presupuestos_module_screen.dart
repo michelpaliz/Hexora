@@ -17,7 +17,7 @@ import 'package:hexora/presentation/screens/workspace/sections/invoices/group_in
 import 'package:hexora/presentation/shared/widgets/folder_panel.dart';
 import 'package:hexora/presentation/shared/widgets/hexora_menu_content_transition.dart';
 import 'package:hexora/presentation/shared/widgets/buttons/hexora_button.dart';
-import 'package:hexora/theme/colors/app_colors.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/state/user_preferences_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -85,9 +85,7 @@ class _PresupuestosModuleScreenState extends State<PresupuestosModuleScreen> {
         context.watch<UserPreferencesProvider>().navigationDisplayMode ==
             NavigationDisplayMode.iconsOnly;
     final sideMenuCollapsed = forceIconOnly || _sideMenuCollapsed;
-    final workspaceCanvas = Theme.of(context).brightness == Brightness.dark
-        ? Theme.of(context).scaffoldBackgroundColor
-        : AppColors.workspaceCanvas;
+    final workspaceCanvas = WorkspaceSurfaces.of(context).canvas;
     final title = _isEs ? 'Propuestas' : 'Proposals';
     final menuContent = HexoraMenuContentTransition.submenu(
       transitionKey: _menu,
@@ -424,7 +422,9 @@ class _PresupuestoSegmentedTab extends StatelessWidget {
       button: true,
       label: label,
       child: Material(
-        color: selected ? cs.surface : Colors.transparent,
+        color: selected
+            ? WorkspaceSurfaces.of(context).selectedTab
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: onTap,

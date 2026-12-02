@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:hexora/services/expenses/expenses_api.dart';
 import 'package:hexora/services/suspects/suspect_expenses_api.dart';
@@ -1787,7 +1788,9 @@ class _SuspectCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
-            color: isSelected ? cs.primary.withValues(alpha: 0.04) : cs.surface,
+            color: isSelected
+                ? WorkspaceSurfaces.of(context).selectedRow
+                : WorkspaceSurfaces.of(context).inactiveRow,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: borderColor),
           ),

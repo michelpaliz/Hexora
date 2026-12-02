@@ -938,7 +938,6 @@ class CompactDocumentRow extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       HexoraListRow(
           selected: selected,
-          selectedBackgroundColor: selected ? cs.surface : null,
           selectedBorderColor:
               selected ? cs.outlineVariant.withValues(alpha: .55) : null,
           onTap: onTap,

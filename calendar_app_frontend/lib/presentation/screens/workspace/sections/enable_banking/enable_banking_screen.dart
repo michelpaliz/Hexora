@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/presentation/shared/widgets/section_app_bar.dart';
 import 'package:hexora/presentation/screens/workspace/premium/premium_feature_access.dart';
 import 'package:hexora/presentation/screens/workspace/premium/premium_feature_request_screen.dart';
@@ -498,7 +499,7 @@ class _EnableBankingViewState extends State<_EnableBankingView>
           child: Container(
             height: 40,
             decoration: BoxDecoration(
-              color: cs.surface,
+              color: WorkspaceSurfaces.of(context).functional,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: cs.onSurface.withValues(alpha: 0.06)),
             ),
@@ -542,7 +543,8 @@ class _EnableBankingViewState extends State<_EnableBankingView>
       if (widget.embedded) {
         return Column(
           children: [
-            Material(color: cs.surface, child: tabBar),
+            Material(
+                color: WorkspaceSurfaces.of(context).functional, child: tabBar),
             Expanded(child: ColoredBox(color: workspaceCanvas, child: body)),
           ],
         );

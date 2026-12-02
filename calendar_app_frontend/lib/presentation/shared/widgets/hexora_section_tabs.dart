@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/theme/typography/hexora_design_tokens.dart';
 
 double hexoraSectionTabsHeight(BuildContext context) {
@@ -35,6 +36,7 @@ class HexoraSectionTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final surfaces = WorkspaceSurfaces.of(context);
     final defaultHeight = hexoraSectionTabsHeight(context);
     final compactHeight = math.max(
       36.0,
@@ -54,7 +56,7 @@ class HexoraSectionTabs extends StatelessWidget {
           indicatorSize: TabBarIndicatorSize.tab,
           indicator: segmented
               ? BoxDecoration(
-                  color: cs.primary.withValues(alpha: .12),
+                  color: surfaces.selectedTab,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: cs.primary.withValues(alpha: .28)),
                 )
@@ -73,7 +75,7 @@ class HexoraSectionTabs extends StatelessWidget {
               (states) => states.contains(WidgetState.focused)
                   ? cs.primary.withValues(alpha: .12)
                   : states.contains(WidgetState.hovered)
-                      ? cs.primary.withValues(alpha: .04)
+                      ? surfaces.hover
                       : null),
           labelPadding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
           tabs: [

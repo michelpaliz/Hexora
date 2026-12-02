@@ -389,7 +389,7 @@ class StatementsAllDataTableRow extends StatelessWidget {
       borderColor: isActive
           ? cs.primary
           : isSelected
-              ? rowAccent.withValues(alpha: 0.65)
+              ? cs.primary
               : tableTheme.border.withValues(alpha: 0.82),
       child: Material(
         color: rowColor,
@@ -418,9 +418,9 @@ class StatementsAllDataTableRow extends StatelessWidget {
                     child: Container(
                       width: 4,
                       decoration: BoxDecoration(
-                        color: rowAccent.withValues(
-                          alpha: isSelected ? 0.9 : 0.48,
-                        ),
+                        color: isSelected || isActive
+                            ? cs.primary
+                            : rowAccent.withValues(alpha: 0.48),
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),

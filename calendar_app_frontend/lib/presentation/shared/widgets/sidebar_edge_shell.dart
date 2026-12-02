@@ -227,6 +227,7 @@ class SidebarEdgeShell extends StatelessWidget {
     this.toggleKey,
     this.headerTitle,
     this.collapseInHeader = false,
+    this.inheritWorkspaceNavigation = true,
   });
 
   final bool collapsed;
@@ -240,9 +241,14 @@ class SidebarEdgeShell extends StatelessWidget {
   final String? headerTitle;
   final bool collapseInHeader;
 
+  /// Nested filter menus own only their local navigation, not workspace chrome.
+  final bool inheritWorkspaceNavigation;
+
   @override
   Widget build(BuildContext context) {
-    final globalNavigation = GlobalNavigationCollapseScope.maybeOf(context);
+    final globalNavigation = inheritWorkspaceNavigation
+        ? GlobalNavigationCollapseScope.maybeOf(context)
+        : null;
     final expansion = globalNavigation?.expansion;
     if (expansion == null) {
       return _buildShell(context, globalNavigation, 1);
@@ -277,9 +283,13 @@ class SidebarEdgeShell extends StatelessWidget {
           neutralLight && backgroundColor == AppColors.dashboardTopBar
               ? theme.colorScheme.surface
               : backgroundColor;
-      final footerScope = SidebarFooterScope.maybeOf(context);
+      final footerScope = inheritWorkspaceNavigation
+          ? SidebarFooterScope.maybeOf(context)
+          : null;
       final footer = footerScope?.builder(context, collapsed);
-      final sidebarHeaderScope = SidebarHeaderScope.maybeOf(context);
+      final sidebarHeaderScope = inheritWorkspaceNavigation
+          ? SidebarHeaderScope.maybeOf(context)
+          : null;
       final rawSidebarHeader = sidebarHeaderScope?.enabled == true
           ? sidebarHeaderScope!.builder(context, collapsed)
           : null;
@@ -308,7 +318,9 @@ class SidebarEdgeShell extends StatelessWidget {
           showHandle &&
           (headerTitle ?? '').trim().isNotEmpty;
       final secondaryHeaderExtent = showHeader ? 36.0 : 0.0;
-      final contextualScope = SecondarySidebarTopInsetScope.maybeOf(context);
+      final contextualScope = inheritWorkspaceNavigation
+          ? SecondarySidebarTopInsetScope.maybeOf(context)
+          : null;
       final contextualTopInset = contextualScope?.topInset ?? 0;
       final contextualTitle = contextualScope?.title?.trim();
       final showContextualTitle = sidebarHeader == null &&

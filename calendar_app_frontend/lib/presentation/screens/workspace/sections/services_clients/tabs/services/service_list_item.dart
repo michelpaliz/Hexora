@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/models/service_catalog/service.dart';
 import 'package:hexora/theme/colors/theme_colors.dart';
 import 'package:hexora/l10n/app_localizations.dart';
@@ -32,7 +33,7 @@ class _ServiceListItemState extends State<ServiceListItem> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isLight = Theme.of(context).brightness == Brightness.light;
+    final surfaces = WorkspaceSurfaces.of(context);
     final l = AppLocalizations.of(context)!;
     final isActive = widget.service.isActive;
 
@@ -40,24 +41,26 @@ class _ServiceListItemState extends State<ServiceListItem> {
         ? '${widget.service.defaultMinutes} ${l.minutesAbbrev}'
         : l.noDefaultDuration;
 
-    final stripeColor =
-        isActive ? cs.secondary : cs.onSurfaceVariant.withValues(alpha: 0.3);
+    final stripeColor = widget.selected
+        ? surfaces.indicator
+        : isActive
+            ? cs.secondary
+            : cs.onSurfaceVariant.withValues(alpha: 0.3);
 
     if (MediaQuery.sizeOf(context).width < 700) {
       return Card(
         margin: EdgeInsets.zero,
         elevation: 0,
-        color: widget.selected ? cs.surface : Colors.transparent,
+        color: widget.selected ? surfaces.selectedRow : surfaces.inactiveRow,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: widget.selected
-                ? cs.primary.withValues(alpha: .18)
-                : Colors.transparent,
+            color: widget.selected ? surfaces.indicator : Colors.transparent,
           ),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
+          hoverColor: surfaces.hover,
           onTap: widget.onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -126,29 +129,19 @@ class _ServiceListItemState extends State<ServiceListItem> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         decoration: BoxDecoration(
-          color: isLight
-              ? (widget.selected ? cs.surface : Colors.transparent)
+          color: widget.selected
+              ? surfaces.selectedRow
               : _hovered
-                  ? cs.surfaceContainerHighest.withValues(alpha: 0.18)
-                  : Colors.transparent,
+                  ? surfaces.hover
+                  : surfaces.inactiveRow,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: widget.selected
-                ? cs.primary.withValues(alpha: .18)
+                ? surfaces.indicator
                 : _hovered
                     ? cs.outlineVariant.withValues(alpha: 0.45)
                     : cs.outlineVariant.withValues(alpha: 0.25),
           ),
-          boxShadow: isLight && (widget.selected || _hovered)
-              ? [
-                  BoxShadow(
-                    color:
-                        Colors.black.withValues(alpha: _hovered ? 0.06 : 0.035),
-                    blurRadius: _hovered ? 16 : 10,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : null,
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),

@@ -215,33 +215,8 @@ class _GroupInvoicesView extends StatelessWidget {
             )
           : null;
       final documentToolbarTabs = invoiceToolbarTabs;
-      final pendingInvoiceSendCount = state._invoices.where((invoice) {
-        final status = (invoice.deliveryStatus ?? '').toLowerCase();
-        return (invoice.status ?? '').toLowerCase() == 'issued' &&
-            status != 'sent' &&
-            status != 'delivered' &&
-            status != 'confirmed_delivered' &&
-            status != 'failed';
-      }).length;
-      final invoiceToolbarLeading = showInvoiceActions
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (invoiceToolbarTabs != null) invoiceToolbarTabs,
-                if (activeMenu == 'invoices_issued' &&
-                    pendingInvoiceSendCount > 0) ...[
-                  const SizedBox(width: 6),
-                  TextButton.icon(
-                    onPressed: () => state._changeInvoicesMenu('invoice_sends'),
-                    icon: const Icon(Icons.outgoing_mail, size: 17),
-                    label: Text(isEs
-                        ? 'Envíos pendientes ($pendingInvoiceSendCount)'
-                        : 'Pending sends ($pendingInvoiceSendCount)'),
-                  ),
-                ],
-              ],
-            )
-          : null;
+      final invoiceToolbarLeading =
+          showInvoiceActions ? invoiceToolbarTabs : null;
 
       // Loading and retry states replace only the content, never navigation.
       // Billing profile depends on supporting data and can take longer to load.

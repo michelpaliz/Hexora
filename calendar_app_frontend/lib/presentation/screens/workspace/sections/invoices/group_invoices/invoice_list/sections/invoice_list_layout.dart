@@ -539,7 +539,10 @@ extension _InvoiceListLayout on _InvoicesTabListState {
                       child: Row(
                         children: [
                           if (widget.toolbarLeading != null) ...[
-                            widget.toolbarLeading!,
+                            Flexible(
+                              fit: FlexFit.loose,
+                              child: widget.toolbarLeading!,
+                            ),
                             const SizedBox(width: 10),
                           ],
                           const DocumentLayoutSelector(

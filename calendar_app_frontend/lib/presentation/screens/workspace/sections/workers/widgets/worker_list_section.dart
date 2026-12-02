@@ -1,5 +1,6 @@
 import 'package:hexora/presentation/shared/widgets/navigation_popup_menu_item.dart';
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/presentation/shared/widgets/dialogs/hexora_dialog_route.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/models/workers/worker.dart';
@@ -166,13 +167,11 @@ class _WorkerRowState extends State<_WorkerRow> {
     // Background
     Color rowBg;
     if (isSelected) {
-      rowBg = cs.primaryContainer.withValues(alpha: 0.55);
+      rowBg = WorkspaceSurfaces.of(context).selectedRow;
     } else if (_hovered) {
-      rowBg = isLight
-          ? cs.surfaceContainerHighest.withValues(alpha: 0.55)
-          : cs.surfaceContainerHighest.withValues(alpha: 0.35);
+      rowBg = WorkspaceSurfaces.of(context).hover;
     } else {
-      rowBg = cs.surface;
+      rowBg = Colors.transparent;
     }
 
     return MouseRegion(
@@ -180,11 +179,18 @@ class _WorkerRowState extends State<_WorkerRow> {
       onExit: (_) => setState(() => _hovered = false),
       cursor: SystemMouseCursors.click,
       child: AnimatedContainer(
+        key: ValueKey('worker-list-row-${w.id}'),
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           color: rowBg,
           borderRadius: BorderRadius.circular(10),
+          border: isSelected
+              ? null
+              : Border(
+                  bottom: BorderSide(
+                      color: cs.outlineVariant.withValues(alpha: .3)),
+                ),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(10),

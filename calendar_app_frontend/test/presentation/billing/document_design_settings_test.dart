@@ -16,6 +16,8 @@ class _PreviewBillingApi extends BillingProfileApi {
     required String groupId,
     required String layout,
     required String accentColor,
+    String? fontFamily,
+    double? fontScale,
     required String language,
   }) async =>
       Uint8List.fromList(ascii.encode('%PDF-test-preview'));
@@ -68,6 +70,9 @@ Future<void> _pumpEditor(
   await tester.pump(const Duration(milliseconds: 600));
   expect(tester.takeException(), isNull);
   if (openIllustrativeReceipt) {
+    await tester.ensureVisible(
+        find.byKey(const ValueKey('document-preview-tab-receipt')));
+    await tester.pump();
     await tester
         .tap(find.byKey(const ValueKey('document-preview-tab-receipt')));
     await tester.pumpAndSettle();
@@ -102,9 +107,10 @@ void main() {
             .getSize(find.byKey(const ValueKey('document-design-controls')));
         final preview = tester
             .getSize(find.byKey(const ValueKey('document-design-preview')));
-        // About 40% controls, 60% preview (preview includes its padding).
+        // Controls stop growing so wide workspaces benefit the preview.
+        expect(controls.width, lessThanOrEqualTo(420));
         expect(controls.width / (controls.width + preview.width),
-            inInclusiveRange(0.36, 0.44));
+            inInclusiveRange(0.28, 0.44));
         // The preview sits beside the controls rather than below them.
         expect(
             tester

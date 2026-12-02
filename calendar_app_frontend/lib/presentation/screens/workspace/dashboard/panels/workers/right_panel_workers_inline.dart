@@ -935,10 +935,18 @@ class _WorkersInlinePanelState extends State<WorkersInlinePanel>
 
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth >= 1040) {
+        Widget panel(Widget child, String key) => Padding(
+              key: ValueKey(key),
+              padding: const EdgeInsets.all(12),
+              child: child,
+            );
         return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(flex: 3, child: directory),
+          Expanded(child: panel(directory, 'workers-directory-surface')),
           const SizedBox(width: 16),
-          Expanded(flex: 2, child: details),
+          SizedBox(
+            width: (constraints.maxWidth * .36).clamp(380, 520),
+            child: panel(details, 'workers-details-surface'),
+          ),
         ]);
       }
       return Stack(children: [

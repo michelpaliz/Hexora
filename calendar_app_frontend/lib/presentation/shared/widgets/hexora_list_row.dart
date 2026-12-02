@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:hexora/theme/typography/hexora_design_tokens.dart';
 
 /// Continuous list surface with consistent selection, focus and hover states.
@@ -55,6 +56,7 @@ class _HexoraListRowState extends State<HexoraListRow> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final surfaces = WorkspaceSurfaces.of(context);
     final ring = cs.primary.withValues(alpha: .6);
     final edged = widget.selected && widget.selectedEdgeColor != null;
     return Semantics(
@@ -78,9 +80,8 @@ class _HexoraListRowState extends State<HexoraListRow> {
           ),
           child: Material(
             color: widget.selected
-                ? (widget.selectedBackgroundColor ??
-                    cs.primary.withValues(alpha: .07))
-                : Colors.transparent,
+                ? (widget.selectedBackgroundColor ?? surfaces.selectedRow)
+                : surfaces.inactiveRow,
             borderRadius: BorderRadius.circular(widget.borderRadius),
             clipBehavior: widget.borderRadius > 0 ? Clip.antiAlias : Clip.none,
             child: InkWell(
@@ -91,7 +92,7 @@ class _HexoraListRowState extends State<HexoraListRow> {
               canRequestFocus: widget.onTap != null,
               onFocusChange: (focused) =>
                   setState(() => _keyboardFocused = focused && !_pointerDown),
-              hoverColor: cs.primary.withValues(alpha: .04),
+              hoverColor: surfaces.hover,
               focusColor: _keyboardFocused
                   ? cs.primary.withValues(alpha: .12)
                   : Colors.transparent,
