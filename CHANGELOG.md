@@ -6,6 +6,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Banking navigation avoids repeated selection updates and transaction grouping in React and Flutter. React briefly reuses scoped analytics queries; Flutter starts activity data alongside summaries. (`bank-navigation-responsiveness`)
+
 - React’s left menu and compact navigation flyouts now match the workspace tab bar in dark mode, retaining the existing selection highlights.
 
 - Recurring receipts retain visible search and refresh controls while their table fills the desktop workspace; pagination and confirmation-gated actions remain accessible. (`react-web-preview`)

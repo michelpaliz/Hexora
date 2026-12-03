@@ -46,6 +46,24 @@ class StatementsAnalyticsController extends ChangeNotifier {
   bool loadingEntries = false;
   String? entriesError;
   List<Map<String, dynamic>> entries = const [];
+  List<Map<String, dynamic>>? _bucketEntries;
+  Map<DateTime, _DateBucket> _dailyBuckets = {};
+
+  // Entries are replaced after each fetch. Reuse grouping across report changes.
+  Map<DateTime, _DateBucket> get _entryBuckets {
+    if (identical(_bucketEntries, entries)) return _dailyBuckets;
+    final grouped = <DateTime, _DateBucket>{};
+    for (final row in entries) {
+      final date = _entryDate(row);
+      if (date == null) continue;
+      final key = DateTime(date.year, date.month, date.day);
+      final bucket = grouped.putIfAbsent(key, _DateBucket.new);
+      bucket.count += 1;
+      bucket.absoluteMovement += (_entryAmount(row) ?? 0).abs();
+    }
+    _bucketEntries = entries;
+    return _dailyBuckets = grouped;
+  }
 
   bool loadingStatus = false;
   String? statusError;
@@ -205,15 +223,7 @@ class StatementsAnalyticsController extends ChangeNotifier {
 
   List<StatementsAnalyticsVolumePoint> get volumePoints {
     if (volumeUsesDaily) {
-      final grouped = <DateTime, _DateBucket>{};
-      for (final row in entries) {
-        final date = _entryDate(row);
-        if (date == null) continue;
-        final key = DateTime(date.year, date.month, date.day);
-        final bucket = grouped.putIfAbsent(key, _DateBucket.new);
-        bucket.count += 1;
-        bucket.absoluteMovement += (_entryAmount(row) ?? 0).abs();
-      }
+      final grouped = _entryBuckets;
       final dates = grouped.keys.toList()..sort();
       return dates
           .map(
@@ -249,15 +259,7 @@ class StatementsAnalyticsController extends ChangeNotifier {
 
   List<StatementsAnalyticsHeatmapDay> get heatmapDays {
     if (entries.isEmpty) return const [];
-    final grouped = <DateTime, _DateBucket>{};
-    for (final row in entries) {
-      final date = _entryDate(row);
-      if (date == null) continue;
-      final key = DateTime(date.year, date.month, date.day);
-      final bucket = grouped.putIfAbsent(key, _DateBucket.new);
-      bucket.count += 1;
-      bucket.absoluteMovement += (_entryAmount(row) ?? 0).abs();
-    }
+    final grouped = _entryBuckets;
     if (grouped.isEmpty) return const [];
 
     final allDates = grouped.keys.toList()..sort();
@@ -373,6 +375,19 @@ class StatementsAnalyticsController extends ChangeNotifier {
     if (selectedBatchId == null) return;
     loadingSummary = true;
     summaryError = null;
+    // These requests depend on the filters, not on the summary response.
+    if (loadDerivedData) {
+      final entriesKey = _entriesCacheKey();
+      if (entriesKey != _loadedEntriesKey) {
+        final requestId = ++_entriesRequestId;
+        unawaited(_fetchEntries(requestId, entriesKey));
+      }
+      final statusKey = selectedBatchId!;
+      if (statusKey != _loadedStatusKey) {
+        final requestId = ++_statusRequestId;
+        unawaited(_fetchStatus(requestId, statusKey));
+      }
+    }
     _notify();
     try {
       settlementYearRows = const [];
@@ -412,22 +427,6 @@ class StatementsAnalyticsController extends ChangeNotifier {
         }
       }
       loadingSummary = false;
-      _notify();
-      if (!loadDerivedData) return;
-      final entriesKey = _entriesCacheKey();
-      if (entriesKey != _loadedEntriesKey) {
-        final entriesRequestId = ++_entriesRequestId;
-        loadingEntries = true;
-        entriesError = null;
-        unawaited(_fetchEntries(entriesRequestId, entriesKey));
-      }
-      final statusKey = selectedBatchId!;
-      if (statusKey != _loadedStatusKey) {
-        final statusRequestId = ++_statusRequestId;
-        loadingStatus = true;
-        statusError = null;
-        unawaited(_fetchStatus(statusRequestId, statusKey));
-      }
       _notify();
     } catch (e) {
       summaryError = e.toString();

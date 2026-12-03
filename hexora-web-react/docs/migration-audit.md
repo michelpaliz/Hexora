@@ -4384,3 +4384,10 @@ container-sized toolbar contents. A shared table-workspace-guard with an inner f
 body preserves disabled semantics and restores search/refresh. Build/typecheck and
 eight EN/ES desktop/mobile fixture checks passed, including populated resize, sticky
 header, pagination, search and pause/cancel confirmations. Live validation pending.
+# Banking navigation responsiveness — pending runtime validation
+
+Analytics statistics are memoized by the query result; scoped summary and transaction
+queries have a 30-second freshness window. Explicit Refresh and banking mutations
+retain cache invalidation. Reopening the already active workspace destination avoids
+a redundant store update and persistence write. No browser tests or timing measurements
+were run on the VM; runtime performance remains unverified.

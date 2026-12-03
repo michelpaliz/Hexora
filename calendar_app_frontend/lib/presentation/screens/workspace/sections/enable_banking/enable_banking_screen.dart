@@ -224,6 +224,7 @@ class _EnableBankingViewState extends State<_EnableBankingView>
   }
 
   void _selectMenu(EnableBankingMenu menu) {
+    if (_selectedMenu == menu) return;
     setState(() => _selectedMenu = menu);
     if (menu == EnableBankingMenu.imports ||
         menu == EnableBankingMenu.history ||
