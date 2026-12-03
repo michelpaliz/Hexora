@@ -8,6 +8,14 @@ const receiptResponse = z.object({ reply: z.string(), outOfScope: z.boolean().op
 })).max(1000) });
 
 export function documentAiLines(form: DocumentForm, kind: DocumentKind) {
+  // The initial empty input row is an editing affordance, not document content.
+  const initialRow = form.lines.length === 1 ? form.lines[0] : undefined;
+  if (!form.source && initialRow && !initialRow.description.trim() &&
+      initialRow.quantity === "1" && initialRow.price === "0" &&
+      initialRow.unit === "unit" && !initialRow.unitLabel &&
+      initialRow.discount === "0" && initialRow.tax === (kind === "receipt" ? "0" : "21") &&
+      Object.keys(initialRow.raw).every(key => ["type", "blockId"].includes(key))) return [];
+
   if (kind !== "receipt") return invoiceAiDraftLines(kind === "quotation" ? { ...form, lines: form.lines.filter(line => line.raw.isBillable !== false) } : form);
   return form.lines.map(line => ({ draftId: line.key, description: line.description, quantity: Number(line.quantity), unitPrice: Number(line.price), unit: line.unit, unitLabel: line.unitLabel || null }));
 }

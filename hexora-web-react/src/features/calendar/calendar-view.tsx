@@ -159,8 +159,11 @@ function CalendarWorkspace() {
         .includes((filters.search ?? "").toLocaleLowerCase(locale))
     );
   });
+  const shownPage = Math.max(0, Math.min(filters.page, Math.max(0, Math.ceil(rows.length / 50) - 1)));
+  if (access.accessLoading) return <State>{t("loading")}</State>;
+  if (access.accessError) return <State error>{t("error")}<Button onClick={() => void access.retryAccess()}>{t("retry")}</Button></State>;
   function create(task = false, selectedDate = date, hour = 9) {
-    if (mutation.isPending || (draft && !window.confirm(t("calDiscard"))))
+    if (!access.canEdit || mutation.isPending || (draft && !window.confirm(t("calDiscard"))))
       return;
     setDraft(newEventDraft(selectedDate, task, hour));
   }
@@ -510,11 +513,11 @@ function CalendarWorkspace() {
                   <BusinessHours key={access.scope} />
                 </Suspense>
               ) : view === "planning" ? (
-                access.canPlan && (
+                access.canPlan ? (
                   <Suspense fallback={<State>{t("loading")}</State>}>
                     <CalendarPlanning key={`${access.scope}:${date}`} date={date} />
                   </Suspense>
-                )
+                ) : <State>{t("denied")}</State>
               ) : (
                 <div
                   className={`calendar-body ${selected && !draft && !query.isError ? "calendar-with-details" : ""}`}
@@ -581,7 +584,7 @@ function CalendarWorkspace() {
                       <>
                         <ul className="calendar-list">
                           {rows
-                            .slice(filters.page * 50, (filters.page + 1) * 50)
+                            .slice(shownPage * 50, (shownPage + 1) * 50)
                             .map((event) => (
                               <li key={event.id}>
                                 {eventButton(event)}
@@ -594,22 +597,22 @@ function CalendarWorkspace() {
                         </ul>
                         <div className="pagination">
                           <span>
-                            {rows.length} · {t("page")} {filters.page + 1}
+                            {rows.length} · {t("page")} {shownPage + 1}
                           </span>
                           <Button
                             variant="ghost"
-                            disabled={!filters.page}
+                            disabled={!shownPage}
                             onClick={() =>
-                              setFilters({ page: filters.page - 1 })
+                              setFilters({ page: shownPage - 1 })
                             }
                           >
                             {t("previous")}
                           </Button>
                           <Button
                             variant="ghost"
-                            disabled={(filters.page + 1) * 50 >= rows.length}
+                            disabled={(shownPage + 1) * 50 >= rows.length}
                             onClick={() =>
-                              setFilters({ page: filters.page + 1 })
+                              setFilters({ page: shownPage + 1 })
                             }
                           >
                             {t("next")}

@@ -4599,3 +4599,44 @@ queries have a 30-second freshness window. Explicit Refresh and banking mutation
 retain cache invalidation. Reopening the already active workspace destination avoids
 a redundant store update and persistence write. No browser tests or timing measurements
 were run on the VM; runtime performance remains unverified.
+## Member administration follow-up — 2026-12-03
+
+Members and invitations use independent business/user-scoped queries with retries.
+Membership metadata must match the requested business; missing profile rows remain
+visible as fallback identities. Member and invitation role editing uses an explicit
+form, existing rank rules and confirmation. Actions use shared compact row menus.
+Invitation creation validates email and known duplicates before submission. Confirmed
+email delivery failure is a warning with query invalidation, not an uncertain write;
+unknown write outcomes still block duplicates until explicit review of both lists.
+Pending/expired invitations can be resent; expired invitations can also be revoked.
+Search normalizes accents; state messages and dismissible toasts are EN/ES.
+
+Validation: TypeScript and the production build passed. No VM tests or live membership/email mutations ran.
+Browser layout, keyboard/focus behavior and authenticated end-to-end flows remain
+pending; this is not a claim of runtime or delivery verification.
+
+## Home Finance detail follow-up
+
+- Reuses invoice and expense summary APIs with business-scoped queries and response validation; no financial records or backend calculations changed.
+- Adds month selection, refresh, counts, taxable bases, taxes, document averages, discrepancy notices and navigation shortcuts.
+- TypeScript and production build passed. No VM tests performed; browser and authenticated API validation pending. Local implementation, not deployed.
+
+## Document AI acceptance/review follow-up
+
+Source audit fixed pending-proposal bypass, applied-proposal preview baseline and issued-document navigation to the reason field. Shared changes cover invoice, receipt and quotation editors. TypeScript/build passed; no VM tests or live writes. Browser scenarios pending: apply → review → save/reopen; apply/edit → review → save; stale proposal → discard; issued edit → review/reason → save.
+
+## Company documents follow-up
+
+Audited upload/list/update/file replacement/delete contracts and owner/admin/co-admin access parity. Fixed stale preview selection/scope handling, download naming, validation before writes, date timezone stability, file selection reset/removal and notification/empty/permission states. No backend changes or live file mutations. TypeScript/build validation; authenticated browser and Azure CORS/upload/download checks remain pending.
+
+## Calendar reliability audit follow-up
+
+Reviewed calendar permission/data queries, pagination, event save/review, completion/evidence gating, assignment option loading and completion/reopen endpoint contracts. Fixed permission/error gating, out-of-range list pages, scope-sensitive success callbacks and uncertain event resubmission. Existing reopen uses status then done endpoints because the server stores status and isDone separately; unchanged. No live events, notifications or VM tests. Authenticated browser validation remains pending.
+
+## Map follow-up
+
+Reviewed location-list endpoint, coordinate contracts, map token lifecycle, marker selection and contextual planning. Fixed business selection isolation, permission recovery, accent search, date validation, failed-refresh planning context and marker/theme accessibility. No live writes or VM tests. TypeScript/build checks; browser/WebGL, Azure maps and authenticated planning remain unverified in this task.
+
+## AI microphone follow-up
+
+Shared browser speech-recognition hook/control added to General AI, Calendar/Map planning and invoice/receipt/quotation AI chats. Transcript-only, explicit send, scope/context cleanup, typed/external-edit protection and length limits. Unsupported browsers retain typed input. TypeScript/build checks only; no VM tests, microphone capture or live AI actions. Device/browser verification pending. Flutter microphone unchanged.

@@ -15,3 +15,6 @@
   .hexora-chat-composer[data-inline] > button { width:44px; min-width:44px; height:44px; min-height:44px; }
   .hexora-chat-composer[data-inline] textarea { min-height:44px; font-size:16px; }
 }
+
+.hexora-voice-status { display: block; flex-basis: 100%; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.hexora-chat-composer [aria-pressed="true"] { color: var(--primary); background: var(--selected-tab); }

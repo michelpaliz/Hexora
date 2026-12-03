@@ -1,4 +1,5 @@
-import { CalendarDays, Coins } from "lucide-react";
+import "./invoice-dates.css";
+import { CalendarDays, Coins, LockKeyhole } from "lucide-react";
 import { useLocale } from "@/i18n";
 import { type DocumentForm } from "./document-contracts";
 
@@ -81,6 +82,14 @@ export function InvoiceDates({
         {t("invoiceDueLocal")}
       </p>}
       {invalidDue && <p role="alert">{t("invoiceDueInvalid")}</p>}
+      {kind === "invoice" && form.source?.status !== "issued" && <section className="invoice-team-note">
+        <header><LockKeyhole size={18} aria-hidden="true" /><h3>{locale === "es" ? "Nota para el equipo" : "Team note"}</h3><span>{locale === "es" ? "Interna" : "Internal"}</span></header>
+        <p id="invoice-team-note-help">{locale === "es" ? "Solo para usuarios con acceso a esta factura. Se guarda con el borrador y no aparece en el PDF ni en el correo al cliente." : "For users with access to this invoice. Saved with the draft; excluded from the PDF and customer email."}</p>
+        <label htmlFor="invoice-team-note">{locale === "es" ? "Indicaciones internas (opcional)" : "Internal instructions (optional)"}</label>
+        <textarea id="invoice-team-note" rows={3} maxLength={1000} value={form.internalNotes || ""} aria-describedby="invoice-team-note-help invoice-team-note-count" placeholder={locale === "es" ? "Ej.: Confirmar los materiales con el encargado antes de enviar." : "E.g. Confirm materials with the supervisor before sending."} onChange={event => change({ internalNotes: event.target.value })} />
+        <small id="invoice-team-note-count">{(form.internalNotes || "").length}/1000</small>
+      </section>}
+
     </div>
   );
 }

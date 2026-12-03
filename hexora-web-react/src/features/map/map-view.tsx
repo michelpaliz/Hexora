@@ -12,25 +12,29 @@ import { Button } from "@/components/ui/button";
 import { locationsSchema } from "./contracts";
 import { useWorkspace } from "@/stores/workspace";
 import { useCalendarAccess } from "@/features/calendar/use-calendar";
-import { localDate } from "@/features/calendar/contracts";
+import { localDate, validDate } from "@/features/calendar/contracts";
 const CalendarPlanning = lazy(() => import("@/features/calendar/calendar-planning"));
 const MapCanvas = lazy(() => import("./map-canvas"));
 export default function MapView() {
   const { business } = useBusiness();
   const { user } = useSession();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const tr = (es: string, en: string) => locale === "es" ? es : en;
   const access = useCalendarAccess();
   const planning = useWorkspace(s => s.mapPlanning);
   const setPlanning = useWorkspace(s => s.setMapPlanning);
   const showPlanning = access.canPlan && planning.open;
-  const date = planning.date || localDate(new Date());
+  const date = planning.date && validDate(planning.date) ? planning.date : localDate(new Date());
   const groupId = entityId(business);
   const search = useWorkspace((state) => state.mapSearch);
   const setSearch = useWorkspace((state) => state.setMapSearch);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ scope: string; id: string | null } | null>(null);
+  const selected = selection?.scope === access.scope ? selection.id : null;
+  const setSelected = (id: string | null) => setSelection({ scope: access.scope, id });
   const [fit, setFit] = useState(0);
   const locations = useQuery({
     queryKey: ["business", `${entityId(user)}:${groupId}`, "map-locations"],
+    enabled: access.accessReady && !!groupId,
     queryFn: async ({ signal }) =>
       locationsSchema.parse(
         await api.request(
@@ -43,11 +47,13 @@ export default function MapView() {
     () =>
       (locations.data ?? []).filter((point) =>
         `${point.name} ${point.label ?? ""}`
-          .toLocaleLowerCase()
-          .includes(search.toLocaleLowerCase().trim()),
+          .normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(locale)
+          .includes(search.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(locale).trim()),
       ),
-    [locations.data, search],
+    [locations.data, search, locale],
   );
+  if (access.accessLoading) return <State>{t("loading")}</State>;
+  if (access.accessError) return <State error>{t("error")}<Button onClick={() => void access.retryAccess()}>{t("retry")}</Button></State>;
   return (
     <section className="workspace-fill map-workspace">
       <div className="page-heading">
@@ -61,7 +67,7 @@ export default function MapView() {
           <Button variant={showPlanning ? "ghost" : "secondary"} aria-pressed={!showPlanning} onClick={() => setPlanning({open:false})}><MapIcon size={17}/>{t("map")}</Button>
           <Button variant={showPlanning ? "secondary" : "ghost"} aria-pressed={showPlanning} onClick={() => setPlanning({open:true})}><Sparkles size={17}/>{t("calPlan")}</Button>
         </>}
-        filters={showPlanning && <input type="date" aria-label={t("calDate")} value={date} onChange={event => { if (event.target.value) setPlanning({date:event.target.value}); }}/>}
+        filters={showPlanning && <input type="date" aria-label={t("calDate")} value={date} onChange={event => { if (validDate(event.target.value)) setPlanning({date:event.target.value}); }}/>}
         search={
           <>
             <input
@@ -76,6 +82,8 @@ export default function MapView() {
           </>
         }
 
+        activeFilterCount={Number(!!search.trim())}
+        onClear={() => { setSearch(""); setSelected(null); }}
         actions={
           <>
             <Button
@@ -101,8 +109,9 @@ export default function MapView() {
           </>
         }
       />
+      {showPlanning && locations.isError && <State error>{tr("No se pudieron actualizar las ubicaciones. La planificación no utilizará el cliente seleccionado hasta recuperarlas.", "Locations could not be refreshed. Planning will not use the selected customer until they are recovered.")}<Button onClick={() => void locations.refetch()}>{t("retry")}</Button></State>}
       {showPlanning ? <Suspense fallback={<State>{t("loading")}</State>}>
-        <CalendarPlanning key={`${access.scope}:${date}`} date={date} context="map" location={locations.data?.find(point => point.id === selected)}/>
+        <CalendarPlanning key={`${access.scope}:${date}`} date={date} context="map" location={locations.isError ? undefined : locations.data?.find(point => point.id === selected)}/>
       </Suspense> : locations.isPending ? (
         <State>{t("loading")}</State>
       ) : locations.isError ? (
@@ -116,7 +125,7 @@ export default function MapView() {
         <div className="map-layout">
           <div className="map-locations">
             {!filtered.length ? (
-              <State>{t("mapEmpty")}</State>
+              <State>{search.trim() ? tr("No hay ubicaciones que coincidan con la búsqueda.", "No locations match your search.") : tr("No hay ubicaciones activas. Añade y habilita la ubicación de servicio en la ficha del cliente para verla aquí.", "No active locations. Add and enable a service location in the client record to show it here.")}</State>
             ) : (
               filtered.map((point) => (
                 <button
@@ -138,12 +147,13 @@ export default function MapView() {
           </div>
           <EditingSurface>
             <Suspense fallback={<State>{t("loading")}</State>}>
-              <MapCanvas
+              {filtered.length > 0 ? <MapCanvas
+                key={access.scope}
                 locations={filtered}
                 selected={selected}
                 onSelect={setSelected}
                 fit={fit}
-              />
+              /> : <State>{t("mapEmpty")}</State>}
             </Suspense>
           </EditingSurface>
         </div>

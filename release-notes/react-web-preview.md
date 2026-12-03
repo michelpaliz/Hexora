@@ -24,11 +24,27 @@ can manage roles and invitations, and search, upload, update, replace, preview,
 download and delete business documents with confirmations and scoped drafts.
 Authenticated live validation remains pending.
 
+Member management follow-up (local, not deployed): Invitation creation, role editing,
+member removal, resend and revoke have explicit feedback and dismissible toasts.
+Search handles accented names, missing profiles have readable fallbacks, and members
+remain accessible if invitations fail to load. Failed email delivery does not undo a
+saved invitation or encourage duplicate creation. Expired invitations can be resent
+or revoked. TypeScript validation and the production build passed; no VM tests ran. Authenticated delivery,
+role changes, removals and responsive browser checks remain pending.
+
 Administración de empresa (local, sin desplegar): Inicio y Ajustes comparten el
 editor del perfil e incorporan la gestión de miembros y documentos privados.
 Los administradores pueden gestionar roles e invitaciones y buscar, subir, editar,
 reemplazar, previsualizar, descargar y eliminar documentos con confirmaciones y
 borradores aislados por empresa. La validación autenticada real está pendiente.
+
+Mejoras de miembros (local, sin desplegar): Las invitaciones, edición de roles,
+retirada de miembros, reenvíos y revocaciones muestran mensajes específicos y avisos
+que se pueden cerrar. La búsqueda admite nombres con tildes y los perfiles incompletos
+tienen textos alternativos. Un fallo al cargar invitaciones no bloquea los miembros.
+Si falla el correo, se conserva la invitación para reenviarla sin crear duplicados.
+Las invitaciones caducadas se pueden reenviar o revocar. TypeScript y compilación de producción validados; no se
+ejecutaron pruebas en la VM. La validación autenticada y visual sigue pendiente.
 
 Home sections (local, not deployed): Home now opens on a compact operational
 summary with KPIs, shortcuts and brief agenda/activity previews. Internal tabs open
@@ -2449,3 +2465,93 @@ Validation: production build, 11 calendar/data unit tests and 24 desktop/mobile
 browser fixture checks passed. The checks cover event-editor handoff without
 writes, selected dates, nonduplicated events, permissions, internal tabs, business
 switching and narrow/dark layout. Live authenticated validation remains pending.
+
+## Finance overview follow-up — local, not deployed
+
+EN: Home Finance now offers month navigation and refresh, invoice and expense counts, taxable bases, taxes, averages and shortcuts. Independent loading/error states and discrepancy notices make missing or inconsistent data visible. The difference between invoicing and expenses is explicitly not cash collected or accounting profit. Only EUR documents are included.
+
+ES: Finanzas en Inicio incorpora navegación por meses, actualización, número de documentos, bases imponibles, impuestos, medias y accesos rápidos. Los estados de carga y error independientes y los avisos de discrepancias permiten identificar datos ausentes o inconsistentes. La diferencia entre facturación y gastos no representa cobros ni beneficio contable. Solo se incluyen documentos en EUR.
+
+Validation: TypeScript and production build passed (existing bundle-size warnings). No VM tests or live financial mutations. Browser and authenticated API validation remain pending.
+
+## Invoice team notes — local frontend, backend restart requested
+
+EN: The Dates step now prioritises an optional private team note, saved with the invoice draft. Customer-visible notes remain separate in an expandable PDF-labelled section. Existing customer notes are preserved. Internal notes are limited to 1,000 characters and are not mapped to invoice PDFs.
+
+ES: El paso Fechas incorpora una nota interna opcional para el equipo, guardada con el borrador. Las notas para el cliente siguen disponibles en una sección desplegable identificada como visible en el PDF. Las notas existentes se conservan. Las notas internas admiten 1.000 caracteres y no se incluyen en el PDF de la factura.
+
+Validation: TypeScript, production build and backend syntax check passed. No VM tests run; authenticated save/reload and browser validation remain pending. Frontend not deployed.
+
+## Document content and AI guidance — local, not deployed
+
+EN: Customer-visible invoice notes move from Dates to the content step, alongside line editing. Dates retains private team notes. Document AI chat opens with guidance about work descriptions, attachments and review before saving; invoice chat also explains PDF versus internal notes. Proposal notes are labelled as customer-visible and help stays available during the conversation.
+
+ES: Las notas de factura visibles para el cliente pasan de Fechas al paso de contenido, junto a la edición de partidas. Fechas conserva la nota interna del equipo. El chat abre con indicaciones sobre descripción del trabajo, adjuntos y revisión antes de guardar; el chat de facturas también distingue las notas del PDF de las internas. Las notas propuestas se identifican como visibles para el cliente y la ayuda sigue disponible durante la conversación.
+
+Validation: TypeScript and production build passed. No VM tests run; browser validation remains pending. No backend changes in this follow-up.
+
+## Document chat examples and invoice default — local, not deployed
+
+EN: New invoice creation opens in AI mode, including from client records. Invoice, receipt and quotation chats have document-specific editable examples and image/PDF reference guidance. Clicking an example fills the composer without sending it. Existing editor mode selections are preserved. Receipts and quotations still require explicit draft preparation before chat; invoices can generate proposals before saving.
+
+ES: La creación de facturas nuevas abre en modo IA, también desde la ficha del cliente. Los chats de facturas, recibos y presupuestos incluyen ejemplos editables específicos y orientación sobre imágenes y PDF de referencia. Los ejemplos rellenan el mensaje sin enviarlo. Se conservan las selecciones existentes del editor. Recibos y presupuestos aún requieren preparar explícitamente un borrador antes del chat; las facturas permiten generar propuestas antes de guardar.
+
+Validation: TypeScript and production build passed. No VM tests performed; browser and authenticated end-to-end validation pending.
+
+## AI acceptance and document review fixes — local, not deployed
+
+EN: Invoice, receipt and quotation editors now offer Apply and edit, require a decision on pending AI proposals before continuing, and keep applied proposals eligible for PDF preview. Editing content clears an outdated preview. Issued-document edits can reach Review before entering the mandatory change reason; saving still enforces that requirement. Applying a proposal does not save or issue a document.
+
+ES: Los editores de facturas, recibos y presupuestos ofrecen Aplicar y editar y exigen aplicar o descartar las propuestas pendientes antes de continuar. Las propuestas aplicadas permiten previsualizar el PDF; editar el contenido elimina una previsualización desactualizada. Los documentos emitidos pueden avanzar a Revisión para indicar el motivo obligatorio del cambio; guardar sigue exigiéndolo. Aplicar una propuesta no guarda ni emite el documento.
+
+Validation: TypeScript and production build passed. No VM tests or live document writes; authenticated end-to-end and browser verification remain pending.
+
+## Additional editor flow safeguards — local, not deployed
+
+EN: New-document AI requests omit the untouched initial blank row. Locked editors block form submission, pending AI proposals disable manual saving, and late PDF responses are ignored if the editor content changed. An empty change reason does not prevent reaching Review, but remains required to save issued-document changes.
+
+ES: Las solicitudes de IA omiten la fila inicial vacía sin modificar. El editor bloqueado impide enviar el formulario, las propuestas pendientes deshabilitan el guardado manual y se descartan respuestas de PDF si el contenido ha cambiado. Un motivo vacío no bloquea el acceso a Revisión, pero sigue siendo obligatorio para guardar cambios en documentos emitidos.
+
+Validation: source review and TypeScript check completed; no VM tests or live document writes. Browser and authenticated workflow validation remain pending.
+
+## Company documents reliability — local, not deployed
+
+EN: Company documents now cancel stale previews when switching document or business, retain the correct download name, and show file loading and download fallback guidance. Uploads validate titles/dates/files before submission; replacing a file clears the old preview and explains that detail changes save separately. Notifications cover upload, edit, replacement and deletion. Search handles accents; permission loading and empty/filter states are clearer.
+
+ES: Documentos de empresa cancela vistas previas desactualizadas al cambiar de documento o empresa y conserva el nombre correcto al descargar. Incluye indicadores de carga y alternativa de descarga. Valida títulos, fechas y archivos antes de enviar; al reemplazar un archivo elimina la vista previa anterior e indica que los detalles se guardan por separado. Muestra notificaciones al subir, editar, reemplazar y eliminar. La búsqueda admite acentos y los estados de permisos, lista vacía y filtros son más claros.
+
+Validation: source/API audit and TypeScript check completed. No VM tests or live file mutations. Browser and authenticated Azure download/upload validation remain pending. Frontend only.
+
+## Calendar reliability follow-up — local, not deployed
+
+EN: Calendar event/task loading now waits for confirmed access, with permission-loading and retry states. Agenda pagination stays within available results after deletions or refreshes. An uncertain event save blocks resubmission and directs users to review the calendar. Save callbacks respect business switches; unavailable planning shows access feedback instead of a blank panel.
+
+ES: El calendario carga eventos y tareas tras confirmar los permisos, con estados de carga y reintento. La paginación se mantiene dentro de los resultados disponibles tras eliminar o actualizar. Un guardado de evento incierto bloquea el reenvío e indica revisar el calendario. Los callbacks respetan los cambios de empresa y la planificación no disponible muestra información de acceso.
+
+Validation: source/API audit and TypeScript/production build checks. No VM tests, live event writes or notifications. Authenticated browser coverage for creation, editing, assignment, recurrence, completion/reopening, deletion and AI planning remains pending. These checks do not establish full runtime parity.
+
+## Calendar edit validation — local, not deployed
+
+EN: Event saves revalidate titles, required customer/service selections, recurrence end dates, reminders and photo counts before confirmation. Nonexistent local times during clock changes are rejected with guidance. Saved customer/service references unavailable in current lists remain visibly identified and preserved.
+
+ES: El guardado vuelve a validar el título, cliente y servicio obligatorios, fin de repetición, recordatorios y cantidad de fotos antes de confirmar. Los horarios locales inexistentes durante cambios de hora se rechazan con una explicación. Las referencias guardadas a clientes o servicios no disponibles siguen identificadas y se conservan.
+
+Validation: source review, TypeScript and production build checks. No VM tests or live calendar mutations. Authenticated browser validation, including DST and recurring-event scenarios, remains pending.
+
+## Map reliability and usability — local, not deployed
+
+EN: Map selections and instances are isolated by business, with permission-loading recovery and date validation for planning. Failed location refreshes no longer supply selected-client context to planning. Accent-insensitive search, clear-filter actions and explanatory empty states help users find enabled service locations. Selected markers have visible and accessible states, larger touch targets and system-theme updates. Empty result sets do not initialize the map.
+
+ES: El mapa aísla la selección y la instancia por empresa, muestra recuperación de permisos y valida las fechas de planificación. Una actualización fallida de ubicaciones no aporta el cliente seleccionado al chat. La búsqueda sin distinción de acentos, limpiar filtros y los estados vacíos facilitan encontrar ubicaciones habilitadas. Los marcadores seleccionados tienen estado visible y accesible, objetivos táctiles mayores y actualización del tema del sistema. Sin resultados no se inicializa el mapa.
+
+Validation: source/API audit and TypeScript/production build checks. No VM tests or live planning confirmations. Browser/WebGL, Azure authentication/tiles and authenticated planning validation remain pending. No backend changes.
+
+## AI chat microphone dictation — local, not deployed
+
+EN: React AI Assistant, calendar/map planning and invoice/receipt/quotation chats now share microphone dictation. Compatible secure browsers show live recognised text in the editable message. Stop and review before explicitly sending; dictation never sends or saves documents/events automatically. Typing, switching context or leaving stops recognition. Permission, connection, message-limit and unsupported-browser states provide guidance; typing remains available. Receipt/quotation draft prerequisites still apply.
+
+ES: El Asistente IA de React, la planificación de calendario/mapa y los chats de facturas/recibos/presupuestos comparten dictado por micrófono. En navegadores seguros compatibles, el texto reconocido aparece en el mensaje editable. Detén el dictado y revisa antes de enviar explícitamente; nunca envía ni guarda documentos/eventos automáticamente. Escribir, cambiar de contexto o salir detiene el reconocimiento. Hay indicaciones de permisos, conexión, límite y compatibilidad; siempre se puede escribir. Se mantienen los requisitos de borrador de recibos/presupuestos.
+
+Validation: TypeScript and production build checks. No VM tests, microphone capture or live AI requests. Browser/device speech recognition and microphone permission testing remain pending. No new backend transcription service; availability depends on the browser recognition service. Flutter unchanged.
+
+Microphone pre-commit review: Added a stop timeout, safe browser start/abort handling, hidden-tab cancellation, immediate context/disabled checks and preservation of existing text at the message limit. TypeScript and production build passed. No microphone/device capture or VM tests; real speech recognition remains unverified.

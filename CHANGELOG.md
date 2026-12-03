@@ -4,11 +4,35 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ## Unreleased
 
+### Bug Fix
+
+- React Map isolates client selection by business, waits for access, and provides clearer search/empty-state recovery. Selected markers are accessible, planning validates dates and avoids failed location-refresh context, and map styling follows system theme changes. (`react-web-preview`)
+
+- Calendar event saves validate recurrence end dates, reminder/photo limits and local times before confirmation. Saved client/service references missing from current lists remain visibly identified instead of appearing empty. (`react-web-preview`)
+
+- React Calendar waits for confirmed permissions, provides access-error recovery, and keeps agenda/task pagination within available results. Event saves with uncertain outcomes are locked against resubmission, and save callbacks respect business switches. (`react-web-preview`)
+
+- Company documents cancel outdated previews when changing files or businesses, retain the correct download filename, and give clearer upload, replacement and deletion feedback. Validation, permission loading, accent-insensitive search and empty-state guidance improve recovery. (`react-web-preview`)
+
+- Document AI requests omit the untouched initial blank row. Locked editors reject form submission, pending proposals disable manual save, and outdated PDF responses are ignored after content changes. (`react-web-preview`)
+
+- React invoice, receipt and quotation editors require pending AI proposals to be applied or discarded before continuing. Apply-and-edit preserves the proposal, PDF previews are invalidated after edits, and issued-document edits can reach Review to enter their required change reason. (`react-web-preview`)
+
 ### Feature
+
+- React AI chats support microphone dictation in compatible secure browsers: live text appears in the message draft for review, with explicit stop/send controls and permission/error guidance. Available in the general assistant, calendar/map planning, and invoice/receipt/quotation chats. (`react-web-preview`)
 
 - React Calendar and Map now share contextual AI planning chats with retained follow-ups, selected-date/client context and reviewable event or route proposals. Saving still requires explicit confirmation, and map proposals can be edited in the calendar editor. Local implementation, pending deployment. (`react-web-preview`)
 
 ### Improvement
+
+- New React invoices open in AI chat mode, with manual editing still available. Invoice, receipt and quotation chats offer editable examples and attachment guidance; examples never send automatically. (`react-web-preview`)
+
+- Invoice PDF notes now sit in the content step alongside invoice lines; Dates keeps private team notes. Document AI chat explains inputs, review/save steps and note visibility, with help available throughout the conversation. (`react-web-preview`)
+
+- Invoice creation separates private team notes from customer-visible PDF notes, with clear visibility labels and a character counter. Team notes are saved with drafts. (`react-web-preview`)
+
+- React Home Finance adds month navigation, invoice and expense breakdowns, document counts, averages, discrepancy notices and quick links. Missing data stays distinct from zero, and totals are clearly distinguished from cash collected or profit. Local implementation, pending deployment. (`react-web-preview`)
 
 - React Business Chat now fills the workspace as a dedicated messaging view: the separate title and capability rows are gone (details moved to an info popover), and the conversation list can be hidden. Conversations show their latest message, time and unread count. Consecutive messages are grouped under one name and avatar, outgoing and deleted messages are clearly distinguished, and the compact composer grows for multiline text. Refreshing no longer pulls readers away from older messages; a “Go to latest message” action returns to the end. On phones, the list and conversation are separate views. (`react-web-preview`)
 
@@ -31,6 +55,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - React navigation has denser rows, independently saved collapsible categories and a compact Premium/Settings footer. Active pages remain identifiable when categories close, and navigation reveals them when switching workspace tabs. (`react-web-preview`)
 
 ### Bug Fix
+
+- React member management separates member and invitation load errors, adds reviewed role editing, compact actions, searchable fallback profiles and action feedback. Saved invitations with failed email delivery remain available for resend; expired invitations can be resent or revoked. (`react-web-preview`)
 
 - Banking navigation avoids repeated selection updates and transaction grouping in React and Flutter. React briefly reuses scoped analytics queries; Flutter starts activity data alongside summaries. (`bank-navigation-responsiveness`)
 

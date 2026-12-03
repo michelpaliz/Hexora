@@ -119,6 +119,7 @@ export default function ClientInvoices() {
       return;
     workspace.setDocumentEditor(kind, {
       form: { ...newForm(kind), clientId: selected },
+      lineMode: kind === "invoice" ? "ai" : "manual",
       dirty: true,
     });
     void navigate(`/${documentRoutes[kind].editor}`);

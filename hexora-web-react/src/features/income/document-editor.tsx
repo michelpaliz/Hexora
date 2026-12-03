@@ -70,7 +70,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
       useWorkspace.getState().setDocumentEditor(kind, next);
   };
   useEffect(() => {
-    if (!state?.id && !state?.form) update({ form: newForm(kind) });
+    if (!state?.id && !state?.form) update({ ...state, form: newForm(kind), lineMode: state?.lineMode ?? (kind === "invoice" ? "ai" : "manual") });
   }, [state?.id, state?.form, kind]);
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -183,6 +183,13 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
   } catch {
     /* Inline hint below. */
   }
+  // The change reason is entered at Review, but remains mandatory for saving.
+  let contentValid = false;
+  try {
+    documentPayload({ ...form, reason: form.reason.trim() || "Review navigation" }, kind, groupId);
+    contentValid = true;
+  } catch { /* Keep invalid content in the editor. */ }
+  const pendingAiProposal = !!state.invoiceChat?.proposal && !state.invoiceChat.applied;
   const lock = !!state.busy || !!state.uncertain || aiBusy || paymentLocked;
   const wizard = true;
   const editorTitle = kind === "receipt" ? (state.id ? (locale === "es" ? "Editar recibo" : "Edit receipt") : t("createReceipt")) : kind === "quotation" ? (state.id ? (locale === "es" ? "Editar presupuesto" : "Edit quotation") : t("createQuotation")) : state.id ? (locale === "es" ? "Editar factura" : "Edit invoice") : t("createInvoice");
@@ -201,7 +208,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
   const nextStep = () => move(stepIds[Math.min(visibleStep + 1, stepIds.length - 1)]);
   const previousStep = () => move(stepIds[Math.max(visibleStep - 1, 0)]);
   const canContinue = state.invoiceJson === undefined && (
-    step === 0 ? hasClient : step === 1 ? validInvoiceTerms(form) : valid || (!!state.id && !state.dirty));
+    step === 0 ? hasClient : step === 1 ? validInvoiceTerms(form) : !pendingAiProposal && (contentValid || (!!state.id && !state.dirty)));
 
   async function save(issue = false, prepareAi = false) {
     const current = useWorkspace.getState().documentEditors[kind];
@@ -210,7 +217,8 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
       current.busy ||
       current.uncertain ||
       aiBusyRef.current || paymentLocked || paymentUncertain ||
-      !canWriteDocuments || current.invoiceJson !== undefined
+      !canWriteDocuments || current.invoiceJson !== undefined ||
+      (!!current.invoiceChat?.proposal && !current.invoiceChat.applied)
     )
       return;
     if (issue && (!current.id || current.dirty)) return;
@@ -358,7 +366,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                   (index > step &&
                     (!hasClient ||
                       (index >= 2 && !validInvoiceTerms(form)) ||
-                      (index === 3 && (!valid && (!state.id || state.dirty) || state.invoiceJson !== undefined))))
+                      (index === 3 && (pendingAiProposal || (!contentValid && (!state.id || state.dirty)) || state.invoiceJson !== undefined))))
                 }
                 onClick={() => move(index as 0 | 1 | 2 | 3)}
               >
@@ -430,6 +438,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (lock || paymentUncertain) return;
             if (wizard && step < 3) {
               if (canContinue) nextStep();
             } else void save();
@@ -638,7 +647,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                         />
                       </label>
                     )}
-                    {!(kind === "invoice" && !wizard) && <label>
+                    {kind !== "invoice" && <label>
                       {t("docNotes")}
                       <textarea
                         aria-label={t("docNotes")}
@@ -658,6 +667,21 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                 groupId={groupId}
                 scope={scope}
               />
+            )}
+            {step === 2 && pendingAiProposal && <div className="invoice-ai-pending" role="status">
+              <p>{locale === "es" ? "Hay una propuesta de IA pendiente. Revísala y aplícala, o descártala para continuar con los conceptos actuales." : "An AI proposal is pending. Review and apply it, or discard it to continue with the current items."}</p>
+              {state.lineMode !== "ai" && <Button type="button" variant="secondary" disabled={lock} onClick={() => update({ ...state, lineMode: "ai" })}>{locale === "es" ? "Ver propuesta" : "View proposal"}</Button>}
+              <Button type="button" variant="ghost" disabled={lock} onClick={() => {
+                if (!confirm(locale === "es" ? "¿Descartar la propuesta? Se conservarán los conceptos actuales del editor." : "Discard the proposal? Current editor items will be kept.")) return;
+                update({ ...state, invoiceChat: { ...state.invoiceChat!, proposal: undefined, applied: false } });
+              }}>{locale === "es" ? "Descartar propuesta" : "Discard proposal"}</Button>
+            </div>}
+            {kind === "invoice" && step === 2 && (state.lineMode || "manual") !== "ai" && (
+              <details className="invoice-customer-note">
+                <summary>{locale === "es" ? "Nota para el cliente · visible en el PDF" : "Customer note · visible in PDF"}{form.notes.trim() ? (locale === "es" ? " · Añadida" : " · Added") : ""}</summary>
+                <p className="invoice-terms-help">{locale === "es" ? "Esta nota se muestra en la factura. Usa los bloques Nota para añadir observaciones junto a una partida o grupo. Las indicaciones privadas del equipo permanecen en Fechas." : "This note appears on the invoice. Use Note blocks for comments beside an item or group. Private team instructions remain in Dates."}</p>
+                <label>{locale === "es" ? "Nota general de la factura" : "General invoice note"}<textarea rows={3} disabled={lock} value={form.notes} onChange={event => change({ notes: event.target.value })} /></label>
+              </details>
             )}
             {step === 2 && state.lineMode === "ai" && (
               <InvoiceAiChat
@@ -692,7 +716,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                 form={form}
                 change={change}
                 save={() => void save()}
-                canSave={valid && !paymentUncertain && state.invoiceJson === undefined && (!!state.dirty || !state.id || form.source?.status === "draft")}
+                canSave={valid && !pendingAiProposal && !paymentUncertain && state.invoiceJson === undefined && (!!state.dirty || !state.id || form.source?.status === "draft")}
                 busy={lock}
                 error={state.error}
               />

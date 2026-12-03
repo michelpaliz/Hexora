@@ -1725,3 +1725,7 @@ dd {
   .workspace-tab .close-tab { min-height: 0; height: 28px; padding: 4px; }
   .tab-history summary, .tab-scroll { height: 32px; }
 }
+
+.map-pin[aria-pressed="true"] { background: var(--primary); color: var(--surface); outline: 3px solid var(--surface); }
+.map-pin:focus-visible { outline: 3px solid var(--foreground); outline-offset: 3px; }
+@media (pointer: coarse) { .map-pin { width: 44px; height: 44px; } }

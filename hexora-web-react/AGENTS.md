@@ -509,3 +509,9 @@ CSS tokens. Follow docs/migration-audit.md; update it as migration evidence chan
   real counts; missing/error data is not zero. Do not invent historical trends.
 - Use existing theme tokens, permission-filtered actions and scoped Home tabs.
   Shortcut defaults are curated, not inferred usage or a new saved preference.
+
+## AI chat dictation
+
+- Reuse `components/chat/use-voice-input.ts` and `voice-input-control.tsx` for React AI dictation; shared composer consumers opt in with `voice` and an appropriate `voiceContext`. Human chats do not opt in implicitly.
+- Dictation appends live recognition to the draft, never sends, saves or confirms. Preserve existing text, limits, typed edits, scoped drafts, permissions and explicit review. Stop on context changes/unmount and keep unsupported-browser and permission fallbacks visible.
+- Browser recognition requires a compatible secure context; do not promise universal browser support or claim device validation from compilation alone.

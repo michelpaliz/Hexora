@@ -265,7 +265,7 @@ export default function CalendarPlanning({ date, context = "calendar", location 
             {uncertain && <p role="alert">{t("calFailed")} {t("calRetryPreview")}</p>}
             <div ref={bottom}/>
           </div>
-          <HexoraChatComposer value={prompt} onChange={setPrompt} onSend={() => void generate()} disabled={pending || uncertain || editorOpen} label={t("aiQuestion")} sendLabel={t("calGenerate")} description={tr("Conversación temporal. Las propuestas solo se guardan al confirmar.", "Temporary conversation. Proposals are saved only after confirmation.")}/>
+          <HexoraChatComposer voice voiceContext={`${context}:${date}`} value={prompt} onChange={setPrompt} onSend={() => void generate()} disabled={pending || uncertain || editorOpen} label={t("aiQuestion")} sendLabel={t("calGenerate")} description={tr("Conversación temporal. Las propuestas solo se guardan al confirmar.", "Temporary conversation. Proposals are saved only after confirmation.")}/>
         </div>
         <aside className="contextual-planning-proposals" aria-label={t("calProposal")}>
           {!items.length && <p className="contextual-planning-placeholder">{tr("Las propuestas aparecerán aquí para revisarlas antes de guardar.", "Proposals will appear here for review before saving.")}</p>}

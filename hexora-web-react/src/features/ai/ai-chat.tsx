@@ -174,7 +174,7 @@ export default function AiChat() {
             {latest.menu.options.filter(option => option.action.startsWith("__menu__:")).map(option => <Button key={option.action} variant="secondary" disabled={pending || denied} onClick={() => void send(option.action, option.label)}>{option.label} ›</Button>)}
           </nav>}
           {error && <p role="alert">{t(denied ? "aiAccess" : "aiFailure")}</p>}
-          <HexoraChatComposer value={draft} onChange={setDraft} onSend={() => void send()} disabled={pending || denied} label={t("aiQuestion")} sendLabel={t(error ? "retry" : "aiSend")}
+          <HexoraChatComposer voice voiceContext={mode} value={draft} onChange={setDraft} onSend={() => void send()} disabled={pending || denied} label={t("aiQuestion")} sendLabel={t(error ? "retry" : "aiSend")}
             description={mode === "guided" ? tr("Elige una operación y sigue las opciones del asistente.", "Choose an operation and follow the assistant’s options.") : tr("Haz preguntas sobre los datos de tu negocio.", "Ask questions about your business data.")}
             controls={<select aria-label={tr("Cambiar modo", "Change mode")} disabled={pending} value={mode} onChange={e => setMode(e.target.value as "guided" | "openQuestions")}><option value="openQuestions">{t("aiAsk")}</option><option value="guided">{t("aiGuided")}</option></select>}/>
           {!active && mode === "openQuestions" && <div className="assistant-suggestions">

@@ -1,3 +1,5 @@
+import { useVoiceInput } from "@/components/chat/use-voice-input";
+import { VoiceInputControl, VoiceInputStatus } from "@/components/chat/voice-input-control";
 import { DocumentFinancialSummary } from "./document-review";
 import { formatMoney } from "@/features/invoices/summary";
 import { invoiceLineAmounts } from "./invoice-draft-totals";
@@ -5,7 +7,7 @@ import "@/components/chat/hexora-chat.css";
 import "./invoice-ai-layout.css";
 import { HexoraPdfViewer } from "@/components/hexora-pdf-viewer";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Info, Paperclip, Sparkles } from "lucide-react";
+import { ArrowUp, Info, Paperclip, Sparkles, FileText, ListChecks, LockKeyhole } from "lucide-react";
 import { useLocale } from "@/i18n";
 import { api, ApiError } from "@/services/api";
 import { Button } from "@/components/ui/button";
@@ -52,9 +54,22 @@ export function InvoiceAiChat({
   const tr = (es: string, en: string) => (locale === "es" ? es : en);
   const documentName = kind === "receipt" ? tr("recibo", "receipt") : kind === "quotation" ? tr("presupuesto", "quotation") : tr("factura", "invoice");
   const needsDraft = kind !== "invoice" && !id;
-  const suggestions = kind === "invoice"
-    ? [t("invoiceAiSuggestJobs"), t("invoiceAiSuggestDates"), t("invoiceAiSuggestReview")]
-    : [t("invoiceAiSuggestJobs"), t("invoiceAiSuggestReview"), tr("Extrae las líneas del archivo adjunto", "Extract line items from the attached file")];
+  const guidance = <div className="invoice-ai-guidance">
+    <div><FileText size={18} aria-hidden="true" /><p><strong>{tr("Describe el trabajo", "Describe the work")}</strong><span>{tr("Indica conceptos, cantidades, unidades y precios. Puedes adjuntar una imagen o PDF como referencia.", "Include items, quantities, units and prices. You can attach an image or PDF as a reference.")}</span></p></div>
+    <div><ListChecks size={18} aria-hidden="true" /><p><strong>{tr("Revisa antes de guardar", "Review before saving")}</strong><span>{tr("Comprueba conceptos, importes e impuestos. Aplicar una propuesta actualiza el editor; después debes guardar el documento.", "Check descriptions, amounts and taxes. Applying a proposal updates the editor; you must then save the document.")}</span></p></div>
+    {kind === "invoice" && <div><LockKeyhole size={18} aria-hidden="true" /><p><strong>{tr("Notas del PDF y del equipo", "PDF and team notes")}</strong><span>{tr("Pide notas para el cliente o junto a las partidas: serán contenido visible en el PDF. La nota interna del equipo se edita en Fechas y no se envía a este chat.", "Request customer notes or notes beside items: these are visible PDF content. Edit the private team note in Dates; it is not sent to this chat.")}</span></p></div>}
+  </div>;
+  const suggestions = kind === "invoice" ? [
+    { label: tr("Servicios y materiales", "Services and materials"), prompt: tr("Añade 2 horas de mantenimiento del jardín a 35 €/hora y 3 sacos de abono a 12 €/unidad, con IVA del 21 %. Son datos de ejemplo; prepara una propuesta para revisar.", "Add 2 hours of garden maintenance at €35/hour and 3 bags of fertiliser at €12 each, with 21% VAT. These are sample values; prepare a proposal for review.") },
+    { label: tr("Agrupar por fechas", "Group by date"), prompt: tr("Organiza dos grupos independientes: 3 de diciembre de 2026, poda, 2 horas a 35 €; 5 de diciembre de 2026, limpieza, 3 horas a 25 €. IVA del 21 %. Usa estos datos de ejemplo para una propuesta.", "Organise two independent groups: 3 December 2026, pruning, 2 hours at €35; 5 December 2026, cleaning, 3 hours at €25. VAT 21%. Use these sample values for a proposal.") },
+    { label: tr("Nota en el PDF", "PDF note"), prompt: tr("Conserva las partidas actuales y añade esta nota visible para el cliente: Trabajos realizados según lo acordado. Muéstrame la propuesta antes de aplicar cambios.", "Keep the current items and add this customer-visible note: Work completed as agreed. Show the proposal before applying changes.") },
+  ] : kind === "receipt" ? [
+    { label: tr("Servicio sencillo", "Simple service"), prompt: tr("Prepara un recibo de ejemplo con 1 servicio de limpieza de piscina a 60 €. Muéstrame las líneas para revisarlas.", "Prepare a sample receipt with 1 pool cleaning service at €60. Show the lines for review.") },
+    { label: tr("Varias partidas", "Multiple items"), prompt: tr("Añade 2 horas de mantenimiento a 30 €/hora y 1 material de reparación a 15 €. Son importes de ejemplo para revisar.", "Add 2 hours of maintenance at €30/hour and 1 repair material at €15. These are sample amounts for review.") },
+  ] : [
+    { label: tr("Presupuestar un trabajo", "Estimate a job"), prompt: tr("Prepara un presupuesto de ejemplo: 4 horas de poda a 35 €/hora y retirada de residuos, 1 servicio a 45 €, con IVA del 21 %. Muéstrame la propuesta.", "Prepare a sample quotation: 4 hours of pruning at €35/hour and waste removal, 1 service at €45, with 21% VAT. Show the proposal.") },
+    { label: tr("Revisar cantidades", "Revise quantities"), prompt: tr("Conserva los conceptos actuales y cambia la cantidad de la primera partida a 3. Muéstrame cómo queda el presupuesto antes de aplicar cambios.", "Keep the current descriptions and change the first item's quantity to 3. Show the quotation before applying changes.") },
+  ];
   const number = (value: string) =>
     new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(
       Number(value),
@@ -68,10 +83,13 @@ export function InvoiceAiChat({
   const [busy, setBusy] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const voice = useVoiceInput(chat.input, input => setChat({ ...current.current.chat, input }), saving || busy || needsDraft, 2000, `${kind}:${id || "new"}`);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
   const [pdf, setPdf] = useState<string>();
+  const formBaseline = invoiceAiBaseline(form);
+  useEffect(() => { setPdf(undefined); }, [formBaseline]);
   useEffect(
     () => () => {
       request.current?.abort();
@@ -92,7 +110,7 @@ export function InvoiceAiChat({
     end.current?.scrollIntoView({ block: "nearest" });
   }, [chat.messages.length]);
   const send = async () => {
-    if (needsDraft || saving || busy || request.current || (!chat.input.trim() && !chat.file))
+    if (needsDraft || voice.recording || saving || busy || request.current || (!chat.input.trim() && !chat.file))
       return;
     if (!id && (!groupId || !form.clientId)) {
       setChat({
@@ -183,8 +201,16 @@ export function InvoiceAiChat({
   };
   const proposal = chat.proposal;
   const stale = !!proposal && proposal.baseline !== invoiceAiBaseline(form);
+  const applyProposal = (edit = false) => {
+    if (!proposal || saving || busy || stale || chat.applied) return;
+    if (!window.confirm(kind === "invoice" ? t("invoiceAiConfirm") : tr("¿Aplicar estas líneas al editor? Después debes guardar el documento.", "Apply these lines to the editor? You must then save the document."))) return;
+    const next = { ...form, lines: proposal.lines, notes: proposal.notes };
+    change({ lines: proposal.lines, notes: proposal.notes });
+    setChat({ ...chat, applied: true, proposal: { ...proposal, baseline: invoiceAiBaseline(next) } });
+    if (edit) onEditLines();
+  };
   const preview = async () => {
-    if (!id || !proposal || saving || busy || request.current) return;
+    if (!id || !proposal || stale || saving || busy || request.current) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
@@ -218,7 +244,9 @@ export function InvoiceAiChat({
           },
         },
       );
-      if (!controller.signal.aborted) setPdf(URL.createObjectURL(blob));
+      if (!controller.signal.aborted && invoiceAiBaseline(current.current.form) === formBaseline) {
+        setPdf(URL.createObjectURL(blob));
+      }
     } catch {
       if (!controller.signal.aborted)
         setChat({ ...current.current.chat, error: "invoiceAiFailed" });
@@ -250,12 +278,14 @@ export function InvoiceAiChat({
             >
               <Sparkles size={22} aria-hidden="true" />
             </span>
-            <h3>{tr(`¿Qué quieres incluir en el ${documentName}?`, `What would you like to include in the ${documentName}?`)}</h3>
+            <h3>{tr(`Prepara tu ${documentName} con IA`, `Prepare your ${documentName} with AI`)}</h3>
             <p>{t("invoiceAiWelcomeHint")}</p>
+            {guidance}
+            <p className="invoice-ai-example-hint">{tr("Ejemplos editables: elige uno y adapta los datos antes de enviarlo.", "Editable examples: choose one and adjust the details before sending.")}</p>
             <div className="invoice-ai-suggestions">
               {suggestions.map((suggestion) => (
                 <Button
-                  key={suggestion}
+                  key={suggestion.label}
                   type="button"
                   variant="secondary"
                   disabled={busy}
@@ -263,13 +293,13 @@ export function InvoiceAiChat({
                     setChat({
                       ...chat,
                       input: chat.input.trim()
-                        ? `${chat.input}\n${suggestion}`
-                        : suggestion,
+                        ? `${chat.input}\n${suggestion.prompt}`
+                        : suggestion.prompt,
                     });
                     inputRef.current?.focus();
                   }}
                 >
-                  {suggestion}
+                  {suggestion.label}
                 </Button>
               ))}
             </div>
@@ -305,7 +335,7 @@ export function InvoiceAiChat({
           </p>
         )}
         <EditingSurface className="invoice-ai-composer hexora-chat-composer">
-          {needsDraft && <div className="invoice-ai-help" role="status">
+          {needsDraft && <div id="document-ai-draft-required" className="invoice-ai-help" role="status">
             <p>{tr("Guarda primero un borrador para utilizar el chat. No se emitirá el documento.", "Save a draft first to use chat. This will not issue the document.")}</p>
             <Button type="button" disabled={saving || busy || !form.clientId} onClick={onPrepareDraft}>{tr("Preparar borrador", "Prepare draft")}</Button>
           </div>}
@@ -314,8 +344,11 @@ export function InvoiceAiChat({
               {t("invoiceAiClientRequired")}
             </p>
           )}
+          <p className="invoice-ai-example-hint">{tr("Referencia opcional: imagen o PDF · máximo 10 MB. Revisa los datos extraídos antes de aplicarlos.", "Optional reference: image or PDF · maximum 10 MB. Review extracted details before applying them.")}</p>
           <textarea
             ref={inputRef}
+            maxLength={2000}
+            aria-describedby={needsDraft ? "document-ai-draft-required" : undefined}
             rows={2}
             aria-label={kind === "invoice" ? t("invoiceAiInput") : tr(`Describe el ${documentName} que quieres crear…`, `Describe the ${documentName} you want to create…`)}
             placeholder={kind !== "invoice" ? tr(`Describe el ${documentName} que quieres crear…`, `Describe the ${documentName} you want to create…`) : t(
@@ -324,7 +357,7 @@ export function InvoiceAiChat({
                 : "invoiceAiPlaceholder",
             )}
             value={chat.input}
-            onChange={(e) => setChat({ ...chat, input: e.target.value })}
+            onChange={(e) => voice.edit(e.target.value)}
             onKeyDown={(e) => {
               if (
                 e.key === "Enter" &&
@@ -379,7 +412,10 @@ export function InvoiceAiChat({
               </Button>
             </div>
           )}
+          <VoiceInputStatus voice={voice}/>
           <div className="invoice-ai-composer-actions">
+            <VoiceInputControl voice={voice} disabled={saving || busy || needsDraft}/>
+
             <Button
               type="button"
               variant="ghost"
@@ -405,7 +441,7 @@ export function InvoiceAiChat({
               className="invoice-ai-send"
               aria-label={t("chatSend")}
               title={t("chatSend")}
-              disabled={needsDraft ||
+              disabled={needsDraft || voice.recording ||
                 saving ||
                 busy ||
                 (!id && !form.clientId) ||
@@ -418,6 +454,7 @@ export function InvoiceAiChat({
           </div>
           {showHelp && (
             <div className="invoice-ai-help">
+              {guidance}
               <p>{kind === "invoice" ? t("invoiceAiHint") : tr("Revisa la propuesta antes de aplicarla al editor; después guarda el documento.", "Review the proposal before applying it to the editor, then save the document.")}</p>
               <small>
                 {t("chatKeyboard")} · {t("invoiceAiAttachmentLimit")}
@@ -515,7 +552,7 @@ export function InvoiceAiChat({
             })}
           </div>
           {proposal.notes && (
-            <p className="invoice-ai-proposal-note">{proposal.notes}</p>
+            <div className="invoice-ai-proposal-note"><strong>{tr("Nota para el cliente · visible en el PDF", "Customer note · visible in PDF")}</strong><p>{proposal.notes}</p></div>
           )}
           <DocumentFinancialSummary
             form={{ ...form, lines: proposal.lines, notes: proposal.notes }}
@@ -534,7 +571,8 @@ export function InvoiceAiChat({
               <p>{t("invoiceAiUnsavedPreview")}</p>
             </details>
           )}
-          {stale && !chat.applied && <p role="status">{t("invoiceAiStale")}</p>}
+          {stale && <p role="status">{t("invoiceAiStale")}</p>}
+          {chat.applied && !stale && <p role="status">{tr("Propuesta aplicada. Puedes editar los conceptos o pulsar Continuar para revisar y guardar.", "Proposal applied. Edit the items or select Continue to review and save.")}</p>}
           <div className="actions">
             {chat.applied && (
               <Button
@@ -549,16 +587,12 @@ export function InvoiceAiChat({
               <Button
                 type="button"
                 disabled={saving || busy || stale || chat.applied}
-                onClick={() => {
-                  if (window.confirm(kind === "invoice" ? t("invoiceAiConfirm") : tr("¿Aplicar estas líneas al borrador? El documento no se guardará hasta que confirmes el guardado.", "Apply these lines to the draft? The document is not saved until you confirm saving."))) {
-                    change({ lines: proposal.lines, notes: proposal.notes });
-                    setChat({ ...chat, applied: true });
-                  }
-                }}
+                onClick={() => applyProposal()}
               >
                 {t("invoiceAiApply")}
               </Button>
             )}
+            {!chat.applied && <Button type="button" variant="secondary" disabled={saving || busy || stale} onClick={() => applyProposal(true)}>{tr("Aplicar y editar", "Apply and edit")}</Button>}
             {id && (
               <Button
                 type="button"
