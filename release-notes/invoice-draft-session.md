@@ -2,7 +2,9 @@
 announcement_key: invoice-draft-session
 status: draft
 verification: local_build_unit_and_browser_tests_passed
-release_status: unreleased
+release_status: deployed
+deployed_commit: 3df2f1ca
+deployed_release: hexora-react-20261203T214624Z-jiYFb2XR
 category: improvement
 visibility: authenticated
 placements:

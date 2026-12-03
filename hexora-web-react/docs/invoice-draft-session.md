@@ -90,6 +90,12 @@ remain unchanged. No Flutter runtime migration or new API is included.
 
 ## Verification boundaries
 
+Deployed with user authorization on 2026-12-03 from commit `3df2f1ca` to
+`https://hexora.dev/hexora/`. Public entry/deep-link bytes match the production
+build; desktop/mobile sign-in smoke checks passed without runtime or asset errors.
+Authenticated business-write validation remains fixture-based. Deployment and
+rollback details are recorded in `web-deployment.md`.
+
 Follow-up verification on 2026-12-03 rebuilt the current production bundle and
 passed the full unit suite (281 passed; one optional backend-checkout test skipped).
 The five invoice/document browser suites passed again (119 passed; one desktop-only

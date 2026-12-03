@@ -1,5 +1,29 @@
 # React web cutover — 2026-12-02
 
+## Invoice draft persistence release — 2026-12-03 21:46 UTC
+
+User-authorized commit, push and production deployment of `3df2f1ca` on
+`codex/react-web-migration` activated
+`/var/www/hexora-react-20261203T214624Z-jiYFb2XR` through the existing deployment script.
+The commit also records accumulated working-tree updates from earlier deployments.
+281 unit tests passed (one optional backend check skipped), TypeScript and the
+production build passed. Before deployment, 119 desktop/mobile invoice/document
+browser cases passed; an additional 25 review cases asserted no uncaught browser
+errors. Each browser run skipped one desktop-only case on mobile.
+
+Activation verified nginx, entry/deep-link bytes, assets, cleanup worker and PDF
+worker JavaScript MIME. Public HTTPS entry and createInvoice responses exactly
+matched the new build with no-cache/no-store headers. Clean Chromium desktop and
+mobile rendered sign-in on both routes without runtime or asset errors.
+Authenticated invoice behavior was tested with fixtures, not live business writes.
+
+Rollback configuration:
+`/etc/nginx/hexora.before-hexora-react-20261203T214624Z-jiYFb2XR.conf`.
+New visits/reloads receive this release; existing tabs retain their loaded version
+and unsaved work. Flutter fallback and backend routing remain unchanged.
+The `invoice-draft-session` announcement remains an unpublished draft; deploying
+the app did not publish announcements or send notifications.
+
 The user explicitly approved replacing Flutter at `/hexora/` despite incomplete
 migration/live parity. This does not certify every migrated feature or publish
 the pending product announcement.
