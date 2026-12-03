@@ -364,6 +364,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
   },
   open: (id) => {
     const s = get();
+    if (s.active === id && s.tabs.includes(id)) return;
     const next = {
       ...s,
       tabs: s.tabs.includes(id) ? s.tabs : [...s.tabs, id],

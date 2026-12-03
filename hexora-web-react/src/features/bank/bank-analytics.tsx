@@ -1,4 +1,5 @@
 import { api } from "@/services/api";
+import { useMemo } from "react";
 import { parseBankImports } from "./contracts";
 import { BankAdvanced } from "./bank-advanced";
 import { bankRoutes, type BankDestination } from "./navigation";
@@ -53,6 +54,7 @@ export default function BankAnalytics({
   const query = useQuery({
     enabled: validYear && !advanced,
     queryKey: ["business", scope, "bankAnalytics", batch, year, month],
+    staleTime: 30_000,
     queryFn: ({ signal }) =>
       fetchBankAnalytics(groupId, batch, year, month, signal),
     retry: false,
@@ -62,12 +64,13 @@ export default function BankAnalytics({
     (report === "volume" && !!month);
   const entries = useQuery({
     queryKey: ["business", scope, "bankAnalyticsEntries", batch, year, month],
+    staleTime: 30_000,
     enabled: validYear && derived,
     queryFn: ({ signal }) =>
       fetchAnalyticsEntries(groupId, batch, year, month, signal),
     retry: false,
   });
-  const stats = entryStatistics(entries.data ?? []);
+  const stats = useMemo(() => entryStatistics(entries.data ?? []), [entries.data]);
   const data = query.data;
   const batches = advanced ? batchesQuery.data?.batches : data?.batches;
   const rows =

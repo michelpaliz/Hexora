@@ -4591,3 +4591,11 @@ to the existing profile configuration when missing.
 
 Validation: build, 11 focused unit tests and 24 desktop/mobile browser fixtures
 passed; live authenticated and physical-device validation remain pending.
+
+# Banking navigation responsiveness — pending runtime validation
+
+Analytics statistics are memoized by the query result; scoped summary and transaction
+queries have a 30-second freshness window. Explicit Refresh and banking mutations
+retain cache invalidation. Reopening the already active workspace destination avoids
+a redundant store update and persistence write. No browser tests or timing measurements
+were run on the VM; runtime performance remains unverified.
