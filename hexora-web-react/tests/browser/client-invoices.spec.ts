@@ -195,7 +195,13 @@ test("missing invoice filter is server-backed and create invoice preselects the 
   page,
 }) => {
   await setup(page);
+  await expect(page.getByLabel("No invoice this month", { exact: true }).or(page.getByRole("button", { name: "Filters", exact: true }))).toBeVisible();
+  if (!await page.getByLabel("No invoice this month", { exact: true }).isVisible()) {
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+  }
   await page.getByLabel("No invoice this month", { exact: true }).check();
+  const filters = page.getByRole("dialog", { name: "Filters", exact: true });
+  if (await filters.isVisible()) await filters.getByRole("button", { name: "Close", exact: true }).first().click();
   await expect(page.getByRole("button", { name: /Garden One/ })).toHaveCount(0);
   await page.getByRole("button", { name: /Garden Two/ }).click();
   await page

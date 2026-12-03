@@ -1,5 +1,5 @@
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
-import { RefreshCw as ToolbarRefreshIcon } from "lucide-react";
+import { Sparkles, Map as MapIcon, RefreshCw as ToolbarRefreshIcon } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useBusiness } from "@/app/business-context";
@@ -11,11 +11,19 @@ import { State, EditingSurface } from "@/components/surfaces";
 import { Button } from "@/components/ui/button";
 import { locationsSchema } from "./contracts";
 import { useWorkspace } from "@/stores/workspace";
+import { useCalendarAccess } from "@/features/calendar/use-calendar";
+import { localDate } from "@/features/calendar/contracts";
+const CalendarPlanning = lazy(() => import("@/features/calendar/calendar-planning"));
 const MapCanvas = lazy(() => import("./map-canvas"));
 export default function MapView() {
   const { business } = useBusiness();
   const { user } = useSession();
   const { t } = useLocale();
+  const access = useCalendarAccess();
+  const planning = useWorkspace(s => s.mapPlanning);
+  const setPlanning = useWorkspace(s => s.setMapPlanning);
+  const showPlanning = access.canPlan && planning.open;
+  const date = planning.date || localDate(new Date());
   const groupId = entityId(business);
   const search = useWorkspace((state) => state.mapSearch);
   const setSearch = useWorkspace((state) => state.setMapSearch);
@@ -41,14 +49,19 @@ export default function MapView() {
     [locations.data, search],
   );
   return (
-    <section>
+    <section className="workspace-fill map-workspace">
       <div className="page-heading">
         <h1>{t("map")}</h1>
       </div>
-      <p>
+      {!showPlanning && <p>
         {t("mapNote")} <a href={flutterUrl}>{t("legacy")} ↗</a>
-      </p>
+      </p>}
       <CompactPageToolbar
+        tabs={access.canPlan && <>
+          <Button variant={showPlanning ? "ghost" : "secondary"} aria-pressed={!showPlanning} onClick={() => setPlanning({open:false})}><MapIcon size={17}/>{t("map")}</Button>
+          <Button variant={showPlanning ? "secondary" : "ghost"} aria-pressed={showPlanning} onClick={() => setPlanning({open:true})}><Sparkles size={17}/>{t("calPlan")}</Button>
+        </>}
+        filters={showPlanning && <input type="date" aria-label={t("calDate")} value={date} onChange={event => { if (event.target.value) setPlanning({date:event.target.value}); }}/>}
         search={
           <>
             <input
@@ -88,7 +101,9 @@ export default function MapView() {
           </>
         }
       />
-      {locations.isPending ? (
+      {showPlanning ? <Suspense fallback={<State>{t("loading")}</State>}>
+        <CalendarPlanning key={`${access.scope}:${date}`} date={date} context="map" location={locations.data?.find(point => point.id === selected)}/>
+      </Suspense> : locations.isPending ? (
         <State>{t("loading")}</State>
       ) : locations.isError ? (
         <State error>

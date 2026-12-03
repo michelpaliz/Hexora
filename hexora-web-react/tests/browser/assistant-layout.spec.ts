@@ -87,3 +87,19 @@ test("guided options appear once and preserve raw history and action IDs", async
  await expect(page.getByText("Selecciona un período.", {exact:true})).toBeVisible();
  expect(calls).toBe(2);
 });
+
+test('composer uses the available workspace in welcome and conversation states', async ({page}) => {
+ await setup(page);
+ for (const height of [740, 1000]) {
+  await page.setViewportSize({width:1440,height});
+  const conversation = page.locator('.assistant-conversation');
+  await expect.poll(() => conversation.evaluate(el => {
+   const composer=el.querySelector('.assistant-compose-area')!;
+   return Math.abs(composer.getBoundingClientRect().bottom - (el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom)));
+  })).toBeLessThan(2);
+ }
+ await page.getByLabel('Type your question…').fill('Review the business');
+ await page.getByLabel('Type your question…').press('Enter');
+ await expect(page.getByRole('heading',{name:'Business report'})).toBeVisible();
+ expect(await page.locator('.workspace-content').evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+});

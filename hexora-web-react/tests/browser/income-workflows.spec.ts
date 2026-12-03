@@ -46,8 +46,9 @@ test("all seven income workflows have native content and confirmation-gated acti
   await page.getByRole("combobox", { name: "Client", exact: true }).selectOption("c");
   await expect(page.getByRole("cell", { name: "2026-11", exact: true })).toBeVisible();
   await page.goto("./createClientService");
-  await page.getByLabel("Name", { exact: true }).fill("New client");
+  await page.getByLabel("Client name", { exact: true }).fill("New client");
   await page.getByRole("button", { name: "Review and create" }).click();
+  await page.getByRole("dialog", { name: "Review and create client" }).getByRole("button", { name: "Create client", exact: true }).click();
   await expect(page.getByText("Changes saved.")).toBeVisible();
   expect(writes.find(w => w.path === "/api/clients")?.body).toMatchObject({ name: "New client", documentTypes: ["invoice", "receipt"] });
   for (const destination of ["recurringInvoices", "recurringReceipts"]) {

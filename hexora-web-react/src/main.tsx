@@ -9,6 +9,7 @@ import { State } from "./components/surfaces";
 import { ApiError } from "./services/api";
 import "./theme.css";
 import "./mobile.css";
+import "./components/workspace-layout.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

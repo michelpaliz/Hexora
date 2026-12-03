@@ -142,6 +142,7 @@ async function setup(
   });
   page.on("dialog", (d) => d.accept());
   await page.goto("./" + (kind === "receipt" ? "receipts" : path));
+  if (kind === "invoice") await page.getByRole("button", { name: "Drafts", exact: true }).click();
   await page
     .getByRole("button", {
       name: kind === "receipt" ? "417-26 Client One" : "417-26",

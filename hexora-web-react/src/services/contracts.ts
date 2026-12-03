@@ -33,6 +33,7 @@ const money = z
   .union([z.number().finite(), z.string().regex(/^-?\d+(\.\d+)?$/)])
   .nullable()
   .optional();
+const recurrenceReference = z.union([z.string(), z.object({ _id: z.string().nullish(), id: z.string().nullish() })]).nullish().catch(null);
 export const invoiceSchema = identity
   .safeExtend({
     groupId: id,
@@ -54,6 +55,10 @@ export const invoiceSchema = identity
     status: z.string(),
     paymentStatus: z.string().nullable().optional(),
     deliveryStatus: z.string().nullish(),
+    recurringSeriesId: recurrenceReference,
+    seriesId: recurrenceReference,
+    recurrenceSeriesId: recurrenceReference,
+    occurrenceDate: z.string().nullish().catch(null),
     isLinked: z.boolean().nullish(),
     linked: z.boolean().nullish(),
     linkedEntriesCount: z.number().int().nonnegative().nullish(),

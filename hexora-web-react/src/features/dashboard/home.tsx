@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  RefreshCw,
   FileText,
   CheckCircle,
   Clock,
@@ -21,6 +22,8 @@ import { useSession } from "@/app/session";
 import { Button } from "@/components/ui/button";
 import { NavigationIcon } from "@/components/navigation-icon";
 import BusinessProfile from "./business-profile";
+import { BusinessDocuments } from "./business-documents";
+import { BusinessMembers } from "./business-members";
 import { EditingSurface, State } from "@/components/surfaces";
 import { api } from "@/services/api";
 import { entityId } from "@/services/contracts";
@@ -33,7 +36,6 @@ import {
   HomeAgenda,
   HomeActivity,
   HomeFinance,
-  HomeDocuments,
   HomeWorkInfo,
   HomeTools,
   HomeBanking,
@@ -61,7 +63,7 @@ export default function Home({
   const setChartContext = useWorkspace((s) => s.setHomeChartContext);
   const savedTab = useWorkspace((s) => s.homeTab);
   const profileBusy = useWorkspace(
-    (s) => !!s.incomeDrafts.businessProfile?.busy,
+    (s) => ["businessProfile", "businessDocuments", "businessMembers"].some(key => !!s.incomeDrafts[key]?.busy),
   );
   const setTab = useWorkspace((s) => s.setHomeTab);
   const tabList = useRef<HTMLDivElement>(null);
@@ -98,6 +100,11 @@ export default function Home({
       : []),
     ...(canRead && canAdmin
       ? [
+          {
+            id: "members",
+            label: locale === "es" ? "Miembros" : "Members",
+            icon: Users,
+          },
           {
             id: "documents",
             label: locale === "es" ? "Documentos" : "Documents",
@@ -216,7 +223,7 @@ export default function Home({
     onOpen("clients");
   };
   return (
-    <section className="business-home">
+    <section className={`business-home${["members", "documents"].includes(activeTab) ? " table-workspace-host" : ""}`}>
       <div
         ref={tabList}
         className="home-tabs"
@@ -266,6 +273,7 @@ export default function Home({
       </div>
       <div
         role="tabpanel"
+        className="table-workspace-body"
         id={`home-panel-${activeTab}`}
         aria-labelledby={`home-tab-${activeTab}`}
         tabIndex={0}
@@ -286,21 +294,24 @@ export default function Home({
                 </h1>
                 <p>{t("dashboardIntro")}</p>
               </div>
-              <span>
-                <CalendarDays size={18} />
+              <span className="dashboard-date">
+                <CalendarDays size={16} aria-hidden />
                 {new Intl.DateTimeFormat(locale, { dateStyle: "full" }).format(
                   now,
                 )}
               </span>
               <Button
                 variant="ghost"
+                size="icon"
+                aria-label={t("refresh")}
+                title={t("refresh")}
                 onClick={() =>
                   void queryClient.invalidateQueries({
                     queryKey: ["business", scope],
                   })
                 }
               >
-                {t("refresh")}
+                <RefreshCw size={18} aria-hidden />
               </Button>
             </header>
             {canRead && (
@@ -316,13 +327,15 @@ export default function Home({
                       action: () => openInvoices(),
                     },
                     {
-                      label: t("dashboardPaid"),
+                      label: tr("With payments", "Con pagos"),
+                      hint: tr("Includes partial payments", "Incluye pagos parciales"),
                       icon: CheckCircle,
                       value: invoices.isError ? undefined : invoices.data?.paid,
                       action: () => openInvoices(),
                     },
                     {
                       label: t("dashboardPending"),
+                      hint: tr("No recorded payments", "Sin pagos registrados"),
                       icon: Clock,
                       value: invoices.isError
                         ? undefined
@@ -338,10 +351,11 @@ export default function Home({
                           : undefined,
                       action: openClients,
                     },
-                  ].map(({ label, icon: Icon, value, action }) => (
+                  ].map(({ label, icon: Icon, value, action, hint }, index) => (
                     <button
                       key={label}
                       className="dashboard-stat"
+                      data-tone={index}
                       onClick={action}
                     >
                       <span className="dashboard-icon">
@@ -350,6 +364,7 @@ export default function Home({
                       <span>
                         {label}
                         <strong>{value ?? "—"}</strong>
+                        {hint && <small>{hint}</small>}
                       </span>
                       <ChevronRight size={18} />
                     </button>
@@ -373,7 +388,14 @@ export default function Home({
                 {(invoices.isPending || clients.isPending) && (
                   <p role="status">{t("loading")}</p>
                 )}
-                <h2>{t("welcomeShortcuts")}</h2>
+                {!invoices.isError && invoices.data && <section className="home-payment-summary" aria-label={tr("Invoice payment distribution", "Distribución de pagos de facturas")}>
+                  <div className="home-payment-heading"><strong>{tr("Invoice payments", "Pagos de facturas")}</strong><Button variant="ghost" onClick={() => setTab("finance")}>{tr("Financial details", "Detalle financiero")} <ChevronRight size={16} aria-hidden /></Button></div>
+                  {invoices.data.invoices > 0 ? <>
+                    <meter min={0} max={invoices.data.invoices} value={invoices.data.paid} aria-label={tr("Invoices with full or partial payments", "Facturas con pagos totales o parciales")} />
+                    <div className="home-payment-legend"><span>{tr("With payments", "Con pagos")}: <strong>{invoices.data.paid}</strong></span><span>{tr("No recorded payments", "Sin pagos registrados")}: <strong>{invoices.data.pending}</strong></span></div>
+                  </> : <p>{tr("No invoices to summarise yet.", "Todavía no hay facturas que resumir.")}</p>}
+                </section>}
+                <h2 className="home-actions-heading">{t("welcomeShortcuts")}</h2>
                 <div className="dashboard-shortcuts">
                   {canManage &&
                     (
@@ -393,7 +415,7 @@ export default function Home({
                       ] as const
                     ).map(({ id, label }) => (
                       <button
-                        className="dashboard-shortcut"
+                        className={`dashboard-shortcut${id === "createInvoice" ? " dashboard-shortcut-primary" : ""}`}
                         key={id}
                         onClick={() => onOpen(id)}
                       >
@@ -606,7 +628,8 @@ export default function Home({
             onRetry={() => void invoices.refetch()}
           />
         )}
-        {activeTab === "documents" && canRead && canAdmin && <HomeDocuments />}
+        {activeTab === "members" && canRead && canAdmin && <BusinessMembers />}
+        {activeTab === "documents" && canRead && canAdmin && <BusinessDocuments />}
         {activeTab === "news" && <HomeNews />}
       </div>
     </section>

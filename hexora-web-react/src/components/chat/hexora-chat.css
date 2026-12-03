@@ -4,3 +4,14 @@
 .hexora-chat-composer-tools select { width:auto; max-width:100%; min-height:40px; background:var(--surface); }
 .hexora-chat-composer-tools button { flex-shrink:0; min-height:44px; min-width:44px; }
 .hexora-chat-mode-description { display:block; color:var(--muted); font-size:12px; padding:6px 8px 0; }
+/* Inline messaging variant: one compact row, input grows upward to its max. */
+.hexora-chat-composer[data-inline] { display:flex; align-items:flex-end; gap:6px; padding:4px 4px 4px 6px; border-radius:22px; transition:border-color var(--transition), box-shadow var(--transition); }
+.hexora-chat-composer[data-inline]:focus-within { border-color:color-mix(in srgb, var(--primary) 55%, var(--border)); box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+.hexora-chat-composer[data-inline] textarea { flex:1 1 auto; min-width:0; min-height:38px; padding:8px 10px; outline:none; }
+.hexora-chat-composer[data-inline] > button { flex-shrink:0; width:38px; min-width:38px; height:38px; min-height:38px; border-radius:50%; }
+.hexora-chat-composer[data-inline] > .hexora-chat-mode-description { flex-basis:100%; }
+@media (prefers-reduced-motion: reduce) { .hexora-chat-composer[data-inline] { transition:none; } }
+@media (max-width: 700px), (pointer: coarse) {
+  .hexora-chat-composer[data-inline] > button { width:44px; min-width:44px; height:44px; min-height:44px; }
+  .hexora-chat-composer[data-inline] textarea { min-height:44px; font-size:16px; }
+}

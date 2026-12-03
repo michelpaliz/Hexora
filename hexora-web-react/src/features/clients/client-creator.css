@@ -1,186 +1,659 @@
+/* Client creation: one compact form with expandable optional sections. */
 .client-create-page {
-  max-width: 1200px;
+  max-width: 920px;
+  container-type: inline-size;
 }
-.client-create-page > .page-heading {
+.client-create-page > .client-create-heading {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.client-create-heading .create-kind-picker {
+  flex-direction: row;
+  margin: 0;
+}
+/* Compact desktop sizing only; touch keeps the shared 16px/44px rules. */
+@media (pointer: fine) and (min-width: 701px) {
+  .client-create-heading .create-kind-picker select {
+    min-height: 36px;
+    padding-block: 4px;
+    font-size: 14px;
+  }
+}
+.client-create-message {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.client-create-message[role="alert"] {
+  border-color: color-mix(in srgb, var(--field-error) 45%, var(--border));
+}
+
+/* Post-creation confirmation and optional location step. */
+.client-created {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
-.client-create-page > .page-heading > label {
-  margin-left: auto;
+.client-created > svg {
+  color: var(--status-done);
+  flex-shrink: 0;
 }
-.client-create-identity {
+.client-created p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.client-created-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.client-created-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.client-create-form {
+  display: grid;
+  gap: 10px;
+}
+.client-create-stack {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Functional surfaces: compact, no shadows. */
+.client-card {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.client-card-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  margin-block: 12px;
-  flex-wrap: wrap;
+  margin-bottom: 10px;
 }
-.client-photo {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 0;
-  background: var(--selected-tab);
-  color: var(--primary);
-  position: relative;
-  font-size: 24px;
+.client-card h2,
+.client-disclosure-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
   font-weight: 650;
 }
-.client-photo img {
+.client-card h2 > svg,
+.client-disclosure-heading svg:first-child {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+/* Active status: compact switch in the general header. */
+.client-active-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-height: 36px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.client-active-toggle input[role="switch"] {
+  appearance: none;
+  flex-shrink: 0;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--muted);
+  cursor: pointer;
+}
+.client-active-toggle input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.client-active-toggle input[role="switch"]:checked {
+  background: var(--primary);
+}
+.client-active-toggle input[role="switch"]:checked::before {
+  transform: translateX(18px);
+}
+.client-active-toggle input[role="switch"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .client-active-toggle input[role="switch"]::before {
+    transition: transform var(--transition);
+  }
+}
+
+/* General information: avatar beside the essential fields. */
+.client-general {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.client-avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  margin-top: 20px;
+}
+.client-avatar-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--selected-tab);
+  color: var(--primary);
+  font-size: 19px;
+  font-weight: 650;
+}
+.client-avatar-image img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: inherit;
 }
-.client-photo > svg {
+.client-avatar-upload,
+.client-avatar-remove {
   position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 25px;
-  height: 25px;
-  padding: 5px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.client-avatar-upload {
+  right: -4px;
+  bottom: -4px;
+  width: 26px;
+  height: 26px;
   background: var(--primary);
   color: var(--primary-foreground);
-  border-radius: 50%;
 }
-.client-create-tabs {
-  margin-block: 10px 16px;
-}
-.client-create-tabs button {
-  display: inline-flex;
-  gap: 10px;
-  align-items: center;
-  white-space: nowrap;
-  min-height: 42px;
-}
-.client-create-tabs button[aria-selected="true"] {
-  background: var(--selected-tab);
-  color: var(--primary);
-  border: 1px solid var(--primary);
-  border-radius: var(--radius);
-}
-.client-create-panel {
+.client-avatar-remove {
+  top: -4px;
+  right: -4px;
+  width: 22px;
+  height: 22px;
   background: var(--surface);
-  padding: 20px;
-  border-radius: var(--radius);
+  color: var(--muted);
+  border-color: var(--border);
 }
-.client-create-panel[hidden] {
-  display: none;
+.client-avatar :is(button):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
-.client-create-panel fieldset {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-}
-.client-create-fields {
+
+/* 12-column grid with proportional spans; collapses with container width. */
+.client-grid {
+  flex: 1 1 auto;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-block: 4px 24px;
-}
-.client-create-fields label {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 10px 12px;
   min-width: 0;
+}
+.client-grid > .client-field {
+  grid-column: span var(--span, 6);
+}
+.client-grid-thirds > .client-field {
+  grid-column: span 4;
+}
+.client-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-.client-create-fields .client-full {
-  grid-column: 1 / -1;
-}
-.client-create-fields input,
-.client-create-fields select {
-  width: 100%;
+  gap: 4px;
   min-width: 0;
-  background: var(--input);
+  margin: 0;
 }
-.client-create-fields label > span {
-  display: none;
-}
-.client-create-panel h2 {
-  font-size: 16px;
-  margin: 12px 0 4px;
-}
-.client-create-panel p {
-  margin: 4px 0 14px;
-}
-.client-create-panel .client-document-option,
-.client-create-panel .client-active-option {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 20px;
-  padding: 14px 20px;
-}
-.client-document-option input {
-  width: 22px;
-  height: 22px;
-  accent-color: var(--primary);
-  flex-shrink: 0;
-}
-.client-document-option small,
-.client-active-option small {
-  display: block;
-  font-size: 14px;
-  margin-top: 4px;
+.client-field-label {
+  font-size: 12px;
   color: var(--muted);
 }
-.client-create-panel .client-active-option {
-  border-top: 1px solid var(--border);
-  margin-top: 12px;
-  padding-inline: 0;
-  padding-bottom: 0;
+.client-required {
+  color: var(--field-error);
 }
-.client-active-option > svg {
-  color: var(--primary);
-  flex-shrink: 0;
+.client-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  background: var(--input);
 }
-.client-active-option > input {
-  margin-left: auto;
+.client-field [aria-invalid="true"] {
+  border-color: var(--field-error);
+  outline-color: var(--field-error);
 }
-.client-active-option input[role="switch"] {
-  appearance: none;
-  width: 52px;
-  height: 30px;
-  border: 1px solid var(--border);
-  padding: 3px;
-  border-radius: 20px;
-  background: var(--muted);
-  flex-shrink: 0;
+.client-field-error {
+  color: var(--field-error);
+  font-size: 12px;
 }
-.client-active-option input[role="switch"]::before {
-  content: "";
+.client-hint {
   display: block;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--surface);
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
 }
-.client-active-option input[role="switch"]:checked {
-  background: var(--primary);
+
+/* Document capability: three compact selectable options. */
+.client-documents {
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
 }
-.client-active-option input[role="switch"]:checked::before {
-  transform: translateX(20px);
+.client-documents legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--muted);
 }
-.client-create-actions {
-  margin-top: 16px;
+.client-doc-options {
+  clear: both;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
-.client-create-message {
-  padding: 12px;
+.client-doc-option {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  margin: 0;
+  padding: 6px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  color: var(--foreground);
+  font-size: 14px;
+  cursor: pointer;
 }
-@media (max-width: 600px) {
-  .client-create-fields {
+.client-doc-option > svg:first-of-type {
+  color: var(--muted);
+}
+.client-doc-option:hover {
+  background: var(--hover);
+}
+.client-doc-option:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--selected-tab);
+  color: var(--primary);
+  font-weight: 600;
+}
+.client-doc-option:has(input:checked) > svg {
+  color: var(--primary);
+}
+.client-doc-option:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.client-doc-check {
+  display: none;
+}
+.client-doc-option:has(input:checked) .client-doc-check {
+  display: block;
+}
+.client-default-doc {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0 auto;
+  font-size: 13px;
+}
+.client-default-doc select {
+  min-height: 38px;
+  background: var(--input);
+}
+
+/* Expandable sections. */
+.client-card:has(> .client-disclosure-heading) {
+  padding: 0;
+}
+.client-disclosure-heading button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+}
+.client-disclosure-heading button:hover {
+  background: var(--hover);
+}
+.client-disclosure-heading button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.client-disclosure-title {
+  font-weight: 650;
+}
+.client-optional,
+.client-disclosure-summary {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.client-optional {
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  line-height: 18px;
+}
+.client-disclosure-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.client-disclosure-chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--muted);
+}
+[data-open] > .client-disclosure-heading .client-disclosure-chevron {
+  transform: rotate(180deg);
+}
+[data-invalid] > .client-disclosure-heading .client-disclosure-title {
+  color: var(--field-error);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .client-disclosure-chevron {
+    transition: transform var(--transition);
+  }
+}
+.client-card > .client-disclosure-panel {
+  padding: 4px 16px 14px;
+}
+.client-disclosure-nested {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.client-disclosure-nested > .client-disclosure-heading {
+  font-size: 13px;
+}
+.client-disclosure-nested > .client-disclosure-heading button {
+  min-height: 40px;
+  padding-inline: 0;
+  border-radius: 0;
+}
+.client-disclosure-nested > .client-disclosure-heading button:hover {
+  background: transparent;
+  color: var(--primary);
+}
+.client-disclosure-nested > .client-disclosure-panel {
+  padding-bottom: 4px;
+}
+.client-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+}
+.client-copy .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding-inline: 8px;
+}
+.client-copy .client-hint {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.client-location-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.client-location-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--primary);
+}
+.client-location .client-inline-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--foreground);
+}
+.client-inline-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+
+/* Primary actions stay in one place at the end of the form. */
+.client-create-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: -1px;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--canvas);
+}
+.client-create-actions > p {
+  margin: 0 auto 0 0;
+}
+
+/* Review dialog. */
+.client-review-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  inset: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+  overflow: hidden;
+}
+.client-review-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.client-review-dialog::backdrop {
+  background: #0004;
+}
+.client-review-dialog > header,
+.client-review-dialog > footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 16px;
+}
+.client-review-dialog > header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.client-review-dialog > header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.client-review-dialog > footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+.client-review-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px 12px;
+}
+.client-review-body section + section {
+  border-top: 1px solid var(--border);
+}
+.client-review-body section > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+}
+.client-review-body h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.client-review-body section > header .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding-inline: 8px;
+  font-size: 13px;
+}
+.client-review-body dl {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 10px;
+}
+.client-review-body dl > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 38%) minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+}
+.client-review-body dt {
+  color: var(--muted);
+}
+.client-review-body dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.client-review-body .client-hint {
+  margin: 2px 0 10px;
+}
+
+/* Medium containers keep proportional pairs; only the address line rebalances
+   from four columns to two so short fields never sit alone in a wide gap. */
+@container (max-width: 700px) {
+  .client-grid > .client-field:has(#client-field-billing-addressCity),
+  .client-grid > .client-field:has(#client-field-billing-addressProvince) {
+    grid-column: span 6;
+  }
+  .client-grid > .client-field:has(#client-field-billing-addressPostalCode) {
+    grid-column: span 4;
+  }
+  .client-grid > .client-field:has(#client-field-billing-addressCountry) {
+    grid-column: span 8;
+  }
+  .client-default-doc {
+    margin-left: 0;
+  }
+}
+@container (max-width: 560px) {
+  .client-grid-thirds > .client-field {
+    grid-column: 1 / -1;
+  }
+}
+/* Narrow containers: stack fields naturally. */
+@container (max-width: 480px) {
+  .client-grid > .client-field {
+    grid-column: 1 / -1;
+  }
+  .client-general {
+    gap: 12px;
+  }
+  .client-avatar {
+    width: 48px;
+    height: 48px;
+  }
+  .client-doc-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .client-doc-option {
+    justify-content: center;
+    padding-inline: 6px;
+  }
+  .client-doc-check {
+    display: none !important;
+  }
+  .client-default-doc {
+    grid-column: 1 / -1;
+  }
+  .client-default-doc select {
+    flex: 1 1 auto;
+  }
+  .client-card {
+    padding-inline: 12px;
+  }
+  .client-disclosure-heading button {
+    padding-inline: 12px;
+  }
+  .client-card > .client-disclosure-panel {
+    padding-inline: 12px;
+  }
+  .client-review-body dl > div {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
-  .client-create-panel {
-    padding: 14px;
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .client-doc-option,
+  .client-field :is(input, select),
+  .client-default-doc select,
+  .client-copy .button,
+  .client-review-body section > header .button {
+    min-height: var(--touch-target, 44px);
   }
-  .client-create-tabs {
-    overflow-x: auto;
-  }
-  .client-create-panel .client-document-option {
-    padding-inline: 8px;
+  .client-active-toggle {
+    min-height: var(--touch-target, 44px);
   }
 }

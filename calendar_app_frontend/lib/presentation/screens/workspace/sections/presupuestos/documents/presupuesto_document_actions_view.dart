@@ -734,7 +734,7 @@ class _PresupuestoDocumentActionsViewState
     return ValueListenableBuilder<DocumentViewMode?>(
       valueListenable: _splitModeNotifier,
       builder: (context, mode, _) => ColoredBox(
-        color: cs.surface,
+        color: WorkspaceSurfaces.of(context).canvas,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

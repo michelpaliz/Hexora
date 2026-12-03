@@ -4,6 +4,32 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ## Unreleased
 
+### Feature
+
+- React Calendar and Map now share contextual AI planning chats with retained follow-ups, selected-date/client context and reviewable event or route proposals. Saving still requires explicit confirmation, and map proposals can be edited in the calendar editor. Local implementation, pending deployment. (`react-web-preview`)
+
+### Improvement
+
+- React Business Chat now fills the workspace as a dedicated messaging view: the separate title and capability rows are gone (details moved to an info popover), and the conversation list can be hidden. Conversations show their latest message, time and unread count. Consecutive messages are grouped under one name and avatar, outgoing and deleted messages are clearly distinguished, and the compact composer grows for multiline text. Refreshing no longer pulls readers away from older messages; a “Go to latest message” action returns to the end. On phones, the list and conversation are separate views. (`react-web-preview`)
+
+- React editors and operational panels use available workspace height, keeping workflow actions and AI composers accessible while giving lists and previews more room. Compact controls and natural mobile scrolling are preserved. Pending deployment. (`maximum-workspace-utilisation`)
+
+- Invoice details now offer native React bank linking: review suggested matches or choose an unlinked incoming transaction, confirm the reconciliation, and recover safely from uncertain saves without leaving the invoice. (`react-web-preview`)
+
+- React client creation is now one compact form instead of General, Location, Classification and Billing tabs. Name, contact, photo (with initials), active status and an Invoices / Receipts / Both choice stay visible; billing details and classification expand only when needed. Billing separates essential fiscal and address fields from additional options, and copying general details never overwrites different billing data. A review step summarises the client with per-section Edit links, opens and focuses any invalid field, and service location setup is offered after creation and can be skipped. (`react-web-preview`)
+
+- React navigation automatically closes sibling categories and groups by default, with a saved “Automatically collapse” preference for users who want multiple sections open. Clearer category headers and denser spacing reduce sidebar scrolling. Active pages remain marked and reopen when switching workspace tabs. (`react-web-preview`)
+
+### Improvement
+
+- React invoice lists identify invoices created by recurrence rules with a compact repeat icon and an accessible tooltip beside the invoice number.
+
+### Improvement
+
+- React Home and Settings now share native business profile, member and private-document screens, with role-managed invitations, document upload/editing and scoped filters and drafts. Live validation is pending. (`react-web-preview`)
+
+- React navigation has denser rows, independently saved collapsible categories and a compact Premium/Settings footer. Active pages remain identifiable when categories close, and navigation reveals them when switching workspace tabs. (`react-web-preview`)
+
 ### Bug Fix
 
 - React’s left menu and compact navigation flyouts now match the workspace tab bar in dark mode, retaining the existing selection highlights.
@@ -68,6 +94,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - Bank starts directly with its toolbar, removing repeated business/module headings and the banking-connections text to leave more room for transactions. (`react-web-preview`)
 
+- React Home Agenda now combines compact date navigation, real daily/upcoming/task counts, clearer event and task rows, and a responsive working-hours/weather column. New events open the existing editor; an open draft is preserved. (`react-web-preview`)
+- React Home now has non-stretching 38px desktop tabs, clearer invoice/customer KPIs, an accessible payment distribution including partial payments, compact agenda/activity previews and curated tool shortcuts. (`react-web-preview`)
 - Home in the React preview now uses compact internal tabs, with a focused overview and on-demand business, agenda, assistant, financial, activity, document and news sections. The selected Home section survives workspace-tab switches without opening extra tabs. Local, not deployed. (`react-web-preview`)
 
 - The React Home bank summary (Finance tab) is now an interactive dashboard: one compact toolbar holds the period (all imported years, a single year or a custom month range), refresh and **Use in assistant**; four compact KPI cards; an annual/quarterly/monthly chart of income and expenses, net movement or transaction count with exact-value tooltips; an aligned income/expense split; and an annual table with net movement, volume and a link to that year's transactions in Bank. Months without imported statements appear as gaps, never as zero, and incomplete periods are marked. Net movement is not presented as profit, nor volume as a balance. (`react-web-preview`)
@@ -347,8 +375,6 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - An isolated React web preview is under development alongside Flutter, with a familiar workspace plus read-only invoices, quotations with search/status filters and PDF downloads, clients, services, provider and worker directories and a monthly calendar agenda against the existing API. It is local-only and does not replace the current application. (`react-web-preview`)
 
-### Feature
-
 - Businesses can choose Inter, Lato or DejaVu Serif and adjust document text size from 90% to 120%, with previews and saved typography for newly issued standard documents. (`unified-commercial-document-design`; draft in backend `release-notes/unified-commercial-document-design.md`)
 
 - New invoices can mix standalone concepts with independent date, property and custom groups; groups and concepts can be reordered, moved and ungrouped while preserving their values. Organization, including empty groups, is saved and reflected in the PDF. (`invoice-flat-grouping`)
@@ -377,6 +403,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Added business level invoice language selection and applied it to invoice editing and preview flows. (`multilingual-invoices`)
 
 ### Improvement
+
+- Propuesta detail panels now match invoice and receipt navigation and responsive workspace surfaces, keeping shared document actions in the header menu. (`workspace-surface-hierarchy`)
 
 - Banking transaction lists now use transparent inactive rows, white selected/active rows with blue indicators and compact white headers, with equivalent dark-mode surfaces. (`workspace-surface-hierarchy`)
 

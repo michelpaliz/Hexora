@@ -1,3 +1,4 @@
+import { linkBankInvoices } from "./invoice-link-contracts";
 import { RowActionTrigger } from "@/components/row-actions";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -230,17 +231,13 @@ export function BankActions({
           );
         if (result.entryId !== row._id) throw new Error("Entry scope mismatch");
       } else if (action === "link") {
-        const result = z
-          .object({ ok: z.literal(true), entryId: z.string() })
-          .parse(
-            await api.request(negative ? "/expenses/link" : `${base}/invoice`, {
-              method: "POST",
-              body: negative
-                ? { groupId, entryId: row._id, expenseIds: linkIds }
-                : { groupId, invoiceIds: linkIds },
-            }),
+        if (!negative) await linkBankInvoices(groupId, row._id, linkIds);
+        else {
+          const result = z.object({ ok: z.literal(true), entryId: z.string() }).parse(
+            await api.request("/expenses/link", { method: "POST", body: { groupId, entryId: row._id, expenseIds: linkIds } }),
           );
-        if (result.entryId !== row._id) throw new Error("Entry scope mismatch");
+          if (result.entryId !== row._id) throw new Error("Entry scope mismatch");
+        }
       } else if (action === "share") {
         const result = messageSchema.parse(
           await api.request(

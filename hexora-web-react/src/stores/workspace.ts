@@ -74,6 +74,7 @@ const persisted = z.object({
   closed: z.array(destination).max(10),
   compact: z.boolean(),
   expandedNodes: z.array(z.string()).default([]),
+  collapsedCategories: z.array(z.string()).default([]),
   incomeCollapsed: z.array(z.string()).default([]),
 });
 type Navigation = z.infer<typeof persisted>;
@@ -111,6 +112,7 @@ const initial = (): Navigation => ({
   compact: false,
   incomeCollapsed: [],
   expandedNodes: [],
+  collapsedCategories: [],
 });
 function save(scope: string, navigation: Navigation) {
   try {
@@ -144,6 +146,7 @@ type Workspace = Navigation & {
   setNoteFilters: (patch: Partial<Workspace["noteFilters"]>) => void;
   toggleIncomeGroup: (id: string) => void;
   setExpandedNodes: (ids: string[]) => void;
+  setCollapsedCategories: (ids: string[]) => void;
   telegramFilters: {
     topicId?: string;
     category?: string;
@@ -168,9 +171,11 @@ type Workspace = Navigation & {
   };
   setMailFilters: (patch: Partial<Workspace["mailFilters"]>) => void;
   scope: string;
+  businessManagementViews: Record<string, Record<string, string>>;
+  setBusinessManagementView: (id: string, patch: Record<string, string>) => void;
   tableViews: Record<string, TableView>;
   setTableView: (id: string, view: TableView) => void;
-  homeTab: "summary" | "business" | "agenda" | "assistant" | "finance" | "activity" | "documents" | "news";
+  homeTab: "summary" | "business" | "members" | "agenda" | "assistant" | "finance" | "activity" | "documents" | "news";
   setHomeTab: (tab: Workspace["homeTab"]) => void;
   homeChartContext: string;
   setHomeChartContext: (value: string) => void;
@@ -188,6 +193,8 @@ type Workspace = Navigation & {
     patch: Partial<Workspace["notificationFilters"]>,
   ) => void;
   mapSearch: string;
+  mapPlanning: { open: boolean; date: string; prompt: string };
+  setMapPlanning: (patch: Partial<Workspace["mapPlanning"]>) => void;
   setMapSearch: (search: string) => void;
   clientFilters: { search: string; status: string; page: number };
   serviceFilters: { search: string; status: string; page: number };
@@ -229,6 +236,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
   setIncomeDraft: (id, patch) => set(s => ({ incomeDrafts: { ...s.incomeDrafts, [id]: { ...(s.incomeDrafts[id] ?? { values: {} }), ...patch } } })),
   setWorkerDraft: (id, patch) => set(s => ({ workerDrafts: { ...s.workerDrafts, [id]: { ...s.workerDrafts[id], values: s.workerDrafts[id]?.values || {}, ...patch } } })),
   setDocumentEditor: (kind, state) => set(s => ({documentEditors: {...s.documentEditors, [kind]: state}})),
+  setCollapsedCategories: (collapsedCategories) => { const s = get(); set({ collapsedCategories }); save(s.scope, { ...s, collapsedCategories }); },
   setExpandedNodes: (expandedNodes) => { const s = get(); set({ expandedNodes }); save(s.scope, { ...s, expandedNodes }); },
   toggleIncomeGroup: (id) => {
     const s = get();
@@ -257,6 +265,8 @@ export const useWorkspace = create<Workspace>((set, get) => ({
   telegramDrafts: {},
   setTelegramDraft: (key, patch) => set(s => ({ telegramDrafts: { ...s.telegramDrafts, [key]: { ...(s.telegramDrafts[key] ?? { text: "" }), ...patch } } })),
   scope: "",
+  businessManagementViews: {},
+  setBusinessManagementView: (id, patch) => set(s => ({ businessManagementViews: { ...s.businessManagementViews, [id]: { ...s.businessManagementViews[id], ...patch } } })),
   tableViews: {},
   setTableView: (id, view) => set(s => ({ tableViews: { ...s.tableViews, [id]: view } })),
   noteFilters: { search: "", status: "all", page: 0 },
@@ -284,6 +294,8 @@ export const useWorkspace = create<Workspace>((set, get) => ({
       notificationFilters: { ...s.notificationFilters, ...patch },
     })),
   mapSearch: "",
+  mapPlanning: {open:false,date:"",prompt:""},
+  setMapPlanning: patch => set(s => ({mapPlanning:{...s.mapPlanning,...patch}})),
   setMapSearch: (mapSearch) => set({ mapSearch }),
   clientFilters: { search: "", status: "all", page: 0 },
   serviceFilters: { search: "", status: "all", page: 0 },
@@ -312,6 +324,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
     if (scope !== get().scope)
       set({
         ...load(scope, compact),
+        businessManagementViews: {},
         tableViews: {},
         workerDrafts: {},
   documentEditors: {},
@@ -338,6 +351,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
         bankFilters: initialBankFilters(),
         notificationFilters: { search: "", mode: "all" },
         mapSearch: "",
+        mapPlanning: {open:false,date:"",prompt:""},
         clientFilters: { search: "", status: "all", page: 0 },
         serviceFilters: { search: "", status: "all", page: 0 },
         proposalFilters: { search: "", status: "all", page: 0 },

@@ -47,6 +47,7 @@ export function WorkspaceBottomBar({
   onSignOut,
   canNotify,
   canMembers,
+  onMembers,
   preferences,
   collapsed = false,
   barPosition,
@@ -61,6 +62,7 @@ export function WorkspaceBottomBar({
   onSignOut: () => void;
   canNotify: boolean;
   canMembers: boolean;
+  onMembers?: () => void;
   preferences: ReactNode;
   collapsed?: boolean;
   barPosition: "top" | "bottom";
@@ -260,7 +262,7 @@ export function WorkspaceBottomBar({
               size="icon"
               aria-expanded={panel === item}
               aria-controls={panel === item ? "workspace-bar-panel" : undefined}
-              aria-haspopup="dialog"
+              aria-haspopup={item === "members" && onMembers ? undefined : "dialog"}
               aria-label={t(
                 item === "downloads"
                   ? "barDownloads"
@@ -268,9 +270,10 @@ export function WorkspaceBottomBar({
                     ? "barMembers"
                     : "barPreferences",
               )}
-              onClick={() =>
-                toggle(item as "downloads" | "members" | "preferences")
-              }
+              onClick={() => {
+                if (item === "members" && onMembers) { setPanel(null); onMembers(); }
+                else toggle(item as "downloads" | "members" | "preferences");
+              }}
             >
               {item === "downloads" ? (
                 <Download size={20} />

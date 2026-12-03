@@ -46,7 +46,22 @@ function storePendingPosition(userId: string, value?: BarPosition) {
     /* Keep the current session usable when browser storage is unavailable. */
   }
 }
+const accordionKey = (userId: string) => `hexora.react.preferences.auto-collapse.${userId}`;
+export function readAutoCollapse(userId: string): boolean {
+  try { return localStorage.getItem(accordionKey(userId)) !== "false"; } catch { return true; }
+}
 export function useQuickPreferences(userId: string) {
+  const [accordion, setAccordion] = useState(() => ({ userId, value: readAutoCollapse(userId) }));
+  const autoCollapse = accordion.userId === userId ? accordion.value : readAutoCollapse(userId);
+  const setAutoCollapse = (value: boolean) => {
+    try { localStorage.setItem(accordionKey(userId), String(value)); } catch { /* Session-only fallback. */ }
+    setAccordion({ userId, value });
+  };
+  useEffect(() => {
+    const sync = (event: StorageEvent) => { if (event.key === accordionKey(userId) || event.key === null) setAccordion({ userId, value: readAutoCollapse(userId) }); };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [userId]);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), [userId]);
   const [local, setLocal] = useState(() => ({
@@ -117,6 +132,7 @@ export function useQuickPreferences(userId: string) {
     });
   };
   return {
+    autoCollapse, setAutoCollapse,
     values: {
       ...query.data,
       ...(localPosition ? { globalHeaderPosition: localPosition } : {}),
@@ -204,6 +220,14 @@ export function QuickSettings({
               navigationDisplayMode: v as Preferences["navigationDisplayMode"],
             }),
         )}
+        <fieldset className="quick-field quick-divider">
+          <legend>{es ? "Comportamiento del menú" : "Menu behaviour"}</legend>
+          <label className="quick-switch">
+            {es ? "Contraer automáticamente" : "Automatically collapse"}
+            <input type="checkbox" role="switch" checked={prefs.autoCollapse} onChange={event => prefs.setAutoCollapse(event.target.checked)} aria-describedby={`accordion-help-${expanded ? "full" : "quick"}`} />
+          </label>
+          <small id={`accordion-help-${expanded ? "full" : "quick"}`}>{es ? "Cierra las demás secciones al abrir una nueva. Se guarda en este navegador." : "Closes other sections when opening a new one. Saved in this browser."}</small>
+        </fieldset>
         {segments(
           es ? "Barra principal" : "Main bar",
           p?.globalHeaderPosition || "top",

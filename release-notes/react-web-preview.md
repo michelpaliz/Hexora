@@ -6,6 +6,30 @@ release_status: React web cutover deployed 2026-12-02 with explicit approval of 
 category: feature
 ---
 
+Invoice bank linking (local, not deployed): The invoice’s Link tab now reviews
+suggested bank matches and offers searchable, paginated manual selection of unlinked
+incoming transactions. Linking requires confirmation and banking access, refreshes
+the invoice and bank data, and blocks repeats after an uncertain result. Live
+reconciliation validation remains pending.
+
+Vinculación bancaria de facturas (local, sin desplegar): La pestaña Vincular permite
+revisar coincidencias sugeridas y seleccionar ingresos sin vincular mediante búsqueda
+y paginación. Requiere confirmación y acceso bancario, actualiza los datos de factura
+y banco y bloquea reintentos ante un resultado incierto. La validación real de la
+conciliación está pendiente.
+
+Business administration (local, not deployed): Home and Settings share the business
+profile editor and now include member and private-document management. Administrators
+can manage roles and invitations, and search, upload, update, replace, preview,
+download and delete business documents with confirmations and scoped drafts.
+Authenticated live validation remains pending.
+
+Administración de empresa (local, sin desplegar): Inicio y Ajustes comparten el
+editor del perfil e incorporan la gestión de miembros y documentos privados.
+Los administradores pueden gestionar roles e invitaciones y buscar, subir, editar,
+reemplazar, previsualizar, descargar y eliminar documentos con confirmaciones y
+borradores aislados por empresa. La validación autenticada real está pendiente.
+
 Home sections (local, not deployed): Home now opens on a compact operational
 summary with KPIs, shortcuts and brief agenda/activity previews. Internal tabs open
 Business, Agenda, AI Assistant, Finance, Activity, Documents and What’s new on demand.
@@ -415,6 +439,47 @@ Business Chat in the local React preview now supports sending text, searchable c
 ### Chat de empresa — Español
 
 La vista previa local de React permite enviar texto, buscar conversaciones y ver mensajes por fecha, con borradores protegidos por conversación. Los fallos conservan el texto y los envíos inciertos bloquean reintentos para evitar duplicados. La actualización es manual; presencia en directo, adjuntos, incidencias, miembros y gestión de conversaciones siguen en Hexora actual. No publicado ni verificado como paridad completa.
+
+### Business Chat workspace — local draft, 2026-12-03
+
+Business Chat (local, not deployed) now uses the whole workspace like a messaging
+app. The conversation list shows each conversation's latest message, time and
+unread count, keeps search and refresh on one row, and can be hidden to give the
+conversation more room. Messages from the same person in quick succession are
+grouped under one name and avatar, your own messages are tinted, deleted messages
+appear muted, and dates are compact separators. The message box grows for longer
+text; Enter sends and Shift + Enter adds a line. Reading older messages is not
+interrupted by refreshes, and a “Go to latest message” button returns you to the
+end. On phones the list and the conversation are separate screens. Refresh is
+still manual, and attachments and conversation management remain in current
+Hexora.
+
+Chat de empresa (local, sin desplegar) ocupa ahora todo el espacio de trabajo,
+como una aplicación de mensajería. La lista muestra el último mensaje, la hora y
+los no leídos de cada conversación, mantiene la búsqueda y la actualización en una
+sola fila y se puede ocultar para dar más espacio a la conversación. Los mensajes
+seguidos de una misma persona se agrupan bajo un solo nombre y avatar, los tuyos se
+distinguen por color, los eliminados aparecen atenuados y las fechas son
+separadores compactos. El cuadro de mensaje crece con textos largos; Intro envía y
+Mayús + Intro añade una línea. Las actualizaciones no interrumpen la lectura de
+mensajes anteriores y el botón «Ir al último mensaje» te lleva al final. En el
+móvil, la lista y la conversación son pantallas separadas. La actualización sigue
+siendo manual, y los adjuntos y la gestión de conversaciones siguen en Hexora
+actual.
+
+Internal validation (2026-12-03): typecheck passed; unit suite 266 passed, 1
+existing skipped (4 new message-grouping, date-label and preview-parsing tests).
+20 Business Chat desktop/mobile fixture checks pass, covering full-height geometry
+(composer in view, one message scroller, 220–260 px sidebar, 48 px header),
+grouping, deleted styling, bubble width, previews, scroll retention while reading,
+history loading position, jump-to-latest, send scrolling, multiline input, empty
+sends, sidebar collapse persistence, the capability popover, phone views, dark
+theme and 320/768 px overflow. AI assistant, contextual planning, calendar,
+Telegram, mobile-sections and compact-toolbars specs pass with the shared inline
+composer and CSS changes. Previews rely on the API's existing optional
+`lastMessage`; no backend change. Most other `workspace.spec.ts` cases currently
+fail before reaching chat because of the separate navigation-tree change. Live
+account validation pending; no production messages sent.
 
 Internal validation caveat: the final shared-tree typecheck encountered new,
 unrelated missing localization keys in invoice-lines.tsx after the sending build
@@ -1385,30 +1450,49 @@ No live-account validation or deployment. Status remains draft, not released.
 
 ### Client creation — English
 
-The local React preview now follows the Flutter client form with General,
-Location, Classification and Billing tabs. Users can select invoices, receipts or
-both; set active status; add contact, classification and optional fiscal details;
-and choose a client photo. Draft fields and the selected tab survive workspace
-tab changes. After the first save, service coordinates and geofence settings can
-be saved against the new client. If a photo upload fails, retrying uses the saved
-client ID instead of creating another client. Not released; live API validation
-remains pending.
+The local React preview creates clients from one compact form instead of four
+tabs. General information stays visible: name, email and phone, a round photo
+with initials, an Active switch and an Invoices / Receipts / Both choice. When
+both are selected you choose the default document. Billing details and
+classification are optional expandable sections; billing separates essential
+fiscal and address fields from more options (additional address, billing
+email/phone and PDF naming). “Use general details” fills only empty billing
+fields, so a different fiscal name or contact is kept. Receipt-only clients keep
+the same billing fields because receipts print them. Before creating, a review
+summarises every section with Edit links; fields with errors are opened and
+focused. After creation you can set up the service location and geofence, or
+skip it. Drafts survive workspace tab changes, and photo retries reuse the
+saved client. Not released; live API validation remains pending.
 
 ### Creación de clientes — Español
 
-La vista previa local de React sigue el formulario Flutter con General,
-Ubicación, Clasificación y Facturación. Permite seleccionar facturas, recibos o
-ambos; indicar el estado activo; añadir contacto, clasificación y datos fiscales
-opcionales; y elegir una foto. Los campos y la pestaña seleccionada se conservan
-al cambiar de pestaña del espacio de trabajo. Tras guardar por primera vez, se
-pueden guardar las coordenadas del servicio y la geocerca del nuevo cliente. Si
-falla la carga de la foto, el reintento reutiliza el cliente guardado, sin crear un
-duplicado. No publicado; validación con la API real pendiente.
+La vista previa local de React crea clientes desde un único formulario compacto
+en lugar de cuatro pestañas. La información general siempre está visible:
+nombre, correo y teléfono, una foto circular con iniciales, el interruptor Activo
+y la elección Facturas / Recibos / Ambos. Si eliges ambos, indicas el documento
+predeterminado. Los datos de facturación y la clasificación son secciones
+opcionales desplegables; la facturación separa los datos fiscales y de dirección
+esenciales de las demás opciones (dirección adicional, correo y teléfono de
+facturación y nombres en el PDF). «Usar datos generales» solo rellena los campos
+de facturación vacíos, así que se mantiene un nombre fiscal o contacto distinto.
+Los clientes solo de recibos conservan los mismos datos, porque los recibos los
+imprimen. Antes de crear, una revisión resume cada sección con enlaces para
+editarla; los campos con errores se abren y reciben el foco. Tras crear el
+cliente puedes configurar su ubicación de servicio y geocerca, u omitirlo. Los
+borradores se conservan al cambiar de pestaña y el reintento de foto reutiliza el
+cliente guardado. No publicado; validación con la API real pendiente.
 
-Internal client-create verification: TypeScript/build, seven focused unit tests,
-ten client-form browser fixture checks and two service-creation regression checks
-pass. Desktop/mobile, keyboard, Spanish/dark mode and secondary photo failures are
-covered with fixtures. Live API validation and deployment remain pending.
+Internal client-create verification (2026-12-03, compact form): typecheck passed;
+unit suite 248 passed, 1 existing skipped (4 new helper tests for document modes,
+field errors and empty-only copying). 12 client-form browser fixture cases pass
+on desktop and mobile: section/mode value retention, review summary and Edit
+focus, error expansion/focus inside collapsed sections, uncertain-write and
+duplicate prevention, photo retry, location configure/skip, read-only, keyboard,
+Spanish dark mode and 320/768px overflow. mobile-sections and compact-toolbars
+audits pass. `income-workflows.spec.ts` was updated for the review dialog; its
+recurring-series heading assertion currently fails because of separate concurrent
+recurring-list changes. The API still requires at least one document type, so no
+“neither” option is offered. Live API validation and deployment remain pending.
 
 
 ## Worker monthly hours flow (internal draft)
@@ -2250,3 +2334,118 @@ still pass. Backend category values are mapped exactly: `maintenance` is shown a
 Notice/Aviso; `security` is displayed only if the API returns it (the current
 admin form does not offer it). There is no search because the announcements API
 has no search parameter. Not verified against live announcements.
+
+
+Sidebar categories and density (local, not deployed): The React menu uses compact
+rows and saved category disclosures, while Premium and Settings remain in a small
+footer outside the scrolling operational menu. Switching tabs reveals the active
+page; compact mode retains all permitted icons and disclosure preferences.
+
+Categorías y densidad del menú (local, sin desplegar): El menú de React incorpora
+filas compactas y categorías plegables que recuerdan tus preferencias. Premium y
+Ajustes permanecen en una zona inferior fuera del listado desplazable. Al cambiar
+de pestaña se muestra la página activa; el modo compacto mantiene los iconos
+permitidos y las preferencias de expansión.
+
+Sidebar increment verification (2026-12-03): TypeScript, production build and 248
+unit checks passed (one existing skip); 18 desktop/mobile navigation fixture checks
+passed, including all three theme variants. Production deployment and live-user
+validation of this increment remain pending.
+
+
+Configurable sidebar accordion (local, not deployed): Expanding a category or
+submenu closes its siblings by default without changing the open page. Settings →
+Navigation → Menu behaviour lets users disable automatic collapse. The preference
+is saved per user in this browser across sessions, not synchronized across devices. Denser rows, readable wrapping
+labels and quieter parent highlights leave more room for navigation. Switching
+workspace tabs reveals the active page; sidebar modes retain manual scroll.
+
+Acordeón configurable del menú (local, sin desplegar): Al desplegar una categoría
+o submenú se cierran sus hermanos por defecto sin cambiar la página abierta.
+Ajustes → Navegación → Comportamiento del menú permite desactivar “Contraer
+automáticamente”. La preferencia se guarda por usuario en este navegador entre
+sesiones; no se sincroniza entre dispositivos. Las filas más compactas,
+los textos legibles y el resaltado discreto de los grupos dejan más espacio. Al
+cambiar de pestaña se muestra la página activa; los modos del menú conservan su
+posición de desplazamiento manual.
+
+Nested sidebar verification: 254 unit checks and 21 desktop/mobile browser checks
+passed; one unit check and the desktop-only scroll scenario on mobile were skipped.
+Bundle generation passed. Repository-wide TypeScript verification remains blocked
+by an unrelated concurrent document-detail call-signature change. This sidebar
+increment remains local and is not deployed.
+
+Global accordion follow-up (2026-12-03): production build and 9 navigation model checks passed. Desktop/mobile fixtures verify category and nested collapse, Calendar access, active workspace preservation and preference reload. Live authenticated validation remains pending; draft remains local and unpublished.
+
+Final accordion verification: 21 desktop/mobile browser checks passed; the desktop-only scroll-restoration check is intentionally skipped on mobile. The mobile preference test closes the navigation drawer before interacting with Settings.
+
+
+Calendar and Map planning chat (local, not deployed): Plan events and client visits
+from either section, refine requests through follow-up messages, and review event
+or route proposals before confirming. The selected date and optional map client
+provide context. Map proposals open the existing calendar editor for changes.
+Temporary conversations and unsent text remain available when switching views;
+permissions and explicit saving remain unchanged. Reloading does not retain chat
+history. This increment is pending deployment and live workflow validation.
+
+Chat de planificación en Calendario y Mapa (local, sin desplegar): Planifica
+eventos y visitas desde ambas secciones, ajusta las solicitudes mediante mensajes
+y revisa las propuestas de eventos o rutas antes de confirmar. La fecha elegida y
+el cliente seleccionado en el mapa aportan contexto. Las propuestas del mapa se
+pueden modificar en el editor del calendario. La conversación temporal y el texto
+pendiente se conservan al cambiar de vista; se mantienen los permisos y el guardado
+explícito. El historial no se conserva al recargar. Pendiente de despliegue y de
+validación del flujo real.
+
+Contextual planning verification: TypeScript/build, 262 unit tests (one existing
+skip), and 24 desktop/mobile browser fixture checks passed. Map/calendar context,
+follow-ups, permissions, route review, shared-editor confirmation and ambiguous-save
+protection were covered. Live provider and production workflow validation remain
+pending; this increment has not been deployed.
+
+
+### Home operational dashboard redesign — local, not deployed
+
+EN: Home now has compact internal tabs that no longer stretch into unused
+workspace height. Four clear KPI cards highlight invoices, invoices with payments
+(including partial payments), pending invoices and active customers. A compact
+payment distribution uses the same recorded counts. Quick actions, today's agenda
+and recent invoice activity are easier to scan; a small curated tool selection
+replaces the duplicate module menu. All detailed sections remain internal Home tabs.
+
+ES: Inicio ahora tiene pestañas internas compactas que no se estiran para ocupar
+el espacio libre. Cuatro indicadores destacan facturas, facturas con pagos
+(incluidos los parciales), pendientes y clientes activos. Una distribución compacta
+de pagos utiliza los mismos recuentos registrados. Los accesos rápidos, la agenda
+de hoy y las facturas recientes se leen con mayor claridad; una selección breve
+de herramientas sustituye al menú de módulos duplicado. Las secciones detalladas
+siguen siendo pestañas internas de Inicio.
+
+Verification: production build and 6 dashboard/data unit checks passed. Browser
+fixture validation covers desktop/mobile layout, internal tabs, business isolation,
+permissions, partial-payment counts and existing navigation. Live authenticated
+validation remains pending; this draft is unpublished.
+
+Final Home redesign verification: 24 desktop/mobile browser fixture checks passed, including 38px desktop tabs, four-column KPIs, exact payment counts, internal-tab retention, permissions, business switching and narrow-screen overflow. Production build and 6 focused unit tests passed. Live authenticated validation remains pending.
+
+
+### Home Agenda daily operations — local, not deployed
+
+EN: Agenda now brings compact date navigation, today's events, upcoming events and
+pending-task counts together. Clearer rows show recorded times, locations and
+statuses; pending tasks appear before upcoming events. The upcoming list explains
+its loaded date range. Working hours and weather sit alongside the agenda on wide
+screens and below it on mobile. New event opens the existing calendar editor on
+the selected day, or resumes an existing draft. No event is saved by this action.
+
+ES: Agenda reúne navegación de fechas compacta y recuentos de eventos de hoy,
+próximos eventos y tareas pendientes. Las filas muestran horarios, ubicaciones y
+estados disponibles; las tareas aparecen antes de los próximos eventos. La lista
+indica el período cargado. El horario laboral y el tiempo se muestran al lado en
+pantallas amplias y debajo en móviles. Nuevo evento abre el editor existente en
+el día seleccionado o continúa un borrador abierto, sin guardar automáticamente.
+
+Validation: production build, 11 calendar/data unit tests and 24 desktop/mobile
+browser fixture checks passed. The checks cover event-editor handoff without
+writes, selected dates, nonduplicated events, permissions, internal tabs, business
+switching and narrow/dark layout. Live authenticated validation remains pending.

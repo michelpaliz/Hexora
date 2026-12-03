@@ -38,7 +38,7 @@ CSS tokens. Follow docs/migration-audit.md; update it as migration evidence chan
 - Shell permission checks supply allowed destinations; the tree additionally
   removes billing actions and empty branches. Route-level checks remain required.
 - Zustand `expandedNodes` persists with user/business-scoped navigation. Active
-  destinations expand ancestors without collapsing other branches. Compact rails
+  destinations reveal ancestors using the configured accordion rules. Compact rails
   use contextual flyouts and preserve the same expansion state. Closed branches
   unmount after the brief exit animation; reduced motion removes the delay.
 - Existing `navigationLayout` preferences remain readable for compatibility with
@@ -351,8 +351,8 @@ CSS tokens. Follow docs/migration-audit.md; update it as migration evidence chan
   the router; never persist a separate selected menu item. Tab switches, browser
   history, deep links, reload and business scope changes must use that same source.
 - Keep disclosure state independent and scoped to user/business. On active
-  destination, scope or compact-mode changes, reveal its ancestors without closing
-  other branches. Users may still collapse a branch until the next such change.
+  destination, scope or accordion-preference changes, reveal its ancestors using the
+  configured sibling accordion rules. Users may still collapse a branch until the next such change.
 - The current leaf owns the full-row accent background, 3px leading accent border
   and semibold accent text/icon. Expanded parents use a subtle neutral surface and
   chevron rotation; active ancestors use accent text/icon without a selection border.
@@ -394,3 +394,118 @@ CSS tokens. Follow docs/migration-audit.md; update it as migration evidence chan
 - Internal tabs are a single horizontally scrolling, keyboard-accessible tablist
   with an accent underline; reveal selection on activation/resize. Preserve mobile
   touch targets without changing global navigation chrome.
+
+## Global sidebar density and categories
+
+- Follow `docs/design/sidebar-navigation.md`. Desktop main/secondary/deep rows are
+  34/32/30px, compact icons 36px, header 36px; use 18px Lucide icons with 1.75 strokes. Touch rows/header
+  remain at least 44px. Keep existing widths and the narrow-screen overlay.
+- The sidebar header is one collapse/expand target; do not add a second hamburger
+  with the same action. Keep its separator and the shared tab-bar theme surface.
+- Categories derive from the canonical tree, never duplicate destination menus.
+  `collapsedCategories` is persisted per user/business independently from
+  `expandedNodes`. Active route changes reveal its category and ancestors; an
+  explicitly closed active category still names the current page. Compact mode
+  displays all permitted root icons and preserves disclosure preferences.
+- The main tree scrolls independently; Premium and Settings belong to the compact
+  Configuration footer. Keep them permission-filtered and outside the scrolling
+  region. No promotional banner or second sidebar.
+
+## Business administration screens
+
+- Reuse the native BusinessProfile, BusinessMembers and BusinessDocuments in Home
+  and Settings; do not fork profile/fiscal editors or send members to a legacy page.
+- Membership role changes exclude self, owner, peers and unknown roles; use the
+  existing member metadata, scoped profile and invitation APIs. Confirm invitations,
+  removals and role changes. A saved invitation does not imply email delivery.
+- Private documents retain original IDs, categories, review states and existing
+  multipart contracts. Limit uploads to the Flutter-supported PDF/JPG/PNG/WebP
+  formats and 20 MB. Fetch short-lived download URLs without application credentials;
+  abort stale requests and revoke preview object URLs.
+- Keep administration drafts in scoped incomeDrafts and filters in scoped
+  businessManagementViews. Preserve shell leave guards and block uncertain writes
+  until explicit review. Primary lists use TableWorkspaceLayout; internal tabs use
+  table-workspace-host/body, with natural scrolling while an editor is open.
+
+## Global sidebar accordion
+
+- Use `setNavigationBranchOpen` and `revealNavigationPath` from the canonical
+  navigation registry. Automatic collapse defaults on for main categories, root
+  modules within a category, and nested sibling groups. Only close siblings of
+  the same parent; preserve descendants of closed groups for reopening.
+- Expose “Contraer automáticamente” / “Automatically collapse” under Settings →
+  Navigation → Menu behaviour and quick preferences. When disabled, allow multiple
+  categories and groups to remain open. The existing preferences hook persists
+  this option per user in this browser; do not send an undocumented backend field
+  or claim cross-device synchronization. Expansion remains scoped by user/business.
+- Category headers use neutral theme surfaces, bold uppercase 11px text, 28px
+  desktop height and 44px touch targets. Keep all headers accessible.
+  Apply the same rules in compact flyouts. Disclosure never changes page or tabs.
+- Active leaves alone get the strongest filled selection. Active ancestors use
+  accent text/icons and informative titles, even when collapsed; compact ancestors
+  retain an edge indicator without a selected-leaf background. Expanded inactive
+  groups use only a restrained neutral tint.
+- Use 12px then 10px nested indentation and wrapping labels, keeping 44px touch
+  targets. Restore manual scroll per expanded/compact mode; route changes reveal
+  the active item inside the tree without scrolling the whole page.
+
+- Invoice-side bank linking reuses BankMatches with requiredInvoiceId and the shared
+  linkBankInvoices write. Keep bank entitlement, role, issued-document checks,
+  explicit replacement confirmation and uncertain-write locks. Manual selections
+  must remain positive/unlinked and be revalidated before writing. Do not infer
+  receipt or quotation reconciliation endpoints from the invoice contract.
+
+## Maximum available workspace utilisation (mandatory)
+
+- Primary workspaces consume the width/height supplied by the shell. Size the
+  complete parent chain with flex/grid, `min-width: 0` and `min-height: 0`; never
+  subtract guessed header/sidebar heights from a nested viewport height.
+- Use compact natural-height headers, flexible meaningful content and compact
+  actions anchored to the workspace bottom. Workflow steps must not move the
+  footer solely because their content is shorter. Preserve validation and drafts.
+- Dedicated chats use a flexible message scroller and bottom composer. Split
+  editors/previews and navigation panels share available height and release space
+  when hidden. Preserve document aspect ratios and readable prose widths.
+- Primary tables use available height with compact rows, accessible headers,
+  column-aligned totals and pagination. Never stretch rows or invent empty records.
+- Layout growth does not imply painted-surface growth: do not stretch cards, inputs,
+  labels, short forms or dashboard widgets. Keep the existing canvas/surface hierarchy.
+- Prefer CSS sizing, a single scroll owner per pane and dynamic viewport sizing
+  only at the shell or genuine fullscreen overlays. On narrow/touch layouts retain
+  natural page scrolling where nested scrolling harms usability. Respect safe areas,
+  keyboard resizing, zoom, wrapping toolbars and independent hidden panels.
+- React: reuse `components/workspace-layout.css` and `TableWorkspaceLayout`.
+  Mark applicable primary editor/split-panel sections `workspace-fill`; use the
+  shared stack/scroll/actions roles for new structures. Bounded desktop layouts
+  switch to natural page scrolling on touch/narrow screens. Do not copy per-page
+  height offsets. See `hexora-web-react/docs/workspace-layout.md` (from the parent)
+  for the audited consumers, intentional exceptions and verification boundaries.
+
+## Contextual calendar and map planning chat
+
+- Reuse `CalendarPlanning`, the shared `HexoraChatComposer` and `AssistantText` for
+  calendar and map event/visit planning; do not fork a second planner or reuse the
+  general assistant's conversation cache. Map adds selected client context, calendar
+  uses its selected date. Explicit user dates/clients override contextual defaults.
+- `planningKey` isolates temporary conversations/proposals by user, business, source
+  and date. Drafts are scoped workspace state; tabs retain them, reload does not
+  imply durable chat history. Abort preview requests on context changes and ignore
+  stale results. Keep permission checks: owner/admin/co-admin plus AI feature.
+- Retain event/route preview, review/edit, reorder/recalculate and explicit confirm
+  endpoints. Map proposal edits open the existing calendar editor with `aiContext`
+  so success and uncertain writes update the originating proposal cache. Never
+  silently save from chat, bypass group validation or retry uncertain writes.
+
+
+## Compact dashboard layout
+
+- Internal horizontal tablists and section tabs must keep natural height (Home:
+  38px desktop, 44px touch), never absorb spare grid/flex height. Shared workspace
+  layout reserves growth for content, not navigation or controls.
+- Home Summary keeps four KPI cards on wide desktops, compact natural-height
+  previews and curated shortcuts; it must not reproduce the entire menu.
+- Preserve invoiceCounts semantics: “With payments” includes partial payments and
+  is a document count, not settled revenue. Distribution graphics use these same
+  real counts; missing/error data is not zero. Do not invent historical trends.
+- Use existing theme tokens, permission-filtered actions and scoped Home tabs.
+  Shortcut defaults are curated, not inferred usage or a new saved preference.

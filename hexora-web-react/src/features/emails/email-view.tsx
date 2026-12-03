@@ -206,7 +206,7 @@ export default function EmailView() {
   }
   const busy = m.draft?.busy || m.draft?.uncertain;
   return (
-    <section className="mail-workspace">
+    <section className="workspace-fill mail-workspace">
       {panel !== "compose" && (
         <>
           <div className="page-heading">

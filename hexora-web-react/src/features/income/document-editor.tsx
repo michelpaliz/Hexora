@@ -334,7 +334,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
   }
   return (
     <section
-      className={`document-editor ${reviewing ? "document-reviewing" : ""} ${wizard ? "invoice-wizard" : ""} ${kind !== "receipt" && wizard && step === 2 ? "invoice-lines-step" : ""}`}
+      className={`workspace-fill document-editor ${reviewing ? "document-reviewing" : ""} ${wizard ? "invoice-wizard" : ""} ${kind !== "receipt" && wizard && step === 2 ? "invoice-lines-step" : ""}`}
     >
       {wizard && (
         <nav className="invoice-steps" aria-label={editorTitle}>
@@ -435,6 +435,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
             } else void save();
           }}
         >
+          <div className="document-fields-scroll">
           <fieldset
             disabled={lock}
             className={`document-fields ${wizard && step === 0 ? "invoice-client-step" : ""}`}
@@ -886,6 +887,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
               </EditingSurface>
             )}
           </fieldset>
+          </div>
           {reviewing ? <DocumentReviewFooter>
             <Button type="button" variant="secondary" disabled={lock} onClick={() => wizard ? move(2) : update({ ...state, receiptReview: false })}>{t("previous")}</Button>
             <span className="review-save-state" role="status">{state.busy ? t("docSaving") : state.dirty || !state.id ? (locale === "es" ? "Cambios pendientes" : "Unsaved changes") : state.saved ? t("docSaved") : (locale === "es" ? "Guardado" : "Saved")}</span>

@@ -167,40 +167,7 @@
 .chat-message p { white-space: pre-wrap; margin: 6px 0; }
 .chat-message-heading { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .chat-message time { color: var(--muted); font-size: 12px; }
-.business-chat-workspace > p { color: var(--muted); font-size: .85rem; }
-.business-chat-workspace .chat-layout { gap: 0; min-height: 65dvh; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.business-chat-workspace .chat-directory { background: var(--surface); padding: 14px; border-right: 1px solid var(--border); }
-.chat-directory-heading { display: flex; align-items: center; gap: 10px; font-size: .95rem; margin: 4px 0 16px; }
-.business-chat-workspace .chat-channel { display: flex; align-items: center; gap: 10px; border-radius: var(--radius); margin-top: 6px; min-height: 46px; }
-.business-chat-workspace .chat-channel span { flex: 1; }
-.business-chat-workspace .chat-channel small { color: var(--primary); font-weight: 700; }
-.business-chat-workspace .chat-channel[aria-pressed="true"] { background: var(--selected-tab); }
-.business-chat-workspace .chat-conversation { display: flex; flex-direction: column; min-height: 0; height: 68dvh; padding: 0 20px; }
-.business-chat-workspace .chat-conversation > .toolbar { flex-shrink: 0; border-bottom: 1px solid var(--border); background: transparent; padding-inline: 0; }
-.business-chat-workspace .chat-messages { flex: 1; overflow-y: auto; min-height: 100px; padding: 8px 12px; scrollbar-width: thin; }
-.business-chat-workspace .chat-message { display: flex; align-items: flex-end; gap: 10px; padding: 0; margin: 14px 0; max-width: 80%; width: fit-content; background: transparent; }
-.business-chat-workspace .chat-message[data-own="true"] { margin-left: auto; flex-direction: row-reverse; }
-.business-chat-avatar { flex-shrink: 0; display: grid; place-items: center; height: 32px; width: 32px; border-radius: 50%; background: var(--selected-tab); color: var(--foreground); font-size: .85rem; }
-.business-chat-message-content { min-width: 0; padding: 6px 12px; border-radius: 16px; }
-.chat-message[data-own="true"] .business-chat-message-content { background: var(--hover); }
-.business-chat-message-content .chat-message-heading { font-size: .8rem; color: var(--muted); }
-.business-chat-date { text-align: center; margin: 24px 0; }
-.business-chat-date time { display: inline-block; color: var(--muted); background: var(--hover); border-radius: 20px; padding: 5px 12px; font-size: .8rem; }
-.business-chat-composer { flex-shrink: 0; padding: 8px 0 12px; }
-.business-chat-composer > div { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; display: flex; align-items: flex-end; gap: 10px; padding: 10px; }
-.business-chat-composer textarea { flex: 1; min-width: 0; resize: vertical; max-height: 160px; background: transparent; color: var(--foreground); border: 0; padding: 8px; font: inherit; }
-.business-chat-composer small { display: block; color: var(--muted); margin: 6px 10px 0; }
-.business-chat-workspace .business-chat-back { display: none; }
-.business-chat-capabilities { color: var(--muted); font-size: .85rem; margin-block: 8px; }
-.business-chat-capabilities summary { cursor: pointer; }
-@media (max-width: 700px) {
- .business-chat-workspace .chat-layout[data-open="true"] .chat-directory { display: none; }
- .business-chat-workspace .chat-layout:not([data-open="true"]) > .state { display: none; }
- .business-chat-workspace .chat-directory { max-height: none; border-right: 0; }
- .business-chat-workspace .chat-conversation { padding: 0 8px; height: 65dvh; }
- .business-chat-workspace .chat-message { max-width: 95%; }
- .business-chat-workspace .business-chat-back { display: inline-flex; }
-}
+/* Business Chat layout lives in features/chat/business-chat.css. */
 @media (max-width: 700px) { .chat-layout { grid-template-columns: minmax(0, 1fr); } .chat-directory { max-height: 240px; overflow: auto; } }
 @font-face {
   font-family: Inter;
@@ -1067,7 +1034,7 @@ summary::-webkit-details-marker {
 }
 .table-scroll {
   overflow: auto;
-  max-height: calc(100dvh - 355px);
+  max-height: none;
   min-height: 100px;
 }
 table {
@@ -1577,6 +1544,9 @@ dd {
 @media (max-width: 600px) { .recurrence-toolbar > input { max-width: none; flex-basis: 100%; } .recurrence-editor .editing-surface, .recurrence-detail { padding: 12px; } .recurrence-rule { grid-template-columns: 1fr; } }
 .worker-rate, .worker-description .status-badge[data-status="active"] { color: var(--status-done); background: color-mix(in srgb, var(--status-done) 9%, transparent); }
 
+
+/* Form validation role; follows the existing negative token in every theme. */
+:root { --field-error: var(--bank-negative); }
 
 /* Announcement category roles (Novedades). Derived from existing semantic
    tokens so light, dark and custom palettes stay consistent. */

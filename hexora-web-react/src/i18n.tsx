@@ -7,6 +7,7 @@ import {
 } from "react";
 import { api } from "./services/api";
 const es = {
+  invoiceFromRecurrence: "Creada mediante una regla de recurrencia",
   rangeClear: "Limpiar",
   rangeToday: "Hoy",
   rangeWeek: "Esta semana",
@@ -812,6 +813,12 @@ const es = {
   chatOlder: "Cargar mensajes anteriores",
   chatDeleted: "Mensaje eliminado",
   chatMember: "Miembro",
+  chatYou: "Tú",
+  chatHideConversations: "Ocultar conversaciones",
+  chatShowConversations: "Mostrar conversaciones",
+  chatJumpLatest: "Ir al último mensaje",
+  chatAbout: "Información sobre el chat",
+  chatRefreshConversation: "Actualizar mensajes",
   chatRich: "Contenido adjunto o referencia: consultar en Hexora actual.",
   chatReadOnly:
     "Consulta de mensajes. Para responder, enviar archivos o gestionar conversaciones, abre Hexora actual. Pulsa Actualizar para ver nuevos mensajes.",
@@ -1011,6 +1018,7 @@ const es = {
   receiptTotal: "Total recibos",
 };
 const en: typeof es = {
+  invoiceFromRecurrence: "Created by a recurrence rule",
   rangeClear: "Clear",
   rangeToday: "Today",
   rangeWeek: "This week",
@@ -1812,6 +1820,12 @@ const en: typeof es = {
   chatOlder: "Load older messages",
   chatDeleted: "Message deleted",
   chatMember: "Member",
+  chatYou: "You",
+  chatHideConversations: "Hide conversations",
+  chatShowConversations: "Show conversations",
+  chatJumpLatest: "Go to latest message",
+  chatAbout: "About Business Chat",
+  chatRefreshConversation: "Refresh messages",
   chatRich: "Attachment or reference: view in current Hexora.",
   chatReadOnly:
     "Message browsing. To reply, send files or manage conversations, open current Hexora. Use Refresh to see new messages.",

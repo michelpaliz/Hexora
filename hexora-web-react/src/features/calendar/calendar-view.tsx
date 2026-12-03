@@ -1,3 +1,4 @@
+import { newEventDraft } from "./new-event-draft";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import {
   RefreshCw as ToolbarRefreshIcon,
@@ -161,24 +162,7 @@ function CalendarWorkspace() {
   function create(task = false, selectedDate = date, hour = 9) {
     if (mutation.isPending || (draft && !window.confirm(t("calDiscard"))))
       return;
-    const end = new Date(`${selectedDate}T00:00:00`);
-    end.setHours(hour + 1);
-    setDraft({
-      editorKey: crypto.randomUUID(),
-      id: "",
-      task: String(task),
-      title: "",
-      description: "",
-      note: "",
-      startDate: `${selectedDate}T${String(hour).padStart(2, "0")}:00`,
-      endDate: `${localDate(end)}T${String(end.getHours()).padStart(2, "0")}:00`,
-      reminderTime: "0",
-      notifyOwner: "true",
-      allDay: "false",
-      type: task ? "simple" : "work_visit",
-      repeat: "",
-      localization: "",
-    });
+    setDraft(newEventDraft(selectedDate, task, hour));
   }
   const eventButton = (event: CalendarEvent) => (
     <button
@@ -207,7 +191,7 @@ function CalendarWorkspace() {
     </button>
   );
   return (
-    <section className="calendar-workspace">
+    <section className="workspace-fill calendar-workspace">
       <div className="page-heading">
         <div className="calendar-heading-title">
           <Button
@@ -528,7 +512,7 @@ function CalendarWorkspace() {
               ) : view === "planning" ? (
                 access.canPlan && (
                   <Suspense fallback={<State>{t("loading")}</State>}>
-                    <CalendarPlanning date={date} />
+                    <CalendarPlanning key={`${access.scope}:${date}`} date={date} />
                   </Suspense>
                 )
               ) : (

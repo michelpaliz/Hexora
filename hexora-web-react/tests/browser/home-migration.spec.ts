@@ -211,6 +211,12 @@ test("workday has clear week navigation and empty states on narrow screens", asy
   await expect(agenda.getByText("Garden visit", { exact: true })).toHaveCount(
     1,
   );
+  await expect(agenda.locator('.home-operational-summary strong')).toHaveText(['1','0','1']);
+  if(info.project.name === 'desktop') expect(await agenda.locator('.home-week-controls').evaluate(el => el.getBoundingClientRect().height)).toBeLessThanOrEqual(40);
+
+  await expect(agenda.locator('[aria-current="date"]')).toHaveCount(1);
+  await expect(agenda.getByRole('button', {name:'New event', exact:true})).toBeVisible();
+  await expect(agenda.locator('.home-loaded-range')).toContainText('Loaded period');
   await agenda.getByRole("button", { name: "Next week", exact: true }).click();
   await expect(
     agenda.getByText("No events on this day.", { exact: true }),
@@ -505,5 +511,18 @@ test("bank summary filters periods, explains gaps and opens a year in Bank", asy
   await toolbar.getByRole("combobox").selectOption("all");
   await bank.getByRole("button", { name: "View 2026 transactions", exact: true }).click();
   await expect(page).toHaveURL(/bank/);
+  expect(writes).toEqual([]);
+});
+
+
+test("Agenda opens the existing editor on the selected day without saving", async ({page}) => {
+  const {writes} = await setup(page);
+  await section(page, 'agenda');
+  const agenda = page.locator('#home-agenda');
+  await agenda.getByLabel('Date', {exact:true}).fill('2026-12-15');
+  await agenda.getByRole('button', {name:'New event', exact:true}).click();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(page.locator('.calendar-event-editor')).toBeVisible();
+  await expect(page.locator('.calendar-event-editor input[type="datetime-local"]').first()).toHaveValue('2026-12-15T09:00');
   expect(writes).toEqual([]);
 });

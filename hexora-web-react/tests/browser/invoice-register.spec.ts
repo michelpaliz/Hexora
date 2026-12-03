@@ -37,6 +37,7 @@ async function setup(page: Page, locale: string) {
         _id: `i${n}`,
         groupId: path.split("/").pop(),
         invoiceNumber: `INV-${n}`,
+        recurringSeriesId: n === 1 ? { _id: "series-1" } : null,
         clientName: n === 0 ? "Árbol" : "Beta",
         status: n === 0 ? "draft" : "issued",
         issueDate: `2026-0${n + 1}-01`,
@@ -284,3 +285,19 @@ for (const locale of ["en", "es"])
       }),
     ).toBeVisible();
   });
+
+for (const locale of ["en", "es"]) {
+  test(`recurrence icon identifies generated invoices: ${locale}`, async ({page}, info) => {
+    await setup(page, locale);
+    const label = locale === "es" ? "Creada mediante una regla de recurrencia" : "Created by a recurrence rule";
+    const recurring = page.locator("tbody tr").filter({hasText:"INV-1"});
+    const manual = page.locator("tbody tr").filter({hasText:"INV-2"});
+    await expect(recurring.getByRole("img", {name:label})).toBeVisible();
+    await expect(manual.locator(".invoice-recurrence-icon")).toHaveCount(0);
+    if (info.project.name === "desktop") {
+      await recurring.locator(".row-link").focus();
+      await expect(page.getByRole("tooltip")).toContainText(label);
+    }
+    expect(await recurring.evaluate(el => el.getBoundingClientRect().height)).toBe(await manual.evaluate(el => el.getBoundingClientRect().height));
+  });
+}

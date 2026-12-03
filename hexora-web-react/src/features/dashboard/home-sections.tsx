@@ -1,5 +1,8 @@
+import { newEventDraft } from "@/features/calendar/new-event-draft";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  Plus,
+  FileText,
   ChevronLeft,
   ChevronRight,
   CalendarCheck,
@@ -10,7 +13,7 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useIsMutating } from "@tanstack/react-query";
 import { Help } from "@/components/ui/tooltip";
 import {
   buildBuckets,
@@ -96,7 +99,9 @@ function useHome() {
 }
 export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Open; preview?: boolean; onDetails?: () => void }) {
   const { locale, t, tr, user, canRead, groupId, scope } = useHome();
-  const { accessReady } = useCalendarAccess();
+  const { accessReady, canEdit } = useCalendarAccess();
+  const draft = useWorkspace(s => s.calendarDraft);
+  const writing = useIsMutating({ mutationKey: ["business", scope, "calendarWrite"] });
   const [allPending, setAllPending] = useState(false);
   const [day, setDay] = useState(localDate());
   const days = calendarDays(day, "week");
@@ -135,15 +140,19 @@ export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Ope
   const selected = visible.filter((e) =>
     overlapsDay(e, new Date(`${day}T00:00:00`)),
   );
-  const upcoming = visible
+  const upcomingAll = visible
     .filter(
       (e) =>
         !e.isDone &&
         Date.parse(e.startDate) > Date.now() &&
         !selected.some((item) => item.id === e.id),
     )
-    .sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate))
-    .slice(0, 4);
+    .sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate));
+  const upcoming = upcomingAll.slice(0, 4);
+  const today = new Date(`${localDate()}T00:00:00`);
+  const todayCount = query.isSuccess && today >= days[0] && today < end ? visible.filter(e => overlapsDay(e, today)).length : undefined;
+  const status = (e: typeof visible[number]) => e.isDone ? tr("Completed", "Completado") : e.status || tr("Pending", "Pendiente");
+  const eventTime = (e: typeof visible[number]) => e.allDay ? tr("All day", "Todo el día") : new Intl.DateTimeFormat(locale, {hour:"2-digit", minute:"2-digit"}).format(new Date(e.startDate));
   const open = (view = "agenda", date = day) => {
     useWorkspace
       .getState()
@@ -153,9 +162,9 @@ export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Ope
   if (preview) return <HomeSection id="agenda" title={tr("Today’s agenda", "Agenda de hoy")}
     action={<Button variant="ghost" onClick={onDetails}>{tr("View agenda", "Ver agenda")} →</Button>}>
     {query.isPending ? <State>{t("loading")}</State> : query.isError ? <State error>{t("error")}<Button onClick={() => void query.refetch()}>{t("retry")}</Button></State>
-      : !selected.length ? <p>{tr("No events on this day.", "No hay eventos este día.")}</p>
+      : !selected.length ? <div className="home-day-empty"><CalendarCheck size={24} aria-hidden /><div><strong>{tr("Your day is clear", "Tu día está libre")}</strong><p>{tr("No events on this day.", "No hay eventos este día.")}</p><Button variant="ghost" onClick={() => open("day")}>{tr("Open calendar", "Abrir calendario")}</Button></div></div>
       : <ul className="home-items">{selected.slice(0, 3).map(e => <li key={e.id}><button onClick={() => open("day", localDate(new Date(e.startDate)))}>
-        <strong>{e.title}</strong><span>{e.allDay ? tr("All day", "Todo el día") : new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(e.startDate))}</span>
+        <strong>{e.title}<small>{e.isDone ? tr("Completed", "Completado") : tr("Scheduled", "Programado")}</small></strong><span>{e.allDay ? tr("All day", "Todo el día") : new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(e.startDate))}</span>
       </button></li>)}</ul>}
     {selected.length > 3 && <small>{tr("More events in Agenda", "Más eventos en Agenda")} · {selected.length}</small>}
   </HomeSection>;
@@ -170,6 +179,11 @@ export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Ope
         </Button>
       }
     >
+      <div className="home-operational-summary">
+        {[{ label: tr("Today's events", "Eventos de hoy"), value: todayCount, icon: CalendarCheck },
+          { label: tr("Upcoming events", "Próximos eventos"), value: query.isSuccess ? upcomingAll.length : undefined, icon: Clock },
+          { label: tr("Pending tasks", "Tareas pendientes"), value: tasks.isSuccess ? tasks.data.length : undefined, icon: ListTodo }].map(({label,value,icon:Icon}) => <div key={label}><Icon size={18} aria-hidden /><span>{label}<strong title={value === undefined ? tr("Data unavailable or outside the loaded period", "Datos no disponibles o fuera del período cargado") : undefined}>{value ?? "—"}</strong></span></div>)}
+      </div>
       <div className="home-week-controls">
         <Button
           variant="ghost"
@@ -184,9 +198,12 @@ export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Ope
         >
           <ChevronLeft size={18} aria-hidden="true" />
         </Button>
-        <label>
-          {t("date")}
+        <label className="home-date-picker">
+          <CalendarRange size={16} aria-hidden />
+          <span>{new Intl.DateTimeFormat(locale, {month:"long", year:"numeric"}).format(new Date(`${day}T12:00:00`))}</span>
           <input
+            aria-label={t("date")}
+            onClick={event => { try { event.currentTarget.showPicker?.(); } catch { /* Native keyboard/input fallback. */ } }}
             type="date"
             value={day}
             onChange={(e) => e.target.value && setDay(e.target.value)}
@@ -213,6 +230,7 @@ export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Ope
         {days.map((d) => (
           <button
             key={localDate(d)}
+            aria-current={localDate(d) === localDate() ? "date" : undefined}
             aria-pressed={day === localDate(d)}
             onClick={() => setDay(localDate(d))}
             aria-label={new Intl.DateTimeFormat(locale, {
@@ -229,6 +247,12 @@ export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Ope
           </button>
         ))}
       </div>
+      <div className="home-day-heading"><h3>{new Intl.DateTimeFormat(locale, {weekday:"long", day:"numeric", month:"short"}).format(new Date(`${day}T12:00:00`))}</h3>
+        {canEdit && <Button disabled={writing > 0} onClick={() => {
+          if (!useWorkspace.getState().calendarDraft) useWorkspace.getState().setCalendarDraft(newEventDraft(day));
+          open("day");
+        }}><Plus size={16} aria-hidden />{draft ? tr("Resume event", "Continuar evento") : tr("New event", "Nuevo evento")}</Button>}
+      </div>
       {query.isPending ? (
         <State>{t("loading")}</State>
       ) : query.isError ? (
@@ -243,7 +267,7 @@ export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Ope
               <button
                 onClick={() => open("day", localDate(new Date(e.startDate)))}
               >
-                <strong>{e.title}</strong>
+                <span className="home-event-title"><strong>{e.title}</strong><small>{[e.localization, status(e)].filter(Boolean).join(" · ")}</small></span>
                 <span>
                   {e.allDay
                     ? tr("All day", "Todo el día")
@@ -261,36 +285,6 @@ export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Ope
           <CalendarCheck size={22} aria-hidden="true" />
           <p>{tr("No events on this day.", "No hay eventos este día.")}</p>
         </div>
-      )}
-      <h3 className="home-subheading">
-        <Clock size={16} aria-hidden="true" />
-        {tr("Upcoming events", "Próximos eventos")}
-      </h3>
-      {query.isSuccess && !upcoming.length && (
-        <p className="home-empty-copy">
-          {tr(
-            "No other upcoming events in the loaded period.",
-            "No hay más eventos próximos en el período cargado.",
-          )}
-        </p>
-      )}
-      {!query.isPending && !query.isError && (
-        <ul className="home-items">
-          {upcoming.map((e) => (
-            <li key={e.id}>
-              <button
-                onClick={() => open("day", localDate(new Date(e.startDate)))}
-              >
-                <strong>{e.title}</strong>
-                <time>
-                  {new Intl.DateTimeFormat(locale, {
-                    dateStyle: "medium",
-                  }).format(new Date(e.startDate))}
-                </time>
-              </button>
-            </li>
-          ))}
-        </ul>
       )}
       <h3 className="home-subheading">
         <ListTodo size={16} aria-hidden="true" />
@@ -319,12 +313,13 @@ export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Ope
                 <button
                   onClick={() => open("day", localDate(new Date(e.startDate)))}
                 >
-                  <strong>{e.title}</strong>
-                  <span>
+                  <ListTodo size={18} aria-hidden />
+                  <span className="home-event-title"><strong>{e.title}</strong><small>{status(e)}</small></span>
+                  <time>
                     {new Intl.DateTimeFormat(locale, {
                       dateStyle: "medium",
                     }).format(new Date(e.startDate))}
-                  </span>
+                  </time>
                 </button>
               </li>
             ))}
@@ -337,6 +332,37 @@ export function HomeAgenda({ onOpen, preview = false, onDetails }: { onOpen: Ope
             </Button>
           )}
         </>
+      )}
+      <h3 className="home-subheading">
+        <Clock size={16} aria-hidden="true" />
+        {tr("Upcoming events", "Próximos eventos")}
+      </h3>
+      <p className="home-loaded-range">{tr("Loaded period", "Período cargado")}: {new Intl.DateTimeFormat(locale, {dateStyle:"medium"}).format(days[0])} – {new Intl.DateTimeFormat(locale, {dateStyle:"medium"}).format(new Date(end.getTime() - 1))} · {tr("Showing up to 4 events", "Hasta 4 eventos visibles")}</p>
+      {query.isSuccess && !upcoming.length && (
+        <p className="home-empty-copy">
+          {tr(
+            "No other upcoming events in the loaded period.",
+            "No hay más eventos próximos en el período cargado.",
+          )}
+        </p>
+      )}
+      {!query.isPending && !query.isError && (
+        <ul className="home-items">
+          {upcoming.map((e) => (
+            <li key={e.id}>
+              <button
+                onClick={() => open("day", localDate(new Date(e.startDate)))}
+              >
+                <span className="home-event-title"><strong>{e.title}</strong><small>{[e.localization, status(e)].filter(Boolean).join(" · ")}</small></span>
+                <time>
+                  {new Intl.DateTimeFormat(locale, {
+                    dateStyle: "medium",
+                  }).format(new Date(e.startDate))}<small>{eventTime(e)}</small>
+                </time>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </HomeSection>
   );
@@ -391,9 +417,10 @@ export function HomeActivity({
                   onOpen("invoices");
                 }}
               >
-                <span>
+                <FileText size={18} aria-hidden className="home-activity-icon" />
+                <span className="home-activity-title">
                   <strong>{r.invoiceNumber || t("invoices")}</strong>
-                  <small>{r.clientName || "—"}</small>
+                  <small>{r.clientName || "—"}{r.status && <> · {r.status === "issued" ? tr("Issued", "Emitida") : r.status === "draft" ? tr("Draft", "Borrador") : r.status === "cancelled" ? tr("Cancelled", "Anulada") : r.status}</>}</small>
                 </span>
                 <time>
                   {safeTime(r.issueDate)
@@ -642,7 +669,7 @@ export function HomeWorkInfo({ onOpen }: { onOpen: Open }) {
         ) : (
           <p>
             {h?.start && h.end
-              ? `${h.start}–${h.end} · ${h.timezone || ""}`
+              ? <><strong className="home-working-hours">{h.start}–{h.end}</strong><small>{h.timezone || ""}</small></>
               : tr(
                   "Business hours are not configured.",
                   "El horario no está configurado.",
@@ -665,13 +692,13 @@ export function HomeWorkInfo({ onOpen }: { onOpen: Open }) {
           <CloudSun size={18} aria-hidden="true" />
           {tr("Weather", "Tiempo")}
         </h3>
-        {!user.location ? (
-          <p>
+        {!user.location?.trim() ? (
+          <div><p>
             {tr(
               "Set your weather location in your profile.",
               "Configura la ubicación del tiempo en tu perfil.",
             )}
-          </p>
+          </p><a href={`${flutterUrl.split("#")[0]}#/profile-details`}>{tr("Configure location", "Configurar ubicación")} ↗</a></div>
         ) : weather.isPending ? (
           <p role="status">{t("loading")}</p>
         ) : weather.isError ? (
@@ -698,34 +725,15 @@ export function HomeTools({
   onOpen: Open;
   canManage: boolean;
 }) {
-  const { canRead, canReadWorkers, t, tr, business } = useHome();
-  const { canEdit } = useCalendarAccess();
+  const { canRead, t, tr } = useHome();
+  // Curated defaults, not inferred usage; the complete registry stays in the menu.
   const destinations: Destination[] = [
-    "calendar",
-    "businessChat",
-    "quickNotes",
-    "telegram",
-    "map",
-    "settings",
-    ...(canRead
-      ? ([
-          "invoices",
-          "presupuestos",
-          "expenses",
-          "clients",
-          "bank",
-          "services",
-          "incomeAnalysis",
-          "premiumPlans",
-        ] as Destination[])
-      : []),
-    ...(canEdit && business.features?.premiumEmail === true
-      ? (["emails"] as Destination[])
-      : []),
-    ...(canReadWorkers ? (["workers"] as Destination[]) : []),
+    "calendar", "businessChat", "quickNotes", "telegram", "settings",
+    ...(canRead ? ["clients" as const] : []),
   ];
   return (
     <HomeSection id="tools" title={tr("Your tools", "Tus herramientas")}>
+      <p className="home-tools-hint">{tr("Everyday shortcuts. All modules are available in the menu.", "Accesos del día a día. Todos los módulos están disponibles en el menú.")}</p>
       <div className="dashboard-shortcuts">
         {destinations.map((id) => (
           <button

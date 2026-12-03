@@ -474,7 +474,7 @@ export default function ProposalWorkspace({
   if (!w.canRead) return <State>{w.t("denied")}</State>;
   return (
     <section
-      className="proposal-workspace template-workspace"
+      className="workspace-fill proposal-workspace template-workspace"
       data-mobile-view={mobileView}
     >
       <h1 className="sr-only">

@@ -1,7 +1,7 @@
 .navigation-tree, .tree-flyout {
   --navigation-accent: color-mix(in srgb, var(--primary) 85%, var(--foreground));
   --navigation-active-background: var(--selected-tab);
-  --navigation-expanded: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --navigation-expanded: color-mix(in srgb, var(--foreground) 2%, transparent);
 }
 /* Navy chrome needs its own accessible accent, derived from the host palette. */
 :root[data-theme="lightBlue"] :is(.navigation-tree, .tree-flyout) {
@@ -38,9 +38,9 @@
 .tree-row span {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 18px;
 }
 .navigation-tree .tree-row:hover,
 .tree-flyout .tree-row:hover {
@@ -59,8 +59,8 @@
 }
 .navigation-tree .tree-children,
 .tree-flyout .tree-children {
-  margin-inline-start: 11px;
-  padding-inline-start: 5px;
+  margin-inline-start: 7px;
+  padding-inline-start: 4px;
   border-inline-start: 1px solid var(--border);
   animation: tree-open 140ms ease-out;
 }
@@ -71,7 +71,6 @@
 .tree-children .navigation-icon { width: 16px; height: 16px; }
 .tree-row > svg { flex-shrink: 0; }
 
-.navigation-tree > ul > li:has(> .tree-children) { margin-block: 8px; }
 .navigation-tree, .sidebar, .tree-flyout {
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
@@ -174,8 +173,80 @@
   color: var(--navigation-accent);
 }
 .navigation-tree .tree-icon[data-active-branch="true"] {
-  background: var(--navigation-active-background);
+  background: transparent;
   color: var(--navigation-accent);
   border-inline-start-color: var(--navigation-accent);
   font-weight: 600;
+}
+
+/* Shared sidebar density: independent scrolling keeps utility destinations visible. */
+.app-shell[data-navigation-layout="tree"] .sidebar { gap: 4px; padding-top: 6px; }
+.app-shell[data-navigation-layout="tree"] .sidebar-header {
+  display: flex; align-items: center; gap: 8px;
+  flex: 0 0 36px; min-height: 36px; height: 36px;
+  padding: 6px 11px; border: 0; border-bottom: 1px solid var(--border);
+  border-radius: 0; background: transparent; color: var(--foreground);
+}
+.app-shell[data-navigation-layout="tree"] .sidebar-header:hover { background: var(--hover); }
+.app-shell.compact[data-navigation-layout="tree"] .sidebar-header { justify-content: center; padding-inline: 0; }
+.sidebar > .navigation-tree {
+  display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0;
+}
+.tree-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-bottom: 4px; }
+.tree-footer { flex-shrink: 0; max-height: 45%; overflow-y: auto; scrollbar-width: thin; border-top: 1px solid var(--border); padding-block: 4px; }
+.navigation-tree .tree-category {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: 100%; min-height: 28px; padding: 5px 11px; border: 0;
+  background: transparent; color: color-mix(in srgb, var(--foreground) 70%, transparent);
+  text-align: start; font-size: 10px; font-weight: 600; letter-spacing: .035em;
+  text-transform: uppercase; opacity: 1;
+}
+.tree-category > span { min-width: 0; }
+.tree-category small { display: block; font-size: 11px; text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
+.navigation-tree .tree-category:hover { background: var(--hover); }
+.navigation-tree .tree-category[data-active-category="true"][aria-expanded="false"] { color: var(--navigation-accent); background: transparent; }
+.navigation-tree .tree-row, .tree-flyout .tree-row { min-height: 34px; padding-block: 5px; margin-block: 0; }
+.navigation-tree .tree-icon { min-height: 36px; }
+.tree-children .navigation-icon { width: 18px; height: 18px; }
+.tree-category-items { animation: tree-open 140ms ease-out; }
+.tree-category-items[data-closing="true"] { animation: tree-close 140ms ease-in forwards; }
+@media (max-width: 700px), (pointer: coarse) {
+  .navigation-tree .tree-row, .tree-flyout .tree-row, .navigation-tree .tree-category { min-height: 44px; }
+  .app-shell[data-navigation-layout="tree"] .sidebar-header { flex-basis: 44px; min-height: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .tree-category-items, .tree-category-items[data-closing] { animation: none; } }
+
+/* Hierarchy density is shared by the tree and its compact-mode flyouts. */
+.tree-children .tree-children { margin-inline-start: 5px; }
+:is(.navigation-tree, .tree-flyout) .tree-row[data-active-branch="true"] { font-weight: 600; }
+:is(.navigation-tree, .tree-flyout) .tree-row[data-active-branch="true"][aria-expanded="false"] > .tree-chevron { color: var(--navigation-accent); }
+@media (min-width: 701px) and (pointer: fine) {
+  :is(.navigation-tree, .tree-flyout) .tree-row[data-depth="1"] { min-height: 32px; padding-block: 4px; }
+  :is(.navigation-tree, .tree-flyout) .tree-row[data-depth="2"] { min-height: 30px; padding-block: 3px; }
+}
+
+/* Shared category hierarchy stays quieter than the selected destination. */
+.navigation-tree .tree-category {
+  min-height: 28px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--foreground) 7%, var(--surface));
+  color: var(--muted);
+  opacity: 1;
+  font-size: 11px;
+  font-weight: 700;
+}
+.navigation-tree .tree-category > .tree-chevron { width: 14px; height: 14px; }
+.navigation-tree .tree-section + .tree-section { margin-top: 8px; }
+.navigation-tree .tree-category[data-active-category="true"][aria-expanded="false"] {
+  background: color-mix(in srgb, var(--foreground) 7%, var(--surface));
+  box-shadow: inset 2px 0 var(--navigation-accent);
+}
+:root[data-theme="lightBlue"] .navigation-tree .tree-category {
+  background: color-mix(in srgb, var(--chrome-text) 8%, var(--chrome-surface));
+  color: var(--chrome-muted);
+}
+:root[data-theme="lightBlue"] .navigation-tree .tree-category[data-active-category="true"] { color: var(--navigation-accent); }
+@media (max-width: 700px), (pointer: coarse) {
+  .navigation-tree .tree-category { min-height: 44px; }
 }

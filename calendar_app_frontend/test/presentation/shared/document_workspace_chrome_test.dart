@@ -5,6 +5,7 @@ import 'package:hexora/presentation/shared/widgets/documents/document_workspace_
 import 'package:hexora/presentation/shared/widgets/documents/document_split_view.dart';
 import 'package:hexora/presentation/shared/widgets/documents/compact_document_row.dart';
 import 'package:hexora/theme/themes/app_theme.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -340,6 +341,9 @@ void main() {
     final drawer = find.byKey(const ValueKey('document-preview-drawer'));
     expect(drawer, findsOneWidget);
     expect(tester.getSize(drawer).width, inInclusiveRange(420, 520));
+    final drawerMaterial = tester.widget<Material>(drawer);
+    expect(drawerMaterial.color,
+        WorkspaceSurfaces.of(tester.element(drawer)).canvas);
     expect(mode.value, DocumentViewMode.list);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

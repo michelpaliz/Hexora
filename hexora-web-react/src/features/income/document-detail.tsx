@@ -1,3 +1,5 @@
+import { useWorkspace } from "@/stores/workspace";
+import { InvoiceBankLink } from "@/features/bank/invoice-bank-link";
 import { DocumentHistory, historySchema } from "./document-history";
 import { presupuestoKind } from "@/features/presupuestos/contracts";
 import { ProposalOperations } from "@/features/presupuestos/proposal-operations";
@@ -80,12 +82,13 @@ export function DocumentDetail({
   const { user } = useSession();
   const { t, locale } = useLocale();
   const groupId = entityId(business);
+  const linkBusy = useWorkspace(s => !!s.incomeDrafts[`invoice-bank-link:${id}`]?.busy);
   const [tab, setTab] = useState("summary");
   const [section, setSection] = useState("data");
   const [pdfUrl, setPdfUrl] = useState("");
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  onCloseRef.current = () => { if (!useWorkspace.getState().incomeDrafts[`invoice-bank-link:${id}`]?.busy) onClose(); };
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
@@ -206,7 +209,7 @@ export function DocumentDetail({
           variant="ghost"
           title={t("previous")}
           aria-label={t("previous")}
-          disabled={index <= 0}
+          disabled={linkBusy || index <= 0}
           onClick={() => onSelect(ids[index - 1])}
         >
           <ChevronLeft size={18} />
@@ -216,7 +219,7 @@ export function DocumentDetail({
           variant="ghost"
           title={t("next")}
           aria-label={t("next")}
-          disabled={index < 0 || index >= ids.length - 1}
+          disabled={linkBusy || index < 0 || index >= ids.length - 1}
           onClick={() => onSelect(ids[index + 1])}
         >
           <ChevronRight size={18} />
@@ -243,6 +246,7 @@ export function DocumentDetail({
           variant="ghost"
           title={t("closeDetail")}
           aria-label={t("closeDetail")}
+          disabled={linkBusy}
           onClick={onClose}
         >
           <X size={18} />
@@ -252,6 +256,7 @@ export function DocumentDetail({
         {(["summary", "preview", "history"] as const).map((value) => (
           <button
             key={value}
+            disabled={linkBusy}
             aria-pressed={tab === value}
             onClick={() => setTab(value)}
           >
@@ -282,6 +287,7 @@ export function DocumentDetail({
                     {(["data", "lines", "links"] as const).map((value) => (
                       <button
                         key={value}
+                        disabled={linkBusy}
                         aria-pressed={section === value}
                         onClick={() => setSection(value)}
                       >
@@ -441,13 +447,13 @@ export function DocumentDetail({
                       </div>
                     </>
                   )}
-                  {section === "links" && (
+                  {section === "links" && (kind === "invoice" ? <InvoiceBankLink key={`${groupId}:${id}`} id={id} number={documentNumber(doc)} status={doc.status} /> : (
                     <section className="detail-card">
                       <h3>{t("detailLinks")}</h3>
                       <p>{t("detailLinksHelp")}</p>
                       <a href={flutterUrl}>{t("legacy")} ↗</a>
                     </section>
-                  )}
+                  ))}
                   <footer className="detail-actions">
                     {doc.status !== "void" && (
                       kind === "quotation" && presupuestoKind(doc) === "document" ? <ProposalAction id={id}/> : <DocumentAction kind={kind} id={id} />

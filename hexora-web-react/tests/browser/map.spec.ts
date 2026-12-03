@@ -22,7 +22,11 @@ test("map locations are scoped, searchable and survive tile authentication failu
   await page.getByLabel("Password",{exact:true}).fill("password");
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
   await page.locator(".welcome-business-open").first().click();
-  await page.getByRole("button",{name:"Map",exact:true}).click();
+  const navigation = page.getByRole("navigation", { name: "Menu", exact: true });
+  if (!await navigation.getByRole("button", { name: "Map", exact: true }).isVisible()) {
+    await navigation.getByRole("button", { name: "Management", exact: true }).click();
+  }
+  await navigation.getByRole("button", { name: "Map", exact: true }).click();
   await page.getByRole("button",{name:/business1 Garden/}).click();
   await expect(page.getByText("Coordinates: 38.84, 0.1")).toBeVisible();
   await expect(page.getByText("The map could not be displayed. You can still browse the location list.")).toBeVisible();

@@ -4384,3 +4384,210 @@ container-sized toolbar contents. A shared table-workspace-guard with an inner f
 body preserves disabled semantics and restores search/refresh. Build/typecheck and
 eight EN/ES desktop/mobile fixture checks passed, including populated resize, sticky
 header, pagination, search and pause/cancel confirmations. Live validation pending.
+
+## Business profile, members and private documents — 2026-12-03
+
+Settings now reuses the native Home BusinessProfile editor (identity/photo, fiscal
+and contact data, document defaults and logo) rather than linking business editing
+back to Flutter. Home and Settings share BusinessMembers and BusinessDocuments;
+Home adds a scoped Members section and its global Members shortcut opens it.
+
+Audited Flutter settings_members_section and its actions, RolePolicy,
+GroupApiClient, InvitationApiClient, PrivateDocumentsApi and the private-document
+vault/upload forms. Members use scoped member metadata/profiles and invitations,
+with search, status filtering, role hierarchy, explicit invitations, resend/revoke,
+role updates and member removal. Private documents use existing list and multipart
+upload/replace endpoints, metadata PATCH, delete and temporary file-download URLs.
+Categories, review status, expiry, tags and counterparties retain wire values.
+The supported PDF/JPG/PNG/WebP types and 20 MB limit match Flutter. Blob previews
+are disposed, downloads omit app credentials, writes retain confirmation and
+uncertain-outcome protections, and drafts/filters are isolated by user/business.
+
+Primary lists fill desktop available height through shared layout primitives;
+opening an inline editor restores natural page scrolling. Narrow screens retain
+natural scrolling and horizontally scrollable tables. Existing profile workflows
+remain shared and unchanged. Flutter and production are unchanged by this increment.
+
+Coverage is fixture-based; authenticated permissions, Azure file delivery/CORS and
+actual invitation delivery require live validation. Full settings parity is not
+claimed: invitation audit/share-link UI, custom role-definition descriptions,
+user-directory invitation search and business deletion remain Flutter workflows.
+
+Validation for this increment: build/typecheck, 10 contract/profile unit tests and
+36 production-bundle desktop/mobile browser checks passed. New checks cover native
+Settings/global shortcut entry, document search/edit/upload, preserved filters,
+320/768/1440px overflow, role updates, confirmed invitations, restricted access,
+delete cancellation and uncertain writes. Existing profile regressions cover
+Spanish/dark layouts, business switching, fiscal drafts and uploads. Preview,
+replacement, resend/revoke and actual delivery remain source-audited workflows,
+not verified live actions.
+
+## Invoice Vincular workflow — 2026-12-03
+
+Replaces the invoice-detail Link tab's Flutter handoff. Audited Flutter's
+InvoiceBankLinkPanel, invoice detail banking entitlement check, InvoicesApi
+suggestPaymentLinks and StatementsApi fetchStatementEntries/linkInvoice contracts.
+Receipt/quotation linking is not inferred from the invoice API and retains its
+existing handoff.
+
+Native suggestions query the same scoped invoice link-suggestions endpoint and
+reuse BankMatches for authoritative transaction match review, combinations,
+confidence/difference warnings and confirmation. Invoice-side match lists exclude
+suggestions without the current invoice. Suggested transactions need not occur on
+the first manual page; no invented transaction amount is used. Manual selection
+uses the existing 50-row bank pagination/search contract and permits only positive,
+unlinked entries, including legacy link aliases. Page-local eligibility is explicit.
+
+Both entry points now share linkBankInvoices and the existing reconciliation POST.
+Manual entries are rechecked before writes; invoice identity/business/issued status
+are freshly validated. Owner/admin/co-admin and premium banking access remain
+required. Confirmation precedes persistence; server calculations remain unchanged.
+Scoped query invalidation refreshes invoice details, lists and banking. Duplicate
+submissions and uncertain outcomes stay blocked; reconciliation review is explicit.
+Requests cancel on unmount/scope changes; drawer navigation/tabs lock during writes.
+No deployment or live business writes were performed.
+
+Validation: build/typecheck and 9 invoice-link/bank unit tests passed. All 46
+production-bundle desktop/mobile document-detail, bank and bank-action browser
+checks passed, including 10 new linking checks. The final uncertain-error wording
+was rechecked on desktop/mobile (2 passing checks). Coverage includes manual and
+suggested writes, confirmation cancellation, stale selection rejection, entitlement
+checks, unrelated suggestion exclusion and uncertain-write locking. Screenshots
+were reviewed at desktop/phone widths. Live reconciliation remains unverified.
+
+
+### Configurable global sidebar accordion — 2026-12-03
+
+The shared navigation renderer now applies default-on sibling collapse to main
+categories, root modules within each category and nested groups. Descendant state,
+active routes, workspace tabs, permissions and business-scoped expansion remain
+intact. Switching tabs reveals the active path; Calendar remains under Gestión.
+Settings and quick preferences expose an English/Spanish automatic-collapse
+switch. Persistence is user-scoped browser storage through the preferences hook;
+no backend schema or undocumented preference field was introduced. Category
+headers use neutral theme surfaces and preserve mobile touch targets.
+
+Validation: production build and 9 navigation model checks passed; desktop/mobile
+fixtures cover category/nested accordion, opt-out, reload, tab reveal and Calendar.
+Live authenticated validation remains pending. No production deployment.
+
+Final accordion verification: 21 desktop/mobile browser checks passed; the desktop-only scroll-restoration check is intentionally skipped on mobile. The mobile preference test closes the navigation drawer before interacting with Settings.
+
+## Calendar and map contextual AI planning — 2026-12-03
+
+Audit: Flutter `main_calendar_view.dart`, `insights_chat_runtime.dart`,
+`ClientMapScreen`/`business_routes_view.dart`, `InsightsApi` and the existing React
+`CalendarPlanning`/general `AiChat` were inspected. The Flutter map module owns
+client locations/manual routes; event and route AI proposals use the shared
+Insights event pipeline. React previously exposed only the last calendar planning
+request/proposal and no map planning entry. General Insights conversations remain
+separate; this increment migrates contextual event/visit/route planning, not the
+map's unrelated manual-route and tracking tools.
+
+React now shares the contextual chat between Calendar → Plan with AI and Map →
+Plan with AI. The calendar date and optional selected map client label/id are
+visible context; explicit instructions override contextual defaults. Follow-up
+turns and the latest reviewable proposal survive view/workspace switches through
+scoped cache keys including source/date. Map prompt/view/date and calendar prompt
+remain independently scoped. Conversations are explicitly temporary; no claim of
+server history or voice input is made.
+
+Shared composer supports Enter/Shift+Enter, pending/disabled/error states and
+retains failed text. Conversation prose uses the workspace canvas; structured
+proposals use functional surfaces. Desktop chat/review columns stack on narrow
+screens. Map proposals can open the same calendar editor and mark the originating
+map cache applied after confirmation. Existing route map, reorder, recalculation
+and confirmation flows remain intact. Aborted previews cannot replace current
+state; uncertain writes retain duplicate-action locks across view switches. A new
+conversation after an uncertain result asks the user to check the calendar first.
+
+Backend audit: `routes/insights/insightsRoutes.js`,
+`middleware/requireInsightsAdminAccess.js`, and `controllers/insights/eventAssistant.js`.
+The same preview/confirm/route endpoints and server group isolation are retained;
+owner/admin/co-admin plus AI feature checks remain in the frontend. No backend or
+Flutter runtime code changed. No live business writes or deployment performed.
+
+
+## Maximum available workspace utilisation — 2026-12-03
+
+Shared `components/workspace-layout.css` extends the existing shell sizing chain.
+Document, expense and proposal editors, document AI, calendar, map, communication,
+recurrence, invoice sending and client-document workspaces inherit available desktop
+space instead of subtracting guessed viewport offsets. Forms keep compact controls;
+short pages and touch workflows preserve natural scrolling. Existing bounded table,
+Telegram and assistant primitives remain in use. No APIs, calculations, permissions
+or workflow transitions were changed. See `workspace-layout.md` for adoption and
+intentional overlay/content-size exceptions. Parent/frontend AGENTS and the existing
+surface design system now make this a permanent rule.
+
+Validation used an isolated production build and mocked desktop/mobile browser
+fixtures. TypeScript and Vite passed (existing large-chunk warnings remain). The broad
+sweep passed 245 checks with 3 intentional skips; two mobile test interactions needed
+updating for existing grouped navigation and filter dialogs. A final geometry/map
+rerun passed all 8 checks, including resized editors, sidebar expansion, AI composer
+and bottom action alignment. The invoice AI screenshot was visually inspected.
+
+The original full sweep also exposed 14 document-workflow fixture failures across
+both projects: save-draft enabled expectations, obsolete field/step assumptions and
+service-date inheritance. Representative cases reproduce with the shared layout
+stylesheet disabled. Those business-behavior issues are outside this layout change;
+the broader sweep excluded those cases rather than claiming they pass. Filter-dialog
+fixtures now close the modal before interacting with the underlying page.
+
+Live-account integrations, physical-device keyboard behaviour and exhaustive custom
+theme/zoom combinations are not certified by these fixtures. No production deployment.
+Pending bilingual draft: `release-notes/maximum-workspace-utilisation.md` in the parent
+repository, announcement key `maximum-workspace-utilisation`.
+
+Validation for contextual planning: TypeScript and production bundle passed; 262
+unit tests passed (one existing skip), and 24 desktop/mobile browser fixtures
+passed. Coverage includes follow-ups, failed-text recovery, role/Premium denial,
+selected context, confirmation cancellation/success, route reorder/confirm,
+map-to-calendar editing and originating-cache completion, uncertain-write locks,
+and Spanish dark mode at 320px. Desktop/mobile screenshots were reviewed locally.
+Azure/provider responses and live business workflows remain unverified.
+
+Final latest-build coverage: 33 focused checks passed for client documents, maps,
+notifications, sending and the registry-driven table layouts. One desktop client
+filter test needed to wait for the lazy page before deciding whether its mobile
+filter dialog existed; after that fixture correction both desktop/mobile cases
+passed (2/2). Thus every case in that focused set passed, across the main run and
+its targeted rerun. Geometry/map confirmation also passed 8/8 against the latest
+bundle. This does not resolve or conceal the separately documented document cases.
+
+
+### Home dashboard density and hierarchy — 2026-12-03
+
+Replaced the stretching Home grid with a flexible column and guarded shared internal
+tablists against workspace height growth. Added semantic KPI presentation, explicit
+partial-payment wording and a native count-distribution meter; preserved the
+invoiceCounts calculation and existing API/query scope. Compact agenda empty state,
+event status, recent document icons/status, primary creation styling and six curated
+tool shortcuts reuse existing actions. No new workspace tab, saved tool preference,
+backend endpoint or invented financial/usage history. Bank time-series charts remain
+in Finance. Build and 6 focused unit tests passed; live validation remains pending.
+
+Final Home redesign verification: 24 desktop/mobile browser fixture checks passed, including 38px desktop tabs, four-column KPIs, exact payment counts, internal-tab retention, permissions, business switching and narrow-screen overflow. Production build and 6 focused unit tests passed. Live authenticated validation remains pending.
+
+
+### Home Agenda daily operations — 2026-12-03
+
+The existing HomeAgenda and HomeWorkInfo retain their APIs and internal-tab mounts.
+A container-responsive 65/35 layout stacks below 760px of available content width.
+Natural-height date controls keep the native date picker, week movement and Today;
+current/selected dates have distinct indicators. Counts use successful authorized
+queries only; today is unavailable when outside the loaded range. Upcoming counts
+cover loaded future events excluding the selected day's rows; the list previews
+four and discloses its date range. Pending tasks precede upcoming events.
+
+Shared newEventDraft extracts the calendar's existing initialization unchanged.
+The permission-guarded Home action opens that editor for the selected date and
+resumes any existing draft without replacing it. No create/save API is called.
+Task startDate is not treated as a deadline, and completion remains in Calendar.
+Loaded task contracts provide customer/service IDs, not display names; no guessed
+names or extra directory fetches are introduced. Working hours emphasize the stored
+hours with secondary timezone; weather uses existing location/forecast and a link
+to the existing profile configuration when missing.
+
+Validation: build, 11 focused unit tests and 24 desktop/mobile browser fixtures
+passed; live authenticated and physical-device validation remain pending.

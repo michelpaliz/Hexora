@@ -1,5 +1,5 @@
 import { InformationChip } from "@/components/information-chip";
-import { checkedPayload, type Plan } from "./planning-contracts";
+import { checkedPayload, planningKey, type Plan } from "./planning-contracts";
 import {
   CalendarDays,
   Maximize2,
@@ -144,7 +144,7 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
       const current = useWorkspace.getState().calendarDraft;
       if (current?.aiPayload) {
         queryClient.setQueryData(
-          ["business", scope, "calendarPlanning", current.aiDate],
+          planningKey(scope, current.aiDate, current.aiContext === "map" ? "map" : "calendar"),
           (
             old:
               | {
@@ -328,7 +328,7 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
     }
     if (draft.aiPayload) {
       if (!canPlan) return;
-      const key = ["business", scope, "calendarPlanning", draft.aiDate];
+      const key = planningKey(scope, draft.aiDate, draft.aiContext === "map" ? "map" : "calendar");
       const state = queryClient.getQueryData<{
         uncertain: boolean;
         applied: number[];

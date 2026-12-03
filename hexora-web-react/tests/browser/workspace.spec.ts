@@ -73,14 +73,19 @@ test("business chat allows members, loads history and hides deleted content", as
     return route.fulfill({ json: { messages: [{ id: url.search ? "m0" : "m1", conversationId: "c1", senderId: "u2", senderName: "Ana", body: url.search ? "Older message" : "Hidden deleted text", isDeleted: !url.search, createdAt: "2026-12-02T12:00:00Z" }], hasMore: !url.search, nextCursor: url.search ? null : "m1" } });
   });
   await page.goto("./businessChat");
-  await page.getByRole("button", { name: "General", exact: true }).click();
+  // Scope to the chat list: the navigation tree also has a "General" category.
+  const channel = page.getByRole("navigation", { name: "Conversations" }).getByRole("button", { name: "General", exact: true });
+  await channel.click();
   await expect(page.getByText("Message deleted", { exact: true })).toBeVisible();
   await expect(page.getByText("Hidden deleted text", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Load older messages" }).click();
   await expect(page.getByText("Older message", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Home", exact: true }).click();
   await page.getByRole("tab", { name: "Business Chat", exact: true }).click();
-  await expect(page.getByRole("button", { name: "General", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // The selection survives the tab switch: the conversation stays open, and on
+  // wide layouts the list (a separate view on narrow ones) marks it as active.
+  await expect(page.getByRole("heading", { name: "General", level: 2 })).toBeVisible();
+  if (await channel.isVisible()) await expect(channel).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

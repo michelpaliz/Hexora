@@ -299,7 +299,9 @@ class _ReceiptListItemState extends State<ReceiptListItem> {
     final t = AppTypography.of(context);
     final l = AppLocalizations.of(context)!;
 
-    final date = widget.receipt.registeredAt ?? widget.receipt.issueDate;
+    // Same date the list groups, filters and sorts by: the issue date, with
+    // the registration date only as a fallback for drafts.
+    final date = widget.receipt.issueDate ?? widget.receipt.registeredAt;
     final dateLabel = date != null
         ? DateFormat.yMMMd(l.localeName).add_Hm().format(date.toLocal())
         : l.receiptDateUnknown;
@@ -313,8 +315,9 @@ class _ReceiptListItemState extends State<ReceiptListItem> {
           (sum, line) =>
               sum + ((line.total ?? (line.quantity * line.unitPrice))),
         );
-    final money = NumberFormat.currency(locale: l.localeName, symbol: 'EUR');
+    final money = NumberFormat.currency(locale: l.localeName, symbol: '€');
     final totalLabel = money.format(total);
+    final isEs = l.localeName.toLowerCase().startsWith('es');
 
     final number = (widget.receipt.receiptNumber?.trim().isNotEmpty == true)
         ? widget.receipt.receiptNumber!.trim()
@@ -325,6 +328,10 @@ class _ReceiptListItemState extends State<ReceiptListItem> {
     final deliveryStatus = normalizedDeliveryStatus(
       widget.receipt.deliveryStatus,
     );
+    // Receipts are masculine in Spanish ("Emitido"), unlike invoices.
+    final statusLabel = issued
+        ? (isEs ? 'Emitido' : l.statusIssued)
+        : (isEs ? 'Borrador' : l.statusDraft);
     final emailPremium = _hasEmailAccess();
     final canMarkSent = issued && emailPremium && deliveryStatus != 'sent';
     final canMarkUnsent = issued && emailPremium && deliveryStatus == 'sent';
@@ -339,11 +346,10 @@ class _ReceiptListItemState extends State<ReceiptListItem> {
     if (MediaQuery.sizeOf(context).width < 650) {
       return MobileDocumentCard(
         title: widget.client.name,
-        amount: NumberFormat.currency(locale: l.localeName, symbol: '€')
-            .format(total),
+        amount: totalLabel,
         metadata: '$number · $shortDateLabel',
         isDraft: !issued,
-        statusLabel: issued ? l.statusIssued : l.statusDraft,
+        statusLabel: statusLabel,
         onTap: widget.onTap,
         badges: [
           DeliveryStatusBadge(
@@ -364,70 +370,147 @@ class _ReceiptListItemState extends State<ReceiptListItem> {
       );
     }
 
-    return CompactDocumentRow(
-      title: number,
-      metadata: widget.client.name,
-      amount: totalLabel,
-      date: date,
-      taxableBase: widget.receipt.subtotal,
-      visibleFinancialColumns: widget.visibleFinancialColumns,
-      icon: Icons.receipt_long_outlined,
-      selected: widget.selected,
-      onTap: widget.onTap,
-      previewLabel: l.preview,
-      quickActionSlots: 0,
-      quickActions: const [],
-      status: HexoraStatusBadge.document(
-        context,
-        status:
-            issued ? HexoraDocumentStatus.issued : HexoraDocumentStatus.draft,
-        label: issued ? l.statusIssued : l.statusDraft,
-      ),
-      showDeliveryColumn: true,
-      delivery: DeliveryStatusBadge(
-        groupId: widget.receipt.groupId,
-        status: widget.receipt.deliveryStatus,
-        channel: widget.receipt.deliveryChannel,
-        sentAt: widget.receipt.sentAt,
-        deliveryError: widget.receipt.deliveryError,
-      ),
-      details: !_detailsExpanded
-          ? null
-          : Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                  '$number · $dateLabel · ${l.invoiceLinesTitle}: ${widget.receipt.lines.length}',
-                  style: t.bodySmall)),
-      actions: [
-        if (widget.onPreview != null)
-          CompactDocumentAction(l.preview, _runPreview,
-              icon: Icons.visibility_outlined, opensPreviewDrawer: true),
-        if (widget.onEdit != null)
-          CompactDocumentAction(l.edit, widget.onEdit,
-              icon: Icons.edit_outlined),
-        if (widget.onDownload != null)
-          CompactDocumentAction(l.download, widget.onDownload,
-              icon: Icons.download_rounded),
-        CompactDocumentAction(
-            _detailsExpanded
-                ? l.clientDetailsCollapseTooltip
-                : l.clientDetailsExpandTooltip,
-            () => setState(() => _detailsExpanded = !_detailsExpanded),
-            icon: _detailsExpanded
-                ? Icons.unfold_less_rounded
-                : Icons.unfold_more_rounded),
-        if (canMarkSent && widget.onMarkSent != null)
-          CompactDocumentAction('Marcar como enviado', widget.onMarkSent,
-              icon: Icons.mark_email_read_outlined),
-        if (canMarkUnsent && widget.onMarkUnsent != null)
-          CompactDocumentAction('Marcar como no enviado', widget.onMarkUnsent,
-              icon: Icons.mark_email_unread_outlined),
-        if (widget.onIssue != null)
-          CompactDocumentAction(l.receiptIssueCta, widget.onIssue,
-              primary: true, icon: Icons.fact_check_outlined),
-        if (widget.onDelete != null)
-          CompactDocumentAction(l.delete, widget.onDelete, destructive: true),
-      ],
-    );
+    final concepts = widget.receipt.lines
+        .map((line) => line.description.trim())
+        .where((text) => text.isNotEmpty)
+        .toList(growable: false);
+    final concept = concepts.isEmpty
+        ? null
+        : Tooltip(
+            message: concepts.join('\n'),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    concepts.first,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.bodySmall.copyWith(
+                      fontSize: 11.5,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                if (concepts.length > 1) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    '+${concepts.length - 1}',
+                    style: t.caption.copyWith(
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+    final notes = (widget.receipt.notes ?? '').trim();
+    final notesCell = notes.isEmpty
+        ? null
+        : Tooltip(
+            message: notes,
+            child: Text(
+              notes,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.bodySmall.copyWith(
+                fontSize: 11.5,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          );
+    final documentStatus =
+        issued ? HexoraDocumentStatus.issued : HexoraDocumentStatus.draft;
+
+    return LayoutBuilder(builder: (context, constraints) {
+      // Same rule as the invoice table: narrow rows show status icons with
+      // tooltips so the badges never spill into neighbouring columns.
+      final iconOnlyStatuses = constraints.maxWidth < 980;
+      return CompactDocumentRow(
+        title: number,
+        metadata: widget.client.name,
+        amount: totalLabel,
+        date: date,
+        taxableBase: widget.receipt.subtotal,
+        visibleFinancialColumns: widget.visibleFinancialColumns,
+        icon: Icons.receipt_long_outlined,
+        selected: widget.selected,
+        onTap: widget.onTap,
+        previewLabel: l.preview,
+        quickActionSlots: 0,
+        quickActions: const [],
+        status: Tooltip(
+          message: statusLabel,
+          child: iconOnlyStatuses
+              ? Icon(
+                  documentStatus.icon,
+                  key: const ValueKey('receipt-status-icon'),
+                  size: 17,
+                  color: documentStatus.color(context),
+                )
+              : HexoraStatusBadge.document(
+                  context,
+                  status: documentStatus,
+                  label: statusLabel,
+                ),
+        ),
+        showDeliveryColumn: true,
+        delivery: DeliveryStatusBadge(
+          groupId: widget.receipt.groupId,
+          status: widget.receipt.deliveryStatus,
+          channel: widget.receipt.deliveryChannel,
+          sentAt: widget.receipt.sentAt,
+          deliveryError: widget.receipt.deliveryError,
+          compact: iconOnlyStatuses,
+        ),
+        concept: concept,
+        notes: notesCell,
+        invoiceColumnOrder: true,
+        preferWideClient: true,
+        fullColumnsMinWidth: 1360,
+        rowMinHeight: 46,
+        compactSplitLayout: true,
+        hideActionsInSplitView: true,
+        separatorWidth: 0,
+        details: !_detailsExpanded
+            ? null
+            : Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                    '$number · $dateLabel · ${l.invoiceLinesTitle}: ${widget.receipt.lines.length}',
+                    style: t.bodySmall)),
+        actions: [
+          if (widget.onPreview != null)
+            CompactDocumentAction(l.preview, _runPreview,
+                icon: Icons.visibility_outlined, opensPreviewDrawer: true),
+          if (widget.onEdit != null)
+            CompactDocumentAction(l.edit, widget.onEdit,
+                icon: Icons.edit_outlined),
+          if (widget.onDownload != null)
+            CompactDocumentAction(l.download, widget.onDownload,
+                icon: Icons.download_rounded),
+          CompactDocumentAction(
+              _detailsExpanded
+                  ? l.clientDetailsCollapseTooltip
+                  : l.clientDetailsExpandTooltip,
+              () => setState(() => _detailsExpanded = !_detailsExpanded),
+              icon: _detailsExpanded
+                  ? Icons.unfold_less_rounded
+                  : Icons.unfold_more_rounded),
+          if (canMarkSent && widget.onMarkSent != null)
+            CompactDocumentAction('Marcar como enviado', widget.onMarkSent,
+                icon: Icons.mark_email_read_outlined),
+          if (canMarkUnsent && widget.onMarkUnsent != null)
+            CompactDocumentAction('Marcar como no enviado', widget.onMarkUnsent,
+                icon: Icons.mark_email_unread_outlined),
+          if (widget.onIssue != null)
+            CompactDocumentAction(l.receiptIssueCta, widget.onIssue,
+                primary: true, icon: Icons.fact_check_outlined),
+          if (widget.onDelete != null)
+            CompactDocumentAction(l.delete, widget.onDelete, destructive: true),
+        ],
+      );
+    });
   }
 }

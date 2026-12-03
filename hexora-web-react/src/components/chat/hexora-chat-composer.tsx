@@ -1,22 +1,42 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import "./hexora-chat.css";
 
-/** Presentation only: the owning feature retains drafts, permissions and requests. */
-export function HexoraChatComposer({value, onChange, onSend, disabled, label, sendLabel, controls, description}: {
+/**
+ * Presentation only: the owning feature retains drafts, permissions and requests.
+ * `inline` places the auto-growing input and send action on one compact row for
+ * messaging layouts; the default stacked layout (AI assistant) is unchanged.
+ */
+export function HexoraChatComposer({value, onChange, onSend, disabled, label, sendLabel, controls, description, inline = false, hint, sendDisabled = false, maxLength = 4000, maxHeight = 180, sendIcon}: {
   value: string; onChange: (value: string) => void; onSend: () => void;
   disabled: boolean; label: string; sendLabel: string; controls?: ReactNode; description?: string;
+  inline?: boolean;
+  /** Screen-reader description (e.g. keyboard shortcuts) without visible chrome. */
+  hint?: string;
+  /** Blocks sending while the text stays editable (inline variant). */
+  sendDisabled?: boolean;
+  /** null leaves the owning API's own limit in place. */
+  maxLength?: number | null;
+  maxHeight?: number;
+  sendIcon?: ReactNode;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
+  const hintId = useId();
   useLayoutEffect(() => {
     const el = input.current;
-    if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 180)}px`; }
-  }, [value]);
-  return <form className="hexora-chat-composer" onSubmit={e => {e.preventDefault();onSend();}}>
-    <textarea ref={input} rows={1} maxLength={4000} value={value} aria-label={label} placeholder={label} disabled={disabled}
-      onChange={e => onChange(e.target.value)} onKeyDown={e => {if(e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !e.repeat) {e.preventDefault();onSend();}}}/>
-    <div className="hexora-chat-composer-tools">{controls}<Button type="submit" size="icon" title={sendLabel} aria-label={sendLabel} disabled={disabled || !value.trim()}><ArrowUp size={20} aria-hidden="true"/></Button></div>
+    if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`; }
+  }, [value, maxHeight]);
+  const blocked = disabled || sendDisabled || !value.trim();
+  // The stacked variant keeps its original contract: the owner guards onSend.
+  const submit = () => { if (!inline || !blocked) onSend(); };
+  const send = <Button type="submit" size="icon" title={sendLabel} aria-label={sendLabel} disabled={blocked}>{sendIcon ?? <ArrowUp size={20} aria-hidden="true"/>}</Button>;
+  return <form className="hexora-chat-composer" data-inline={inline || undefined} onSubmit={e => {e.preventDefault(); submit();}}>
+    <textarea ref={input} rows={1} maxLength={maxLength ?? undefined} value={value} aria-label={label} placeholder={label} disabled={disabled}
+      aria-describedby={hint ? hintId : undefined}
+      onChange={e => onChange(e.target.value)} onKeyDown={e => {if(e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !e.repeat) {e.preventDefault(); submit();}}}/>
+    {hint && <span id={hintId} className="sr-only">{hint}</span>}
+    {inline ? <>{controls}{send}</> : <div className="hexora-chat-composer-tools">{controls}{send}</div>}
     {description && <small className="hexora-chat-mode-description">{description}</small>}
   </form>;
 }

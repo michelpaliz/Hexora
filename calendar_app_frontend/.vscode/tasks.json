@@ -17,6 +17,43 @@
                 "reveal": "always",
                 "panel": "dedicated"
             }
+        },
+        {
+            "label": "Hexora React: debug server",
+            "type": "process",
+            "command": "bash",
+            "args": [
+                "${workspaceFolder}/../hexora-web-react/scripts/debug-web.sh"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/../hexora-web-react",
+                "env": {
+                    "VITE_BASE_PATH": "/hexora-react/",
+                    "NO_COLOR": "1"
+                }
+            },
+            "isBackground": true,
+            "problemMatcher": {
+                "owner": "hexora-react-vite",
+                "pattern": {
+                    "regexp": "^(.*):(\\d+):\\d+ - (.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "message": 3
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "VITE.*",
+                    "endsPattern": "Local:.*http://127\\.0\\.0\\.1:5173/hexora-react/"
+                }
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
+            "runOptions": {
+                "instanceLimit": 1
+            }
         }
     ]
 }

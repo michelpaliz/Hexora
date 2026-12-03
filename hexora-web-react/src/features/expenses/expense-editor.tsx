@@ -170,7 +170,7 @@ export function ExpenseEditor() {
     ["total", "Total"],
   ];
   return (
-    <section className="expense-wizard">
+    <section className="workspace-fill expense-wizard">
       <nav aria-label={tr("Pasos del gasto", "Expense steps")}>
         <h1>{tr("Nuevo gasto", "New expense")}</h1>
         <p>

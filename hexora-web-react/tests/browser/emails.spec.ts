@@ -109,6 +109,7 @@ test("mail browse, detail, cursor search, retention and tenant isolation", async
     page.getByRole("button", { name: /g2 INBOX Welcome/ }),
   ).toBeVisible();
   await expect(page.getByLabel("Search emails…")).toHaveValue("");
+  if (!await page.getByRole("combobox", { name: "Folder", exact: true }).isVisible()) await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page
     .getByRole("combobox", { name: "Folder", exact: true })
     .selectOption("Sent");

@@ -31,6 +31,20 @@ export const conversationsSchema = z.object({
       title: z.string(),
       type: z.string(),
       unreadCount: z.number().int().nonnegative().optional(),
+      /** Optional preview from the existing API; malformed previews are ignored. */
+      lastMessage: z
+        .object({
+          senderId: z.string().optional(),
+          senderName: z.string().optional(),
+          body: z.string().optional(),
+          createdAt: z
+            .string()
+            .refine((value) => Number.isFinite(Date.parse(value)))
+            .optional(),
+          isDeleted: z.boolean().optional(),
+        })
+        .nullish()
+        .catch(undefined),
     }),
   ),
 });

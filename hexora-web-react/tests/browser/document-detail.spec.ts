@@ -14,6 +14,7 @@ async function setup(
   status = "issued",
   locale = "en",
   count = 2,
+  banking = false,
 ) {
   const requests: string[] = [];
   await page.addInitScript(() => {
@@ -69,7 +70,7 @@ async function setup(
         navigationDisplayMode: "iconsOnly",
       };
     else if (path === "/groups/user/tester")
-      data = [{ _id: "g1", name: "One" }];
+      data = [{ _id: "g1", name: "One", features: { premiumBanking: banking } }];
     else if (path.endsWith("/permissions"))
       data = {
         groupId: "g1",
@@ -341,3 +342,32 @@ for (const count of [2,40]) test(`primary table fills workspace with ${count} ro
   const head = (await scroller.locator('thead').boundingBox())!;
   expect(Math.abs(head.y - area.y)).toBeLessThan(2);
 });
+
+async function setupInvoiceLink(page:Page, options:{premium?:boolean;stale?:boolean;failure?:number;suggestion?:boolean}={}){
+ await setup(page,modules[0],false,true,"issued","en",2,options.premium!==false);
+ const writes:unknown[]=[];let reads=0;
+ const rows=[{_id:"e1",groupId:"g1",amount:5709.87,description:"Customer payment",date:"2026-11-29"},{_id:"e2",groupId:"g1",amount:100,description:"Already linked",invoiceIds:["other"]},{_id:"e3",groupId:"g1",amount:-100,description:"Outgoing"}];
+ await page.route("**/api/statements/**",async route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path.endsWith("/ai-match-suggestions"))return route.fulfill({json:{entryId:"e1",direction:"income",suggestions:[{suggestionId:"s1",rank:1,direction:"income",totalAmount:5709.87,amountDelta:0,score:1,documents:[{id:"d0",documentKind:"invoice",documentNumber:"439-26",total:5709.87,currency:"EUR"}],apply:{supported:true}},{suggestionId:"s2",rank:2,direction:"income",totalAmount:100,amountDelta:0,score:1,documents:[{id:"unrelated",documentKind:"invoice",documentNumber:"UNRELATED",total:100,currency:"EUR"}],apply:{supported:true}}]}});
+  if(path.endsWith("/invoice")){writes.push(route.request().postDataJSON());return route.fulfill(options.failure?{status:options.failure,json:{message:"Link failed"}}:{json:{ok:true,entryId:"e1"}});}
+  reads++;return route.fulfill({json:{items:options.stale&&reads>1?[{...rows[0],invoiceIds:["other"]},...rows.slice(1)]:rows,page:1,size:50,total:3,totalPages:1}});
+ });
+ await page.route("**/api/invoices/group/g1/link-suggestions?**",route=>route.fulfill({json:{suggestions:options.suggestion?[{invoiceId:"d0",entryId:"e1",concept:"Suggested customer payment"}]:[]}}));
+ const panel=page.getByRole("region",{name:"Document details"});await panel.getByRole("button",{name:"Link",exact:true}).click();return {panel,writes};
+}
+test("invoice linking manually confirms the scoped reconciliation and excludes occupied/outgoing entries",async({page})=>{
+ const {panel,writes}=await setupInvoiceLink(page);await panel.getByRole("button",{name:"Link manually",exact:true}).click();await expect(panel.getByText("Customer payment",{exact:true})).toBeVisible();await expect(panel.getByText("Already linked",{exact:true})).toHaveCount(0);await expect(panel.getByText("Outgoing",{exact:true})).toHaveCount(0);await panel.getByRole("radio").check();
+ page.once("dialog",d=>d.dismiss());await panel.getByRole("button",{name:"Link transaction",exact:true}).click();expect(writes).toHaveLength(0);
+ page.once("dialog",d=>d.accept());await panel.getByRole("button",{name:"Link transaction",exact:true}).click();await expect(panel.getByText("Invoice linked. Payment reconciliation has been refreshed.")).toBeVisible();expect(writes).toEqual([{groupId:"g1",invoiceIds:["d0"]}]);
+});
+test("invoice linking rejects a transaction taken after selection",async({page})=>{
+ const {panel,writes}=await setupInvoiceLink(page,{stale:true});await panel.getByRole("button",{name:"Link manually",exact:true}).click();await panel.getByRole("radio").check();page.once("dialog",d=>d.accept());await panel.getByRole("button",{name:"Link transaction",exact:true}).click();await expect(panel.getByText(/This transaction is no longer available/)).toBeVisible();expect(writes).toHaveLength(0);
+});
+test("invoice link uncertain response blocks repeat submissions",async({page})=>{
+ const {panel,writes}=await setupInvoiceLink(page,{failure:500});await panel.getByRole("button",{name:"Link manually",exact:true}).click();await panel.getByRole("radio").check();page.once("dialog",d=>d.accept());await panel.getByRole("button",{name:"Link transaction",exact:true}).click();await expect(panel.getByRole("button",{name:"Review result",exact:true})).toBeVisible();await expect(panel.getByRole("button",{name:"Link transaction",exact:true})).toBeDisabled();expect(writes).toHaveLength(1);
+});
+test("invoice linking reuses suggestions but excludes matches without the current invoice",async({page})=>{
+ const {panel,writes}=await setupInvoiceLink(page,{suggestion:true});await expect(panel.getByRole("button",{name:"Link match",exact:true})).toBeVisible();await expect(panel.getByText("UNRELATED",{exact:false})).toHaveCount(0);await page.screenshot({path:`/tmp/hexora-link-${test.info().project.name}.png`});page.once("dialog",d=>d.accept());await panel.getByRole("button",{name:"Link match",exact:true}).click();await expect(panel.getByText("Invoice linked. Payment reconciliation has been refreshed.")).toBeVisible();expect(writes).toEqual([{groupId:"g1",invoiceIds:["d0"]}]);
+});
+test("invoice linking requires the banking entitlement",async({page})=>{const{panel,writes}=await setupInvoiceLink(page,{premium:false});await expect(panel.getByText(/Linking requires banking access/)).toBeVisible();await expect(panel.getByRole("button",{name:"Link manually",exact:true})).toHaveCount(0);expect(writes).toHaveLength(0);});

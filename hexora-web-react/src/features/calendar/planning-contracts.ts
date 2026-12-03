@@ -81,3 +81,14 @@ export function checkedPayload(value: unknown, groupId: string) {
     throw new Error("Invalid event range");
   return result;
 }
+
+export type PlanningContext = "calendar" | "map";
+export const planningKey = (scope: string, date: string, context: PlanningContext = "calendar") =>
+  ["business", scope, context === "map" ? "mapPlanning" : "calendarPlanning", date];
+export type PlanningTurn = { role: "user" | "assistant"; content: string };
+export type PlanningSession = { plan: Plan; applied: number[]; uncertain: boolean; request: string; turns?: PlanningTurn[] };
+export const emptyPlanningSession = (): PlanningSession => ({ plan: {message:""}, applied:[], uncertain:false, request:"", turns:[] });
+export function planningMessage(message: string, date: string, context: PlanningContext, location?: {id:string;name:string;label?:string|null}) {
+  const selected = location ? ` Selected map client: ${location.name} (ID: ${location.id})${location.label ? `, location: ${location.label}` : ""}. This is context only; use other clients when requested.` : "";
+  return `${context === "map" ? "Map" : "Calendar"} context: selected date ${date}. Use this date only when the request does not specify another date.${selected} Request: ${message.trim()}`;
+}

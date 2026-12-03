@@ -312,7 +312,7 @@ test("AI planning includes selected date and only saves after explicit confirmat
   const writes = await fixture(page);
   page.on("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Plan with AI", exact: true }).click();
-  await page.locator(".ai-composer textarea").fill("Plan cleaning tomorrow");
+  await page.locator(".hexora-chat-composer textarea").fill("Plan cleaning tomorrow");
   await page
     .getByRole("button", { name: "Prepare proposal", exact: true })
     .click();
@@ -503,7 +503,7 @@ test("route proposals recalculate order and confirm the complete route once", as
     });
   });
   await page.getByRole("button", { name: "Plan with AI", exact: true }).click();
-  await page.locator(".ai-composer textarea").fill("Plan two visits");
+  await page.locator(".hexora-chat-composer textarea").fill("Plan two visits");
   await page
     .getByRole("button", { name: "Prepare proposal", exact: true })
     .click();
@@ -1137,7 +1137,7 @@ test("AI proposal opens shared editor and retains its dedicated confirmation end
 }) => {
   const writes = await fixture(page);
   await page.getByRole("button", { name: "Plan with AI", exact: true }).click();
-  await page.locator(".ai-composer textarea").fill("Plan a visit");
+  await page.locator(".hexora-chat-composer textarea").fill("Plan a visit");
   await page
     .getByRole("button", { name: "Prepare proposal", exact: true })
     .click();

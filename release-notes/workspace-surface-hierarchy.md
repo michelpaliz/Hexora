@@ -7,6 +7,8 @@ category: improvement
 ---
 
 ## English
+Proposal details now follow the same document-panel interaction and shared workspace
+canvas as invoices and receipts, while keeping document actions in the header menu.
 Banking transaction lists adopt transparent inactive rows, white active/selected
 rows with blue indicators and compact white headers, preserving financial colors.
 Worker monthly hours also retain the blue canvas, with compact white controls and
@@ -26,6 +28,8 @@ modules are being migrated progressively; this does not imply every legacy scree
 has been visually reviewed or updated.
 
 ## Español
+Los detalles de propuestas siguen ahora la misma interacción de panel y el mismo
+fondo de espacio de trabajo que las facturas y los recibos, con las acciones en el menú de cabecera.
 Los movimientos bancarios adoptan filas inactivas transparentes, selección blanca
 con indicadores azules y cabeceras blancas compactas, conservando los colores financieros.
 El resumen mensual de horas también conserva el fondo azul, con controles y meses

@@ -357,6 +357,10 @@ class _HexoraCompactFinancialSummaryState
         children: [
           Text(
             metric.label.toUpperCase(),
+            // One line: a wrapped label would push the value out of the
+            // fixed-height footer row.
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             textAlign: widget.inline ? TextAlign.right : TextAlign.left,
             style: t.caption.copyWith(
               color: cs.onSurfaceVariant,

@@ -83,6 +83,17 @@ test("business dashboard shows real scoped counts, billing and plan; resets on b
     "1",
     "1",
   ]);
+  const tabHeight = await home.locator('.home-tabs').evaluate(el => el.getBoundingClientRect().height);
+  expect(tabHeight).toBeLessThanOrEqual(test.info().project.name === 'mobile' ? 50 : 40);
+  const meter = home.getByRole('meter');
+  await expect(meter).toHaveAttribute('value', '1');
+  await expect(meter).toHaveAttribute('max', '2');
+  await expect(home.getByText('Includes partial payments', {exact:true})).toBeVisible();
+  expect(await home.locator('#home-tools .dashboard-shortcut').count()).toBeLessThanOrEqual(6);
+  if(test.info().project.name === 'desktop') {
+    const tops = await home.locator('.dashboard-stat').evaluateAll(nodes => nodes.map(n => Math.round(n.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+  }
   await page.locator("#home-tab-business").click();
   await expect(
     home.getByText("Social Hexora SL", { exact: true }),
@@ -110,10 +121,11 @@ test("business dashboard shows real scoped counts, billing and plan; resets on b
   await page
     .getByRole("combobox", { name: "Business", exact: true })
     .selectOption("b2");
-  await page
-    .locator(".sidebar nav")
-    .getByRole("button", { name: "Home", exact: true })
-    .click();
+  if (test.info().project.name === "mobile") {
+    await expect(page.locator(".collapse-action")).toHaveAttribute("aria-expanded", "true");
+    await page.locator(".collapse-action").click();
+  }
+  await page.getByRole("tab", { name: "Home", exact: true }).click();
   await expect(page.locator("#home-tab-summary")).toHaveAttribute("aria-selected", "true");
   await expect(home.locator(".dashboard-stat strong")).toHaveText([
     "—",

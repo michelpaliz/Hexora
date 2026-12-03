@@ -1,0 +1,31 @@
+.contextual-planning { min-width: 0; width: 100%; max-width: none; background: var(--canvas); }
+.contextual-planning-header { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.contextual-planning-header > svg { color: var(--primary); flex-shrink: 0; }
+.contextual-planning-header h2 { font-size: 16px; margin: 0; }
+.contextual-planning-header > span { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.contextual-planning-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.contextual-planning-conversation { display: flex; flex-direction: column; min-width: 0; min-height: min(65dvh, 640px); gap: 12px; }
+.contextual-planning-messages { flex: 1; max-height: 48dvh; overflow-y: auto; overflow-wrap: anywhere; scrollbar-width: thin; padding: 4px; }
+.contextual-planning .chat-message { background: transparent; padding: 8px 10px; margin-bottom: 12px; }
+.contextual-planning .chat-message[data-own] { background: var(--selected-tab); border-radius: var(--radius); margin-inline-start: 24px; }
+.contextual-planning .chat-message > strong { font-size: 12px; color: var(--muted); }
+.contextual-planning-empty { padding: 24px 12px; color: var(--muted); }
+.contextual-planning-empty > svg { color: var(--primary); }
+.contextual-planning-empty h3 { color: var(--foreground); font-size: 18px; }
+.contextual-planning-proposals { min-width: 0; display: grid; gap: 12px; }
+.contextual-planning-proposals .calendar-proposal { margin: 0; }
+.contextual-planning-proposals dl { margin: 8px 0; }
+.contextual-planning-proposals dd { margin: 0; overflow-wrap: anywhere; }
+.contextual-planning-proposals dt { color: var(--muted); font-size: 12px; }
+.contextual-planning-proposals .button { margin: 4px; }
+.contextual-planning-placeholder { color: var(--muted); font-size: 13px; padding: 16px; }
+@media (max-width: 1000px) {
+  .contextual-planning-layout { grid-template-columns: minmax(0, 1fr); }
+  .contextual-planning-conversation { min-height: 320px; }
+  .contextual-planning-header { flex-wrap: wrap; }
+}
+.contextual-planning .hexora-chat-composer-tools { justify-content: flex-end; }
+@media (max-width: 600px) {
+  .contextual-planning-header > span { flex-basis: 100%; order: 3; }
+  .contextual-planning-header > button { margin-inline-start: auto; }
+}

@@ -3,6 +3,7 @@ import { invoiceSchema } from "@/services/contracts";
 import {
   invoiceLinkState,
   invoiceMonth,
+  isRecurringInvoice,
 } from "@/features/invoices/presentation";
 const base = { id: "i1", groupId: "g1", status: "issued" };
 describe("invoice bank status", () => {
@@ -38,4 +39,13 @@ describe("invoice bank status", () => {
     expect(invoiceMonth({ createdAt: "2026-10-10" })).toBe("2026-10");
     expect(invoiceMonth({ issueDate: "invalid" })).toBe("");
   });
+});
+
+it("marks only server recurrence provenance, including legacy and populated references", () => {
+  for (const fields of [{recurringSeriesId: "s1"}, {seriesId: {_id:"s1"}}, {recurrenceSeriesId: {id:"s1"}}, {occurrenceDate:"2026-12-03T00:00:00Z"}]) {
+    expect(isRecurringInvoice(invoiceSchema.parse({...base,...fields}))).toBe(true);
+  }
+  for (const fields of [{}, {recurringSeriesId: null}, {recurringSeriesId: "  "}, {recurringSeriesId: {}}, {recurringSeriesId: true}, {occurrenceDate: "invalid"}, {issueDate:"2026-12-03", clientName:"Recurring customer"}]) {
+    expect(isRecurringInvoice(invoiceSchema.parse({...base,...fields}))).toBe(false);
+  }
 });

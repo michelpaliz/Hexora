@@ -406,3 +406,42 @@ test("derived date mode keeps temporary groups out of the saved block array",asy
  expect(blocks.map(b=>b.type)).toEqual(["item","item"]);
  expect(blocks.every(b=>b.parentGroupId===undefined && b.uiDerivedMember===undefined && b.groupKind===undefined)).toBe(true);
 });
+
+for (const kind of kinds) test(`available workspace anchors ${kind.editor} actions across steps and resize`, async ({ page }, info) => {
+  await setup(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`./${kind.editor}`);
+  const editor = page.locator('.document-editor');
+  await expect(editor).toBeVisible();
+  const desktop = await page.evaluate(() => matchMedia('(min-width:1001px) and (pointer:fine)').matches);
+  const assertFit = async () => {
+    if (!desktop) return;
+    await expect.poll(() => editor.evaluate(el => {
+      const main = el.closest('.workspace-content')!, style = getComputedStyle(main);
+      const footer = el.querySelector('.document-footer, .document-review-footer')!;
+      return Math.abs(footer.getBoundingClientRect().bottom - (main.getBoundingClientRect().bottom - parseFloat(style.paddingBottom)));
+    })).toBeLessThan(2);
+    expect(await editor.evaluate(el => {
+      const main = el.closest('.workspace-content')!;
+      return main.scrollHeight - main.clientHeight;
+    })).toBeLessThanOrEqual(1);
+  };
+  await assertFit();
+  if (desktop) { await page.locator(".sidebar-header").click(); await assertFit(); }
+  await editor.getByLabel('Client', { exact: true }).selectOption('c1');
+  await editor.getByRole('button', { name: 'Continue', exact: true }).click();
+  await assertFit();
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await assertFit();
+  if (kind.editor === "createInvoice") {
+    await editor.getByRole("button", { name: "Continue", exact: true }).click();
+    await editor.getByRole("button", { name: "AI Chat", exact: true }).click();
+    await assertFit();
+    if (desktop) expect(await editor.locator('.invoice-ai-composer').evaluate(el =>
+      el.getBoundingClientRect().bottom <= el.closest('.document-editor')!.querySelector('.document-footer')!.getBoundingClientRect().top + 1)).toBe(true);
+  }
+  await page.screenshot({ path: info.outputPath(`${kind.editor}-workspace.png`) });
+  await page.setViewportSize({ width: 390, height: 740 });
+  await editor.locator('.document-footer').scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

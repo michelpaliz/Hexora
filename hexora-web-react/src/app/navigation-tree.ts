@@ -4,6 +4,7 @@ import {
   Sparkles,
   Award,
   FileText,
+  FileSignature, ReceiptText,
   Users,
   TrendingDown,
   Landmark,
@@ -78,9 +79,9 @@ export const navigationTree: readonly NavigationNode[] = [
       {
         id: "receipt-group",
         label: "receipts",
-        icon: FileText,
+        icon: ReceiptText,
         children: [
-          leaf("receipts", FileText, "incomeAll"),
+          leaf("receipts", ReceiptText, "incomeAll"),
           leaf("recurringReceipts", Repeat2, "incomeRecurring"),
           leaf("createReceipt", Plus, "createReceipt", "billing"),
         ],
@@ -91,9 +92,9 @@ export const navigationTree: readonly NavigationNode[] = [
   {
     id: "proposal-group",
     label: "proposals",
-    icon: FileText,
+    icon: FileSignature,
     children: [
-      leaf("proposals", FileText, "incomeAllInvoices"),
+      leaf("proposals", FileSignature, "incomeAllInvoices"),
       leaf("createProposal", Plus),
       leaf("proposalTemplates", LayoutTemplate),
       leaf("proposalImages", Images),
@@ -199,11 +200,42 @@ export function pathDestination(path: string): Destination {
   );
 }
 
-/** Category headings do not participate in disclosure or workspace routing. */
+/** Category disclosures are independent of module expansion and routing. */
 export function navigationCategory(id: string): Label {
-  if (["home", "aiChat", "premiumPlans"].includes(id)) return "menuGeneral";
+  if (["home", "aiChat"].includes(id)) return "menuGeneral";
   if (["income", "proposal-group", "quotation-group", "expenses", "bank-group"].includes(id)) return "menuOperations";
   if (["client-group", "workers", "calendar", "map", "quickNotes"].includes(id)) return "menuManagement";
-  if (id === "settings") return "menuConfiguration";
+  if (["settings", "premiumPlans"].includes(id)) return "menuConfiguration";
   return "menuCommunication";
+}
+
+/** Accordion state retains descendants of closed branches for later restoration. */
+export const navigationCategories = [...new Set(navigationTree.map(node => navigationCategory(node.id)))];
+export function setNavigationCategoryOpen(collapsed: readonly string[], id: string, open: boolean, automatic = true): string[] {
+  if (!navigationCategories.includes(id as Label)) return [...collapsed];
+  if (!open) return [...new Set([...collapsed, id])];
+  return automatic ? navigationCategories.filter(category => category !== id) : collapsed.filter(category => category !== id);
+}
+export function setNavigationBranchOpen(expanded: readonly string[], id: string, open: boolean, automatic = true): string[] {
+  const findSiblings = (nodes: readonly NavigationNode[], root = true): string[] | undefined => {
+    if (nodes.some(node => node.id === id && node.children))
+      return nodes.filter(node => node.children && node.id !== id && (!root || navigationCategory(node.id) === navigationCategory(id))).map(node => node.id);
+    for (const node of nodes) {
+      if (node.children) {
+        const found = findSiblings(node.children, false);
+        if (found) return found;
+      }
+    }
+  };
+  const siblings = findSiblings(navigationTree);
+  if (!siblings) return [...expanded];
+  if (!open) return expanded.filter(value => value !== id);
+  return [...expanded.filter(value => value !== id && (!automatic || !siblings.includes(value))), id];
+}
+export function normalizeNavigationExpansion(expanded: readonly string[]): string[] {
+  return expanded.reduce((state, id) => setNavigationBranchOpen(state, id, true), [] as string[]);
+}
+export function revealNavigationPath(expanded: readonly string[], active: Destination, automatic = true): string[] {
+  return navigationAncestors(active).slice(0, -1)
+    .reduce((state, id) => setNavigationBranchOpen(state, id, true, automatic), [...expanded]);
 }

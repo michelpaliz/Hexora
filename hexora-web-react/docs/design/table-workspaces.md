@@ -41,3 +41,9 @@ When a listing uses a disabled fieldset, use `table-workspace-guard` on the
 fieldset and an inner `table-workspace-body` div. The fieldset remains in the DOM
 for native disabled semantics, but display: contents removes its anonymous layout
 box so container-sized toolbar children remain rendered.
+
+Internal business administration tabs use `table-workspace-host` on the page and
+`table-workspace-body` through the selected tab panel. The shared rule bounds the
+primary list without viewport offsets. A `table-workspace-editor` restores natural
+page scrolling while an inline document/invitation form is open. Home summaries,
+Business profile and Settings preferences retain their content-driven layouts.

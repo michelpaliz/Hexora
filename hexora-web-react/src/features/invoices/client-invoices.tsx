@@ -131,7 +131,7 @@ export default function ClientInvoices() {
     stats: tr("Estadísticas", "Statistics"),
   };
   return (
-    <section className="client-invoice-workspace">
+    <section className="workspace-fill client-invoice-workspace">
       <header className="page-heading">
         <div>
           <h1>{t("invoiceClients")}</h1>

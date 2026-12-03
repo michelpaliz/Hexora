@@ -134,10 +134,13 @@ test("notifications are scoped, grouped, explicitly marked read and paginated", 
     .getByRole("button", { name: "Close details", exact: true })
     .click();
   await page.getByRole("button", { name: "Load more", exact: true }).click();
+  if (!await page.getByLabel("Status", { exact: true }).isVisible()) await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Status", { exact: true }).selectOption("important");
   await expect(
     page.getByRole("button", { name: "business1 Notice 50", exact: true }),
   ).toBeVisible();
+  const filterDialog = page.getByRole("dialog", { name: "Filters", exact: true });
+  if (await filterDialog.isVisible()) await filterDialog.getByRole("button", { name: "Close", exact: true }).first().click();
   await page.getByLabel("Search loaded notifications…").fill("missing");
   await expect(
     page.getByText("No loaded notifications match these filters."),

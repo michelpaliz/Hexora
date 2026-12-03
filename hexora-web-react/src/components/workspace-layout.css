@@ -1,0 +1,135 @@
+/* Available height comes from the shell, never a nested viewport subtraction.
+   These layout roles do not paint surfaces or stretch individual controls. */
+:root .workspace-content { display: flex; flex-direction: column; min-width: 0; }
+:root .workspace-content > section { width: 100%; min-width: 0; }
+:root .workspace-content > :where(section:not(.editing-surface)) { flex: 1 0 auto; }
+.workspace-stack { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.workspace-scroll { min-height: 0; min-width: 0; }
+.workspace-actions { flex: 0 0 auto; }
+
+/* Dense desktop workspaces have one bounded content area and natural chrome.
+   Touch/narrow pages retain natural scrolling instead of trapping short viewports. */
+@media (min-width: 1001px) and (pointer: fine) {
+  :root .workspace-content:has(> .workspace-fill) { overflow: hidden; }
+  :root .workspace-content > .workspace-fill { flex: 1 1 0; min-height: 0; max-height: none; max-width: none; }
+  :root .workspace-fill > * { min-width: 0; min-height: 0; }
+  :root .workspace-fill .workspace-stack { flex: 1 1 0; }
+  :root .workspace-fill .workspace-scroll { flex: 1 1 0; overflow: auto; overscroll-behavior: contain; }
+  :root .workspace-fill .workspace-actions { position: static; margin-top: 0; }
+
+  /* Shared invoice/receipt/quotation editor owns all four workflow steps. */
+  :root .workspace-fill.invoice-wizard { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  :root .workspace-fill .invoice-steps { overflow: auto; }
+  :root .workspace-fill .invoice-step-content { display: flex; flex-direction: column; overflow: hidden; }
+  :root .workspace-fill .invoice-step-content > :not(form) { flex-shrink: 0; }
+  :root .workspace-fill.document-editor .invoice-step-content > form { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  :root .workspace-fill .document-fields-scroll { min-height: 0; min-width: 0; overflow: auto; flex: 1 1 0; align-content: start; }
+  :root .workspace-fill :is(.document-footer, .document-review-footer) { position: static; flex: 0 0 auto; margin-block: 0; }
+  :root .workspace-fill .document-fields-scroll:has(.invoice-ai-workspace, .document-review-layout) { display: flex; flex-direction: column; overflow: hidden; }
+  :root .workspace-fill :is(.invoice-ai-workspace, .document-review-layout) { flex: 1 1 0; min-height: 0; align-items: stretch; }
+  :root .workspace-fill .invoice-ai-workspace { overflow: hidden; }
+  :root .workspace-fill .invoice-ai-conversation { display: flex; flex-direction: column; min-height: 0; }
+  :root .workspace-fill .invoice-ai-messages { flex: 1 1 0; min-height: 0; max-height: none; overflow: auto; }
+  :root .workspace-fill .invoice-ai-composer { flex: 0 0 auto; margin-top: auto; }
+  :root .workspace-fill .invoice-ai-proposal { min-height: 0; overflow: auto; }
+  :root .workspace-fill .invoice-ai-proposed-lines { max-height: none; overflow: visible; }
+  :root .workspace-fill .document-review-layout { display: flex; flex-direction: column; }
+  :root .workspace-fill .review-columns { flex: 1 1 0; min-height: 0; align-items: stretch; }
+  :root .workspace-fill .review-summary { overflow: auto; }
+  :root .workspace-fill .review-preview { min-height: 0; overflow: auto; }
+  :root .workspace-fill .review-preview .hexora-pdf:not(:popover-open) { height: 100%; min-height: 0; }
+
+  /* Proposal/template shell shares its existing editor and preview split. */
+  :root .workspace-fill.template-workspace { overflow: hidden; }
+  :root .workspace-fill .proposal-content-layout { min-height: 0; flex: 1 1 0; align-items: stretch; }
+  :root .workspace-fill :is(.proposal-editor-pane, .template-preview-pane) { min-height: 0; max-height: none; overflow: auto; position: static; }
+  :root .workspace-fill .template-preview-pane { display: flex; flex-direction: column; }
+  :root .workspace-fill .proposal-quick-preview { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  :root .workspace-fill .proposal-preview-stage { flex: 1 1 0; min-height: 0; max-height: none; overflow: auto; }
+  :root .workspace-fill .template-preview-pane .hexora-pdf:not(:popover-open) { flex: 1 1 0; height: auto; min-height: 0; }
+  :root .workspace-fill .template-workspace-footer { flex-shrink: 0; position: static; }
+
+  :root .workspace-fill.expense-wizard { grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; }
+  :root .workspace-fill.expense-wizard > :is(nav, .expense-wizard-main, aside) { overflow: auto; }
+  :root .workspace-fill.expense-wizard .expense-wizard-footer { position: static; }
+  :root .workspace-fill.expense-wizard .hexora-pdf:not(:popover-open) { height: 100%; min-height: 0; }
+
+  /* Communication and operational split panes inherit the same remaining space. */
+  :root :is(.mail-workspace, .notification-center, .business-chat-workspace).workspace-fill { display: flex; flex-direction: column; }
+  :root .workspace-fill > :is(.page-heading, .toolbar, .notification-controls, details) { flex-shrink: 0; }
+  :root .workspace-fill :is(.mail-console, .notification-workspace, .chat-layout) { flex: 1 1 0; height: auto; min-height: 0; max-height: none; }
+  :root .workspace-fill :is(.notification-results, .notification-detail, .chat-conversation, .chat-directory) { height: auto; min-height: 0; max-height: none; overflow: auto; }
+  :root .workspace-fill .chat-messages { min-height: 0; }
+}
+
+/* Existing bounded chat/table primitives retain their own mobile scrolling. */
+:root .workspace-content > :is(.assistant-workspace, .telegram-page, .table-workspace, .table-workspace-host) { flex: 1 1 0; }
+:root .assistant-workspace:not([data-active]) .assistant-conversation { justify-content: flex-start; }
+:root .assistant-workspace:not([data-active]) .assistant-welcome { margin-block: auto; padding-block: 16px; }
+:root .assistant-workspace .assistant-compose-area { margin-top: auto; }
+@media (max-width: 1000px), (pointer: coarse) {
+  :root .workspace-content > .workspace-fill { min-height: 0; max-height: none; }
+  :root .workspace-fill.invoice-wizard, :root .workspace-fill.expense-wizard { min-height: 0; }
+  :root .workspace-fill.document-editor .invoice-step-content > form { min-height: 0; }
+}
+
+@media (min-width: 1001px) and (pointer: fine) {
+  :root :is(.map-workspace, .calendar-workspace, .recurrence-wizard).workspace-fill { display: flex; flex-direction: column; }
+  :root .workspace-fill :is(.map-layout, .calendar-layout, .calendar-main, .calendar-editor-layout, .calendar-editor-main, .calendar-body, .calendar-results) { flex: 1 1 0; min-height: 0; }
+  :root .workspace-fill :is(.calendar-main, .calendar-editor-main, .calendar-results) { display: flex; flex-direction: column; }
+  :root .workspace-fill :is(.calendar-body, .calendar-editor-layout) { align-items: stretch; }
+  :root .workspace-fill :is(.calendar-main, .calendar-results) > :not(.calendar-editor-layout, .calendar-body, .calendar-grid-scroll) { flex-shrink: 0; }
+  :root .workspace-fill :is(.calendar-navigation, .calendar-detail, .calendar-results) { overflow: auto; max-height: none; }
+  :root .workspace-fill .calendar-grid-scroll { min-height: 0; max-height: none; flex: 1 1 0; }
+  :root .workspace-fill .calendar-event-editor:not(:modal):not([data-expanded]) { position: relative; height: 100%; max-height: none; min-height: 0; }
+  :root .workspace-fill .map-locations { max-height: none; overflow: auto; min-height: 0; }
+  :root .workspace-fill .map-canvas { height: 100%; min-height: 0; }
+  :root .workspace-fill.recurrence-wizard > .recurrence-wizard-header { flex-shrink: 0; }
+  :root .workspace-fill .recurrence-wizard-content { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  :root .workspace-fill .recurrence-edit-columns { flex: 1 1 0; min-height: 0; overflow: auto; }
+  :root .workspace-fill .recurrence-edit-footer { flex-shrink: 0; margin-top: 0; }
+}
+@media (min-width: 1001px) and (pointer: fine) {
+  :root .workspace-fill .review-preview .invoice-edit-preview { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  :root .workspace-fill .review-preview .hexora-pdf:not(:popover-open) { flex: 1 1 0; height: auto; }
+  :root .workspace-fill .expense-preview-column { display: flex; flex-direction: column; min-height: 0; }
+  :root .workspace-fill .expense-preview-column > section:has(.hexora-pdf) { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  :root .workspace-fill .expense-preview-column .hexora-pdf:not(:popover-open) { flex: 1 1 0; height: auto; }
+  :root .workspace-fill .expense-summary { flex-shrink: 0; }
+}
+@media (min-width: 1001px) and (max-width: 1100px) and (pointer: fine) {
+  :root .workspace-fill.expense-wizard { grid-template-rows: auto minmax(0, 1fr) auto; }
+}
+@media (min-width: 1001px) and (pointer: fine) {
+  :root .workspace-fill.invoice-sending > :not(.sending-content) { flex-shrink: 0; }
+  :root .workspace-fill .sending-table-header { position: sticky; top: 0; z-index: 1; }
+  :root .workspace-fill .sending-content > .pagination { flex-shrink: 0; }
+}
+
+@media (min-width: 1001px) and (pointer: fine) {
+  /* Native fieldsets create an anonymous content box. Let the wrapper own sizing
+     while preserving the fieldset's disabled semantics for descendant controls. */
+  :root .workspace-fill .document-fields-scroll:has(.invoice-ai-workspace, .document-review-layout) > .document-fields { display: contents; }
+}
+@media (min-width: 1001px) and (pointer: fine) {
+  :root .workspace-fill .invoice-ai-panel-heading { flex-shrink: 0; }
+  :root .workspace-fill .invoice-ai-welcome { min-height: 0; overflow: auto; flex: 1 1 0; }
+  :root .workspace-fill .invoice-ai-conversation:has(.invoice-ai-welcome) .invoice-ai-messages { flex: 0 0 0; }
+}
+@media (min-width: 1001px) and (pointer: fine) {
+  :root .workspace-fill.client-invoice-workspace { display: flex; flex-direction: column; }
+  :root .workspace-fill .client-invoice-layout { flex: 1 1 0; min-height: 0; }
+  :root .workspace-fill .client-invoice-layout > :is(aside, .client-invoice-content) { min-height: 0; overflow: auto; }
+  :root .workspace-fill .client-invoice-picker { max-height: none; }
+}
+
+/* Internal section navigation never consumes spare workspace height. Content
+   panels own growth; this also protects tab bars hosted in a stretching grid. */
+:root .workspace-content :is([role="tablist"], .section-tabs) {
+  flex: 0 0 auto;
+  align-self: start;
+  align-content: start;
+  height: max-content;
+  min-width: 0;
+  max-width: 100%;
+}

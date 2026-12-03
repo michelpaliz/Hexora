@@ -368,3 +368,100 @@
 .business-home .dashboard-shortcut .dashboard-icon { padding: 4px; }
 .home-overview-previews.home-grid:has(> #home-agenda) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 700px) { .home-overview-previews.home-grid:has(> #home-agenda) { grid-template-columns: minmax(0, 1fr); } }
+
+/* Home is a natural-height dashboard inside a flexible workspace, not a
+   two-row grid whose spare height is distributed into navigation. */
+:root .business-home { display: flex; flex-direction: column; gap: 12px; }
+:root .business-home > .home-tabs { flex: 0 0 auto; align-self: stretch; margin: 0; align-items: start; }
+:root .business-home > [role="tabpanel"] { flex: 1 0 auto; }
+:root .business-home.table-workspace-host > [role="tabpanel"] { flex: 1 1 0; }
+#home-panel-summary { display: flex; flex-direction: column; gap: 12px; }
+#home-panel-summary > * { flex-shrink: 0; }
+.business-home .dashboard-heading { gap: 8px 12px; }
+.business-home .dashboard-heading > div { margin-right: auto; }
+.business-home .dashboard-heading h1 { font-size: clamp(20px, 2vw, 26px); line-height: 1.25; }
+.business-home .dashboard-heading p { font-size: 13px; margin-top: 4px; }
+.dashboard-date { font-size: 12px; color: var(--muted); }
+.business-home .dashboard-stats { gap: 10px; }
+.business-home .dashboard-stat { align-items: flex-start; gap: 10px; }
+.business-home .dashboard-stat > span:nth-child(2) { min-width: 0; font-size: 13px; }
+.business-home .dashboard-stat strong { font-variant-numeric: tabular-nums; line-height: 1.3; margin-top: 4px; }
+.business-home .dashboard-stat small { display: block; font-size: 11px; line-height: 1.3; }
+.business-home .dashboard-stat .dashboard-icon { padding: 8px; border-radius: 8px; color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.business-home .dashboard-stat[data-tone="1"] .dashboard-icon { color: var(--identity-green); background: color-mix(in srgb, var(--identity-green) 10%, transparent); }
+.business-home .dashboard-stat[data-tone="2"] .dashboard-icon { color: var(--identity-orange); background: color-mix(in srgb, var(--identity-orange) 10%, transparent); }
+.business-home .dashboard-stat[data-tone="3"] .dashboard-icon { color: var(--identity-purple); background: color-mix(in srgb, var(--identity-purple) 10%, transparent); }
+.home-payment-summary { padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.home-payment-heading, .home-payment-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 13px; }
+.home-payment-summary meter { display: block; width: 100%; height: 18px; margin-block: 4px; }
+.home-payment-summary meter::-webkit-meter-bar { background: color-mix(in srgb, var(--identity-orange) 25%, var(--surface)); border: 0; }
+.home-payment-summary meter::-webkit-meter-optimum-value { background: var(--identity-green); }
+.home-payment-summary meter::-moz-meter-bar { background: var(--identity-green); }
+.home-payment-legend { color: var(--muted); font-size: 12px; }
+.business-home .home-actions-heading, .business-home .home-section h2 { font-size: 16px; }
+.business-home .dashboard-shortcut-primary { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); font-weight: 600; }
+.business-home .dashboard-shortcut-primary:hover { filter: brightness(.95); }
+.business-home .dashboard-shortcut-primary .dashboard-icon { color: inherit; background: transparent; }
+.business-home .home-overview-previews .home-section { margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.business-home .home-overview-previews .home-section > header { margin-bottom: 6px; min-height: 36px; }
+.home-overview-previews .home-items li > button { padding: 9px 0; min-height: 44px; }
+.home-overview-previews .home-day-empty { padding: 10px 0; border: 0; }
+.home-overview-previews .home-day-empty .button { margin-top: 4px; }
+.home-activity-title { flex: 1; min-width: 0; }
+.home-activity-icon { flex-shrink: 0; color: var(--primary); }
+.home-items small { font-size: 12px; }
+.business-home #home-tools { margin: 0; }
+.business-home .home-tools-hint { font-size: 12px; margin-bottom: 8px; }
+@media (max-width: 700px) {
+  .business-home .dashboard-stat { flex-wrap: wrap; }
+  .business-home .dashboard-date { flex: 1; }
+}
+
+/* Daily operations use available width without stretching small widgets. */
+#home-panel-agenda { container-type: inline-size; }
+#home-panel-agenda .home-grid { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: 20px; }
+#home-panel-agenda .home-section { margin: 0; }
+#home-panel-agenda #home-agenda > header, #home-panel-agenda #home-work-info > header { margin-bottom: 8px; min-height: 38px; }
+#home-panel-agenda #home-agenda .home-week-controls { flex-wrap: nowrap; gap: 4px; padding: 0 4px; }
+#home-panel-agenda .home-week-controls > .button { flex-shrink: 0; }
+#home-panel-agenda #home-agenda .home-date-picker { position: relative; flex: 1 1 auto; min-width: 0; min-height: 36px; justify-content: center; cursor: pointer; }
+.home-date-picker > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+#home-panel-agenda #home-agenda .home-date-picker input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.home-date-picker:focus-within { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--radius); }
+#home-panel-agenda #home-agenda .home-week { margin-block: 8px; }
+#home-panel-agenda #home-agenda .home-week button { min-height: 54px; padding: 4px 2px; gap: 0; }
+#home-panel-agenda .home-week button[aria-current="date"] strong { text-decoration: underline; text-underline-offset: 3px; color: var(--primary); }
+#home-panel-agenda .home-week button[aria-pressed="true"] { background: var(--selected-tab); border-color: var(--primary); }
+.home-operational-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-bottom: 10px; }
+.home-operational-summary > div { display: flex; align-items: start; gap: 8px; background: var(--surface); padding: 10px; border-radius: var(--radius); font-size: 12px; min-width: 0; }
+.home-operational-summary svg { color: var(--primary); flex-shrink: 0; }
+.home-operational-summary > div:nth-child(3) svg { color: var(--identity-orange); }
+.home-operational-summary strong { display: block; font-size: 23px; font-variant-numeric: tabular-nums; color: var(--foreground); }
+.home-day-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-block: 8px; }
+.business-home .home-day-heading h3 { margin: 0; font-size: 14px; }
+#home-panel-agenda .home-items li > button { padding: 9px 4px; min-height: 44px; gap: 8px; }
+#home-panel-agenda #home-agenda .home-items .home-event-title { flex: 1; min-width: 0; flex-shrink: 1; color: var(--foreground); font-size: 14px; }
+#home-panel-agenda .home-items svg { flex-shrink: 0; color: var(--primary); }
+#home-panel-agenda .home-items time { text-align: end; }
+#home-panel-agenda .home-day-empty { padding: 12px 4px; }
+#home-panel-agenda .home-subheading { margin-top: 16px; margin-bottom: 6px; }
+.business-home .home-loaded-range { font-size: 11px; margin-bottom: 6px; }
+#home-panel-agenda .home-condition { padding: 12px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+#home-panel-agenda .home-working-hours { display: block; color: var(--foreground); font-size: 24px; font-variant-numeric: tabular-nums; }
+#home-panel-agenda .home-condition p { margin-block: 6px; }
+@container (max-width: 760px) {
+  #home-panel-agenda .home-grid { grid-template-columns: minmax(0,1fr); gap: 16px; }
+}
+@media (max-width: 700px), (pointer: coarse) {
+  #home-panel-agenda #home-agenda .home-date-picker { min-height: 44px; }
+  .home-operational-summary > div { flex-direction: column; padding: 8px; }
+}
+@media (max-width: 480px) {
+  #home-panel-agenda #home-agenda .home-items button { flex-direction: row; align-items: center; }
+}
+#home-panel-agenda #home-agenda .home-date-picker { flex-direction: row; }
+#home-panel-agenda #home-agenda .home-week button { line-height: 1.2; }
+#home-panel-agenda .home-week button > span[aria-hidden] { line-height: 8px; height: 8px; }
+@media (min-width: 701px) and (pointer: fine) {
+  #home-panel-agenda .home-week-controls > .button { min-height: 36px; height: 36px; }
+}

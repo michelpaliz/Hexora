@@ -1,7 +1,7 @@
 ---
 announcement_key: aligned-financial-table-summaries
 status: draft
-verification: focused_widget_tests_passed
+verification: focused_widget_tests_passed; React build and 12 calculation/contract unit checks passed; React browser geometry and workflow checks passed
 release_status: unreleased
 category: improvement
 ---
@@ -26,6 +26,20 @@ Mejora prevista: las listas de facturas, recibos, presupuestos y gastos mantiene
 
 El resumen se mantiene compacto en pantallas pequeñas y utiliza cifras alineadas para facilitar la comparación.
 
+## React increment — local, not deployed
+
+English: Invoice and receipt totals now appear directly inside their tables, aligned
+under the matching amount columns. The compact footer remains visible while scrolling,
+with pagination below. Totals still include all filtered documents across pages, and
+different currencies remain separate. Existing filters and selection are preserved.
+
+Español: Los totales de facturas y recibos aparecen dentro de la tabla, alineados bajo
+sus columnas de importes. El pie compacto sigue visible al desplazarse, con la
+paginación debajo. Los totales incluyen todos los documentos filtrados de todas las
+páginas y mantienen separadas las distintas monedas. Se conservan filtros y selección.
+
 ## Internal validation
 
 - Three focused widget tests passed for shared footer alignment and expenses. Focused static analysis passed.
+
+- React: build/typecheck and 12 existing calculation/contract unit tests passed. Desktop/mobile browser fixtures cover exact cell geometry, 40–44px footer height, scrollbar/horizontal scrolling, resized columns, sidebar/window resizing, filtering across pages, currencies and incomplete values. Live-device validation and deployment are pending.

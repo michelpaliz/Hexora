@@ -44,6 +44,7 @@ export const entry = z.object({
   clientName: z.string().nullish(),
   providerName: z.string().nullish(),
   counterpartyName: z.string().nullish(),
+  invoice: z.unknown().optional(),
   invoiceId: z.string().nullish(),
   invoice_id: z.string().nullish(),
   invoiceIds: z.array(z.string().min(1)).nullish(),

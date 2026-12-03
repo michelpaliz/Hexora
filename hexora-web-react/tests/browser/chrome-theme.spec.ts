@@ -25,6 +25,7 @@ test("Claro azul uses dark chrome and keeps light workspace and popovers", async
   await expect(page.locator(".bottom-popover")).toHaveCSS("color", "rgb(20, 33, 56)");
   await page.screenshot({ path: `/tmp/hexora-claro-azul-${testInfo.project.name}.png`, fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Quick preferences", exact: true }).click();
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
   await expect(page.locator(".tab-strip")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator(".sidebar")).toHaveCSS("background-color", "rgb(255, 255, 255)");

@@ -1,0 +1,48 @@
+.invoice-bank-link {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+}
+.invoice-bank-link-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.invoice-bank-link > input {
+  width: 100%;
+  min-width: 0;
+}
+.invoice-bank-link-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.invoice-bank-link-rows label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.invoice-bank-link-rows label:has(input:checked) {
+  background: var(--selected-tab);
+}
+.invoice-bank-link-rows input {
+  width: 18px;
+  flex: 0 0 18px;
+}
+.invoice-bank-link-rows span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.invoice-bank-link-rows small {
+  display: block;
+  color: var(--muted);
+}
+.invoice-bank-link .bank-match-card {
+  min-width: 0;
+}

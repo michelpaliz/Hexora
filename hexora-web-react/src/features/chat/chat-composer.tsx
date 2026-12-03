@@ -2,7 +2,7 @@ import { Send } from "lucide-react";
 import { useWorkspace } from "@/stores/workspace";
 import { useLocale } from "@/i18n";
 import { api, ApiError } from "@/services/api";
-import { Button } from "@/components/ui/button";
+import { HexoraChatComposer } from "@/components/chat/hexora-chat-composer";
 import { messageSchema } from "./contracts";
 
 export function ChatComposer({
@@ -62,49 +62,30 @@ export function ChatComposer({
     }
   }
   return (
-    <form
-      className="business-chat-composer"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void send();
-      }}
-    >
-      {draft?.error && <p role="alert">{draft.error}</p>}
-      <div>
-        <textarea
-          aria-label={t("chatWrite")}
-          placeholder={t("chatWrite")}
-          rows={2}
-          value={text}
-          disabled={!enabled || draft?.busy || draft?.uncertain}
-          onChange={(event) =>
-            update({
-              text: event.target.value,
-              dirty: !!event.target.value,
-              error: undefined,
-            })
-          }
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter" &&
-              !event.shiftKey &&
-              !event.nativeEvent.isComposing
-            ) {
-              event.preventDefault();
-              void send();
-            }
-          }}
-        />
-        <Button
-          type="submit"
-          disabled={!enabled || !text.trim() || draft?.busy || draft?.uncertain}
-          title={t("chatSend")}
-          aria-label={t("chatSend")}
-        >
-          <Send size={20} aria-hidden="true" />
-        </Button>
-      </div>
-      <small>{t(draft?.busy ? "chatSending" : "chatKeyboard")}</small>
-    </form>
+    <div className="business-chat-composer">
+      {draft?.error && (
+        <p className="business-chat-composer-error" role="alert">
+          {draft.error}
+        </p>
+      )}
+      <HexoraChatComposer
+        inline
+        value={text}
+        onChange={(value) =>
+          update({ text: value, dirty: !!value, error: undefined })
+        }
+        onSend={() => void send()}
+        disabled={!enabled || !!draft?.busy || !!draft?.uncertain}
+        label={t("chatWrite")}
+        sendLabel={t("chatSend")}
+        hint={t("chatKeyboard")}
+        maxLength={null}
+        maxHeight={160}
+        sendIcon={<Send size={18} aria-hidden="true" />}
+      />
+      <span className="sr-only" role="status">
+        {draft?.busy ? t("chatSending") : ""}
+      </span>
+    </div>
   );
 }

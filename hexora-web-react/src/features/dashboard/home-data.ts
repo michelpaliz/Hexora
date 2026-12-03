@@ -14,6 +14,7 @@ export function parseHomeTotal(raw: unknown) {
   return z.object({ total: amount }).parse(raw).total;
 }
 export const recentInvoiceSchema = z.object({
+  status: z.string().nullish(),
   _id: z.string().optional(),
   id: z.string().optional(),
   groupId: z.string(),

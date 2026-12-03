@@ -193,7 +193,7 @@ export default function RecurrenceEditor({
   };
   return (
     <section
-      className={`recurrence-editor recurrence-wizard${editing ? " recurrence-edit-layout" : ""}`}
+      className={`workspace-fill recurrence-editor recurrence-wizard${editing ? " recurrence-edit-layout" : ""}`}
       aria-label={
         form.source
           ? tr("Editar recurrencia", "Edit recurrence")

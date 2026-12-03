@@ -465,7 +465,7 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
       </State>
     );
   return (
-    <section className="invoice-sending">
+    <section className="workspace-fill invoice-sending">
       <header className="page-heading">
         <h1>{tr("Envíos de facturas", "Invoice sending")}</h1>
       </header>
@@ -607,6 +607,7 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
       />
 
       {state?.message && <p role="alert">{state.message}</p>}
+      <div className="sending-content workspace-stack">
       {invoices.isPending || clients.isPending ? (
         <State>{tr("Cargando…", "Loading…")}</State>
       ) : invoices.isError || clients.isError ? (
@@ -621,6 +622,7 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
         </State>
       ) : (
         <>
+          <div className="sending-records workspace-scroll">
           <div className="sending-table-header">
             <input
               type="checkbox"
@@ -740,6 +742,7 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
               )}
             </State>
           )}
+          </div>
           <div className="pagination">
             <span>
               {page + 1} / {Math.max(1, Math.ceil(visible.length / 20))}
@@ -761,7 +764,8 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
           </div>
         </>
       )}
-      <footer className="sending-footer">
+      </div>
+      <footer className="sending-footer workspace-actions">
         <div>
           {state?.busy
             ? tr("Enviando facturas…", "Sending invoices…")

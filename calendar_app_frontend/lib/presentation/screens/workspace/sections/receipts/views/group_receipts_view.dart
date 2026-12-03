@@ -12,6 +12,9 @@ import 'package:hexora/models/receipt/receipt.dart';
 import 'package:hexora/presentation/screens/workspace/sections/receipts/widgets/receipt_detail_card.dart';
 import 'package:hexora/presentation/screens/workspace/sections/receipts/widgets/receipt_list_item.dart';
 import 'package:hexora/presentation/screens/workspace/sections/invoices/shared/delivery_status_badge.dart';
+import 'package:hexora/presentation/screens/workspace/sections/invoices/editor/widgets/pdf_preview/file_download_launcher.dart';
+import 'package:hexora/presentation/screens/workspace/sections/invoices/group_invoices/invoice_list/utils/invoice_number_search.dart';
+import 'package:hexora/services/receipts/filtered_receipts_excel.dart';
 import 'package:hexora/theme/typography/typography_extension.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/l10n/app_localizations.dart';
@@ -66,7 +69,21 @@ class _MonthDivider extends StatelessWidget {
       HexoraMonthSeparator(label: label, flat: true);
 }
 
-enum _ReceiptSortColumn { number, client, status, delivery, date, base, total }
+enum _ReceiptSortColumn {
+  number,
+  client,
+  status,
+  delivery,
+  date,
+  notes,
+  base,
+  total,
+}
+
+/// Table geometry shared by the header, rows and footer so every column lines
+/// up exactly as it does in the invoice table.
+const double _receiptActionsWidth = 68;
+const double _receiptFullColumnsMinWidth = 1360;
 
 class _ReceiptRange {
   const _ReceiptRange({this.min, this.max});
@@ -113,12 +130,22 @@ class _GroupedReceiptList extends StatefulWidget {
 class _GroupedReceiptListState extends State<_GroupedReceiptList> {
   static const _available = {
     HexoraFinancialColumn.date,
+    HexoraFinancialColumn.concept,
+    HexoraFinancialColumn.notes,
     HexoraFinancialColumn.taxableBase,
     HexoraFinancialColumn.total,
   };
-  Set<HexoraFinancialColumn> _visible = Set.of(_available);
+  static const _defaults = {
+    HexoraFinancialColumn.date,
+    HexoraFinancialColumn.concept,
+    HexoraFinancialColumn.taxableBase,
+    HexoraFinancialColumn.total,
+  };
+  Set<HexoraFinancialColumn> _visible = Set.of(_defaults);
   String _globalQuery = '';
   String _numberQuery = '';
+  String _notesQuery = '';
+  bool _exporting = false;
   Set<String> _clients = {};
   Set<String> _statuses = {};
   Set<String> _deliveryStatuses = {};
@@ -145,7 +172,7 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
   @override
   void initState() {
     super.initState();
-    HexoraColumnVisibilityStore.load('recibos', _available).then((value) {
+    HexoraColumnVisibilityStore.load('recibos', _defaults).then((value) {
       if (mounted) setState(() => _visible = value);
     });
   }
@@ -158,6 +185,13 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
         0,
         (sum, line) => sum + (line.total ?? (line.quantity * line.unitPrice)),
       );
+
+  String _concepts(Receipt receipt) => receipt.lines
+      .map((line) => line.description.trim())
+      .where((text) => text.isNotEmpty)
+      .join(' ');
+
+  String _notes(Receipt receipt) => (receipt.notes ?? '').trim();
 
   String _clientName(Receipt receipt) => _receiptClientFor(
         receipt,
@@ -172,21 +206,23 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
     return 'draft';
   }
 
+  bool get _isEs => Localizations.localeOf(context).languageCode == 'es';
+
   String _statusLabel(String value) => switch (value) {
-        'draft' => 'Borrador',
-        'void' => 'Anulado',
-        _ => 'Emitido',
+        'draft' => _isEs ? 'Borrador' : 'Draft',
+        'void' => _isEs ? 'Anulado' : 'Void',
+        _ => _isEs ? 'Emitido' : 'Issued',
       };
 
   String _deliveryLabel(String value) => switch (value) {
-        'sent' => 'Enviado',
-        'failed' => 'Error de envío',
-        _ => 'No enviado',
+        'sent' => _isEs ? 'Enviado' : 'Sent',
+        'failed' => _isEs ? 'Error de envío' : 'Delivery failed',
+        _ => _isEs ? 'No enviado' : 'Not sent',
       };
 
-  bool get _hasFilters =>
-      _globalQuery.isNotEmpty ||
+  bool get _hasColumnFilters =>
       _numberQuery.isNotEmpty ||
+      _notesQuery.isNotEmpty ||
       _clients.isNotEmpty ||
       _statuses.isNotEmpty ||
       _deliveryStatuses.isNotEmpty ||
@@ -194,6 +230,8 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
       _toDate != null ||
       _baseRange.active ||
       _totalRange.active;
+
+  bool get _hasFilters => _globalQuery.isNotEmpty || _hasColumnFilters;
 
   void _setSort(_ReceiptSortColumn column, bool ascending) => setState(() {
         _sort = column;
@@ -243,11 +281,15 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
     return true;
   }
 
+  /// Issues the selected drafts, or every visible draft when nothing is
+  /// selected (same as "Emitir todos" in the invoice list). The host asks
+  /// for confirmation before anything is issued.
   Future<void> _runBulkIssue(List<Receipt> visible) async {
     final action = widget.onIssueSelected;
     if (action == null || _bulkActionBusy) return;
     final selected = visible
-        .where((receipt) => _selectedIds.contains(receipt.id))
+        .where((receipt) =>
+            _selectedIds.isEmpty || _selectedIds.contains(receipt.id))
         .toList(growable: false);
     if (selected.isEmpty) return;
     setState(() => _bulkActionBusy = true);
@@ -258,8 +300,52 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
     }
   }
 
+  Future<void> _exportExcel(List<Receipt> visible) async {
+    if (_exporting || visible.isEmpty) return;
+    final isEs = _isEs;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _exporting = true);
+    try {
+      final bytes = buildFilteredReceiptsExcel(
+        receipts: visible,
+        clientNames: {
+          for (final client in widget.clients) client.id: client.name,
+        },
+        spanish: isEs,
+      );
+      await launchFileDownload(
+        bytes,
+        fileName: '${isEs ? 'recibos-filtrados' : 'filtered-receipts'}-'
+            '${DateTime.now().toIso8601String().split('T').first}.xlsx',
+        mimeType:
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+    } catch (_) {
+      messenger?.showSnackBar(SnackBar(
+        content: Text(isEs
+            ? 'No se pudo exportar los recibos a Excel.'
+            : 'Could not export the receipts to Excel.'),
+      ));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  void _clearColumnFilters() => setState(() {
+        _numberQuery = '';
+        _notesQuery = '';
+        _clients = {};
+        _statuses = {};
+        _deliveryStatuses = {};
+        _fromDate = null;
+        _toDate = null;
+        _baseRange = const _ReceiptRange();
+        _totalRange = const _ReceiptRange();
+      });
+
   void _clearAll() => setState(() {
         _globalQuery = '';
+        _notesQuery = '';
         _numberQuery = '';
         _clients = {};
         _statuses = {};
@@ -303,6 +389,7 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
         CompactDocumentColumn.status => _statuses.isNotEmpty,
         CompactDocumentColumn.delivery => _deliveryStatuses.isNotEmpty,
         CompactDocumentColumn.date => _fromDate != null || _toDate != null,
+        CompactDocumentColumn.notes => _notesQuery.isNotEmpty,
         CompactDocumentColumn.taxableBase => _baseRange.active,
         CompactDocumentColumn.total => _totalRange.active,
         _ => false,
@@ -315,6 +402,7 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
         CompactDocumentColumn.status => _ReceiptSortColumn.status,
         CompactDocumentColumn.delivery => _ReceiptSortColumn.delivery,
         CompactDocumentColumn.date => _ReceiptSortColumn.date,
+        CompactDocumentColumn.notes => _ReceiptSortColumn.notes,
         CompactDocumentColumn.taxableBase => _ReceiptSortColumn.base,
         _ => _ReceiptSortColumn.total,
       };
@@ -337,9 +425,10 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
             _baseRange = const _ReceiptRange();
           case CompactDocumentColumn.total:
             _totalRange = const _ReceiptRange();
+          case CompactDocumentColumn.notes:
+            _notesQuery = '';
           case CompactDocumentColumn.payment:
           case CompactDocumentColumn.vat:
-          case CompactDocumentColumn.notes:
             break;
         }
       });
@@ -422,6 +511,17 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
             label: const Text('Rango'),
             onPressed: _pickDateRange),
       ]);
+    } else if (column == CompactDocumentColumn.notes) {
+      filter = TextFormField(
+        initialValue: _notesQuery,
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: _isEs ? 'Notas contienen' : 'Notes contain',
+          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+          isDense: true,
+        ),
+        onChanged: (value) => setState(() => _notesQuery = value.trim()),
+      );
     } else if (column == CompactDocumentColumn.taxableBase) {
       filter = HexoraAmountRangeInput(
         min: _baseRange.min,
@@ -457,6 +557,93 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
     );
   }
 
+  Widget _tableHeader(bool isEs) => CompactDocumentTableHeader(
+        identityLabel: isEs ? 'Recibo' : 'Receipt',
+        visibleFinancialColumns: _visible,
+        actionsWidth: _receiptActionsWidth,
+        hideActionsInSplitView: true,
+        showDeliveryColumn: true,
+        invoiceColumnOrder: true,
+        preferWideClient: true,
+        fullColumnsMinWidth: _receiptFullColumnsMinWidth,
+        headerBuilder: _header,
+      );
+
+  /// Removable chips for each active column filter, as in the invoice list.
+  Widget _buildActiveFilters(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isEs = _isEs;
+    Widget chip(String label, CompactDocumentColumn column) => InputChip(
+          label: Text(label),
+          onDeleted: () => _clearColumn(column),
+          deleteIcon: const Icon(Icons.close_rounded, size: 14),
+          visualDensity: VisualDensity.compact,
+          labelStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
+          backgroundColor: cs.primaryContainer.withValues(alpha: .5),
+          side: BorderSide(color: cs.primary.withValues(alpha: .22)),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+        );
+    final chips = <Widget>[
+      if (_numberQuery.isNotEmpty)
+        chip('${isEs ? 'Recibo' : 'Receipt'}: $_numberQuery',
+            CompactDocumentColumn.identity),
+      for (final client in _clients)
+        chip('${isEs ? 'Cliente' : 'Client'}: $client',
+            CompactDocumentColumn.client),
+      for (final status in _statuses)
+        chip('${isEs ? 'Estado' : 'Status'}: ${_statusLabel(status)}',
+            CompactDocumentColumn.status),
+      for (final status in _deliveryStatuses)
+        chip('${isEs ? 'Envío' : 'Delivery'}: ${_deliveryLabel(status)}',
+            CompactDocumentColumn.delivery),
+      if (_fromDate != null || _toDate != null)
+        chip(isEs ? 'Fecha' : 'Date', CompactDocumentColumn.date),
+      if (_notesQuery.isNotEmpty)
+        chip('${isEs ? 'Notas' : 'Notes'}: $_notesQuery',
+            CompactDocumentColumn.notes),
+      if (_baseRange.active)
+        chip(isEs ? 'Base imponible' : 'Taxable base',
+            CompactDocumentColumn.taxableBase),
+      if (_totalRange.active) chip('Total', CompactDocumentColumn.total),
+    ];
+    final textButtonStyle = TextButton.styleFrom(
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+    );
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Wrap(
+        key: const ValueKey('receipt-active-filters'),
+        spacing: 6,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (_globalQuery.isNotEmpty)
+            Text(
+              isEs ? 'Búsqueda activa' : 'Search active',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ...chips,
+          if (_hasColumnFilters)
+            TextButton(
+              onPressed: _clearColumnFilters,
+              style: textButtonStyle,
+              child: Text(isEs ? 'Limpiar filtros' : 'Clear filters'),
+            ),
+          if (_globalQuery.isNotEmpty && _hasColumnFilters)
+            TextButton(
+              onPressed: _clearAll,
+              style: textButtonStyle,
+              child: Text(isEs ? 'Limpiar todo' : 'Clear all'),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).toString();
@@ -472,17 +659,28 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
       final clientName = _clientName(receipt);
       final query = _globalQuery.trim().toLowerCase();
       if (query.isNotEmpty) {
+        final amount = _total(receipt).toString();
         final searchable = [
           number,
           clientName,
           _statusLabel(_status(receipt)),
           _deliveryLabel(normalizedDeliveryStatus(receipt.deliveryStatus)),
-          _total(receipt).toString(),
+          _concepts(receipt),
+          _notes(receipt),
+          amount,
+          amount.replaceAll('.', ','),
         ].join(' ').toLowerCase();
-        if (!searchable.contains(query)) return false;
+        if (!searchable.contains(query) &&
+            !invoiceNumberMatchesSearch(number, query)) {
+          return false;
+        }
       }
       if (_numberQuery.isNotEmpty &&
-          !number.contains(_numberQuery.toLowerCase())) {
+          !invoiceNumberMatchesSearch(number, _numberQuery)) {
+        return false;
+      }
+      if (_notesQuery.isNotEmpty &&
+          !_notes(receipt).toLowerCase().contains(_notesQuery.toLowerCase())) {
         return false;
       }
       if (_clients.isNotEmpty && !_clients.contains(clientName)) {
@@ -522,6 +720,8 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
             ).compareTo(normalizedDeliveryStatus(b.deliveryStatus)),
           _ReceiptSortColumn.date =>
             (_date(a) ?? DateTime(9999)).compareTo(_date(b) ?? DateTime(9999)),
+          _ReceiptSortColumn.notes =>
+            _notes(a).toLowerCase().compareTo(_notes(b).toLowerCase()),
           _ReceiptSortColumn.base =>
             (a.subtotal ?? 0).compareTo(b.subtotal ?? 0),
           _ReceiptSortColumn.total => _total(a).compareTo(_total(b)),
@@ -572,8 +772,10 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
       decimalDigits: 2,
     );
     final countLabel = _hasFilters
-        ? 'Filtrados ${filtered.length} de ${widget.receipts.length}'
-        : '${filtered.length} recibos';
+        ? (isEs
+            ? 'Filtrados ${filtered.length} de ${widget.receipts.length}'
+            : 'Filtered ${filtered.length} of ${widget.receipts.length}')
+        : (isEs ? '${filtered.length} recibos' : '${filtered.length} receipts');
     final baseValue = money.format(filteredBase);
     final totalValue = money.format(filteredTotal);
     final cs = Theme.of(context).colorScheme;
@@ -609,12 +811,12 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
               inline: true,
               metrics: [
                 HexoraFinancialMetric(
-                  label: 'Base imponible',
+                  label: isEs ? 'Base imponible' : 'Taxable base',
                   value: baseValue,
                   inlineWidth: 124,
                 ),
                 HexoraFinancialMetric(
-                  label: 'Total recibos',
+                  label: isEs ? 'Total recibos' : 'Total receipts',
                   value: totalValue,
                   emphasized: true,
                   inlineWidth: 132,
@@ -654,6 +856,30 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
                         actions: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (widget.onIssueSelected != null &&
+                                _selectedIds.isEmpty &&
+                                visibleRows.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: FilledButton.tonalIcon(
+                                  key: const ValueKey('receipt-issue-all'),
+                                  onPressed: _bulkActionBusy
+                                      ? null
+                                      : () => _runBulkIssue(visibleRows),
+                                  icon: _bulkActionBusy
+                                      ? const SizedBox.square(
+                                          dimension: 15,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.publish_outlined,
+                                          size: 17),
+                                  label: Text(isEs
+                                      ? 'Emitir todos (${visibleRows.length})'
+                                      : 'Issue all (${visibleRows.length})'),
+                                ),
+                              ),
                             if (_selectedIds.isNotEmpty) ...[
                               FilledButton.tonalIcon(
                                 onPressed: _bulkActionBusy
@@ -703,6 +929,28 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
                                   height: 36,
                                 ),
                               ),
+                            IconButton(
+                              key: const ValueKey('receipt-export-excel'),
+                              tooltip: isEs
+                                  ? 'Exportar a Excel (${visibleRows.length})'
+                                  : 'Export to Excel (${visibleRows.length})',
+                              onPressed: _exporting || visibleRows.isEmpty
+                                  ? null
+                                  : () => _exportExcel(visibleRows),
+                              icon: _exporting
+                                  ? const SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.table_view_outlined,
+                                      size: 18),
+                              constraints: const BoxConstraints.tightFor(
+                                width: 36,
+                                height: 36,
+                              ),
+                            ),
                             HexoraColumnVisibilityMenu(
                               moduleKey: 'recibos',
                               availableColumns: _available,
@@ -718,14 +966,13 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
                         ),
                       ),
                     ),
+                    if (_hasFilters)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: _buildActiveFilters(context),
+                      ),
                     if (widget.onIssueSelected == null)
-                      CompactDocumentTableHeader(
-                        identityLabel: 'Recibo',
-                        visibleFinancialColumns: _visible,
-                        actionsWidth: 128,
-                        showDeliveryColumn: true,
-                        headerBuilder: _header,
-                      )
+                      _tableHeader(isEs)
                     else
                       Row(
                         children: [
@@ -752,15 +999,7 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
                                       }),
                             ),
                           ),
-                          Expanded(
-                            child: CompactDocumentTableHeader(
-                              identityLabel: 'Recibo',
-                              visibleFinancialColumns: _visible,
-                              actionsWidth: 128,
-                              showDeliveryColumn: true,
-                              headerBuilder: _header,
-                            ),
-                          ),
+                          Expanded(child: _tableHeader(isEs)),
                         ],
                       ),
                   ],
@@ -780,6 +1019,7 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
               void open() {
                 if (_selectWithKeyboard(r, visibleRows)) return;
                 widget.onOpen(r);
+                DocumentWorkspaceScope.maybeOf(context)?.openPreviewDrawer();
               }
 
               final row = widget.itemBuilder(
@@ -823,11 +1063,18 @@ class _GroupedReceiptListState extends State<_GroupedReceiptList> {
             key: const ValueKey('receipt-aligned-financial-summary'),
             countLabel: countLabel,
             taxableBaseValue: baseValue,
-            vatValue: '—',
+            vatValue: '',
             totalValue: totalValue,
+            taxableBaseLabel: isEs ? 'Base imponible' : 'Taxable base',
+            totalLabel: isEs ? 'Total recibos' : 'Total receipts',
             visibleFinancialColumns: _visible,
-            actionsWidth: 128,
+            showVatSummary: false,
+            actionsWidth: _receiptActionsWidth,
+            hideActionsInSplitView: true,
             showDeliveryColumn: true,
+            invoiceColumnOrder: true,
+            preferWideClient: true,
+            fullColumnsMinWidth: _receiptFullColumnsMinWidth,
             compactFallback: compactFooter,
           ),
         ),

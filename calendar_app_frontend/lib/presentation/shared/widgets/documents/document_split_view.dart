@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hexora/theme/motion/hexora_motion.dart';
 import 'package:hexora/theme/typography/hexora_design_tokens.dart';
+import 'package:hexora/theme/themes/workspace_surface_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// How the workspace is shared between the document list and its preview.
@@ -312,7 +313,7 @@ class _DocumentSplitViewState extends State<DocumentSplitView> {
                 child: FocusTraversalGroup(
                   child: Material(
                     key: const ValueKey('document-preview-drawer'),
-                    color: cs.surface,
+                    color: WorkspaceSurfaces.of(context).canvas,
                     elevation: 10,
                     shape: RoundedRectangleBorder(
                       borderRadius: const BorderRadiusDirectional.only(
@@ -373,7 +374,6 @@ class _DocumentSplitViewState extends State<DocumentSplitView> {
   }
 
   Widget _buildOverlayLayout(double width) {
-    final cs = Theme.of(context).colorScheme;
     final open = _overlayOpen && widget.selectionKey != null;
     final phone = width < 650;
     final panelWidth = phone ? width : (width * 0.85).clamp(0.0, 640.0);
@@ -399,7 +399,7 @@ class _DocumentSplitViewState extends State<DocumentSplitView> {
           right: 0,
           width: panelWidth,
           child: Material(
-            color: cs.surface,
+            color: WorkspaceSurfaces.of(context).canvas,
             elevation: 8,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

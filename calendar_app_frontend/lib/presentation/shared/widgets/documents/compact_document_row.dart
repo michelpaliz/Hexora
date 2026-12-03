@@ -556,6 +556,7 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
     this.fullColumnsMinWidth = _expandedTableWidth,
     this.loading = false,
     this.trailing,
+    this.showVatSummary = true,
   });
 
   final String countLabel;
@@ -576,6 +577,10 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
   final double fullColumnsMinWidth;
   final bool loading;
   final Widget? trailing;
+
+  /// False for documents without VAT (receipts): the footer then aligns base
+  /// and total with their columns and never shows a VAT placeholder.
+  final bool showVatSummary;
 
   Widget _moneyCell(
     BuildContext context, {
@@ -635,9 +640,9 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
         );
         if (!layout.expanded || stacked) return compactFallback;
 
-        final completeFinancialColumns = layout.columns.containsAll(const {
+        final completeFinancialColumns = layout.columns.containsAll({
           HexoraFinancialColumn.taxableBase,
-          HexoraFinancialColumn.vat,
+          if (showVatSummary) HexoraFinancialColumn.vat,
           HexoraFinancialColumn.total,
         });
         if (!completeFinancialColumns) {
@@ -679,14 +684,16 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
                   value: taxableBaseValue,
                   width: 124,
                 ),
-                const SizedBox(width: 8),
-                _moneyCell(
-                  context,
-                  key: const ValueKey('invoice-footer-vat'),
-                  semanticsLabel: resolvedVatLabel,
-                  value: vatValue,
-                  width: 96,
-                ),
+                if (showVatSummary) ...[
+                  const SizedBox(width: 8),
+                  _moneyCell(
+                    context,
+                    key: const ValueKey('invoice-footer-vat'),
+                    semanticsLabel: resolvedVatLabel,
+                    value: vatValue,
+                    width: 96,
+                  ),
+                ],
                 _moneyCell(
                   context,
                   key: const ValueKey('invoice-footer-total'),
@@ -775,7 +782,8 @@ class CompactDocumentFinancialFooter extends StatelessWidget {
                   value: taxableBaseValue,
                   width: layout.base,
                 ),
-              if (layout.columns.contains(HexoraFinancialColumn.vat))
+              if (showVatSummary &&
+                  layout.columns.contains(HexoraFinancialColumn.vat))
                 _moneyCell(
                   context,
                   key: const ValueKey('invoice-footer-vat'),

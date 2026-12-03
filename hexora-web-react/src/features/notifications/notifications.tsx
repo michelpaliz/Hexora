@@ -233,7 +233,7 @@ export default function Notifications() {
           timeStyle: "short",
         }).format(new Date(value));
   return (
-    <section className="notification-center">
+    <section className="workspace-fill notification-center">
       <div className="page-heading">
         <div>
           <h1>

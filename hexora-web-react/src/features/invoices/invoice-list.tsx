@@ -9,7 +9,7 @@ import {
   pruneRowSelection,
 } from "@/components/row-selection";
 import "./invoice-list.css";
-import { invoiceLinkState, invoiceMonth } from "./presentation";
+import { invoiceLinkState, invoiceMonth, isRecurringInvoice } from "./presentation";
 import { DocumentDetail } from "@/features/income/document-detail";
 import {
   Fragment,
@@ -34,6 +34,7 @@ import {
   Unlink,
   CircleHelp,
   FileText,
+  Repeat2,
   CheckCheck,
   Mail,
   CircleCheck,
@@ -229,12 +230,17 @@ export default function InvoiceList({ tools }: { tools?: ReactNode }) {
             undefined,
             { numeric: true },
           ),
-        cell: (info) => (
-          <button className="row-link">
-            <FileText size={16} aria-hidden="true" />
-            {info.getValue<string>() || t("draft")}
-          </button>
-        ),
+        cell: (info) => {
+          const recurring = isRecurringInvoice(info.row.original);
+          const number = info.getValue<string>() || t("draft");
+          return <Help label={recurring ? t("invoiceFromRecurrence") : number}>
+            <button className="row-link">
+              <FileText size={16} aria-hidden="true" />
+              {number}
+              {recurring && <Repeat2 className="invoice-recurrence-icon" size={16} strokeWidth={1.75} role="img" aria-label={t("invoiceFromRecurrence")} />}
+            </button>
+          </Help>;
+        },
       },
 
       {

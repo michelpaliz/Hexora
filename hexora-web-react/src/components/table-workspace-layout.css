@@ -36,3 +36,15 @@
 @media (max-width: 700px), (pointer: coarse) {
   .table-workspace .table-scroll { max-height: none; }
 }
+
+/* Primary lists inside internal page tabs share the same bounded height chain.
+   An open editor retains natural page scrolling. */
+@media (min-width: 701px) and (pointer: fine) {
+  .workspace-content:has(> .table-workspace-host):not(:has(.table-workspace-editor)) { display: flex; flex-direction: column; overflow: hidden; }
+  .table-workspace-host:not(:has(.table-workspace-editor)),
+  .table-workspace-host:not(:has(.table-workspace-editor)) > .table-workspace-body,
+  .table-workspace-host:not(:has(.table-workspace-editor)) .table-workspace {
+    display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; min-width: 0;
+  }
+  .table-workspace-host > .home-tabs, .table-workspace-host > .business-settings-tabs { flex-shrink: 0; }
+}

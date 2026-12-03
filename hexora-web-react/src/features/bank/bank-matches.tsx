@@ -1,3 +1,4 @@
+import "./bank.css";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Link, ListTodo as ListPen } from "lucide-react";
@@ -18,6 +19,7 @@ export function BankMatches({
   disabled,
   onManual,
   onLink,
+  requiredInvoiceId,
 }: {
   row: BankEntry;
   groupId: string;
@@ -25,6 +27,7 @@ export function BankMatches({
   disabled: boolean;
   onManual: () => void;
   onLink: (ids: string[]) => void;
+  requiredInvoiceId?: string;
 }) {
   const { locale } = useLocale();
   const tr = (en: string, es: string) => (locale.startsWith("es") ? es : en);
@@ -59,7 +62,7 @@ export function BankMatches({
         (row.amount ?? 0) < 0,
       ),
   });
-  const all = [...(matches.data?.suggestions ?? [])].sort(
+  const all = [...(matches.data?.suggestions ?? [])].filter(s => !requiredInvoiceId || s.documents.some(d => d.documentKind === "invoice" && d.id === requiredInvoiceId)).sort(
     (a, b) => a.rank - b.rank,
   );
   const best = all[0];

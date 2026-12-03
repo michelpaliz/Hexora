@@ -379,7 +379,7 @@ function ScopedShell({
         )}
         <aside className="sidebar">
           <SidebarHeader compact={nav.compact} onToggle={nav.toggle} />
-          <NavigationTree allowed={destinations} active={nav.active} compact={nav.compact} onSelect={open} canManage={permissions.data?.permissions.canManageBilling === true} />
+          <NavigationTree autoCollapse={quick.autoCollapse} allowed={destinations} active={nav.active} compact={nav.compact} onSelect={open} canManage={permissions.data?.permissions.canManageBilling === true} />
         </aside>
         <div className="workspace">
           <WorkspaceTabStrip tabs={nav.tabs} active={nav.active} closed={nav.closed} onSelect={open}>
@@ -532,7 +532,7 @@ function ScopedShell({
           </main>
           </div>
         </div>
-        <WorkspaceBottomBar key={scope} barPosition={barPosition} positionDisabled={quick.positionDisabled} onTogglePosition={() => quick.update({ globalHeaderPosition: barPosition === "top" ? "bottom" : "top" })} collapsed={quick.values?.topNavCollapsed === true} business={business} businesses={businesses} onBusiness={changeBusiness} onBusinesses={() => { if (allowDocumentExit()) onBusinesses(); }} onSignOut={() => { if (allowDocumentExit()) signOut(); }} onNotifications={() => open("notifications")} canNotify={canRead} canMembers={["owner", "admin", "co-admin"].includes(permissions.data?.currentUserRole ?? "")} preferences={<QuickSettings prefs={quick} theme={theme} locale={locale} onAll={() => open("settings")} />}/>
+        <WorkspaceBottomBar key={scope} barPosition={barPosition} positionDisabled={quick.positionDisabled} onTogglePosition={() => quick.update({ globalHeaderPosition: barPosition === "top" ? "bottom" : "top" })} collapsed={quick.values?.topNavCollapsed === true} business={business} businesses={businesses} onBusiness={changeBusiness} onBusinesses={() => { if (allowDocumentExit()) onBusinesses(); }} onSignOut={() => { if (allowDocumentExit()) signOut(); }} onNotifications={() => open("notifications")} canNotify={canRead} canMembers={["owner", "admin", "co-admin"].includes(permissions.data?.currentUserRole ?? "")} onMembers={() => { if (Object.values(useWorkspace.getState().incomeDrafts).some(d => d.busy)) return; useWorkspace.getState().setHomeTab("members"); open("home"); }} preferences={<QuickSettings prefs={quick} theme={theme} locale={locale} onAll={() => open("settings")} />}/>
       </div>
     </BusinessContext.Provider>
   );

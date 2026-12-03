@@ -444,8 +444,9 @@ function CreateClientService() {
   const w = useWorkflow("createClientService"),
     service = w.values.kind === "service";
   const picker = (
-    <label>
-      {w.tr("Crear", "Create")}
+    <label className="create-kind-picker">
+      {/* The selected value already names the form; keep an accessible name. */}
+      <span className="sr-only">{w.tr("Crear", "Create")}</span>
       <select
         disabled={!!w.state?.busy || !!w.state?.uncertain}
         value={service ? "service" : "client"}
