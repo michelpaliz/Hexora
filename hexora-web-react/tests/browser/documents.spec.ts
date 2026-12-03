@@ -1,3 +1,4 @@
+import { answerConfirmation, autoConfirm, stopAutoConfirm } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 
 const kinds = [
@@ -134,10 +135,11 @@ test("server validation failure retains editable draft and permits a corrected s
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
   await editor.getByLabel("Description 1", { exact: true }).fill("Retain this draft");
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision1 = answerConfirmation(page, 'accept');
   await editor
     .getByRole("button", { name: "Save draft", exact: true })
     .click();
+  await feedbackDecision1;
   await expect(editor.getByRole("alert")).toContainText("Unable to save");
   await editor.getByRole("button", { name: "Previous", exact: true }).click();
   await expect(editor.getByLabel("Description 1", { exact: true })).toBeEnabled();
@@ -145,10 +147,11 @@ test("server validation failure retains editable draft and permits a corrected s
     .getByLabel("Description 1", { exact: true })
     .fill("Corrected draft");
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision2 = answerConfirmation(page, 'accept');
   await editor
     .getByRole("button", { name: "Save draft", exact: true })
     .click();
+  await feedbackDecision2;
   await expect(
     editor.getByText("Document saved and verified on the server.", {
       exact: true,
@@ -212,8 +215,9 @@ for (const kind of ["receipt", "quotation"] as const) test(`${kind} shared AI an
   await input.fill("Add repair work");
   expect(writes).toHaveLength(0);
   await expect(editor.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
-  page.once("dialog", dialog => dialog.accept());
+  const feedbackDecision3 = answerConfirmation(page, 'accept');
   await editor.getByRole("button", { name: "Prepare draft", exact: true }).click();
+  await feedbackDecision3;
   await expect(input).toHaveValue("Add repair work");
   await expect(editor.getByRole("button", { name: "Prepare draft", exact: true })).toHaveCount(0);
   expect(writes).toHaveLength(1);
@@ -235,14 +239,15 @@ for (const kind of ["receipt", "quotation"] as const) test(`${kind} shared AI an
   await input.fill("Check the attachment");
   await editor.locator('input[type="file"]').setInputFiles({ name: "repair.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-fixture") });
   await input.press("Enter");
-  await expect(editor.getByRole("alert")).toContainText("Temporary AI failure");
+  await expect(editor.getByRole("alert")).toContainText("AI service");
   await expect(input).toHaveValue("Check the attachment");
   await expect(editor.getByText("repair.pdf", { exact: true })).toBeVisible();
   await modes.getByRole("button", { name: "Manual", exact: true }).click();
   await modes.getByRole("button", { name: "AI Chat", exact: true }).click();
   await expect(editor.getByText("Prepared repair lines for review.")).toBeVisible();
-  page.once("dialog", dialog => dialog.accept());
+  const feedbackDecision4 = answerConfirmation(page, 'accept');
   await editor.getByRole("button", { name: "Apply to editor", exact: true }).click();
+  await feedbackDecision4;
   expect(writes).toHaveLength(1);
   await modes.getByRole("button", { name: "JSON", exact: true }).click();
   await expect(editor.getByRole("textbox", { name: "Document lines JSON", exact: true })).toHaveValue(/Repair/);
@@ -390,12 +395,13 @@ for (const kind of kinds)
     await editor.getByLabel("Quantity 1", { exact: true }).fill("2");
     await editor.getByRole("button", { name: "Add line", exact: true }).click();
     if (kind.path !== "receipts") await editor.getByLabel("Concept actions 2", { exact: true }).click();
-    page.once("dialog", (dialog) => dialog.accept());
+    const feedbackDecision5 = answerConfirmation(page, 'accept');
     await editor
       .getByRole("button", { name: /^Remove line(?: \d+)?$/ })
       .last()
       .click();
-    await expect(
+    await feedbackDecision5;
+  await expect(
       kind.path !== "receipts" ? editor.locator(".invoice-line-card") : editor.getByRole("button", { name: /^Remove line(?: \d+)?$/ }),
     ).toHaveCount(1);
     await page.getByRole("tab", { name: "Home", exact: true }).click();
@@ -412,16 +418,18 @@ for (const kind of kinds)
       ).toBeVisible();
     }
     if (kind.path === "receipts") await editor.getByRole("button", { name: "Continue", exact: true }).click();
-    page.once("dialog", (dialog) => dialog.dismiss());
+    const feedbackDecision6 = answerConfirmation(page, 'dismiss');
     await editor
       .getByRole("button", { name: "Save draft", exact: true })
       .click();
-    expect(writes).toHaveLength(0);
-    page.once("dialog", (dialog) => dialog.accept());
+    await feedbackDecision6;
+  expect(writes).toHaveLength(0);
+    const feedbackDecision7 = answerConfirmation(page, 'accept');
     await editor
       .getByRole("button", { name: "Save draft", exact: true })
       .click();
-    await expect(
+    await feedbackDecision7;
+  await expect(
       editor.getByText("Document saved and verified on the server.", {
         exact: true,
       }),
@@ -434,11 +442,12 @@ for (const kind of kinds)
     await expect(
       editor.getByRole("button", { name: "Save draft", exact: true }),
     ).toBeDisabled();
-    page.once("dialog", (dialog) => dialog.accept());
+    const feedbackDecision8 = answerConfirmation(page, 'accept');
     await editor
       .getByRole("button", { name: "Issue document", exact: true })
       .click();
-    await expect(editor.getByRole("heading", { level: 1 })).toContainText(
+    await feedbackDecision8;
+  await expect(editor.getByRole("heading", { level: 1 })).toContainText(
       "001-26",
     );
     if (kind.path === "invoices") {
@@ -450,9 +459,10 @@ for (const kind of kinds)
       await editor.getByRole("button", { name: "Send message", exact: true }).click();
       await expect(editor.getByText("Issued invoice correction proposed", { exact: true })).toBeVisible();
       expect(writes).toHaveLength(2);
-      page.once("dialog", dialog => dialog.accept());
+      const feedbackDecision10 = answerConfirmation(page, 'accept');
       await editor.getByRole("button", { name: "Apply to editor", exact: true }).click();
-      expect(writes).toHaveLength(2);
+      await feedbackDecision10;
+  expect(writes).toHaveLength(2);
       await expect(editor.getByRole("button", { name: "Continue", exact: true })).toBeDisabled();
       await editor.getByRole("button", { name: "Manual", exact: true }).click();
       if (await editor.getByLabel("Description 1", { exact: true }).isHidden()) await editor.getByRole("button", { name: "Edit 1", exact: true }).click();
@@ -469,11 +479,12 @@ for (const kind of kinds)
       .getByLabel("Reason for change", { exact: true })
       .fill("Customer requested correction");
     await editor.getByRole("button", { name: "Continue", exact: true }).click();
-    page.once("dialog", (dialog) => dialog.accept());
+    const feedbackDecision9 = answerConfirmation(page, 'accept');
     await editor
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
-    await expect(
+    await feedbackDecision9;
+  await expect(
       editor.getByText("Document saved and verified on the server.", {
         exact: true,
       }),
@@ -522,10 +533,11 @@ test("ambiguous create failure locks resubmission and retains user text", async 
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
   await editor.getByLabel("Description 1", { exact: true }).fill("Keep this text");
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision11 = answerConfirmation(page, 'accept');
   await editor
     .getByRole("button", { name: "Save draft", exact: true })
     .click();
+  await feedbackDecision11;
   await expect(editor.getByRole("alert")).toContainText(
     "Do not repeat creation",
   );
@@ -574,10 +586,11 @@ test("receipt list opens existing editor and rejects stale revisions", async ({
     notes: "Another user's update",
   });
   await editor.getByRole("button", {name:"Continue",exact:true}).click();
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision12 = answerConfirmation(page, 'accept');
   await editor
     .getByRole("button", { name: "Save draft", exact: true })
     .click();
+  await feedbackDecision12;
   await expect(editor.getByRole("alert")).toContainText(
     "changed on the server",
   );
@@ -601,14 +614,16 @@ test("unsaved drafts guard business switching and fit a narrow dark layout", asy
   await editor
     .getByLabel("Description 1", { exact: true })
     .fill("Unsaved work");
-  page.once("dialog", (dialog) => dialog.dismiss());
+  const feedbackDecision13 = answerConfirmation(page, 'dismiss');
   await page.getByLabel("Business", { exact: true }).selectOption("g2");
+  await feedbackDecision13;
   await expect(page.getByLabel("Business", { exact: true })).toHaveValue("g1");
   await expect(editor.getByLabel("Description 1", { exact: true })).toHaveValue(
     "Unsaved work",
   );
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision14 = answerConfirmation(page, 'accept');
   await page.getByLabel("Business", { exact: true }).selectOption("g2");
+  await feedbackDecision14;
   await expect(page.getByLabel("Business", { exact: true })).toHaveValue("g2");
   // The new business starts with an independent, empty editor.
   await page.goto("./createInvoice");
@@ -683,8 +698,9 @@ test("invoice step three has compact lines, reorder controls and reviewed draft 
     path: info.outputPath("invoice-lines-dark.png"),
     fullPage: true,
   });
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision15 = answerConfirmation(page, 'accept');
   await editor.getByRole("button", { name: "Save draft", exact: true }).click();
+  await feedbackDecision15;
   await expect(
     editor.getByText("Document saved and verified on the server.", {
       exact: true,
@@ -775,16 +791,18 @@ test("invoice groups inherit metadata, preserve overrides and round-trip with re
   await editor
     .getByLabel("Group name or value", { exact: true })
     .fill("2026-12-03");
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision16 = answerConfirmation(page, 'accept');
   await editor
     .locator(".invoice-group-form")
     .getByRole("button", { name: "Save", exact: true })
     .click();
+  await feedbackDecision16;
   await expect(
     editor.getByLabel("Service date 2", { exact: true }),
   ).toHaveValue("2026-12-10");
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision17 = answerConfirmation(page, 'accept');
   await editor.getByRole("button", { name: "Save draft", exact: true }).click();
+  await feedbackDecision17;
   expect(writes).toHaveLength(1);
   expect(writes[0].body.grouping).toEqual({ mode: "explicit" });
   await editor.getByRole("button", { name: "Previous", exact: true }).click();
@@ -802,7 +820,7 @@ test("invoice groups inherit metadata, preserve overrides and round-trip with re
   await input.fill("Change the price to 90");
   await input.press("Enter");
   await expect(editor.getByRole("alert")).toContainText(
-    "Your text is retained",
+    "retained",
   );
   await expect(input).toHaveValue("Change the price to 90");
   await input.press("Enter");
@@ -833,10 +851,11 @@ test("invoice groups inherit metadata, preserve overrides and round-trip with re
     path: info.outputPath("invoice-group-ai-dark.png"),
     fullPage: true,
   });
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision18 = answerConfirmation(page, 'accept');
   await editor
     .getByRole("button", { name: "Apply to editor", exact: true })
     .click();
+  await feedbackDecision18;
   await expect(
     editor.getByText("Applied to the editor; not yet saved."),
   ).toBeVisible();
@@ -849,8 +868,9 @@ test("invoice groups inherit metadata, preserve overrides and round-trip with re
   await expect(editor.getByLabel("Unit price 2", { exact: true })).toHaveValue(
     "90",
   );
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision19 = answerConfirmation(page, 'accept');
   await editor.getByRole("button", { name: "Save draft", exact: true }).click();
+  await feedbackDecision19;
   await expect(
     editor.getByText("Document saved and verified on the server.", {
       exact: true,
@@ -895,8 +915,8 @@ test("invoice AI welcome, attachments and failed requests preserve the draft", a
   await editor.locator('input[type="file"]').setInputFiles({ name: "repair.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-fixture") });
   await expect(editor.getByText("repair.pdf", { exact: true })).toBeVisible();
   await editor.getByRole("button", { name: "Send message", exact: true }).click();
-  await expect(editor.getByRole("alert")).toContainText("Your text is retained");
-  await expect(editor.getByRole("alert")).toContainText("Please specify the work");
+  await expect(editor.getByRole("alert")).toContainText("input is retained");
+  await expect(editor.getByRole("alert")).toContainText("request could not be processed");
   await expect(input).toHaveValue("Extract repairs");
   await expect(editor.getByText("repair.pdf", { exact: true })).toBeVisible();
   expect(writes).toHaveLength(0);
@@ -921,10 +941,11 @@ test("unsaved invoice AI sends scope, retains proposals on error and creates onl
   await editor.getByLabel("Client", { exact: true }).selectOption("c1");
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
-  await editor.getByRole("button", { name: "AI Chat", exact: true }).click();
+  await editor.getByRole("group", { name: "Editing mode" }).getByRole("button", { name: "AI Chat", exact: true }).click();
   const input = editor.getByLabel("Message for the invoice assistant", { exact: true });
   await editor.locator('input[type="file"]').setInputFiles({ name: "work.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-fixture") });
   await editor.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect(editor.locator('.invoice-ai-proposal')).toBeVisible();
   await expect(editor.getByText("Garden work proposed", { exact: true })).toBeVisible();
   await expect(editor.locator('.invoice-ai-proposal .review-financial')).toContainText('€484.00');
   await expect(editor.locator('.invoice-ai-proposed-line')).toHaveCount(1);
@@ -937,33 +958,35 @@ test("unsaved invoice AI sends scope, retains proposals on error and creates onl
   expect(writes).toHaveLength(0);
   await input.fill("Change the work");
   await input.press("Enter");
-  await expect(editor.getByRole("alert")).toContainText("Please provide a clearer description");
+  await expect(editor.getByRole("alert")).toContainText("request could not be processed");
   await expect(input).toHaveValue("Change the work");
   await expect(editor.getByText("Garden work proposed", { exact: true })).toBeVisible();
   expect(requests[1]).toContain("Garden maintenance");
-  page.once("dialog", dialog => dialog.accept());
+  const feedbackDecision20 = answerConfirmation(page, 'accept');
   await editor.getByRole("button", { name: "Apply to editor", exact: true }).click();
+  await feedbackDecision20;
   expect(writes).toHaveLength(0);
   await editor.getByRole("button", { name: "Edit lines", exact: true }).click();
-  await expect(editor.getByRole("button", { name: "Manual", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(editor.getByRole("group", { name: "Editing mode" }).getByRole("button", { name: "Manual", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(editor.getByLabel("Unit price 1", { exact: true })).toHaveValue("400");
   await editor.getByLabel("Description 1", { exact: true }).fill("Reviewed garden maintenance");
   await editor.getByLabel("Unit price 1", { exact: true }).fill("450");
-  await editor.getByRole("button", { name: "AI Chat", exact: true }).click();
+  await editor.getByRole("group", { name: "Editing mode" }).getByRole("button", { name: "AI Chat", exact: true }).click();
   await expect(editor.getByText("Garden work proposed", { exact: true })).toBeVisible();
   await editor.getByRole("button", { name: "Edit lines", exact: true }).click();
   await expect(editor.getByLabel("Description 1", { exact: true })).toHaveValue("Reviewed garden maintenance");
   await expect(editor.getByLabel("Unit price 1", { exact: true })).toHaveValue("450");
   expect(writes).toHaveLength(0);
-  page.once("dialog", dialog => dialog.accept());
+  const feedbackDecision21 = answerConfirmation(page, 'accept');
   await editor.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
+  await feedbackDecision21;
   expect(writes[0].body.clientId).toBe("c1");
   expect(writes[0].body.blocks).toEqual(expect.arrayContaining([expect.objectContaining({ description: "Reviewed garden maintenance", unitPrice: 450 })]));
   let savedRequests = 0;
   await page.route("**/api/invoices/d1/lines/ai-chat", async route => { savedRequests++; await route.fulfill({ json: { reply: "Saved invoice proposal", draftLines: [{ description: "Reviewed garden maintenance", quantity: 1, unitPrice: 450, taxRate: 21, sourceText: null }], invoiceNote: null, requiresSingleInvoice: false } }); });
   await editor.getByRole("button", { name: "Previous", exact: true }).click();
-  await editor.getByRole("button", { name: "AI Chat", exact: true }).click();
+  await editor.getByRole("group", { name: "Editing mode" }).getByRole("button", { name: "AI Chat", exact: true }).click();
   await input.fill("Review saved invoice");
   await input.press("Enter");
   await expect(editor.getByText("Saved invoice proposal", { exact: true })).toBeVisible();
@@ -990,7 +1013,7 @@ test("invoice AI generates unsaved proposals and blocks stale proposals", async 
   await editor.getByLabel("Client", { exact: true }).selectOption("c1");
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
-  await editor.getByRole("button", { name: "AI Chat", exact: true }).click();
+  await editor.getByRole("group", { name: "Editing mode" }).getByRole("button", { name: "AI Chat", exact: true }).click();
   const input = editor.getByLabel("Message for the invoice assistant", {
     exact: true,
   });
@@ -999,12 +1022,12 @@ test("invoice AI generates unsaved proposals and blocks stale proposals", async 
   await expect(
     editor.getByRole("button", { name: "Apply to editor", exact: true }),
   ).toBeEnabled();
-  await editor.getByRole("button", { name: "Manual", exact: true }).click();
+  await editor.getByRole("group", { name: "Editing mode" }).getByRole("button", { name: "Manual", exact: true }).click();
   await editor.getByRole("button", { name: "Item", exact: true }).click();
   await editor
     .getByLabel("Description 1", { exact: true })
     .fill("Manual repair");
-  await editor.getByRole("button", { name: "AI Chat", exact: true }).click();
+  await editor.getByRole("group", { name: "Editing mode" }).getByRole("button", { name: "AI Chat", exact: true }).click();
   await expect(
     editor.getByRole("button", { name: "Apply to editor", exact: true }),
   ).toBeDisabled();
@@ -1272,9 +1295,10 @@ for (const kind of ["invoice", "quotation"] as const) test(`${kind} final step s
   await expect(editor.getByText("The complete PDF requires a saved document. Opening this view does not save or issue it.")).toBeVisible();
   expect(writes).toHaveLength(0);
   expect(previews).toBe(0);
-  page.once("dialog", dialog => dialog.accept());
+  const feedbackDecision22 = answerConfirmation(page, 'accept');
   await editor.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect.poll(() => previews).toBeGreaterThan(0);
+  await feedbackDecision22;
   await expect(editor.locator(".hexora-pdf canvas").first()).toBeVisible();
   expect(writes).toHaveLength(1);
   if(isMobile) await editor.getByRole("tab", { name: "Summary", exact: true }).click();
@@ -1304,8 +1328,9 @@ for (const kind of ["receipts","presupuestos"] as const) test(`${kind} edit menu
  if(receipt) { await expect(editor.getByRole("button",{name:"New group",exact:true})).toHaveCount(0); await expect(editor.getByText("Payment status",{exact:true})).toHaveCount(0); await expect(editor.getByLabel("Document note",{exact:true})).toHaveCount(0); }
  await page.screenshot({path:info.outputPath(`${kind}-edit.png`),fullPage:true});
  await editor.getByRole("button",{name:"Continue",exact:true}).click();
- page.once("dialog",d=>d.accept());await editor.getByRole("button",{name:"Save draft",exact:true}).click();
- await expect(editor.getByText("Document saved and verified on the server.",{exact:true})).toBeVisible();
+ const feedbackDecision23 = answerConfirmation(page, 'accept');await editor.getByRole("button",{name:"Save draft",exact:true}).click();
+ await feedbackDecision23;
+  await expect(editor.getByText("Document saved and verified on the server.",{exact:true})).toBeVisible();
  if(info.project.name==="mobile") await editor.getByRole("tab",{name:"PDF",exact:true}).click();
  await expect(editor.locator(".hexora-pdf canvas").first()).toBeVisible();
  expect(writes).toHaveLength(1);expect(writes[0].path).toBe(`/${kind}/existing1${receipt?"":"/draft"}`);expect(writes[0].body).not.toHaveProperty("totals");expect(writes[0].body[receipt?"lines":"blocks"]).toMatchObject([{description:"Reviewed work"}]);
@@ -1378,4 +1403,103 @@ test("development shell refresh preserves the active receipt and React root", as
   expect(await page.evaluate(() => Reflect.get(window, "navigationTestMarker"))).toBe(marker);
   expect(errors).toEqual([]);
   expect(writes).toEqual([]);
+});
+
+test("long AI proposals keep acceptance accessible and open editable lines", async ({ page }, info) => {
+  if (info.project.name === "desktop") await page.setViewportSize({ width: 1318, height: 760 });
+  const { writes } = await setup(page);
+  await page.route("**/api/invoices/lines/ai-chat", route => route.fulfill({ json: {
+    reply: "Review these proposed services",
+    draftLines: Array.from({ length: 12 }, (_, i) => ({
+      description: `Garden maintenance service ${i + 1}: pruning, cleaning and irrigation inspection`,
+      quantity: i + 1, unitPrice: 35, taxRate: 21,
+    })),
+  } }));
+  await page.goto("./createInvoice");
+  const editor = page.locator(".document-editor");
+  await editor.getByLabel("Client", { exact: true }).selectOption("c1");
+  await editor.getByRole("button", { name: "Continue", exact: true }).click();
+  await editor.getByRole("button", { name: "Continue", exact: true }).click();
+
+  await editor.getByLabel("Message for the invoice assistant", { exact: true }).fill("Prepare twelve services");
+  await editor.getByLabel("Message for the invoice assistant", { exact: true }).press("Enter");
+  const apply = editor.getByRole("button", { name: "Apply and continue", exact: true });
+  await expect(apply).toBeEnabled();
+  if (info.project.name === "desktop") {
+    await expect(apply).toBeInViewport();
+    const body = editor.getByRole("region", { name: "Review proposal", exact: true });
+    expect(await body.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(apply).toBeInViewport();
+  }
+  const feedbackDecision24 = answerConfirmation(page, 'dismiss');
+  await apply.click();
+  await feedbackDecision24;
+  await expect(apply).toBeEnabled();
+  const feedbackDecision25 = answerConfirmation(page, 'accept');
+  await editor.getByRole("button", { name: "Apply and edit", exact: true }).click();
+  await feedbackDecision25;
+  await expect(editor.locator(".invoice-line-card")).toHaveCount(12);
+  const description = editor.getByLabel("Description 1", { exact: true });
+  if (await description.isHidden()) await editor.getByRole("button", { name: "Edit 1", exact: true }).click();
+  await description.fill("Reviewed garden maintenance");
+  await expect(description).toHaveValue("Reviewed garden maintenance");
+  const selectMode = async (name: string) => {
+    const summary = page.locator('.mobile-step-summary');
+    if(await summary.isVisible() && await summary.getAttribute('aria-expanded') === 'false') await summary.click();
+    await editor.locator('.workflow-stepper').getByRole('button', {name, exact:true}).click();
+    if(await summary.isVisible()) await summary.click();
+  };
+  await selectMode('AI Chat');
+  await editor.getByLabel('Message for the invoice assistant', {exact:true}).fill('Propose replacements');
+  await editor.getByLabel('Message for the invoice assistant', {exact:true}).press('Enter');
+  const feedbackDecision26 = answerConfirmation(page, 'accept');
+  await editor.getByRole('button',{name:'Discard proposal',exact:true}).click();
+  await selectMode('Manual');
+  if(await description.isHidden()) await editor.getByRole('button',{name:'Edit 1',exact:true}).click();
+  await feedbackDecision26;
+  await expect(description).toHaveValue('Reviewed garden maintenance');
+  expect(writes).toHaveLength(0);
+});
+
+test('invoice AI proposal refresh, discard and apply continue preserve editor data', async ({page}, info) => {
+  const {writes} = await setup(page);
+  let revision = 0;
+  await page.route('**/api/invoices/lines/ai-chat', route => route.fulfill({json: {
+    reply: 'Proposal ready for review',
+    draftLines: [{description: `Reviewed service ${++revision}`, quantity: 2, unit: 'hour', unitPrice: 35, taxRate: 21}],
+  }}));
+  await page.goto('./createInvoice');
+  const editor = page.locator('.document-editor');
+  await editor.getByLabel('Client', {exact:true}).selectOption('c1');
+  await editor.getByRole('button',{name:'Continue',exact:true}).click();
+  await editor.getByRole('button',{name:'Continue',exact:true}).click();
+  await expect(editor.getByRole('group',{name:'Editing mode'})).toHaveCount(0);
+  const input = editor.getByLabel('Message for the invoice assistant',{exact:true});
+  await input.fill('First line\nSecond line'); await input.press('Enter');
+  const proposal = editor.locator('.invoice-ai-proposal');
+  await expect(proposal).toContainText('Reviewed service 1');
+  await expect(editor.locator('.invoice-ai-pending')).toHaveCount(0);
+  await expect(editor.getByRole('button',{name:'Continue',exact:true})).toBeDisabled();
+  await input.fill('Update the proposal'); await input.press('Enter');
+  if(info.project.name === 'mobile') await editor.locator('.invoice-mobile-review').click();
+  await expect(proposal.getByText('Reviewed service 2', {exact:true})).toBeInViewport();
+  await expect(proposal).not.toContainText('Reviewed service 1');
+  await proposal.evaluate(async el => { await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))); });
+  await page.screenshot({path:info.outputPath('invoice-ai-proposal.png')});
+  const feedbackDecision27 = answerConfirmation(page, 'dismiss');
+  await proposal.getByRole('button',{name:'Discard proposal',exact:true}).click();
+  await feedbackDecision27;
+  await expect(proposal).toBeVisible();
+  const feedbackDecision28 = answerConfirmation(page, 'accept');
+  await proposal.getByRole('button',{name:'Discard proposal',exact:true}).click();
+  await feedbackDecision28;
+  await expect(proposal).toHaveCount(0);
+  await input.fill('Generate again'); await input.press('Enter');
+  await autoConfirm(page);
+  await editor.getByRole('button',{name:'Apply and continue',exact:true}).click();
+  await expect(editor.locator('.document-review-layout')).toBeVisible();
+  await expect(editor.locator('.document-review-layout')).toContainText('Reviewed service 3');
+  stopAutoConfirm(page);
+  expect(writes.filter(w => w.method === 'POST' && w.path === '/invoices')).toHaveLength(1);
 });

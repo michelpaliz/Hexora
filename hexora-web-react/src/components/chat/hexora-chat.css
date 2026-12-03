@@ -15,3 +15,11 @@
   .hexora-chat-composer[data-inline] > button { width:44px; min-width:44px; height:44px; min-height:44px; }
   .hexora-chat-composer[data-inline] textarea { min-height:44px; font-size:16px; }
 }
+
+.hexora-voice-status { display: block; flex-basis: 100%; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.hexora-chat-composer [aria-pressed="true"] { color: var(--primary); background: var(--selected-tab); }
+/* Textareas are content-sized by useAutosizeTextarea; flex parents must not squash text. */
+.hexora-chat-composer textarea { box-sizing: border-box; flex-shrink: 0; overflow-x: hidden; overflow-y: auto; }
+@media (max-width: 700px), (pointer: coarse) {
+  .hexora-chat-composer textarea { font-size: 16px; }
+}

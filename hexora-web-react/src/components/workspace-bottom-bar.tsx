@@ -7,6 +7,8 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Menu,
+  MoreHorizontal,
   ArrowLeft,
   CloudSun,
   Download,
@@ -25,6 +27,8 @@ import { Button } from "./ui/button";
 import { Help } from "./ui/tooltip";
 import { NavigationIcon } from "./navigation-icon";
 import { IdentityAvatar } from "./identity-avatar";
+import { useDownloadJobs } from "@/features/downloads/use-download-jobs";
+import { DownloadsPanel } from "@/features/downloads/downloads-panel";
 
 export const weatherSchema = z.object({
   location: z.string(),
@@ -39,6 +43,7 @@ export const weatherSchema = z.object({
 });
 
 export function WorkspaceBottomBar({
+  onMenu,
   business,
   businesses,
   onBusiness,
@@ -54,6 +59,7 @@ export function WorkspaceBottomBar({
   onTogglePosition,
   positionDisabled,
 }: {
+  onMenu?: () => void;
   business: Business;
   businesses: Business[];
   onBusiness: (id: string) => void;
@@ -70,6 +76,7 @@ export function WorkspaceBottomBar({
   positionDisabled: boolean;
 }) {
   const { t, locale } = useLocale();
+  const [mobileActions, setMobileActions] = useState(false);
   const { user } = useSession();
   const moveLabel =
     locale === "es"
@@ -94,7 +101,7 @@ export function WorkspaceBottomBar({
       const viewport = window.visualViewport;
       const top = viewport?.offsetTop ?? 0;
       const bottom = top + (viewport?.height ?? window.innerHeight);
-      const isTop =
+      const isTop = matchMedia("(max-width: 700px)").matches ||
         bar
           .closest("[data-bar-position]")
           ?.getAttribute("data-bar-position") === "top";
@@ -156,8 +163,36 @@ export function WorkspaceBottomBar({
   });
   const day = weather.data?.forecast[0];
   const name = user.name || user.userName;
-  const toggle = (value: typeof panel) =>
+  const tr = (es: string, en: string) => (locale === "es" ? es : en);
+  const downloads = useDownloadJobs({
+    scope: `${entityId(user)}:${entityId(business)}`,
+    groupId: entityId(business),
+    tr,
+  });
+  // Files that become ready while the panel is open count as seen.
+  useEffect(() => {
+    if (panel === "downloads" && downloads.newReady) downloads.markSeen();
+  }, [panel, downloads.newReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = (value: typeof panel) => {
+    if (value === "downloads" && panel !== "downloads") {
+      downloads.markSeen();
+      if (!downloads.jobs.isFetching) void downloads.jobs.refetch();
+    }
     setPanel(panel === value ? null : value);
+  };
+  const downloadsState = [
+    downloads.newReady
+      ? tr(`${downloads.newReady} listas`, `${downloads.newReady} ready`)
+      : "",
+    downloads.active
+      ? tr(`${downloads.active} en preparación`, `${downloads.active} in progress`)
+      : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const downloadsLabel = downloadsState
+    ? `${t("barDownloads")}: ${downloadsState}`
+    : t("barDownloads");
   const action = (
     label: string,
     icon: ReactNode,
@@ -179,15 +214,17 @@ export function WorkspaceBottomBar({
   return (
     <footer
       ref={barRef}
-      className={`global-bottom-bar ${collapsed ? "bar-collapsed" : ""} ${panel ? "bar-panel-open" : ""}`}
+      className={`global-bottom-bar ${mobileActions ? "mobile-actions-open" : ""} ${collapsed ? "bar-collapsed" : ""} ${panel ? "bar-panel-open" : ""}`}
       aria-label={t("workspaceBar")}
       onKeyDown={(event) => {
+        if (event.key === "Escape") setMobileActions(false);
         if (event.key === "Escape" && panel) {
           document.getElementById(`bottom-${panel}`)?.focus();
           setPanel(null);
         }
       }}
     >
+      <Button className="mobile-chrome-control" variant="ghost" size="icon" aria-label={t("menu")} onClick={onMenu}><Menu size={20}/></Button>
       <Help label={t("chooseBusiness")}>
         <Button
           variant="ghost"
@@ -221,6 +258,7 @@ export function WorkspaceBottomBar({
           {day && <strong>{`${new Intl.NumberFormat(locale).format(day.minTemp)}–${new Intl.NumberFormat(locale).format(day.maxTemp)} °C`}</strong>}
         </a>
       </Help>
+      <Button className="mobile-chrome-control" variant="ghost" size="icon" aria-label={locale === "es" ? "Más acciones" : "More actions"} aria-expanded={mobileActions} onClick={() => setMobileActions(!mobileActions)}><MoreHorizontal size={20}/></Button>
       <div className="bottom-actions">
       <Help label={moveLabel}>
         <Button
@@ -263,20 +301,27 @@ export function WorkspaceBottomBar({
               aria-expanded={panel === item}
               aria-controls={panel === item ? "workspace-bar-panel" : undefined}
               aria-haspopup={item === "members" && onMembers ? undefined : "dialog"}
-              aria-label={t(
+              aria-label={
                 item === "downloads"
-                  ? "barDownloads"
-                  : item === "members"
-                    ? "barMembers"
-                    : "barPreferences",
-              )}
+                  ? downloadsLabel
+                  : t(item === "members" ? "barMembers" : "barPreferences")
+              }
+              className={item === "downloads" ? "bottom-downloads-button" : undefined}
+              data-active={item === "downloads" && downloads.active ? true : undefined}
               onClick={() => {
                 if (item === "members" && onMembers) { setPanel(null); onMembers(); }
                 else toggle(item as "downloads" | "members" | "preferences");
               }}
             >
               {item === "downloads" ? (
-                <Download size={20} />
+                <>
+                  <Download size={20} />
+                  {downloads.newReady > 0 && (
+                    <span className="bottom-downloads-badge" aria-hidden="true">
+                      {downloads.newReady > 9 ? "9+" : downloads.newReady}
+                    </span>
+                  )}
+                </>
               ) : item === "members" ? (
                 <Users size={20} />
               ) : (
@@ -369,6 +414,8 @@ export function WorkspaceBottomBar({
                 {t("signOut")}
               </Button>
             </>
+          ) : panel === "downloads" ? (
+            <DownloadsPanel downloads={downloads} locale={locale} tr={tr} />
           ) : (
             <>
               <p>{t("barLegacy")}</p>

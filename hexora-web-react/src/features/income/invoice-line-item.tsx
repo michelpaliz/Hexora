@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useRef } from "react";
 import {
   ChevronDown,
@@ -219,8 +220,8 @@ export function InvoiceLineItem({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => {
-                if (window.confirm(t("docRemoveConfirm")))
+              onClick={async () => {
+                if ((await confirmMessage(t("docRemoveConfirm"), "delete")))
                   setLines(lines.filter((item) => item.key !== line.key));
               }}
             >

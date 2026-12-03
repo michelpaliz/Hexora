@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -50,8 +51,8 @@ export function MailCompose() {
       ),
     retry: false,
   });
-  function close() {
-    if (m.discard()) {
+  async function close() {
+    if ((await m.discard())) {
       m.reset();
       useWorkspace.getState().setMailFilters({ panel: "mail" });
     }
@@ -83,12 +84,10 @@ export function MailCompose() {
       return;
     }
     if (
-      !window.confirm(
-        text(
+      !(await confirmMessage(text(
           `Send this email to ${mode === "reply" ? v.to : to.join(", ")}?${cc.length ? ` CC: ${cc.join(", ")}.` : ""}${bcc.length ? ` BCC: ${bcc.join(", ")}.` : ""}${mode === "new" && documents.ids.length ? `\nInvoice PDFs: ${documents.selected.map(row => `${row.invoiceNumber || row.id} (${row.clientName})`).join(", ")}` : ""}`,
           `¿Enviar este correo a ${mode === "reply" ? v.to : to.join(", ")}?${cc.length ? ` CC: ${cc.join(", ")}.` : ""}${bcc.length ? ` CCO: ${bcc.join(", ")}.` : ""}${mode === "new" && documents.ids.length ? `\nPDF de facturas: ${documents.selected.map(row => `${row.invoiceNumber || row.id} (${row.clientName})`).join(", ")}` : ""}`,
-        ),
-      )
+        ), "send"))
     )
       return;
     await m.run(
@@ -258,19 +257,17 @@ export function MailCompose() {
             aria-label={text("Use template", "Usar plantilla")}
             value=""
             disabled={!templates.isSuccess}
-            onChange={(e) => {
+            onChange={async (e) => {
               const template = templates.data?.items.find(
                 (i) => i.id === e.target.value,
               );
               if (
                 template &&
                 (!(v.text || v.html) ||
-                  window.confirm(
-                    text(
+                  (await confirmMessage(text(
                       "Replace the current message with this template?",
                       "¿Sustituir el mensaje por esta plantilla?",
-                    ),
-                  ))
+                    ), "replace")))
               )
                 m.change({
                   text: template.text || "",

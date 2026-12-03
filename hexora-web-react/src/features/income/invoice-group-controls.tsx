@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import {
   CalendarDays,
   Building2,
@@ -88,12 +89,12 @@ export function InvoiceGroupForm({
               matchingInvoiceGroup(lines, kind, value)?.key !== group.key
             )
           }
-          onClick={() => {
+          onClick={async () => {
             if (
               group &&
               kind !== "custom" &&
               value !== group.raw.groupValue &&
-              !window.confirm(t("invoiceInheritanceConfirm"))
+              !(await confirmMessage(t("invoiceInheritanceConfirm"), "apply"))
             )
               return;
             const existing = !group && matchingInvoiceGroup(lines, kind, value);
@@ -222,14 +223,12 @@ export function InvoiceGroupHeader({
           role="menuitem"
           type="button"
           disabled={!!group.raw.uiDerived && members.length > 0}
-          onClick={() => {
+          onClick={async () => {
             if (
               !members.length ||
-              window.confirm(
-                locale === "es"
+              (await confirmMessage(locale === "es"
                   ? "¿Eliminar el grupo? Se conservará todo su contenido sin agrupar."
-                  : "Remove this group? All its content will be kept outside the group.",
-              )
+                  : "Remove this group? All its content will be kept outside the group.", "delete"))
             )
               change(removeInvoiceGroup(lines, group));
           }}

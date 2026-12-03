@@ -107,3 +107,23 @@ Global accordion validation (2026-12-03): production build and 9 navigation mode
 checks passed. Desktop/mobile fixture checks cover default category collapse,
 Calendar access, descendant restoration, route/tab preservation, opt-out and
 preference persistence. Live authenticated validation remains pending.
+
+## Sidebar motion
+
+Use the shared `AnimatedCollapse` grid shell (used by the recursive navigation) for categories and recursive
+submenus, including compact flyouts. Animate intrinsic height (0fr/1fr) and opacity
+as a group, without height measurements, max-height caps or per-item staggering.
+Global theme tokens: `--motion-fast: 120ms` (colour/hover), `--motion-normal: 200ms`
+(expansion/chevrons), `--motion-collapse: 180ms` (collapse), `--motion-panel: 250ms`
+(panels), `--motion-easing: cubic-bezier(0.4, 0, 0.2, 1)`.
+Sibling changes run simultaneously; reversal cancels pending unmounts. Closed
+content is immediately inert/aria-hidden and unmounts after collapse. The active
+label uses the same grid transition. Reduced motion removes transitions and exit
+retention. Preserve all disclosure preferences, routes and selected-state styling.
+
+Validation (2026-12-03): 25 desktop/mobile navigation browser checks passed, with
+one desktop-only check skipped on mobile. Fixtures cover simultaneous height
+changes, rapid reversal, collapsed descendant removal, reduced motion, themes,
+compact flyouts, permissions, route selection and scroll retention. React type
+checking, production build and 266 unit tests passed (one existing skip). This is
+local fixture validation; deployment and live authenticated validation are pending.

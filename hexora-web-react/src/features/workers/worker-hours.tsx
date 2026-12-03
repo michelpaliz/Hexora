@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { DataTable } from "@/components/data-table";
 import { RowActions } from "@/components/row-actions";
 import { CalendarDays, Clock, CheckCircle2 } from "lucide-react";
@@ -111,12 +112,12 @@ export function WorkerHours({
       .slice(0, -1);
   };
   const editorBusy = !!(draft?.busy || draft?.uncertain);
-  const startEditor = (entry?: TimeEntry, advance = false, day?: string) => {
+  const startEditor = async (entry?: TimeEntry, advance = false, day?: string) => {
     if (
       !canManage ||
       editorBusy ||
       (draft?.dirty &&
-        !confirm(es ? "¿Descartar los cambios?" : "Discard changes?"))
+        !(await confirmMessage(es ? "¿Descartar los cambios?" : "Discard changes?", "discard")))
     )
       return;
     useWorkspace.getState().setWorkerDraft(draftKey, {
@@ -149,9 +150,7 @@ export function WorkerHours({
       !entry.id ||
       actionBusy.current ||
       editorBusy ||
-      !confirm(
-        es ? "¿Eliminar este registro de horas?" : "Delete this time entry?",
-      )
+      !(await confirmMessage(es ? "¿Eliminar este registro de horas?" : "Delete this time entry?", "delete"))
     )
       return;
     actionBusy.current = true;

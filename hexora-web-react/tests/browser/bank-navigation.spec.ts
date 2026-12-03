@@ -1,3 +1,4 @@
+import { answerConfirmation, autoConfirm } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 async function setup(page: Page, denied = false) {
   const calls: string[] = [];
@@ -142,15 +143,17 @@ test("Excel import requires explicit confirmation and sends business scope", asy
       buffer: Buffer.from("fixture"),
     });
   expect(uploads).toHaveLength(0);
-  page.once("dialog", (d) => d.dismiss());
+  const feedbackDecision1 = answerConfirmation(page, 'dismiss');
   await page
     .getByRole("button", { name: "Import statement", exact: true })
     .click();
+  await feedbackDecision1;
   expect(uploads).toHaveLength(0);
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision2 = answerConfirmation(page, 'accept');
   await page
     .getByRole("button", { name: "Import statement", exact: true })
     .click();
+  await feedbackDecision2;
   await expect(page.getByRole("status")).toContainText("Statement imported");
   expect(uploads).toHaveLength(1);
   expect(uploads[0]).toContain('name="groupId"\r\n\r\ng1');
@@ -193,7 +196,7 @@ test("failed import retains file and blocks an uncertain duplicate", async ({
       mimeType: "application/octet-stream",
       buffer: Buffer.from("fixture"),
     });
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page
     .getByRole("button", { name: "Import statement", exact: true })
     .click();

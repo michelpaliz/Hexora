@@ -1,3 +1,4 @@
+import { ResponsiveStepper } from "@/components/mobile-navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, CalendarDays, CheckCircle2, FileText, UserRound } from "lucide-react";
 import "./recurrence-wizard.css";
@@ -211,7 +212,7 @@ export default function RecurrenceEditor({
         >
           <ArrowLeft size={18} />
         </Button>
-        <nav aria-label={tr("Pasos de recurrencia", "Recurrence steps")}>
+        <ResponsiveStepper current={editing ? [3,2,5,6,4].indexOf(step) : step} total={editing ? 5 : steps.length} label={editing ? ({3:tr("Regla", "Rule"),2:tr("Plantilla", "Template"),5:tr("Generadas", "Generated"),6:tr("Actividad", "Activity"),4:tr("Revisar cambios", "Review changes")}[step] || "") : steps[step]}><nav aria-label={tr("Pasos de recurrencia", "Recurrence steps")}>
           <ol>
             {(editing ? [tr("Regla", "Rule"), tr("Plantilla", "Template"), tr("Generadas", "Generated"), tr("Actividad", "Activity"), tr("Revisar cambios", "Review changes")] : steps).map((label, itemIndex) => {
               const index = editing ? [3, 2, 5, 6, 4][itemIndex] : itemIndex;
@@ -229,7 +230,7 @@ export default function RecurrenceEditor({
               </li>
             ); })}
           </ol>
-        </nav>
+        </nav></ResponsiveStepper>
         <span className="recurrence-draft-state" role="status">
           {busy
             ? t("loading")

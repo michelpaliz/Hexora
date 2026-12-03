@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import "./proposals.css";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -270,13 +271,13 @@ export function ProposalOperations({
       )}
       {values.resultId && (
         <Button
-          onClick={() => {
+          onClick={async () => {
             const kind =
               values.resultKind === "receipt" ? "receipt" : "invoice";
             const store = useWorkspace.getState(),
               old = store.documentEditors[kind];
             if (old?.busy || old?.uncertain) return;
-            if (old?.dirty && !confirm(w.t("docLeave"))) return;
+            if (old?.dirty && !(await confirmMessage(w.t("docLeave"), "discard"))) return;
             store.setDocumentEditor(kind, { id: values.resultId });
             void navigate(
               kind === "receipt" ? "/createReceipt" : "/createInvoice",

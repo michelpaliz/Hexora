@@ -54,6 +54,7 @@ const schema = z
       .nullish()
       .catch(null),
     notes: z.string().nullish(),
+    internalNotes: z.string().nullish(),
     currency: z
       .string()
       .regex(/^[A-Z]{3}$/)
@@ -114,6 +115,7 @@ export type DocumentForm = {
   currency?: string;
   localDueDate?: string;
   notes: string;
+  internalNotes?: string;
   reason: string;
   lines: EditorLine[];
   linesDirty?: boolean;
@@ -122,6 +124,8 @@ export type DocumentForm = {
   source?: DocumentRecord;
 };
 export type EditorState = {
+  lastSavedSnapshot?: string;
+  lastSavedAt?: string;
   lineMode?: "manual" | "ai" | "json";
   invoiceJson?: string;
   invoiceJsonError?: string;
@@ -258,6 +262,7 @@ export function formFromDocument(
     clientId: doc.clientId || "",
     issueDate: doc.issueDate?.slice(0, 10) || "",
     notes: doc.notes || "",
+    internalNotes: doc.internalNotes || "",
     reason: "",
     lines: (kind === "receipt" ? (doc.lines ?? []) : (doc.blocks ?? [])).map(
       (raw) => ({
@@ -472,6 +477,7 @@ export function documentPayload(
       ? { issueDate: form.issueDate || null }
       : {}),
     notes: form.notes,
+    ...(kind === "invoice" && form.source?.status !== "issued" && form.internalNotes !== undefined ? { internalNotes: form.internalNotes } : {}),
     ...(kind === "invoice" && form.groupingMode
       ? {
           grouping: {
@@ -501,6 +507,7 @@ export function documentRevision(doc: DocumentRecord) {
     doc.issueDate,
     doc.currency,
     doc.notes,
+    doc.internalNotes,
     doc.grouping,
     doc.blocks,
     doc.lines,

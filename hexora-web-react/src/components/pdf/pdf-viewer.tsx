@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist";
 // Bundle the module worker as JavaScript so static hosts serve a script MIME type.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?worker&url";
-import { ChevronLeft, ChevronRight, PanelLeft, Minus, Plus, Maximize, Minimize, Printer, Download, MoveHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, PanelLeft, Minus, Plus, Maximize, Minimize, Printer, Download, MoveHorizontal, MoveVertical, RefreshCw } from "lucide-react";
 import { useLocale } from "@/i18n";
 import { Help } from "../ui/tooltip";
 import { PreviewHeader, type PreviewHeaderOptions } from "./preview-header";
@@ -56,23 +56,30 @@ function Page({ pdf, number, width, root, label }: { pdf: PDFDocumentProxy; numb
   return <div ref={host} className="hexora-pdf-page" data-page={number} style={{ width, height: width * ratio }}>{error && <p role="alert">{label} — PDF error</p>}</div>;
 }
 
-export default function PdfViewer({ url, filename, header }: { url: string; filename: string; header?: PreviewHeaderOptions }) {
+/** Zoom is a numeric scale or a fit mode recomputed from the available space. */
+type Zoom = number | "width" | "page";
+const savedZoom = new Map<string, Zoom>();
+export default function PdfViewer({ url, filename, header, viewKey }: { url: string; filename: string; header?: PreviewHeaderOptions; viewKey?: string }) {
   const { locale } = useLocale();
   const tr = (es: string, en: string) => locale === "es" ? es : en;
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState(1);
-  const [zoom, setZoom] = useState<number | null>(null);
+  const [zoom, setZoomState] = useState<Zoom>(() => (viewKey && savedZoom.get(viewKey)) || "width");
+  const setZoom = (next: Zoom) => { if (viewKey) savedZoom.set(viewKey, next); setZoomState(next); };
   const [naturalWidth, setNaturalWidth] = useState(612);
+  const [naturalHeight, setNaturalHeight] = useState(792);
   const [thumbs, setThumbs] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [width, setWidth] = useState(0);
   const [scroll, setScroll] = useState<HTMLDivElement | null>(null);
   const [viewportWidth, setViewportWidth] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
   const [thumbRoot, setThumbRoot] = useState<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
+  const mobileExpandButton = useRef<HTMLButtonElement>(null);
   const printFrames = useRef(new Set<HTMLIFrameElement>());
   useEffect(() => () => { printFrames.current.forEach(frame => frame.remove()); printFrames.current.clear(); }, []);
   const currentPage = useRef(page);
@@ -80,13 +87,16 @@ export default function PdfViewer({ url, filename, header }: { url: string; file
   useEffect(() => {
     let disposed = false;
     setError(false);
+    setPdf(undefined);
+    setPage(1);
+    setZoomState((viewKey && savedZoom.get(viewKey)) || "width");
     if (!url.startsWith("blob:")) { setError(true); return; }
     const task = getDocument({ url, cMapUrl: `${import.meta.env.BASE_URL}pdfjs/cmaps/`, cMapPacked: true, standardFontDataUrl: `${import.meta.env.BASE_URL}pdfjs/standard_fonts/`, wasmUrl: `${import.meta.env.BASE_URL}pdfjs/wasm/` });
     void task.promise.then(async doc => {
       if (disposed) return;
       setPdf(doc);
       const first = await doc.getPage(1);
-      if (!disposed) setNaturalWidth(first.getViewport({ scale: 1 }).width);
+      if (!disposed) { const natural = first.getViewport({ scale: 1 }); setNaturalWidth(natural.width); setNaturalHeight(natural.height); }
     }).catch(() => { if (!disposed) setError(true); });
     return () => { disposed = true; void task.destroy(); };
   }, [url, attempt]);
@@ -99,13 +109,15 @@ export default function PdfViewer({ url, filename, header }: { url: string; file
   const showThumbs = thumbs && width >= 640;
   useEffect(() => {
     if (!scroll) return;
-    const observer = new ResizeObserver(() => setViewportWidth(scroll.clientWidth));
+    const observer = new ResizeObserver(() => { setViewportWidth(scroll.clientWidth); setViewportHeight(scroll.clientHeight); });
     observer.observe(scroll);
     return () => observer.disconnect();
   }, [scroll]);
   const fitWidth = Math.max(100, (viewportWidth || width - (showThumbs ? 126 : 0)) - 32);
-  const pageWidth = zoom === null ? fitWidth : naturalWidth * zoom;
-  const scale = zoom ?? fitWidth / naturalWidth;
+  // Whole page visible: limited by both the available width and height.
+  const fitPage = viewportHeight > 0 ? Math.max(100, Math.min(fitWidth, (viewportHeight - 32) * naturalWidth / naturalHeight)) : fitWidth;
+  const pageWidth = zoom === "width" ? fitWidth : zoom === "page" ? fitPage : naturalWidth * zoom;
+  const scale = pageWidth / naturalWidth;
   const go = (n: number) => {
     const target = Math.max(1, Math.min(pdf?.numPages || 1, n));
     scroll?.querySelector<HTMLElement>(`[data-page="${target}"]`)?.scrollIntoView({ block: "start", inline: "nearest" });
@@ -129,7 +141,7 @@ export default function PdfViewer({ url, filename, header }: { url: string; file
   }, [expanded, pageWidth, scroll]);
   const toggleExpanded = () => {
     if (!host.current) return;
-    if (!expanded) { setZoom(scale); host.current.showPopover(); } else host.current.hidePopover();
+    if (!expanded) { setZoomState(scale); host.current.showPopover(); } else host.current.hidePopover();
   };
   const print = () => {
     // Print-only native frame: prints the original authorized bytes, never canvas screenshots.
@@ -148,15 +160,21 @@ export default function PdfViewer({ url, filename, header }: { url: string; file
   };
   const action = (label: string, icon: ReactNode, onClick: () => void, disabled = false, active = false) => <Help label={label}><button type="button" aria-label={label} title={label} aria-pressed={active || undefined} onClick={onClick} disabled={disabled}>{icon}</button></Help>;
   const secondary = <>
+    <div className="pdf-overflow-navigation">
+      {action(tr("Página anterior", "Previous page"), <ChevronLeft size={18}/>, () => go(page - 1), !pdf || page === 1)}
+      {action(tr("Página siguiente", "Next page"), <ChevronRight size={18}/>, () => go(page + 1), !pdf || page === pdf.numPages)}
+    </div>
     {action(tr("Miniaturas", "Thumbnails"), <PanelLeft size={18}/>, () => setThumbs(!thumbs), width < 640, showThumbs)}
-    {action(tr("Ajustar al ancho", "Fit to width"), <MoveHorizontal size={18}/>, () => setZoom(null))}
+    {action(tr("Ajustar al ancho", "Fit to width"), <MoveHorizontal size={18}/>, () => setZoom("width"), false, zoom === "width")}
+    {action(tr("Ajustar a la página", "Fit to page"), <MoveVertical size={18}/>, () => setZoom("page"), false, zoom === "page")}
     {action(tr("Imprimir PDF", "Print PDF"), <Printer size={18}/>, print, !pdf)}
     <Help label={tr("Descargar PDF", "Download PDF")}><a href={url} download={filename} aria-label={tr("Descargar PDF", "Download PDF")}><Download size={18}/></a></Help>
   </>;
-  return <div ref={host} className="hexora-pdf" popover="manual" role={expanded ? "dialog" : undefined} aria-modal={expanded || undefined} aria-label={tr("Vista previa del PDF", "PDF preview")} onToggle={event => {
+  return <div ref={host} className={`hexora-pdf ${header ? "pdf-with-header" : ""}`} popover="manual" role={expanded ? "dialog" : undefined} aria-modal={expanded || undefined} aria-label={tr("Vista previa del PDF", "PDF preview")} onToggle={event => {
     const open = event.newState === "open";
     setExpanded(open);
-    expandButton.current?.focus();
+    const target = mobileExpandButton.current?.getClientRects().length ? mobileExpandButton.current : expandButton.current;
+    target?.focus();
   }} onKeyDown={event => {
     if (event.key === "Tab" && expanded && host.current) {
       const controls = Array.from(host.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], summary, [tabindex="0"]')).filter(el => el.getClientRects().length > 0);
@@ -168,20 +186,17 @@ export default function PdfViewer({ url, filename, header }: { url: string; file
   }}>
     {header && <PreviewHeader {...header} onExpand={toggleExpanded} expanded={expanded} expandRef={expandButton}/>}
     <div className={`hexora-pdf-toolbar ${header ? "pdf-review-toolbar" : ""}`} role="toolbar" aria-label={tr("Herramientas PDF", "PDF tools")}>
-      {header ? action(tr("Miniaturas", "Thumbnails"), <PanelLeft size={18}/>, () => setThumbs(!thumbs), width < 640, showThumbs) : <div className="hexora-pdf-secondary">{secondary}</div>}
-      {action(tr("Página anterior", "Previous page"), <ChevronLeft size={18}/>, () => go(page - 1), !pdf || page === 1)}
-      <span aria-live="polite">{page} / {pdf?.numPages ?? "—"}</span>
-      {action(tr("Página siguiente", "Next page"), <ChevronRight size={18}/>, () => go(page + 1), !pdf || page === pdf.numPages)}
+      <div className="hexora-pdf-secondary">{secondary}</div>
+      <div className="pdf-page-navigation">
+        {action(tr("Página anterior", "Previous page"), <ChevronLeft size={18}/>, () => go(page - 1), !pdf || page === 1)}
+        <span aria-live="polite">{page} / {pdf?.numPages ?? "—"}</span>
+        {action(tr("Página siguiente", "Next page"), <ChevronRight size={18}/>, () => go(page + 1), !pdf || page === pdf.numPages)}
+      </div>
       {action(tr("Reducir zoom", "Zoom out"), <Minus size={18}/>, () => setZoom(Math.max(.25, scale - .1)), !pdf || scale <= .25)}
       <span>{Math.round(scale * 100)}%</span>
       {action(tr("Aumentar zoom", "Zoom in"), <Plus size={18}/>, () => setZoom(Math.min(3, scale + .1)), !pdf || scale >= 3)}
-      {header ? <>
-        {action(tr("Ajustar al ancho", "Fit to width"), <MoveHorizontal size={18}/>, () => setZoom(null))}
-        <a href={url} download={filename} aria-label={tr("Descargar PDF", "Download PDF")} title={tr("Descargar PDF", "Download PDF")}><Download size={18}/></a>
-        <span className="pdf-toolbar-spacer"/>
-        {action(tr("Imprimir PDF", "Print PDF"), <Printer size={18}/>, print, !pdf)}
-      </> : <Help label={expanded ? tr("Reducir vista previa", "Restore preview") : tr("Ampliar vista previa", "Expand preview")}><button ref={expandButton} type="button" onClick={toggleExpanded} aria-label={expanded ? tr("Reducir vista previa", "Restore preview") : tr("Ampliar vista previa", "Expand preview")}>{expanded ? <Minimize size={18}/> : <Maximize size={18}/>}</button></Help>}
-      {!header && <details className="hexora-pdf-overflow"><summary aria-label={tr("Más acciones PDF", "More PDF actions")}>•••</summary><div>{secondary}</div></details>}
+      <Help label={expanded ? tr("Reducir vista previa", "Restore preview") : tr("Ampliar vista previa", "Expand preview")}><button ref={header ? mobileExpandButton : expandButton} className={header ? "pdf-mobile-expand" : undefined} type="button" onClick={toggleExpanded} aria-label={expanded ? tr("Reducir vista previa", "Restore preview") : tr("Ampliar vista previa", "Expand preview")}>{expanded ? <Minimize size={18}/> : <Maximize size={18}/>}</button></Help>
+      <details className="hexora-pdf-overflow"><summary aria-label={tr("Más acciones PDF", "More PDF actions")}>•••</summary><div>{secondary}{header?.onRefresh && action(tr("Actualizar PDF", "Refresh PDF"), <RefreshCw size={18}/>, header.onRefresh, header.refreshing)}</div></details>
     </div>
     {error ? <div role="alert">{tr("No se pudo mostrar el PDF.", "The PDF could not be displayed.")} <button type="button" onClick={() => { setPdf(undefined); setAttempt(attempt + 1); }}>{tr("Reintentar", "Retry")}</button></div> : !pdf ? <p role="status">{tr("Cargando PDF…", "Loading PDF…")}</p> : null}
     <div className="hexora-pdf-body">

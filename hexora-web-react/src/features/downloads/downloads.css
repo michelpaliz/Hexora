@@ -1,0 +1,130 @@
+/* Workspace bar Downloads popover content. */
+/* The bar popover owns the width (340px); content must shrink to fit it. */
+.downloads-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+}
+.downloads-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.downloads-list {
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  max-height: min(260px, var(--popover-available-height, 260px));
+}
+.downloads-list[data-all] {
+  max-height: min(420px, calc(var(--popover-available-height, 520px) - 120px));
+}
+.downloads-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.downloads-row:last-child {
+  border-bottom: 0;
+}
+.downloads-row-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.downloads-row-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.downloads-row-text strong,
+.downloads-row-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.downloads-row-text strong {
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.downloads-row-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.downloads-row[data-status="failed"] small {
+  color: var(--bank-negative);
+}
+.downloads-row[data-status="expired"] .downloads-row-text {
+  opacity: 0.7;
+}
+.downloads-empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.downloads-empty p {
+  margin: 0;
+}
+.downloads-toggle {
+  align-self: flex-start;
+  padding-inline: 4px;
+}
+.downloads-note {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.downloads-panel [data-spin] {
+  animation: hexora-downloads-spin 900ms linear infinite;
+}
+@keyframes hexora-downloads-spin {
+  to { rotate: 360deg; }
+}
+/* Bar button: newly ready badge and an activity ring while jobs run. */
+.bottom-downloads-button {
+  position: relative;
+}
+.bottom-downloads-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.bottom-downloads-button[data-active]::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1.5px solid transparent;
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: hexora-downloads-spin 1.2s linear infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .downloads-panel [data-spin],
+  .bottom-downloads-button[data-active]::after {
+    animation-duration: 3s;
+  }
+}

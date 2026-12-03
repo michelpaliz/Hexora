@@ -1,3 +1,4 @@
+import { answerConfirmation } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 async function setup(page: Page, readOnly = false) {
   const writes: string[] = [];
@@ -73,11 +74,13 @@ test("conversion selects issued structured quotations and requires confirmation"
   await expect(source.locator("option")).toHaveCount(3);
   await expect(source).not.toContainText("P-1");
   await source.selectOption("quote");
-  page.once("dialog",d=>d.dismiss());
+  const feedbackDecision1 = answerConfirmation(page, 'dismiss');
   await page.getByRole("button",{name:"Review and confirm",exact:true}).click();
+  await feedbackDecision1;
   expect(writes).toEqual([]);
-  page.once("dialog",d=>d.accept());
+  const feedbackFinal = answerConfirmation(page, 'accept');
   await page.getByRole("button",{name:"Review and confirm",exact:true}).click();
+  await feedbackFinal;
   await expect.poll(()=>writes.length).toBe(1);
 });
 test("read-only listings expose neither creation nor conversion", async ({page}) => {
@@ -93,8 +96,9 @@ test("conversion refuses a source whose type changed after selection", async ({p
   await select(page,"Quotations","Convert quotation");
   await page.getByRole("combobox",{name:"Issued document",exact:true}).selectOption("quote");
   await page.route("**/api/presupuestos/quote", route => route.fulfill({json:{_id:"quote",groupId:"g1",status:"issued",presupuestoKind:"document"}}));
-  page.once("dialog",d=>d.accept());
+  const feedbackDecision3 = answerConfirmation(page, 'accept');
   await page.getByRole("button",{name:"Review and confirm",exact:true}).click();
+  await feedbackDecision3;
   await expect(page.getByText("Could not complete. Review the data and try again.",{exact:true})).toBeVisible();
   expect(writes).toEqual([]);
 });

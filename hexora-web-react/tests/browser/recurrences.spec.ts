@@ -1,3 +1,4 @@
+import { answerConfirmation } from './confirmation-test';
 import {closeToolbarFilters} from "./toolbar-helpers";
 import { test, expect, type Page } from "@playwright/test";
 test("recurrence header menus combine with existing list filters", async ({
@@ -357,8 +358,9 @@ test("create requires a current server preview, confirms and saves once", async 
   await page
     .getByRole("button", { name: "Review schedule and amounts" })
     .click();
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision1 = answerConfirmation(page, 'accept');
   await page.getByRole("button", { name: "Confirm and save" }).click();
+  await feedbackDecision1;
   await expect(
     page.getByRole("heading", { name: "New maintenance" }),
   ).toBeVisible();
@@ -389,8 +391,9 @@ test("preview and uncertain-save errors retain the form and block duplicate writ
   flags.failPreview = false;
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   flags.failSave = true;
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision2 = answerConfirmation(page, 'accept');
   await page.getByRole("button", { name: "Confirm and save" }).click();
+  await feedbackDecision2;
   await expect(page.getByRole("alert")).toContainText("Uncertain result");
   await expect(page.locator(".recurrence-client-chip")).toContainText("Brisas");
   await expect(
@@ -403,7 +406,7 @@ test("editing checks conflicts and status changes require confirmation", async (
 }) => {
   const { writes, flags } = await fixture(page);
   await page.getByRole("button", { name: /Open recurrence: Brisas/ }).click();
-  page.once("dialog", (d) => d.dismiss());
+  const feedbackDecision3 = answerConfirmation(page, 'dismiss');
   await page
     .getByRole("dialog", { name: "Recurrence details", exact: true })
     .getByRole("button", {
@@ -412,8 +415,9 @@ test("editing checks conflicts and status changes require confirmation", async (
     })
     .click();
   await page.getByRole("menuitem", { name: "Pause", exact: true }).click();
+  await feedbackDecision3;
   expect(writes).toHaveLength(0);
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision4 = answerConfirmation(page, 'accept');
   await page
     .getByRole("dialog", { name: "Recurrence details", exact: true })
     .getByRole("button", {
@@ -429,6 +433,7 @@ test("editing checks conflicts and status changes require confirmation", async (
       exact: true,
     })
     .click();
+  await feedbackDecision4;
   await expect(
     page.getByRole("menuitem", { name: "Resume", exact: true }),
   ).toBeVisible();
@@ -448,8 +453,9 @@ test("editing checks conflicts and status changes require confirmation", async (
     .getByRole("button", { name: "Review schedule and amounts" })
     .click();
   flags.conflict = true;
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision5 = answerConfirmation(page, 'accept');
   await page.getByRole("button", { name: "Confirm and save" }).click();
+  await feedbackDecision5;
   await expect(page.locator(".recurrence-message")).toContainText(
     "Could not save",
   );
@@ -530,8 +536,9 @@ test("save edits, generate only the chosen series, and cancel with confirmation"
   await page
     .getByRole("button", { name: "Review schedule and amounts" })
     .click();
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision6 = answerConfirmation(page, 'accept');
   await page.getByRole("button", { name: "Confirm and save" }).click();
+  await feedbackDecision6;
   await expect(
     page.getByRole("dialog", { name: "Recurrence details", exact: true }),
   ).toBeVisible();
@@ -540,13 +547,14 @@ test("save edits, generate only the chosen series, and cancel with confirmation"
   ).toBeVisible();
   expect(writes[0].body.interval).toBe(2);
   expect(writes[0].body).not.toHaveProperty("lines");
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision7 = answerConfirmation(page, 'accept');
   await page
     .getByRole("button", { name: "Generate next invoice", exact: true })
     .click();
+  await feedbackDecision7;
   await expect(page.getByRole("button", { name: /INV-1/ })).toBeVisible();
   expect(writes[1].path).toBe("/api/recurring-invoices/r1/run");
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision8 = answerConfirmation(page, 'accept');
   await page
     .getByRole("dialog", { name: "Recurrence details", exact: true })
     .getByRole("button", {
@@ -557,6 +565,7 @@ test("save edits, generate only the chosen series, and cancel with confirmation"
   await page
     .getByRole("menuitem", { name: "Remove recurrence", exact: true })
     .click();
+  await feedbackDecision8;
   await expect(page.locator(".recurrence-detail")).toContainText("Canceled");
   expect(writes[2].path).toBe("/api/recurring-invoices/r1/cancel");
 });
@@ -609,8 +618,9 @@ test("recurrence selection opens a dismissible dialog and the wizard preserves s
   await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
     "Retained name",
   );
-  page.once("dialog", (d) => d.dismiss());
+  const feedbackDecision9 = answerConfirmation(page, 'dismiss');
   await page.getByRole("button", { name: "Close", exact: true }).click();
+  await feedbackDecision9;
   await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
     "Retained name",
   );
@@ -652,12 +662,7 @@ test("row actions edit the latest series and remove only future occurrences", as
   );
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  page.once("dialog", (d) => {
-    expect(d.message()).toContain(
-      "Issued invoices and history will be preserved",
-    );
-    return d.dismiss();
-  });
+  const feedbackDecision10 = answerConfirmation(page, 'dismiss', "Issued invoices and history will be preserved");
   await page
     .getByRole("button", {
       name: "More actions: Garden maintenance",
@@ -665,8 +670,9 @@ test("row actions edit the latest series and remove only future occurrences", as
     })
     .click();
   await remove.click();
+  await feedbackDecision10;
   expect(writes).toHaveLength(0);
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision11 = answerConfirmation(page, 'accept');
   await page
     .getByRole("button", {
       name: "More actions: Garden maintenance",
@@ -674,6 +680,7 @@ test("row actions edit the latest series and remove only future occurrences", as
     })
     .click();
   await remove.click();
+  await feedbackDecision11;
   await expect(page.locator(".series-list-table tbody tr")).toHaveCount(0);
   expect(writes).toHaveLength(1);
   expect(writes[0].method).toBe("POST");
@@ -693,13 +700,14 @@ test("failed row removal retains the series and prevents an automatic retry", as
       exact: true,
     })
     .click();
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision12 = answerConfirmation(page, 'accept');
   await page
     .getByRole("menuitem", {
       name: "Remove recurrence: Garden maintenance",
       exact: true,
     })
     .click();
+  await feedbackDecision12;
   await expect(page.getByText(/Uncertain result/)).toBeVisible();
   await page
     .getByRole("button", {
@@ -753,13 +761,14 @@ test("row editing loads current values and stale removal makes no write", async 
       exact: true,
     })
     .click();
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision13 = answerConfirmation(page, 'accept');
   await page
     .getByRole("menuitem", {
       name: "Remove recurrence: Garden maintenance",
       exact: true,
     })
     .click();
+  await feedbackDecision13;
   await expect(page.getByText(/Could not save. Check the data/)).toBeVisible();
   expect(writes).toHaveLength(0);
   await page
@@ -934,13 +943,11 @@ test("recurrence details remain compact, responsive and keyboard accessible", as
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
   await expect(dialog).toBeVisible();
-  page.once("dialog", async (confirm) => {
-    expect(confirm.message()).toContain("bring the next occurrence forward");
-    await confirm.dismiss();
-  });
+  const feedbackDecision14 = answerConfirmation(page, 'dismiss', "bring the next occurrence forward");
   await dialog
     .getByRole("button", { name: "Generate next invoice", exact: true })
     .click();
+  await feedbackDecision14;
   expect(writes).toHaveLength(0);
   for (const width of [1440, 768, 320]) {
     await page.setViewportSize({ width, height: 900 });

@@ -106,3 +106,72 @@ activation passed. Existing Flutter fallback and API routes remain in place.
 Previous configuration (rollback; compare later changes before restoring):
 `/etc/nginx/hexora.before-hexora-react-20261202T223554Z-7fMj2rRa.conf`.
 No live email sends or authenticated business writes were tested.
+
+
+## Working-tree update — 2026-12-03 18:24 UTC
+
+User-authorized deployment through `npm run deploy:web -- --yes` activated
+`/var/www/hexora-react-20261203T182405Z-zpj1dirg` from the current working tree,
+including uncommitted changes. TypeScript, production build and 274 unit tests
+passed (one skipped). The script verified nginx configuration, exact-byte entry
+and deep-link responses, assets, cleanup worker, and PDF worker JavaScript MIME.
+An additional public HTTPS request matched the built entry exactly.
+
+Rollback configuration:
+`/etc/nginx/hexora.before-hexora-react-20261203T182405Z-zpj1dirg.conf`.
+Flutter fallback remains available. No backend deployment or announcement
+publication was performed. Real microphone/device and authenticated business
+workflow validation remain pending.
+
+
+## AI proposal actions fix — 2026-12-03 18:43 UTC
+
+Deployed via `npm run deploy:web -- --yes` to
+`/var/www/hexora-react-20261203T184320Z-vwt594tE`.
+Long proposals now scroll separately from their apply/edit actions. Desktop/mobile
+fixture checks cover confirmation cancellation, apply-and-edit, editing descriptions
+and stale-proposal protection; the long-proposal case also passed at 1318 × 760.
+274 unit tests passed (one skipped), along with TypeScript, production build and
+script health checks. Public HTTPS entry matched the deployed build.
+Rollback config: `/etc/nginx/hexora.before-hexora-react-20261203T184320Z-vwt594tE.conf`.
+No live business documents were changed during validation.
+
+
+## Global feedback — 2026-12-03 19:20 UTC
+
+User-authorized deployment via `npm run deploy:web -- --yes` activated
+`/var/www/hexora-react-20261203T192013Z-hCa6jzkv` from the current working tree.
+Global confirmation/toast hosts now live once at the application root, including
+business selection outside the workspace. All React source was checked for native
+alert/confirm/prompt calls: none remain; browser-controlled beforeunload remains.
+
+274 unit tests passed (one skipped); TypeScript and production build passed.
+Six targeted desktop/mobile cases passed for invoice save-before-preview,
+uncertain-save protection and confirmation from business selection. Deployment
+verified nginx, entry/deep-link bytes, assets, cleanup worker and PDF-worker MIME.
+Public HTTPS entry exactly matched the new build and retained no-cache/no-store
+headers. Clean Chromium desktop/mobile rendered sign-in at Home, createInvoice
+and businesses without page errors. No live business writes were performed.
+
+Rollback configuration:
+`/etc/nginx/hexora.before-hexora-react-20261203T192013Z-hCa6jzkv.conf`.
+Existing open tabs keep their loaded code until users reload; do not force reloads
+that lose unsaved work. New visits/reloads receive this release. Flutter fallback
+and API routing remain unchanged. The bilingual `global-confirmation-feedback`
+announcement remains an unpublished draft. Prior fixture limitations remain in
+`docs/design/feedback-migration-audit.md`.
+
+## Invoice AI recovery — 2026-12-03 21:09 UTC
+
+Deployed the current working tree through `npm run deploy:web -- --yes` to
+`/var/www/hexora-react-20261203T210915Z-olVsLagR`. Fixed document chat history
+compatibility, clarification/proposal handling, single-error retry and responsive
+composer sizing. 279 unit tests passed (one skipped), 20 targeted desktop/mobile
+browser cases passed, and TypeScript/production build and deployment health checks
+passed. No backend changes or live business writes were made. See
+`design/invoice-ai-recovery.md` for evidence, files and live/device test limitations.
+
+Rollback configuration:
+`/etc/nginx/hexora.before-hexora-react-20261203T210915Z-olVsLagR.conf`.
+New visits/reloads receive the release; existing tabs retain unsaved work.
+The bilingual `invoice-ai-generation-recovery` announcement remains an unpublished draft.

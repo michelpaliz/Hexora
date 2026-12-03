@@ -1,5 +1,6 @@
+import { TabDraftIndicator } from "./tab-draft-indicator";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, FolderOpen } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderOpen, X } from "lucide-react";
 import { useLocale } from "@/i18n";
 import type { Destination } from "@/stores/workspace";
 import { Help } from "./ui/tooltip";
@@ -9,10 +10,11 @@ type Props = {
   active: Destination;
   closed: Destination[];
   onSelect: (id: Destination) => void;
+  onClose: (id: Destination) => void;
   children: ReactNode;
 };
 
-export function WorkspaceTabStrip({ tabs, active, closed, onSelect, children }: Props) {
+export function WorkspaceTabStrip({ tabs, active, closed, onSelect, onClose, children }: Props) {
   const { t } = useLocale();
   const list = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDetailsElement>(null);
@@ -62,7 +64,11 @@ export function WorkspaceTabStrip({ tabs, active, closed, onSelect, children }: 
   const select = (id: Destination) => {
     if (menu.current) menu.current.open = false;
     onSelect(id);
-    requestAnimationFrame(() => document.getElementById(`workspace-tab-${id}`)?.focus());
+    requestAnimationFrame(() => {
+      const tab = document.getElementById(`workspace-tab-${id}`);
+      if (tab?.getClientRects().length) tab.focus();
+      else menu.current?.querySelector("summary")?.focus();
+    });
   };
   const move = (direction: number) => list.current?.scrollBy({ left: direction * 220, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   return <div className="tab-strip">
@@ -70,11 +76,12 @@ export function WorkspaceTabStrip({ tabs, active, closed, onSelect, children }: 
       <summary aria-label={t("workspaceOpenTabs")} title={t("workspaceOpenTabs")}><FolderOpen size={20} /></summary>
       <div className="history-popover">
         <strong>{t("workspaceOpenTabs")}</strong>
-        {tabs.map(id => <button key={id} aria-current={id === active ? "page" : undefined} onClick={() => select(id)}>{t(id)}</button>)}
+        {tabs.map(id => <div className="workspace-switcher-row" key={id}><button aria-current={id === active ? "page" : undefined} onClick={() => select(id)}>{t(id)}<TabDraftIndicator destination={id}/></button>{id !== "home" && <button aria-label={`${t("close")} ${t(id)}`} onClick={() => onClose(id)}><X size={16}/></button>}</div>)}
         <strong>{t("closed")}</strong>
         {closed.length ? closed.map(id => <button key={id} onClick={() => select(id)}>{t(id)}</button>) : <span>{t("noRecent")}</span>}
       </div>
     </details>
+    <span className="mobile-workspace-title">{t(active)}</span>
     {scroll.overflow && <Help label={t("workspaceScrollLeft")}><button className="tab-scroll" aria-label={t("workspaceScrollLeft")} disabled={!scroll.back} onClick={() => move(-1)}><ChevronLeft size={20} /></button></Help>}
     <div ref={list} className="workspace-tabs" role="tablist" aria-label={t("menu")}>{children}</div>
     {scroll.overflow && <Help label={t("workspaceScrollRight")}><button className="tab-scroll" aria-label={t("workspaceScrollRight")} disabled={!scroll.forward} onClick={() => move(1)}><ChevronRight size={20} /></button></Help>}

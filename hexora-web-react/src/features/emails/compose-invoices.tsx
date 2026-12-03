@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -58,9 +59,9 @@ export function ComposeInvoices({ m, control }: { m: ReturnType<typeof useMailDr
         <input type="search" aria-label={text("Search customers", "Buscar clientes")} placeholder={text("Search customers…", "Buscar clientes…")} value={customerSearch} onChange={event => setCustomerSearch(event.target.value)} />
         <label className="mail-check"><input type="checkbox" checked={hideInactive} onChange={event => m.change({ hideInactive: String(event.target.checked) })} />{text("Hide inactive customers", "Ocultar clientes inactivos")}</label>
         <div className="mail-customer-list">
-          {customers.map(client => <button type="button" className="mail-customer-row" key={client.id} aria-pressed={m.values.invoiceClient === client.id} onClick={() => {
+          {customers.map(client => <button type="button" className="mail-customer-row" key={client.id} aria-pressed={m.values.invoiceClient === client.id} onClick={async () => {
             const email = recipientEmail(client);
-            if (m.values.to?.trim() && email !== m.values.to && !window.confirm(text("Replace the current To recipients with this customer's email?", "¿Sustituir los destinatarios actuales por el correo de este cliente?"))) return;
+            if (m.values.to?.trim() && email !== m.values.to && !(await confirmMessage(text("Replace the current To recipients with this customer's email?", "¿Sustituir los destinatarios actuales por el correo de este cliente?"), "replace"))) return;
             m.change({ to: z.email().safeParse(email).success ? email : "", invoiceClient: client.id });
           }}>
             <span className="mail-customer-initial" aria-hidden="true">{Array.from(client.name)[0]}</span><span><strong>{client.name}</strong><small>{recipientEmail(client) || text("No registered email — enter it manually", "Sin correo registrado — introdúcelo manualmente")}</small></span>

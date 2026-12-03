@@ -93,7 +93,7 @@
   padding: 16px;
   border-radius: var(--radius);
   margin-bottom: 16px;
-  animation: conversation-appear 220ms ease;
+  animation: conversation-appear var(--motion-screen) var(--motion-ease-enter);
 }
 .conversation-input label {
   display: grid;

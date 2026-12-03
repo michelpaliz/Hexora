@@ -16,7 +16,7 @@ export function InvoiceAmountSummary({ form }: { form: DocumentForm }) {
     formatMoney(value ?? null, currency, locale);
   return (
     <div className="invoice-footer-amounts">
-      <small>{t(confirmed ? "invoiceConfirmed" : "invoiceEstimate")}</small>
+      <small>{confirmed ? (locale === "es" ? "Importes guardados" : "Saved amounts") : t("invoiceEstimate")}</small>
       <span>
         {t("invoiceBase")} <b>{money(totals?.subtotal)}</b>
       </span>

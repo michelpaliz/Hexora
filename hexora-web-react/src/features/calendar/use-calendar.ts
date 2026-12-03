@@ -21,6 +21,7 @@ export function useCalendarAccess() {
     scope = `${userId}:${groupId}`;
   const permissions = useQuery({
     queryKey: ["business", scope, "permissions"],
+    enabled: !!groupId && !!userId,
     queryFn: async ({ signal }) => {
       const data = permissionsSchema.parse(
         await api.request(
@@ -32,7 +33,7 @@ export function useCalendarAccess() {
       return data;
     },
   });
-  const canEdit = ["owner", "admin", "co-admin"].includes(
+  const canEdit = permissions.isSuccess && ["owner", "admin", "co-admin"].includes(
     permissions.data?.currentUserRole ?? "",
   );
   return {
@@ -42,6 +43,9 @@ export function useCalendarAccess() {
     canEdit,
     role: permissions.data?.currentUserRole,
     accessReady: permissions.isSuccess,
+    accessLoading: permissions.isPending,
+    accessError: permissions.isError,
+    retryAccess: permissions.refetch,
     canPlan: canEdit && business.features?.premiumAiChat === true,
   };
 }
@@ -49,10 +53,10 @@ export function useCalendarEvents(
   range: { from: string; to: string },
   enabled: boolean,
 ) {
-  const { groupId, scope } = useCalendarAccess();
+  const { groupId, scope, accessReady } = useCalendarAccess();
   return useQuery({
     queryKey: ["business", scope, "calendar", range],
-    enabled,
+    enabled: enabled && accessReady && !!groupId,
     queryFn: async ({ signal }) => {
       const items: ReturnType<typeof parseAgenda>["items"] = [];
       for (let page = 0; page < 100; page++) {
@@ -77,10 +81,10 @@ export function useCalendarEvents(
   });
 }
 export function useTasks(status: string, mine: boolean, enabled: boolean) {
-  const { groupId, scope } = useCalendarAccess();
+  const { groupId, scope, accessReady } = useCalendarAccess();
   return useQuery({
     queryKey: ["business", scope, "calendarTasks", status, mine],
-    enabled,
+    enabled: enabled && accessReady && !!groupId,
     queryFn: async ({ signal }) =>
       parseTasks(
         await api.request(
@@ -149,7 +153,7 @@ export function useCalendarMutation(onSaved?: () => void) {
       return result;
     },
     onSuccess: async () => {
-      onSaved?.();
+      if (useWorkspace.getState().scope === scope) onSaved?.();
       await Promise.all([
         client.invalidateQueries({ queryKey: ["business", scope, "calendar"] }),
         client.invalidateQueries({

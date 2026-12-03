@@ -1,3 +1,4 @@
+import { answerConfirmation } from "./confirmation-test";
 import { test, expect, type Page } from "@playwright/test";
 const kinds = [
   {
@@ -130,6 +131,10 @@ async function openLines(page: Page) {
   await editor.getByLabel("Client", { exact: true }).selectOption("c1");
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
   await editor.getByRole("button", { name: "Continue", exact: true }).click();
+  const summary = page.locator('.mobile-step-summary');
+  if(await summary.isVisible() && await summary.getAttribute('aria-expanded') === 'false') await summary.click();
+  await editor.getByRole("button", { name: "Manual", exact: true }).first().click();
+  if(await summary.isVisible()) await summary.click();
   return editor;
 }
 test("concept hierarchy, financial estimates, contextual actions and saved mappings", async ({
@@ -183,15 +188,14 @@ test("concept hierarchy, financial estimates, contextual actions and saved mappi
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  page.once("dialog", (d) => d.accept());
+  const confirmation12 = answerConfirmation(page, "accept");
   await editor.getByRole("button", { name: "Save draft", exact: true }).click();
+ await confirmation12;
   await expect(
-    editor.getByText("Document saved and verified on the server.", {
-      exact: true,
-    }),
+    editor.locator('.review-save-state'),
   ).toBeVisible();
   await expect(editor.locator(".review-financial")).toContainText(
-    "Server confirmed",
+    "Saved amounts",
   );
   await editor.getByRole("button", { name: "Previous", exact: true }).click();
   await expect(editor.locator(".invoice-draft-status")).toContainText("saved");
@@ -307,8 +311,9 @@ test("independent groups save empty, inherit new items, move safely and preserve
  await expect(editor.locator(".invoice-line-card")).toHaveCount(0);
  await create("date","2026-10-19");
  await expect(editor.locator(".invoice-group-header")).toHaveCount(2);
- page.once("dialog",d=>d.accept());
+ const confirmation13 = answerConfirmation(page, "accept");
  await editor.getByRole("button",{name:"Save draft",exact:true}).click();
+ await confirmation13;
  await expect.poll(()=>writes.length).toBe(1);
  expect(writes[0].body).toMatchObject({grouping:{mode:"explicit"},blocks:[{type:"section",groupValue:"2026-10-19"},{type:"section",groupValue:"2026-10-20"}]});
  await editor.getByRole("button",{name:"Previous",exact:true}).click();
@@ -332,15 +337,15 @@ test("independent groups save empty, inherit new items, move safely and preserve
  await expect(editor.locator(".invoice-information-block input[type=number], .invoice-checklist-card input[type=number]")).toHaveCount(0);
  // Removing a populated group keeps all four member blocks and their values.
  await editor.locator(".invoice-group-header").last().getByRole("button",{name:/More actions/}).click();
- page.once("dialog",d=>d.accept());
+ const confirmation14 = answerConfirmation(page, "accept");
  await page.getByRole("menuitem",{name:"Remove group",exact:true}).click();
+ await confirmation14;
  await expect(editor.locator(".invoice-line-card")).toHaveCount(2);
  await expect(editor.locator(".invoice-information-block")).toHaveCount(1);
  await expect(editor.locator(".invoice-checklist-card")).toHaveCount(1);
  await editor.locator(".invoice-group-header").first().getByRole("button",{name:/More actions/}).click();
  await page.getByRole("menuitem",{name:"Remove group",exact:true}).click();
  await expect(editor.locator(".invoice-group-header")).toHaveCount(0);
- page.once("dialog",d=>d.accept());
  await editor.getByRole("button",{name:"Save draft",exact:true}).click();
  await expect.poll(()=>writes.length).toBe(2);
  const blocks=writes[1].body.blocks as Record<string,unknown>[];
@@ -364,10 +369,12 @@ test("unit inheritance and whole-group edits require confirmation, custom groups
  await editor.getByLabel("Unit price 2",{exact:true}).fill("100");
  await editor.locator(".invoice-group-header").getByRole("button",{name:/More actions/}).click();
  await page.getByRole("menuitem",{name:"Edit group",exact:true}).click();
- await group.locator("input").fill("B31");page.once("dialog",d=>d.dismiss());
+ await group.locator("input").fill("B31");const confirmation16 = answerConfirmation(page, "dismiss");
  await group.getByRole("button",{name:"Save",exact:true}).click();
+ await confirmation16;
  await expect(editor.getByLabel("Property / unit 2",{exact:true})).toHaveValue("B30");
- page.once("dialog",d=>d.accept());await group.getByRole("button",{name:"Save",exact:true}).click();
+ const confirmation17 = answerConfirmation(page, "accept");await group.getByRole("button",{name:"Save",exact:true}).click();
+ await confirmation17;
  await expect(editor.getByLabel("Property / unit 2",{exact:true})).toHaveValue("B31");
  await expect(editor.getByLabel("Unit price 2",{exact:true})).toHaveValue("100");
  for(let i=0;i<2;i++){
@@ -399,7 +406,8 @@ test("derived date mode keeps temporary groups out of the saved block array",asy
  await editor.locator(".invoice-group-header").last().getByRole("button",{name:"Add line",exact:true}).click();
  await editor.getByLabel("Work concept 4",{exact:true}).fill("Next day");
  await expect(editor.getByLabel("Service date 4",{exact:true})).toHaveValue("2026-10-20");
- page.once("dialog",d=>d.accept());await editor.getByRole("button",{name:"Save draft",exact:true}).click();
+ const confirmation18 = answerConfirmation(page, "accept");await editor.getByRole("button",{name:"Save draft",exact:true}).click();
+ await confirmation18;
  await expect.poll(()=>writes.length).toBe(1);
  expect(writes[0].body.grouping).toEqual({mode:"date"});
  const blocks=writes[0].body.blocks as Record<string,unknown>[];
@@ -435,7 +443,10 @@ for (const kind of kinds) test(`available workspace anchors ${kind.editor} actio
   await assertFit();
   if (kind.editor === "createInvoice") {
     await editor.getByRole("button", { name: "Continue", exact: true }).click();
-    await editor.getByRole("button", { name: "AI Chat", exact: true }).click();
+    const summary = page.locator('.mobile-step-summary');
+    if(await summary.isVisible() && await summary.getAttribute('aria-expanded') === 'false') await summary.click();
+    await editor.getByRole("button", { name: "AI Chat", exact: true }).first().click();
+    if(await summary.isVisible()) await summary.click();
     await assertFit();
     if (desktop) expect(await editor.locator('.invoice-ai-composer').evaluate(el =>
       el.getBoundingClientRect().bottom <= el.closest('.document-editor')!.querySelector('.document-footer')!.getBoundingClientRect().top + 1)).toBe(true);
@@ -444,4 +455,139 @@ for (const kind of kinds) test(`available workspace anchors ${kind.editor} actio
   await page.setViewportSize({ width: 390, height: 740 });
   await editor.locator('.document-footer').scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('invoice workflow stepper preserves input method and guards', async ({ page }, info) => {
+  await setup(page);
+  await page.goto('./createInvoice');
+  const editor = page.locator('.document-editor');
+  const nav = page.locator('.workflow-stepper');
+  const reveal = async () => {
+    const summary = page.locator('.mobile-step-summary');
+    if (await summary.isVisible() && await summary.getAttribute('aria-expanded') === 'false') await summary.click();
+  };
+  await expect(editor).toBeVisible();
+  await reveal();
+  await expect(nav.getByText('Step 1 of 4')).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Lines', exact: true })).toBeDisabled();
+  await editor.getByLabel('Client', { exact: true }).selectOption('c1');
+  await editor.getByRole('button', { name: 'Continue', exact: true }).click();
+  await editor.getByRole('button', { name: 'Continue', exact: true }).click();
+  await reveal();
+  await expect(nav.getByText('Input method', { exact: true })).toBeVisible();
+  await nav.getByRole('button', { name: 'AI Chat', exact: true }).click();
+  await expect(nav.getByRole('button', { name: 'AI Chat', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await editor.locator('.invoice-ai-composer textarea').fill('Keep this invoice description');
+  await nav.evaluate(async el => { await Promise.all(el.getAnimations({subtree:true}).map(animation => animation.finished.catch(() => {}))); });
+  await page.screenshot({path: info.outputPath('invoice-stepper.png')});
+  await nav.getByRole('button', { name: 'Dates', exact: true }).click();
+  await reveal();
+  await expect(nav.getByText('Input method', { exact: true })).toBeHidden();
+  await nav.getByRole('button', { name: 'Lines', exact: true }).click();
+  await reveal();
+  await expect(nav.getByRole('button', { name: 'AI Chat', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.locator('.invoice-ai-composer textarea')).toHaveValue('Keep this invoice description');
+  await expect(nav.locator('.workflow-context')).toHaveAttribute('title', 'Client One');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+ test('invoice stepper supports Spanish dark theme and reduced motion', async ({page}) => {
+  await setup(page, true, false, 'es');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('./createInvoice');
+  await expect(page.locator('.document-editor')).toBeVisible();
+  const summary = page.locator('.mobile-step-summary');
+  if(await summary.isVisible()) await summary.click();
+  const nav = page.locator('.workflow-stepper');
+  await expect(nav.getByText('Paso 1 de 4')).toBeVisible();
+  await expect(nav.locator('.workflow-progress > div')).toHaveCSS('transition-duration','0s');
+  await expect(nav.getByRole('button', {name:'Volver al listado', exact:true})).toBeVisible();
+ });
+
+test('step three uses an async save dialog and retains data after cancel or failure', async ({page}) => {
+  const {writes} = await setup(page);
+  const native: string[] = []; page.on('dialog', d=>{native.push(d.type());void d.dismiss();});
+  const editor = await openLines(page);
+  await editor.getByLabel('Work concept 1',{exact:true}).fill('Preview gate work');
+  await editor.getByLabel('Description 1',{exact:true}).fill('Keep this description');
+  await editor.getByLabel('Unit price 1',{exact:true}).fill('50');
+  const next=editor.getByRole('button',{name:'Continue',exact:true});
+  const dialog=page.getByRole('dialog',{name:'Save draft',exact:true});
+  await next.click();
+  await expect(dialog).toContainText('The invoice will not be issued or sent');
+  await expect(dialog.getByRole('button',{name:'Cancel',exact:true})).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button',{name:'Save and continue',exact:true})).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button',{name:'Cancel',exact:true})).toBeFocused();
+  const box=(await dialog.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x+box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.screenshot({path:test.info().outputPath('save-before-preview.png')});
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(next).toBeFocused();
+  expect(writes).toHaveLength(0);
+  await page.route('**/api/invoices', async route => {
+    if(route.request().method()==='POST') await route.fulfill({status:400,json:{message:'Validation rejected'}}); else await route.fallback();
+  });
+  await next.click();
+  await dialog.getByRole('button',{name:'Save and continue',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(editor.locator('.document-review-layout')).toHaveCount(0);
+  await page.unroute('**/api/invoices');
+  let release!:()=>void;
+  const hold=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/invoices',async route=>{if(route.request().method()==='POST') await hold;await route.fallback();});
+  await dialog.getByRole('button',{name:'Save and continue',exact:true}).click();
+  await expect(dialog).toHaveAttribute('aria-busy','true');
+  await expect(dialog.getByRole('button',{name:'Save and continue',exact:true})).toBeDisabled();
+  await page.keyboard.press('Escape'); await expect(dialog).toBeVisible();
+  release();
+  await expect(dialog).toHaveCount(0);
+  await expect(editor.locator('.document-review-layout')).toBeVisible();
+  await expect(page.locator('.toast[data-kind="success"]')).toContainText('Draft saved');
+  expect(writes.filter(w=>w.method==='POST')).toHaveLength(1);
+  expect(writes.some(w=>w.path.includes('/issue'))).toBe(false);
+  expect(native).toEqual([]);
+});
+
+
+test('uncertain preview saves retain the draft and disable unsafe retry', async ({page}) => {
+  const {writes} = await setup(page, true, true);
+  const editor = await openLines(page);
+  await editor.getByLabel('Work concept 1',{exact:true}).fill('Preserve uncertain work');
+  await editor.getByLabel('Unit price 1',{exact:true}).fill('75');
+  await editor.getByRole('button',{name:'Continue',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Save draft',exact:true});
+  await dialog.getByRole('button',{name:'Save and continue',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Save and continue',exact:true})).toBeDisabled();
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(editor.getByLabel('Work concept 1',{exact:true})).toHaveValue('Preserve uncertain work');
+  await expect(editor.locator('.document-review-layout')).toHaveCount(0);
+  await expect(page.locator('.toast[data-kind="success"]')).toHaveCount(0);
+  expect(writes.filter(w=>w.method==='POST')).toHaveLength(1);
+});
+
+
+test('business selection outside the workspace displays the shared discard confirmation', async ({page}) => {
+  const {writes} = await setup(page);
+  await page.route('**/api/groups/user/**', route=>route.fulfill({json:[
+    {_id:'g1',name:'Current business',userRoles:{u1:'owner'},userIds:['u1']},
+    {_id:'g2',name:'Other business',userRoles:{u1:'owner'},userIds:['u1']},
+  ]}));
+  const editor=await openLines(page);
+  await editor.getByLabel('Work concept 1',{exact:true}).fill('Keep across business selection');
+  // Exercise programmatic navigation without a page reload or discarding local state.
+  await page.evaluate(()=>{
+    history.pushState(null,'',location.pathname.replace(/[^/]+$/, 'businesses'));
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await page.getByRole('button',{name:'Other business',exact:true}).click();
+  const dialog=page.locator('dialog.confirmation-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Other business',exact:true})).toBeVisible();
+  expect(writes).toHaveLength(0);
 });

@@ -1,3 +1,4 @@
+import { answerConfirmation } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 function fixturePdf() {
   const objects = [
@@ -280,8 +281,9 @@ test("creates, edits, deletes, saves monthly advance and exports only this worke
   await expect(
     panel.getByRole("textbox", { name: "Notes", exact: true }),
   ).toHaveValue("New shift");
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision1 = answerConfirmation(page, 'accept');
   await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await feedbackDecision1;
   await expect(panel.getByText("New shift", { exact: true })).toBeVisible();
   expect(writes[0].body).toMatchObject({ workerId: "w1", breakMinutes: 0 });
   expect(writes[0].body).not.toHaveProperty("payRate");
@@ -293,22 +295,25 @@ test("creates, edits, deletes, saves monthly advance and exports only this worke
   await panel
     .getByRole("textbox", { name: "Notes", exact: true })
     .fill("Edited shift");
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision2 = answerConfirmation(page, 'accept');
   await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await feedbackDecision2;
   await expect(panel.getByText("Edited shift", { exact: true })).toBeVisible();
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision3 = answerConfirmation(page, 'accept');
   await panel
     .locator(".hours-record")
     .filter({ hasText: "Edited shift" })
     .getByRole("button", { name: /^More actions:/ })
     .click();
   await page.getByRole("menuitem", { name: "Delete entry" }).click();
+  await feedbackDecision3;
   await expect(panel.getByText("Edited shift", { exact: true })).toHaveCount(0);
   await panel.getByRole("button", { name: "Edit advance" }).click();
   await panel.getByLabel("Advance", { exact: true }).fill("5");
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision4 = answerConfirmation(page, 'accept');
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(4);
+  await feedbackDecision4;
   expect(writes[3].body).toEqual({ advanceAmount: 5, month: "2026-12" });
   if (!(await panel.locator(".hours-options").getAttribute("open"))) {
     if (
@@ -364,8 +369,9 @@ test("uncertain creates retain draft and block duplicate submission across tabs"
   await panel
     .getByRole("textbox", { name: "Notes", exact: true })
     .fill("Preserve me");
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision5 = answerConfirmation(page, 'accept');
   await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await feedbackDecision5;
   await expect(panel.getByRole("status")).toContainText("Could not confirm");
   await page.getByRole("tab", { name: "Home", exact: true }).click();
   await page.getByRole("tab", { name: /^Workers(?: Unsaved)?$/ }).click();
@@ -393,10 +399,11 @@ test("previews an Excel file before a scoped confirmed import", async ({
   await expect(panel.getByText("Review the shift times")).toBeVisible();
   await expect(panel.getByText("Imported shift")).toBeVisible();
   expect(writes).toHaveLength(1);
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision6 = answerConfirmation(page, 'accept');
   await panel
     .getByRole("button", { name: "Confirm import", exact: true })
     .click();
+  await feedbackDecision6;
   await expect(panel.getByText("1 entries imported.")).toBeVisible();
   expect(writes[1].body).toMatchObject({ workerId: "w1", month: "2026-12" });
 });

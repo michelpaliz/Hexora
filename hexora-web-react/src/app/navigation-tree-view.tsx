@@ -1,3 +1,4 @@
+import { AnimatedCollapse as NavigationDisclosure } from "@/components/motion/animated-collapse";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, ExternalLink } from "lucide-react";
@@ -32,18 +33,6 @@ function NavigationBranch({
   const { t } = useLocale();
   const Icon = node.icon;
   const isOpen = expanded.includes(node.id);
-  const [mounted, setMounted] = useState(isOpen);
-  useEffect(() => {
-    if (isOpen) {
-      setMounted(true);
-      return;
-    }
-    const timer = window.setTimeout(
-      () => setMounted(false),
-      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 140,
-    );
-    return () => window.clearTimeout(timer);
-  }, [isOpen]);
   return (
     <li>
       <button
@@ -76,8 +65,8 @@ function NavigationBranch({
           <ExternalLink size={12} aria-label={t("incomeLegacyBadge")} />
         ) : null}
       </button>
-      {node.children && (isOpen || mounted) && (
-        <ul className="tree-children" data-closing={!isOpen} inert={!isOpen}>
+      {node.children && (
+        <NavigationDisclosure open={isOpen}><ul className="tree-children">
           {node.children.map((child) => (
             <NavigationBranch
               key={child.id}
@@ -89,7 +78,7 @@ function NavigationBranch({
               toggle={toggle}
             />
           ))}
-        </ul>
+        </ul></NavigationDisclosure>
       )}
     </li>
   );
@@ -97,18 +86,12 @@ function NavigationBranch({
 function NavigationCategory({ label, open, activeLabel, onToggle, children }: {
   label: string; open: boolean; activeLabel?: string; onToggle: () => void; children: ReactNode;
 }) {
-  const [mounted, setMounted] = useState(open);
-  useEffect(() => {
-    if (open) { setMounted(true); return; }
-    const timer = window.setTimeout(() => setMounted(false), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 140);
-    return () => window.clearTimeout(timer);
-  }, [open]);
   return <section className="tree-section">
     <button className="tree-category" aria-label={label} aria-expanded={open} data-active-category={!!activeLabel} onClick={onToggle}>
-      <span>{label}{!open && activeLabel && <small>{activeLabel}</small>}</span>
+      <span>{label}<span className="tree-active-label" data-open={!open && !!activeLabel} aria-hidden={open || !activeLabel}><small>{activeLabel}</small></span></span>
       <ChevronRight className="tree-chevron" size={12} strokeWidth={1.75} aria-hidden="true" />
     </button>
-    {(open || mounted) && <ul className="tree-category-items" data-closing={!open} inert={!open}>{children}</ul>}
+    <NavigationDisclosure open={open}><ul className="tree-category-items">{children}</ul></NavigationDisclosure>
   </section>;
 }
 export function NavigationTree({

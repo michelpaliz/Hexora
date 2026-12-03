@@ -1,3 +1,4 @@
+import { answerConfirmation, autoConfirm, stopAutoConfirm } from "./confirmation-test";
 import { test, expect, type Page } from "@playwright/test";
 async function setup(
   page: Page,
@@ -132,7 +133,7 @@ async function setup(
         : [];
     await route.fulfill({ json: data });
   });
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   return writes;
 }
 test("creates a document from a template and issues only its saved version", async ({
@@ -167,12 +168,12 @@ test("template AI is reviewed and applied without silently saving", async ({
     .getByRole("combobox", { name: "Template", exact: true })
     .selectOption("t1");
   await page.getByText("Design template with AI", { exact: true }).click();
-  await page.getByLabel("Message for AI").fill("Improve title");
+  await page.getByLabel("Describe the template you need…").fill("Improve title");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByText("Proposal pending application")).toBeVisible();
   expect(writes).toHaveLength(0);
   await page.getByRole("button", { name: "Apply to draft" }).click();
-  await expect(page.getByLabel("Title", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Title", { exact: true }).first()).toHaveValue(
     "AI draft",
   );
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -277,8 +278,17 @@ test("quotation variables preserve automatic fields, issued reasons and scoped d
   const save = page.getByRole("button", { name: "Review and save variables", exact: true });
   await expect(save).toBeDisabled();
   await page.getByLabel("Reason for change", { exact: true }).fill("Correct client name");
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("tab", { name: /^Variables/ }).click();
+  if ((page.viewportSize()?.width ?? 1200) <= 700) {
+    await page.locator('.tab-history summary').click();
+    const rows = page.locator('.workspace-switcher-row');
+    const activeIndex = await rows.evaluateAll(items => items.findIndex(row => row.querySelector('[aria-current="page"]')));
+    await rows.getByRole('button', {name:'Home',exact:true}).click();
+    await page.locator('.tab-history summary').click();
+    await rows.nth(activeIndex).locator('button').first().click();
+  } else {
+    await page.getByRole("tab", { name: "Home", exact: true }).click();
+    await page.getByRole("tab", { name: /^Variables/ }).click();
+  }
   await expect(page.getByLabel("Custom value: CLIENTE", { exact: true })).toHaveValue("Changed client");
   await save.click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
@@ -319,12 +329,15 @@ test("quotation row menu opens the document editor and variable failures retain 
   await page.getByLabel("Proposal", { exact: true }).selectOption("p1");
   await page.getByLabel("Custom value: NOTA", { exact: true }).fill("Retain this note");
   await page.getByLabel("Reason for change", { exact: true }).fill("Add scope details");
+  stopAutoConfirm(page);
   page.removeAllListeners("dialog");
-  page.once("dialog", dialog => dialog.dismiss());
+  const confirmation1 = answerConfirmation(page, "dismiss");
   await page.getByRole("button", { name: "Review and save variables", exact: true }).click();
+ await confirmation1;
   expect(writes).toBe(0);
-  page.once("dialog", dialog => dialog.accept());
+  const confirmation2 = answerConfirmation(page, "accept");
   await page.getByRole("button", { name: "Review and save variables", exact: true }).click();
+ await confirmation2;
   await expect(page.getByRole("alert")).toContainText("Could not confirm the result");
   await expect(page.getByLabel("Custom value: NOTA", { exact: true })).toHaveValue("Retain this note");
   await expect(page.getByRole("button", { name: "Review and save variables", exact: true })).toBeDisabled();
@@ -346,13 +359,16 @@ for (const operation of ["convert-to-invoice", "convert-to-receipt", "create-fin
     await page.getByText("Create invoice or receipt", { exact: true }).click();
     await page.getByRole("combobox", { name: "Document type" }).selectOption(operation);
     if (operation === "create-final-invoice") await page.getByLabel("Advance invoice ID (optional)").fill("advance1");
-    page.removeAllListeners("dialog");
-    page.once("dialog", dialog => dialog.dismiss());
+    stopAutoConfirm(page);
+  page.removeAllListeners("dialog");
+    const confirmation3 = answerConfirmation(page, "dismiss");
     const create = page.getByRole("button", { name: "Create document", exact: true });
     await create.click();
+ await confirmation3;
     expect(writes).toHaveLength(0);
-    page.once("dialog", dialog => dialog.accept());
+    const confirmation4 = answerConfirmation(page, "accept");
     await create.click();
+ await confirmation4;
     await expect(page.getByRole("button", { name: "Open created document" })).toBeVisible();
     await expect(create).toBeDisabled();
     expect(writes).toEqual([operation === "create-final-invoice" ? { advanceInvoiceId: "advance1" } : {}]);
@@ -538,12 +554,11 @@ test("issuing warns about unresolved variables before confirmation", async ({ pa
   await page.getByLabel("Start from a template").selectOption("t1");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved.");
+  stopAutoConfirm(page);
   page.removeAllListeners("dialog");
-  const messages: string[] = [];
-  page.once("dialog", dialog => { messages.push(dialog.message()); return dialog.dismiss(); });
   await page.getByRole("button", { name: "Issue", exact: true }).click();
-  await expect.poll(() => messages.length).toBe(1);
-  expect(messages[0]).toContain("[NOTA]");
+  await expect(page.locator('dialog.confirmation-dialog')).toContainText('[NOTA]');
+  await answerConfirmation(page, 'dismiss');
   expect(writes.filter(w => w.path.endsWith("/issue"))).toHaveLength(0);
 });
 
@@ -602,12 +617,15 @@ test("bulk deletes only selected proposal drafts after confirmation", async ({ p
   await page.getByRole("cell", { name: "Gamma" }).click({ modifiers: ["Shift"] });
   await expect(page.getByText("3 selected")).toBeVisible();
   const remove = page.getByRole("button", { name: "Delete drafts (2)", exact: true });
+  stopAutoConfirm(page);
   page.removeAllListeners("dialog");
-  page.once("dialog", dialog => dialog.dismiss());
+  const confirmation5 = answerConfirmation(page, "dismiss");
   await remove.click();
+ await confirmation5;
   expect(writes.filter(w => w.method === "DELETE")).toHaveLength(0);
-  page.once("dialog", dialog => dialog.accept());
+  const confirmation6 = answerConfirmation(page, "accept");
   await remove.click();
+ await confirmation6;
   await expect(page.getByText("2 drafts deleted.")).toBeVisible();
   expect(writes.filter(w => w.method === "DELETE").map(w => w.path)).toEqual(["/presupuestos/p1", "/presupuestos/p2"]);
   await expect(page.getByRole("cell", { name: "Alpha" })).toHaveCount(0);
@@ -657,4 +675,83 @@ test("template editor is compact: catalogue dialog, shared toolbar and auto-sizi
   });
   if (row.width >= 460) expect(row.offset).toBeLessThan(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+
+test('cancelled template replacement retains catalogue and unsaved content', async({page})=>{
+ const writes=await setup(page); await page.goto('./proposalTemplates');
+ await page.getByRole('combobox',{name:'Template',exact:true}).selectOption('t1');
+ await page.getByLabel('Title',{exact:true}).fill('Keep my edit');
+ await page.getByRole('button',{name:'Browse templates',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Browse templates'});
+ stopAutoConfirm(page);page.removeAllListeners('dialog');const confirmation7 = answerConfirmation(page, "dismiss");
+ await dialog.getByRole('button',{name:'Use · Service proposal',exact:true}).click();
+ await confirmation7;
+ await expect(dialog).toBeVisible(); await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Keep my edit');
+ expect(writes).toHaveLength(0);
+});
+
+test('AI template proposal warns before overwriting subsequent manual edits',async({page})=>{
+ const writes=await setup(page);await page.goto('./proposalTemplates');
+ await page.getByRole('combobox',{name:'Template',exact:true}).selectOption('t1');
+ await page.getByText('Design template with AI',{exact:true}).click();
+ await page.getByLabel('Describe the template you need…').fill('Improve title');
+ await page.getByRole('button',{name:'Send',exact:true}).click();
+ await expect(page.getByText('Proposal pending application')).toBeVisible();
+ await page.getByLabel('Title',{exact:true}).first().fill('New manual title');
+ stopAutoConfirm(page);page.removeAllListeners('dialog');await page.getByRole('button',{name:'Apply to draft'}).click();
+ await expect(page.locator('dialog.confirmation-dialog')).toContainText('You edited the template');
+ await answerConfirmation(page,'dismiss');
+ await expect(page.getByLabel('Title',{exact:true}).first()).toHaveValue('New manual title');expect(writes).toHaveLength(0);
+});
+
+test('template dictation preserves typed text and requires explicit sending',async({page})=>{
+ await page.addInitScript(()=>{
+   (window as any).SpeechRecognition=class {
+     onresult:any;onend:any;onerror:any;
+     start(){(window as any).__recognition=this;}
+     stop(){this.onend?.();}
+     abort(){this.onend?.();}
+   };
+ });
+ const writes=await setup(page);await page.goto('./proposalTemplates');
+ await page.getByText('Design template with AI',{exact:true}).click();
+ const input=page.getByLabel('Describe the template you need…');
+ await input.fill('My existing text');
+ await page.getByRole('button',{name:'Dictate message',exact:true}).click();
+ await page.evaluate(()=>(window as any).__recognition.onresult({results:[[{transcript:'and spoken words'}]]}));
+ await expect(input).toHaveValue('My existing text and spoken words');
+ await expect(page.getByRole('button',{name:'Send',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Stop dictation',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Send',exact:true})).toBeEnabled();
+ await expect(page.getByText('Proposal pending application')).toHaveCount(0);
+ expect(writes).toHaveLength(0);
+});
+
+
+test('dictation denial and late callbacks preserve the editable draft', async ({page}) => {
+ await page.addInitScript(() => {
+  (window as any).SpeechRecognition = class {
+   onresult:any; onend:any; onerror:any;
+   start(){ (window as any).__recognition = this; }
+   stop(){ this.onend?.(); }
+   abort(){ this.onend?.(); }
+  };
+ });
+ const writes = await setup(page); await page.goto('./proposalTemplates');
+ await page.getByText('Design template with AI', {exact:true}).click();
+ const input = page.getByLabel('Describe the template you need…');
+ await input.fill('Keep my draft');
+ const dictate = page.getByRole('button', {name:'Dictate message',exact:true});
+ await dictate.click();
+ await page.evaluate(() => (window as any).__recognition.onerror({error:'not-allowed'}));
+ await expect(page.getByText('Allow microphone access in your browser to dictate.')).toBeVisible();
+ await expect(input).toHaveValue('Keep my draft');
+ await expect(page.getByRole('button',{name:'Send',exact:true})).toBeEnabled();
+ await dictate.click();
+ await input.fill('Manually revised draft');
+ await page.evaluate(() => (window as any).__recognition.onresult({results:[[{transcript:'late speech'}]]}));
+ await expect(input).toHaveValue('Manually revised draft');
+ await expect(dictate).toBeVisible();
+ expect(writes).toHaveLength(0);
 });

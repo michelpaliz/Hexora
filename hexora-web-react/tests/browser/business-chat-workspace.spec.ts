@@ -278,3 +278,16 @@ test("dark theme keeps incoming and outgoing bubbles distinct", async ({ page },
   expect(new Set(Object.values(colors)).size).toBe(3);
   await page.screenshot({ path: info.outputPath("chat-dark.png") });
 });
+
+test("toasts stack above the chat composer instead of covering it", async ({ page }) => {
+  await setup(page);
+  await open(page);
+  await page.evaluate(async (path) => {
+    const { toast } = await import(/* @vite-ignore */ path);
+    toast.error("Persistent problem");
+  }, "/hexora-react/src/components/toast/toast.ts");
+  const item = page.getByRole("region", { name: "Notifications" }).locator(".toast");
+  await expect(item).toBeVisible();
+  const [t, c] = await Promise.all([item.boundingBox(), page.locator(".business-chat-composer").boundingBox()]);
+  expect(t!.y + t!.height).toBeLessThanOrEqual(c!.y + 1);
+});

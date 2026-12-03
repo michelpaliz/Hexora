@@ -1,3 +1,10 @@
+import { documentSnapshot } from "./document-save-state";
+import { DocumentSaveStatus } from "./document-save-status";
+import { confirmMessage, confirmAction } from "@/components/confirmation";
+import { toast } from "@/components/toast/toast";
+import { WorkflowStepper } from "@/components/workflow-stepper";
+import { Pencil, Sparkles, Code, Save } from "lucide-react";
+import { ResponsiveStepper } from "@/components/mobile-navigation";
 import { DocumentReviewLayout, DocumentReviewSummary, DocumentFinancialSummary, DocumentReviewFooter } from "./document-review";
 import { InvoiceSavedPreview } from "./invoice-saved-preview";
 import { InvoiceJson, invoiceJson, applyInvoiceJson } from "./invoice-json";
@@ -70,7 +77,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
       useWorkspace.getState().setDocumentEditor(kind, next);
   };
   useEffect(() => {
-    if (!state?.id && !state?.form) update({ form: newForm(kind) });
+    if (!state?.id && !state?.form) update({ ...state, form: newForm(kind), lineMode: state?.lineMode ?? (kind === "invoice" ? "ai" : "manual") });
   }, [state?.id, state?.form, kind]);
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -164,18 +171,21 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
     );
   if (!state?.form) return <State>{t("loading")}</State>;
   const form = state.form;
-  const change = (patch: Partial<DocumentForm>) =>
+  const change = (patch: Partial<DocumentForm>) => {
+    const latest = useWorkspace.getState().documentEditors[kind];
+    if (!latest?.form || latest.busy || latest.uncertain || useWorkspace.getState().scope !== scope) return;
     update({
-      ...state,
+      ...latest,
       form: {
-        ...form,
+        ...latest.form,
         ...patch,
-        linesDirty: form.linesDirty || patch.lines !== undefined,
+        linesDirty: latest.form.linesDirty || patch.lines !== undefined,
       },
       dirty: true,
       saved: false,
       error: undefined,
     });
+  };
   let valid = false;
   try {
     documentPayload(form, kind, groupId);
@@ -183,8 +193,16 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
   } catch {
     /* Inline hint below. */
   }
+  // The change reason is entered at Review, but remains mandatory for saving.
+  let contentValid = false;
+  try {
+    documentPayload({ ...form, reason: form.reason.trim() || "Review navigation" }, kind, groupId);
+    contentValid = true;
+  } catch { /* Keep invalid content in the editor. */ }
+  const pendingAiProposal = !!state.invoiceChat?.proposal && !state.invoiceChat.applied;
   const lock = !!state.busy || !!state.uncertain || aiBusy || paymentLocked;
   const wizard = true;
+  const issueLabel = kind === "invoice" ? (locale === "es" ? "Emitir factura" : "Issue invoice") : t("docIssue");
   const editorTitle = kind === "receipt" ? (state.id ? (locale === "es" ? "Editar recibo" : "Edit receipt") : t("createReceipt")) : kind === "quotation" ? (state.id ? (locale === "es" ? "Editar presupuesto" : "Edit quotation") : t("createQuotation")) : state.id ? (locale === "es" ? "Editar factura" : "Edit invoice") : t("createInvoice");
   const step = state.wizardStep ?? (state.id ? 2 : 0);
   const reviewing = wizard ? step === 3 : !!state.receiptReview;
@@ -197,23 +215,43 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
   const stepIds: (0 | 1 | 2 | 3)[] = [0, 1, 2, 3];
   const visibleStep = stepIds.indexOf(step as 0 | 1 | 2 | 3);
   const hasClient = !!form.clientId || !!(state.id && form.source);
-  const move = (next: 0 | 1 | 2 | 3) => update({ ...state, wizardStep: next });
+  const move = (next: 0 | 1 | 2 | 3) => {
+    const latest = useWorkspace.getState().documentEditors[kind];
+    if (!latest || lock) return;
+    if (kind === "invoice" && next === 3 && (!latest.id || latest.dirty) && latest.form?.source?.status !== "issued") {
+      void save(false, false, true);
+      return;
+    }
+    update({ ...latest, wizardStep: next });
+  };
   const nextStep = () => move(stepIds[Math.min(visibleStep + 1, stepIds.length - 1)]);
   const previousStep = () => move(stepIds[Math.max(visibleStep - 1, 0)]);
   const canContinue = state.invoiceJson === undefined && (
-    step === 0 ? hasClient : step === 1 ? validInvoiceTerms(form) : valid || (!!state.id && !state.dirty));
+    step === 0 ? hasClient : step === 1 ? validInvoiceTerms(form) : !pendingAiProposal && (contentValid || (!!state.id && !state.dirty)));
 
-  async function save(issue = false, prepareAi = false) {
+  async function leaveEditor() {
+    const latest = useWorkspace.getState().documentEditors[kind];
+    if (latest?.busy || aiBusyRef.current || paymentLocked) return;
+    if ((latest?.dirty || latest?.uncertain) && !await confirmMessage(t("docLeave"), "discard")) return;
+    if (useWorkspace.getState().scope === scope) void navigate(`/${route.list}`);
+  }
+
+  async function save(issue = false, prepareAi = false, reviewAfterSave = false, confirmedReview = false) {
     const current = useWorkspace.getState().documentEditors[kind];
     if (
       !current?.form ||
       current.busy ||
       current.uncertain ||
       aiBusyRef.current || paymentLocked || paymentUncertain ||
-      !canWriteDocuments || current.invoiceJson !== undefined
+      !canWriteDocuments || current.invoiceJson !== undefined ||
+      (!!current.invoiceChat?.proposal && !current.invoiceChat.applied)
     )
       return;
     if (issue && (!current.id || current.dirty)) return;
+    if (!issue && current.id && !current.dirty) {
+      if (reviewAfterSave) update({ ...current, wizardStep: 3 });
+      return;
+    }
     let payload: ReturnType<typeof documentPayload> | undefined;
     if (!issue) {
       try {
@@ -228,18 +266,30 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
         return;
       }
     }
-    if (
-      !window.confirm(
-        t(
-          issue
-            ? "docIssueConfirm"
-            : current.form.source?.status === "issued"
-              ? "docIssuedConfirm"
-              : "docSaveConfirm",
-        ),
-      )
-    )
+    if (reviewAfterSave && !current.id && !confirmedReview) {
+      await confirmAction({
+        icon: Save,
+        title: locale === "es" ? "Guardar borrador" : "Save draft",
+        description: locale === "es" ? "Para visualizar el PDF, primero debes guardar el borrador de la factura." : "To view the PDF, first save the invoice draft.",
+        information: locale === "es" ? "La factura no se emitirá ni se enviará al cliente." : "The invoice will not be issued or sent to the customer.",
+        confirmLabel: locale === "es" ? "Guardar y continuar" : "Save and continue",
+        onConfirm: async () => {
+          await save(false, false, true, true);
+          const latest = useWorkspace.getState().documentEditors[kind];
+          if (useWorkspace.getState().scope !== scope) throw new Error(t("docSaveError"));
+          if (!latest?.saved || latest.dirty || latest.uncertain) throw Object.assign(new Error(latest?.error || t("docSaveError")), {retryable: !latest?.uncertain});
+        },
+      });
       return;
+    }
+    if (!confirmedReview && (issue || !current.id || current.form.source?.status === "issued") && !await confirmAction({
+      title: issue ? issueLabel : t("docSave"),
+      description: t(issue ? "docIssueConfirm" : current.form.source?.status === "issued" ? "docIssuedConfirm" : "docSaveConfirm"),
+      confirmLabel: issue ? issueLabel : (locale === "es" ? "Guardar cambios" : "Save changes"),
+    })) return;
+    // The question may outlive this editor or its business. Never save a stale snapshot.
+    if (useWorkspace.getState().scope !== scope || useWorkspace.getState().documentEditors[kind] !== current) return;
+    const feedback = toast.loading(locale === "es" ? "Guardando…" : "Saving…", {key: `document-save:${kind}`});
     update({ ...current, busy: true, error: undefined, saved: false });
     let savedId = current.id;
     let acknowledged = false;
@@ -258,9 +308,11 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
             uncertain: true,
             error: t("docConflict"),
           });
+          toast.update(feedback, {kind:"error", title:t("docConflict")});
           return;
         }
       }
+      if (useWorkspace.getState().scope !== scope) return;
       attemptedWrite = true;
       const response = await api.request<Record<string, unknown>>(
         issue
@@ -290,7 +342,10 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
       );
       if (!supportedDocument(saved, kind))
         throw new Error("Unsupported saved document");
+      const savedForm = { ...formFromDocument(saved, kind), ...(wizard ? { localDueDate: current.form.localDueDate } : {}) };
       update({
+        lastSavedSnapshot: documentSnapshot(savedForm),
+        lastSavedAt: new Date().toISOString(),
         id: savedId,
         receiptReview: current.receiptReview,
         lineMode: current.lineMode,
@@ -298,18 +353,14 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
           ? { ...current.invoiceChat, proposal: undefined, applied: false }
           : undefined,
         ...((wizard || kind === "receipt") && !issue
-          ? { wizardStep: prepareAi ? 2 as const : current.id ? (current.wizardStep ?? 2) : 3 as const }
+          ? { wizardStep: reviewAfterSave ? 3 as const : prepareAi ? 2 as const : current.id ? (current.wizardStep ?? 2) : 3 as const }
           : {}),
-        form: {
-          ...formFromDocument(saved, kind),
-          ...(wizard
-            ? { localDueDate: current.form.localDueDate }
-            : {}),
-        },
+        form: savedForm,
         dirty: false,
         saved: true,
       });
-      void cache.invalidateQueries({ queryKey: ["business", scope] });
+      if (useWorkspace.getState().scope === scope) toast.update(feedback, {kind:"success", title: issue ? (locale === "es" ? "Documento emitido" : "Document issued") : current.form.source?.status === "issued" ? (locale === "es" ? "Cambios guardados" : "Changes saved") : (locale === "es" ? "Borrador guardado" : "Draft saved")});
+      void cache.invalidateQueries({ queryKey: ["business", scope], predicate: query => query.queryKey[2] !== "document-edit-preview" });
     } catch (error) {
       // An interrupted POST may already have created a document. Never blindly repeat it.
       const uncertain =
@@ -321,6 +372,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
             error.status < 500 &&
             error.status !== 408
           ));
+      if (useWorkspace.getState().scope === scope) toast.update(feedback, {kind:"error", title:t(uncertain ? "docUncertain" : "docSaveError"), duration:null});
       update({
         ...current,
         id: savedId,
@@ -336,8 +388,21 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
     <section
       className={`workspace-fill document-editor ${reviewing ? "document-reviewing" : ""} ${wizard ? "invoice-wizard" : ""} ${kind !== "receipt" && wizard && step === 2 ? "invoice-lines-step" : ""}`}
     >
-      {wizard && (
-        <nav className="invoice-steps" aria-label={editorTitle}>
+      {wizard && kind === "invoice" && <WorkflowStepper
+        title={editorTitle + (form.source && documentNumber(form.source) ? ` · ${documentNumber(form.source)}` : "")}
+        context={client.data?.name || clients.data?.find((c) => c.id === form.clientId)?.name || (form.source ? documentClient(form.source) : t("docChooseClient"))}
+        current={visibleStep}
+        steps={stepIds.map(index => ({ label: steps[index], disabled: lock || (index > step && (!hasClient || (index >= 2 && !validInvoiceTerms(form)) || (index === 3 && (pendingAiProposal || (!contentValid && (!state.id || state.dirty)) || state.invoiceJson !== undefined)))), onSelect: () => move(index as 0 | 1 | 2 | 3) }))}
+        detail={{ step: 2, content: <><h2>{locale === "es" ? "Método de entrada" : "Input method"}</h2><div className="workflow-methods">
+          {(["manual", "ai", "json"] as const).map(mode => {
+            const Icon = mode === "manual" ? Pencil : mode === "ai" ? Sparkles : Code;
+            return <Button key={mode} type="button" variant="ghost" aria-pressed={(state.lineMode || "manual") === mode} disabled={lock} onClick={() => update({ ...state, lineMode: mode })}><Icon size={16} aria-hidden="true" />{mode === "json" ? "JSON" : t(mode === "manual" ? "invoiceManual" : "invoiceAiMode")}</Button>;
+          })}
+        </div></> }}
+        backLabel={t("docBack")} onBack={() => void leaveEditor()}
+      />}
+      {wizard && kind !== "invoice" && (
+        <ResponsiveStepper current={visibleStep} total={stepIds.length} label={steps[step]}><nav className="invoice-steps" aria-label={editorTitle}>
           <h1>{editorTitle}{form.source && documentNumber(form.source) ? ` · ${documentNumber(form.source)}` : ""}</h1>
           <p>
             {client.data?.name ||
@@ -358,7 +423,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                   (index > step &&
                     (!hasClient ||
                       (index >= 2 && !validInvoiceTerms(form)) ||
-                      (index === 3 && (!valid && (!state.id || state.dirty) || state.invoiceJson !== undefined))))
+                      (index === 3 && (pendingAiProposal || (!contentValid && (!state.id || state.dirty)) || state.invoiceJson !== undefined))))
                 }
                 onClick={() => move(index as 0 | 1 | 2 | 3)}
               >
@@ -386,11 +451,11 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
           <Button
             type="button"
             variant="ghost"
-            onClick={() => void navigate(`/${route.list}`)}
+            onClick={() => void leaveEditor()}
           >
             {t("docBack")}
           </Button>
-        </nav>
+        </nav></ResponsiveStepper>
       )}
       <div className="invoice-step-content">
         {!wizard && (
@@ -403,7 +468,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
               </h1>
               <Button
                 variant="secondary"
-                onClick={() => void navigate(`/${route.list}`)}
+                onClick={() => void leaveEditor()}
               >
                 {t("docBack")}
               </Button>
@@ -423,19 +488,20 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
         {wizard && step === 0 && (
           <p className="invoice-step-intro">{(kind === "receipt" ? (locale === "es" ? "Revisa el cliente del recibo antes de editar sus conceptos." : "Review the receipt’s client before editing its lines.") : t(kind === "quotation" ? "quotationClientIntro" : "invoiceClientIntro"))}</p>
         )}
-        {wizard && step === 0 && !hasClient && <p role="status">{t("invoiceAiClientRequired")}</p>}
-        {kind !== "invoice" && step === 2 && <div className="document-content-modes" role="group" aria-label={locale === "es" ? "Modo de edición" : "Editing mode"}>
+        {wizard && step === 0 && !hasClient && state.lineMode === "ai" && <p role="status">{t("invoiceAiClientRequired")}</p>}
+        {step === 2 && kind !== "invoice" && <div className="document-content-modes" role="group" aria-label={locale === "es" ? "Modo de edición" : "Editing mode"}>
           {(["manual", "ai", "json"] as const).map(mode => <Button key={mode} type="button" variant="secondary" aria-pressed={(state.lineMode || "manual") === mode} disabled={lock} onClick={() => update({ ...state, lineMode: mode })}>{mode === "json" ? "JSON" : t(mode === "manual" ? "invoiceManual" : "invoiceAiMode")}</Button>)}
         </div>}
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (lock || paymentUncertain) return;
             if (wizard && step < 3) {
               if (canContinue) nextStep();
             } else void save();
           }}
         >
-          <div className="document-fields-scroll">
+          <div className="document-fields-scroll" data-motion-key={`${step}:${state.lineMode || "manual"}`}>
           <fieldset
             disabled={lock}
             className={`document-fields ${wizard && step === 0 ? "invoice-client-step" : ""}`}
@@ -638,7 +704,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                         />
                       </label>
                     )}
-                    {!(kind === "invoice" && !wizard) && <label>
+                    {kind !== "invoice" && <label>
                       {t("docNotes")}
                       <textarea
                         aria-label={t("docNotes")}
@@ -658,6 +724,22 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                 groupId={groupId}
                 scope={scope}
               />
+            )}
+            {step === 2 && pendingAiProposal && (kind !== "invoice" || state.lineMode !== "ai") && <div className="invoice-ai-pending" role="status">
+              <p>{locale === "es" ? "Hay una propuesta de IA pendiente. Revísala y aplícala, o descártala para continuar con los conceptos actuales." : "An AI proposal is pending. Review and apply it, or discard it to continue with the current items."}</p>
+              {state.lineMode !== "ai" && <Button type="button" variant="secondary" disabled={lock} onClick={() => update({ ...state, lineMode: "ai" })}>{locale === "es" ? "Ver propuesta" : "View proposal"}</Button>}
+              <Button type="button" variant="ghost" disabled={lock} onClick={async () => {
+                if (!(await confirmMessage(locale === "es" ? "¿Descartar la propuesta? Se conservarán los conceptos actuales del editor." : "Discard the proposal? Current editor items will be kept.", "discard"))) return;
+                update({ ...state, invoiceChat: { ...state.invoiceChat!, proposal: undefined, applied: false } });
+              }}>{locale === "es" ? "Descartar propuesta" : "Discard proposal"}</Button>
+            </div>}
+            {kind === "invoice" && step === 2 && pendingAiProposal && state.lineMode !== "ai" && <p className="invoice-proposal-reminder"><Button type="button" variant="ghost" disabled={lock} onClick={() => update({ ...state, lineMode: "ai" })}>{locale === "es" ? "Propuesta pendiente · Revisar propuesta" : "Pending proposal · Review proposal"}</Button></p>}
+            {kind === "invoice" && step === 2 && (state.lineMode || "manual") !== "ai" && (
+              <details className="invoice-customer-note">
+                <summary>{locale === "es" ? "Nota para el cliente · visible en el PDF" : "Customer note · visible in PDF"}{form.notes.trim() ? (locale === "es" ? " · Añadida" : " · Added") : ""}</summary>
+                <p className="invoice-terms-help">{locale === "es" ? "Esta nota se muestra en la factura. Usa los bloques Nota para añadir observaciones junto a una partida o grupo. Las indicaciones privadas del equipo permanecen en Fechas." : "This note appears on the invoice. Use Note blocks for comments beside an item or group. Private team instructions remain in Dates."}</p>
+                <label>{locale === "es" ? "Nota general de la factura" : "General invoice note"}<textarea rows={3} disabled={lock} value={form.notes} onChange={event => change({ notes: event.target.value })} /></label>
+              </details>
             )}
             {step === 2 && state.lineMode === "ai" && (
               <InvoiceAiChat
@@ -681,6 +763,19 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                   setExpandAiLines(true);
                   update({ ...latest, lineMode: "manual" });
                 }}
+                onDiscard={async () => {
+                  if (lock || !(await confirmMessage(locale === "es" ? "¿Descartar la propuesta? Se conservarán los conceptos actuales del editor." : "Discard the proposal? Current editor items will be kept.", "discard"))) return;
+                  const latest = useWorkspace.getState().documentEditors[kind];
+                  if (latest?.invoiceChat) update({ ...latest, invoiceChat: { ...latest.invoiceChat, proposal: undefined, applied: false } });
+                }}
+                onContinue={kind === "invoice" ? () => {
+                  const latest = useWorkspace.getState().documentEditors[kind];
+                  if (lock || !latest?.form || latest.invoiceJson !== undefined || (latest.invoiceChat?.proposal && !latest.invoiceChat.applied)) return;
+                  try {
+                    documentPayload({ ...latest.form, reason: latest.form.reason.trim() || "Review navigation" }, kind, groupId);
+                    move(3);
+                  } catch { update({ ...latest, error: t("docInvalid") }); }
+                } : undefined}
                 onBusyChange={onAiBusyChange}
               />
             )}
@@ -692,15 +787,15 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                 form={form}
                 change={change}
                 save={() => void save()}
-                canSave={valid && !paymentUncertain && state.invoiceJson === undefined && (!!state.dirty || !state.id || form.source?.status === "draft")}
+                canSave={valid && !pendingAiProposal && !paymentUncertain && state.invoiceJson === undefined && (!!state.dirty || !state.id)}
                 busy={lock}
                 error={state.error}
               />
             )}
             {step === 2 && state.lineMode === "json" && <InvoiceJson value={state.invoiceJson ?? (() => { try { return invoiceJson(form, groupId, kind); } catch { return "[]"; } })()} disabled={lock} error={state.invoiceJsonError}
               onChange={invoiceJson => update({ ...state, invoiceJson, invoiceJsonError: undefined, dirty: true })}
-              onReset={() => { if (state.invoiceJson !== undefined && !confirm(t("docLeave"))) return; update({ ...state, invoiceJson: undefined, invoiceJsonError: undefined }); }}
-              onApply={() => { try { const lines = applyInvoiceJson(state.invoiceJson ?? invoiceJson(form, groupId, kind), form, groupId, kind); if (!confirm(locale === "es" ? "¿Aplicar estas líneas al borrador?" : "Apply these lines to the draft?")) return; update({ ...state, form: { ...form, lines, linesDirty: true }, invoiceJson: undefined, invoiceJsonError: undefined, dirty: true, lineMode: "manual" }); } catch { update({ ...state, invoiceJsonError: t("docInvalid") }); } }}/>}
+              onReset={async () => { if (state.invoiceJson !== undefined && !(await confirmMessage(t("docLeave"), "discard"))) return; update({ ...state, invoiceJson: undefined, invoiceJsonError: undefined }); }}
+              onApply={async () => { try { const lines = applyInvoiceJson(state.invoiceJson ?? invoiceJson(form, groupId, kind), form, groupId, kind); if (!(await confirmMessage(locale === "es" ? "¿Aplicar estas líneas al borrador?" : "Apply these lines to the draft?", "apply"))) return; update({ ...state, form: { ...form, lines, linesDirty: true }, invoiceJson: undefined, invoiceJsonError: undefined, dirty: true, lineMode: "manual" }); } catch { update({ ...state, invoiceJsonError: t("docInvalid") }); } }}/>}
             {kind === "receipt" && !reviewing && step === 2 && (state.lineMode || "manual") === "manual" && (
               <>
                 {!wizard && <h2>{t("docLines")}</h2>}
@@ -718,8 +813,8 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                         <Button
                           type="button"
                           variant="ghost"
-                          onClick={() => {
-                            if (window.confirm(t("docRemoveConfirm")))
+                          onClick={async () => {
+                            if ((await confirmMessage(t("docRemoveConfirm"), "delete")))
                               change({
                                 lines: form.lines.filter(
                                   (l) => l.key !== line.key,
@@ -890,23 +985,19 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
           </div>
           {reviewing ? <DocumentReviewFooter>
             <Button type="button" variant="secondary" disabled={lock} onClick={() => wizard ? move(2) : update({ ...state, receiptReview: false })}>{t("previous")}</Button>
-            <span className="review-save-state" role="status">{state.busy ? t("docSaving") : state.dirty || !state.id ? (locale === "es" ? "Cambios pendientes" : "Unsaved changes") : state.saved ? t("docSaved") : (locale === "es" ? "Guardado" : "Saved")}</span>
+            <DocumentSaveStatus state={state}/>
             <DocumentFinancialSummary form={form} kind={kind} dirty={!!state.dirty} compact/>
-            <Button type="button" disabled={lock || paymentUncertain || !valid || state.invoiceJson !== undefined || (!state.dirty && !!state.id && form.source?.status !== "draft")} onClick={() => void save()}>{locale === "es" ? (form.source?.status === "issued" ? "Guardar cambios" : "Guardar borrador") : (form.source?.status === "issued" ? "Save changes" : "Save draft")}</Button>
-            {state.id && form.source?.status === "draft" && <Button type="button" variant="secondary" disabled={lock || !!state.dirty || paymentUncertain} onClick={() => void save(true)}>{t("docIssue")}</Button>}
-            {state.uncertain && state.id && <Button type="button" variant="ghost" onClick={() => { if (confirm(t("docReloadConfirm"))) { cache.removeQueries({ queryKey: ["business", scope, "document-editor", kind, state.id] }); update({ id: state.id }); } }}>{t("docReload")}</Button>}
+            {(!state.id || state.dirty) && <Button type="button" disabled={lock || paymentUncertain || !valid || state.invoiceJson !== undefined || (!state.dirty && !!state.id && form.source?.status !== "draft")} onClick={() => void save()}>{locale === "es" ? (state.id ? "Guardar cambios" : "Guardar borrador") : (state.id ? "Save changes" : "Save draft")}</Button>}
+            {state.id && form.source?.status === "draft" && <Button type="button" variant="default" disabled={lock || !!state.dirty || paymentUncertain} onClick={() => void save(true)}>{issueLabel}</Button>}
+            {state.uncertain && state.id && <Button type="button" variant="ghost" onClick={async () => { if ((await confirmMessage(t("docReloadConfirm"), "discard"))) { cache.removeQueries({ queryKey: ["business", scope, "document-editor", kind, state.id] }); update({ id: state.id }); } }}>{t("docReload")}</Button>}
             {state.error && <p role="alert">{state.error}</p>}
             {!valid && (state.dirty || !state.id) && <p role="status">{t("docInvalid")}</p>}
-          </DocumentReviewFooter> : <footer className="document-footer">
+          </DocumentReviewFooter> : <footer className="document-footer" data-toast-avoid>
             {wizard && step < 3 ? (
               <>
                 {state.error && <p role="alert">{state.error}</p>}
-                {state.uncertain && state.id && <Button type="button" variant="secondary" onClick={() => { if (confirm(t("docReloadConfirm"))) { cache.removeQueries({ queryKey: ["business", scope, "document-editor", kind, state.id] }); update({ id: state.id }); } }}>{t("docReload")}</Button>}
-                <span>
-                  {t(
-                    state.id && !state.dirty ? "docSaved" : "wizardUnsaved",
-                  )}
-                </span>
+                {state.uncertain && state.id && <Button type="button" variant="secondary" onClick={async () => { if ((await confirmMessage(t("docReloadConfirm"), "discard"))) { cache.removeQueries({ queryKey: ["business", scope, "document-editor", kind, state.id] }); update({ id: state.id }); } }}>{t("docReload")}</Button>}
+                <DocumentSaveStatus state={state}/>
                 <div className="actions">
                   {step > 0 && (
                     <Button
@@ -918,9 +1009,9 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                       {t("previous")}
                     </Button>
                   )}
-                  <Button type="submit" disabled={lock || !canContinue}>
+                  {!(step === 2 && pendingAiProposal) && <Button type="submit" disabled={lock || !canContinue}>
                     {t("wizardContinue")}
-                  </Button>
+                  </Button>}
                 </div>
               </>
             ) : (
@@ -965,15 +1056,15 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                       disabled={lock || !!state.dirty}
                       onClick={() => void save(true)}
                     >
-                      {t("docIssue")}
+                      {issueLabel}
                     </Button>
                   )}
                   {state.uncertain && state.id && (
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() => {
-                        if (window.confirm(t("docReloadConfirm"))) {
+                      onClick={async () => {
+                        if ((await confirmMessage(t("docReloadConfirm"), "discard"))) {
                           cache.removeQueries({
                             queryKey: [
                               "business",

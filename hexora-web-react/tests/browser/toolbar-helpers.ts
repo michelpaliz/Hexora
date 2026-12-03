@@ -15,6 +15,7 @@ export async function closeToolbarFilters(page: Page) {
       .getByRole("button", { name: /^(Close|Cerrar)$/ })
       .last()
       .click();
+  await expect(dialog).not.toBeVisible();
 }
 export async function openDateRange(page: Page) {
   await openToolbarFilters(page);

@@ -4,7 +4,6 @@
 .document-content-modes + form .invoice-ai-conversation { min-height: clamp(360px, calc(100dvh - 390px), 700px); padding-bottom: 16px; }
 .document-content-modes + form .invoice-ai-composer { margin-top: auto; }
 .invoice-ai-workspace {
-  container-type: inline-size;
   align-items: start;
   gap: 16px;
 }
@@ -162,3 +161,119 @@
     padding: 14px;
   }
 }
+
+.invoice-ai-guidance {
+  display: grid;
+  gap: 12px;
+  max-width: 680px;
+  margin: 16px auto;
+  text-align: start;
+}
+.invoice-ai-guidance > div { display: flex; align-items: flex-start; gap: 10px; }
+.invoice-ai-guidance svg { flex: 0 0 auto; margin-top: 2px; color: var(--primary); }
+.invoice-ai-guidance p { margin: 0; min-width: 0; }
+.invoice-ai-guidance strong { display: block; font-size: 13px; }
+.invoice-ai-guidance span { display: block; font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 3px; }
+.invoice-ai-proposal-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.invoice-ai-proposal-note > strong { font-size: 12px; color: var(--muted); }
+.invoice-ai-example-hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin-block: 8px; }
+.invoice-ai-suggestions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+@media (pointer: coarse) { .invoice-ai-suggestions button { min-height: 44px; } }
+.invoice-ai-pending { padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.invoice-ai-pending p { margin: 0 0 8px; font-size: 13px; }
+.invoice-ai-pending button { margin-inline-end: 8px; }
+
+/* Keep review actions separate from long proposal content. */
+.invoice-ai-proposal-body { min-width: 0; }
+.invoice-ai-proposal .invoice-ai-proposal-actions {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+/* Invoice proposal review uses the same workspace and totals as the editor. */
+:root .invoice-ai-workspace[data-kind="invoice"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.invoice-ai-workspace[data-kind="invoice"] .invoice-ai-panel-heading { padding: 4px 0 8px; }
+.invoice-ai-workspace[data-kind="invoice"] .invoice-ai-proposal { padding: 12px; border-radius: var(--radius); }
+.invoice-ai-workspace[data-kind="invoice"] .invoice-ai-proposal-heading { margin-bottom: 8px; }
+.invoice-ai-workspace[data-kind="invoice"] .invoice-ai-proposal-heading h3 { font-size: 14px; }
+.invoice-ai-empty-proposal { min-width: 0; color: var(--muted); padding: 12px; border-left: 1px solid var(--border); }
+.invoice-ai-empty-proposal h3 { margin: 0 0 8px; font-size: 14px; }
+.invoice-ai-empty-proposal p { font-size: 13px; }
+.invoice-ai-message p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.invoice-ai-workspace[data-kind="invoice"] .invoice-ai-proposal { container-type: inline-size; }
+.invoice-proposal-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.invoice-proposal-table th { font-weight: 500; color: var(--muted); }
+.invoice-proposal-table :is(th,td) { text-align: right; padding: 7px 4px; overflow-wrap: anywhere; vertical-align: top; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--border); }
+.invoice-proposal-table :is(th,td):first-child { width: 30%; text-align: left; }
+.invoice-proposal-table p { margin: 3px 0; white-space: pre-wrap; }
+.invoice-proposal-table small { display: block; color: var(--muted); }
+.invoice-proposal-table tr[data-type="item"] td:last-child { font-weight: 600; }
+.invoice-proposal-breakdown { font-size: 12px; margin: 8px 0; }
+.invoice-proposal-breakdown > div { display: flex; justify-content: space-between; gap: 8px; }
+.invoice-proposal-breakdown dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+@container (max-width: 560px) {
+  .invoice-proposal-table thead { display: none; }
+  .invoice-proposal-table, .invoice-proposal-table tbody { display: block; }
+  .invoice-proposal-table tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 12px; border-bottom: 1px solid var(--border); padding-block: 8px; }
+  .invoice-proposal-table td { border: 0; display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; width: auto; }
+  .invoice-proposal-table td:first-child { grid-column: 1 / -1; display: block; width: auto; }
+  .invoice-proposal-table td:not(:first-child)::before { content: attr(data-label); color: var(--muted); text-align: start; }
+}
+@media (max-width: 1000px), (pointer: coarse) {
+  :root .invoice-ai-workspace[data-kind="invoice"] { grid-template-columns: minmax(0,1fr); }
+  :root .invoice-ai-workspace[data-kind="invoice"] .invoice-ai-proposal { max-height: none; }
+}
+/* On phones the containing fields pane owns scrolling; actions stick within the proposal. */
+@media (max-width: 700px) {
+  .invoice-ai-workspace[data-kind="invoice"] .invoice-ai-proposal-actions { position: sticky; bottom: 0; background: var(--surface); padding-bottom: 8px; z-index: 1; }
+}
+.invoice-mobile-review { display: none; }
+@media (max-width: 1000px), (pointer: coarse) { .invoice-mobile-review { display: inline-flex; } }
+@media (min-width: 1001px) and (pointer: fine) {
+  :root .workspace-fill .invoice-ai-workspace[data-kind="invoice"] .invoice-ai-proposal { align-self: stretch; height: 100%; }
+}
+.invoice-proposal-reminder { margin-block: 0 6px; font-size: 12px; }
+/* Only allocate a review pane once a valid proposal exists. */
+:root .invoice-ai-workspace[data-kind="invoice"][data-proposal="false"] { grid-template-columns: minmax(0, 1fr); }
+.invoice-ai-workspace .invoice-ai-composer { padding: 8px; gap: 6px; flex-shrink: 0; }
+.invoice-ai-workspace .invoice-ai-composer textarea { min-height: 60px; max-height: 180px; resize: none; line-height: 1.5; padding: 6px 8px; flex: none; }
+.invoice-ai-attachment-hint { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; padding-inline: 8px; }
+.invoice-ai-workspace .invoice-ai-welcome { padding: 8px; }
+.invoice-ai-workspace .invoice-ai-welcome h3 { margin: 6px 0; }
+.invoice-ai-workspace .invoice-ai-welcome p { margin-bottom: 8px; }
+.invoice-ai-error { min-width: 0; font-size: 13px; }
+.invoice-ai-error p { margin: 4px 0; }
+.invoice-ai-error button { margin: 4px 6px 0 0; }
+.invoice-ai-progress { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 0; }
+.invoice-ai-progress svg, .invoice-ai-workspace[data-state="generating"] .invoice-ai-send svg, .invoice-ai-workspace[data-state="retrying"] .invoice-ai-send svg { animation: hexora-toast-spin 900ms linear infinite; }
+.invoice-ai-composer-actions { flex-wrap: wrap; }
+.invoice-ai-file { min-width: 0; }
+.invoice-ai-file > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 700px), (pointer: coarse) {
+  .invoice-ai-workspace .invoice-ai-conversation { gap: 8px; }
+  .invoice-ai-panel-heading > span, .invoice-ai-welcome .invoice-ai-avatar { display: none; }
+  .invoice-ai-workspace .invoice-ai-composer { margin-top: 0; }
+  .invoice-ai-workspace .invoice-ai-composer textarea { max-height: min(180px, 30dvh); }
+  .invoice-ai-composer-actions button { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .invoice-ai-progress svg, .invoice-ai-send svg { animation: none !important; } }
+
+.invoice-proposal-table tr[data-type="item"] td:not(:first-child) { overflow-wrap: normal; }
+.invoice-proposal-table tr[data-type="item"] :is(td:nth-child(4), td:last-child) { white-space: nowrap; }
+@container (max-width: 600px) {
+  .invoice-proposal-table tr[data-type="item"] :is(td:nth-child(4), td:last-child) { grid-column: 1 / -1; }
+}
+
+@media (max-width: 700px) {
+  .invoice-ai-proposal.document-section { padding: 12px; border-radius: var(--radius); }
+  .invoice-ai-proposal-heading { margin-bottom: 8px; gap: 8px; }
+  .invoice-ai-proposal-heading h3 { margin-top: 2px; font-size: 15px; }
+  .invoice-ai-proposal-actions { gap: 6px; }
+  .invoice-ai-proposal-actions .button { min-height: 44px; flex: 1 1 100%; }
+}
+.invoice-proposal-breakdown dt { font-variant-numeric: tabular-nums; }
+/* Do not inherit the global two-column definition-list layout: each tax rate
+   is a full-width label/value row, aligned with the subtotal and final total. */
+.invoice-proposal-breakdown { grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; margin: 0; }
+.invoice-proposal-breakdown > div { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; }

@@ -1,3 +1,4 @@
+import { useMotionDismiss } from "./motion/motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, Filter } from "lucide-react";
@@ -108,7 +109,7 @@ export function ColumnFilterHeader<T>({
 function FilterDialog<T>({
   control,
   column,
-  close,
+  close: dismiss,
 }: {
   control: Controller<T>;
   column: FilterColumn<T>;
@@ -116,6 +117,7 @@ function FilterDialog<T>({
 }) {
   const { t } = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
+  const close = useMotionDismiss(dialog, dismiss);
   const [rule, setRule] = useState<ColumnRule>(
     control.view.filters[column.id] ?? {},
   );
@@ -142,14 +144,15 @@ function FilterDialog<T>({
       filters[column.id] = rule;
     else delete filters[column.id];
     control.set({ filters, sort });
-    close();
+    close(true);
   };
   return (
     <dialog
       ref={dialog}
       className="column-filter-dialog"
       aria-label={`${t("tableFilterSort")}: ${column.label}`}
-      onCancel={close}
+      onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } }}
+      onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }}
     >
       <form
         onSubmit={(event) => {
@@ -256,7 +259,7 @@ function FilterDialog<T>({
                     ? undefined
                     : control.view.sort,
               });
-              close();
+              close(true);
             }}
           >
             {t("clear")}

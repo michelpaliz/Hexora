@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { InvoicePayment } from "./invoice-payment";
 import { useWorkspace } from "@/stores/workspace";
 import { useState } from "react";
@@ -347,8 +348,8 @@ export function InvoiceLines({
                     action="remove"
                     type="button"
                     variant="ghost"
-                    onClick={() => {
-                      if (window.confirm(t("docRemoveConfirm")))
+                    onClick={async () => {
+                      if ((await confirmMessage(t("docRemoveConfirm"), "delete")))
                         change({
                           lines: form.lines.filter(
                             (item) => item.key !== line.key,
@@ -478,8 +479,8 @@ export function InvoiceLines({
                   action="remove"
                   type="button"
                   variant="ghost"
-                  onClick={() => {
-                    if (window.confirm(t("docRemoveConfirm")))
+                  onClick={async () => {
+                    if ((await confirmMessage(t("docRemoveConfirm"), "delete")))
                       setLines(lines.filter((l) => l.key !== line.key));
                   }}
                 >

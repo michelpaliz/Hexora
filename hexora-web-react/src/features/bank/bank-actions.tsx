@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { linkBankInvoices } from "./invoice-link-contracts";
 import { RowActionTrigger } from "@/components/row-actions";
 import { useEffect, useRef, useState } from "react";
@@ -83,9 +84,9 @@ export function BankActions({
     if (action && !dialog.current?.open) dialog.current?.showModal();
     if (!action) dialog.current?.close();
   }, [action]);
-  const close = () => {
+  const close = async () => {
     if (draft?.busy) return;
-    if ((draft?.dirty || draft?.uncertain) && !window.confirm(t("docLeave")))
+    if ((draft?.dirty || draft?.uncertain) && !(await confirmMessage(t("docLeave"), "discard")))
       return;
     patch(
       { action: "", note: "", reason: "", ids: "", message: "", chat: "" },
@@ -200,12 +201,10 @@ export function BankActions({
     }
     if (
       action === "link" &&
-      !window.confirm(
-        text(
+      !(await confirmMessage(text(
           "Save these links? This replaces the transaction’s document links and updates payment reconciliation.",
           "¿Guardar estos vínculos? Sustituye los documentos vinculados al movimiento y actualiza la conciliación de pagos.",
-        ),
-      )
+        ), "save"))
     )
       return;
     if (action === "share" && !chats.data?.some((c) => c.id === values.chat))
@@ -325,6 +324,13 @@ export function BankActions({
         ref={dialog}
         className={`bank-action-dialog ${action === "menu" ? "bank-action-menu" : ""} ${action === "link" ? "bank-link-panel" : ""}`}
         aria-label={titles[action as keyof typeof titles] || titles.menu}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            void close();
+          }
+        }}
         onCancel={(e) => {
           e.preventDefault();
           close();

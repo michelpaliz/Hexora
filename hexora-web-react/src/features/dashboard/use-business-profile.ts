@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/services/api";
@@ -7,6 +8,7 @@ import { entityId, type Business } from "@/services/contracts";
 import { useCalendarAccess } from "@/features/calendar/use-calendar";
 import { useWorkspace } from "@/stores/workspace";
 import { useLocale } from "@/i18n";
+import { toast } from "@/components/toast/toast";
 import { parseBilling } from "./contracts";
 import {
   billingPayload,
@@ -19,8 +21,22 @@ import {
   postalAutofill,
 } from "./business-profile-contracts";
 
-const draftKey = "businessProfile";
-export function useBusinessProfile() {
+/** Appearance fields edited by Settings → Documentos → Diseño. */
+export const designKeys = [
+  "invoiceLayout",
+  "invoiceAccentColor",
+  "documentFontFamily",
+  "documentFontScale",
+  "logoUrl",
+] as const;
+export type ProfileMode = "quick" | "fiscal" | "design";
+
+/**
+ * Business-scoped profile/billing editor state. Each `draftKey` is an independent
+ * retained draft (the profile/fiscal editor and the document design workspace),
+ * so editing one never discards or saves the other.
+ */
+export function useBusinessProfile(draftKey = "businessProfile") {
   const { business, canRead, canWriteDocuments } = useBusiness();
   const { user } = useSession();
   const { canEdit } = useCalendarAccess();
@@ -71,14 +87,14 @@ export function useBusinessProfile() {
     return saved;
   };
   const values = state?.values || {};
-  function start(mode: "quick" | "fiscal") {
+  async function start(mode: ProfileMode, tab = "general") {
     if (
       flight.current ||
       state?.uncertain ||
       (mode === "quick" ? !canEdit : !canWriteDocuments)
     )
       return;
-    if (state?.dirty && !window.confirm(t("docLeave"))) return;
+    if (state?.dirty && !(await confirmMessage(t("docLeave"), "discard"))) return;
     const initial = billingValues(billing.data);
     patch({
       values: {
@@ -86,7 +102,7 @@ export function useBusinessProfile() {
         name: business.name,
         description: business.description || "",
         mode,
-        tab: "general",
+        tab,
         base: JSON.stringify({
           ...initial,
           name: business.name,
@@ -109,22 +125,23 @@ export function useBusinessProfile() {
       message: "",
     });
   }
-  function close() {
+  async function close() {
     if (flight.current || state?.busy) return;
-    if ((state?.dirty || state?.uncertain) && !window.confirm(t("docLeave")))
+    if ((state?.dirty || state?.uncertain) && !(await confirmMessage(t("docLeave"), "discard")))
       return;
     // Uncertain writes remain locked until the user reloads authoritative saved data.
     if (state?.uncertain) return;
     patch({ values: {}, dirty: false, message: "" });
   }
+  type RunOutcome = { ok: boolean; uncertain: boolean; error: unknown };
   async function run(
     action: (
       signal: AbortSignal,
       write: <T>(fn: () => Promise<T>) => Promise<T>,
     ) => Promise<void>,
-    success: string,
-  ) {
-    if (flight.current || current()?.busy || current()?.uncertain) return;
+    success: string | null,
+  ): Promise<RunOutcome | null> {
+    if (flight.current || current()?.busy || current()?.uncertain) return null;
     const controller = new AbortController();
     flight.current = controller;
     patch({ busy: true, message: "" });
@@ -134,7 +151,8 @@ export function useBusinessProfile() {
         wrote = true;
         return fn();
       });
-      if (same()) patch({ message: success });
+      if (same()) patch({ message: success ?? "" });
+      return { ok: true, uncertain: false, error: undefined };
     } catch (error) {
       const uncertain =
         wrote &&
@@ -161,16 +179,18 @@ export function useBusinessProfile() {
                   "No se pudo guardar. Revisa los campos e inténtalo de nuevo. Se conservan tus cambios.",
                 ),
         });
+      return { ok: false, uncertain, error };
     } finally {
       flight.current = null;
       patch({ busy: false });
     }
   }
-  async function save() {
+  async function save(): Promise<boolean> {
     const v = current()?.values || {};
-    const quick = v.mode === "quick";
-    if ((quick ? !canEdit : !canWriteDocuments) || !current()?.dirty) return;
-    await run(
+    const quick = v.mode === "quick",
+      design = v.mode === "design";
+    if ((quick ? !canEdit : !canWriteDocuments) || !current()?.dirty) return false;
+    const outcome = await run(
       async (signal, write) => {
         const base = JSON.parse(v.base || "{}") as Record<string, string>;
         if (quick) {
@@ -212,9 +232,11 @@ export function useBusinessProfile() {
             });
           }
         }
-        const fields = quick
+        const fields: string[] = quick
           ? ["website", "email"]
-          : Object.keys(billingValues(billing.data));
+          : design
+            ? [...designKeys]
+            : Object.keys(billingValues(billing.data));
         const changes = fields.filter((key) => v[key] !== base[key]);
         if (changes.length) {
           if (!canWriteDocuments) throw new Error("permission");
@@ -245,11 +267,48 @@ export function useBusinessProfile() {
           );
           if (!saved) throw new Error("Missing saved profile");
           if (same()) cache.setQueryData(key, saved);
+          if (design) {
+            // The design workspace keeps editing: the confirmed profile becomes
+            // the new baseline, without closing or remounting the workspace.
+            const confirmed = billingValues(saved);
+            patch({
+              values: { ...confirmed, mode: "design", tab: v.tab || "", base: JSON.stringify(confirmed) },
+              dirty: false,
+              uncertain: false,
+            });
+            return;
+          }
         }
-        patch({ values: {}, dirty: false, uncertain: false });
+        patch(
+          design
+            ? { dirty: false, uncertain: false }
+            : { values: {}, dirty: false, uncertain: false },
+        );
       },
-      tr("Changes saved", "Cambios guardados"),
+      null,
     );
+    // Errors stay inline beside the fields; success is confirmed transiently.
+    if (outcome?.ok && same())
+      toast.success(tr("Changes saved", "Cambios guardados"), {
+        key: "business-profile-save",
+        description: design
+          ? tr(
+              "New documents will use this design. Issued documents keep their original appearance.",
+              "Los nuevos documentos usarán este diseño. Los documentos emitidos conservan su aspecto original.",
+            )
+          : undefined,
+      });
+    return !!outcome?.ok;
+  }
+  /** Restores the editing values to the last confirmed baseline. */
+  async function discard() {
+    const v = current()?.values;
+    if (!v?.mode || flight.current || current()?.busy) return false;
+    if (current()?.dirty && !(await confirmMessage(t("docLeave"), "discard")))
+      return false;
+    const base = JSON.parse(v.base || "{}") as Record<string, string>;
+    patch({ values: { ...v, ...base }, dirty: false, message: "" });
+    return true;
   }
   async function upload(file: File, logo: boolean) {
     if (logo ? !canWriteDocuments || !billing.data : !canEdit) return;
@@ -269,7 +328,16 @@ export function useBusinessProfile() {
       });
       return;
     }
-    await run(
+    if (flight.current || current()?.busy || current()?.uncertain) return;
+    const toastKey = `business-image:${logo ? "logo" : "photo"}`;
+    const failedTitle = logo
+      ? tr("Couldn't update the logo", "No se pudo actualizar el logo")
+      : tr("Couldn't update the image", "No se pudo actualizar la imagen");
+    const toastId = toast.loading(
+      logo ? tr("Updating logo", "Actualizando logo") : tr("Updating image", "Actualizando imagen"),
+      { key: toastKey, description: tr("Saving the new image…", "Guardando la nueva imagen…") },
+    );
+    const outcome = await run(
       async (signal, write) => {
         if (logo) {
           const body = new FormData();
@@ -332,18 +400,73 @@ export function useBusinessProfile() {
           await refreshBusiness(signal);
         }
       },
-      tr("Image saved automatically", "Imagen guardada automáticamente"),
+      null,
     );
+    if (!same()) return;
+    if (!outcome) return toast.dismiss(toastId);
+    if (outcome.ok) {
+      // Shown only after the server confirmed the image and caches refreshed.
+      toast.success(
+        logo
+          ? tr("Invoice logo updated", "Logo de facturación actualizado")
+          : tr("Business image updated", "Imagen de empresa actualizada"),
+        {
+          key: toastKey,
+          description: logo
+            ? tr(
+                "The invoice logo was saved. Issued documents keep their original appearance.",
+                "El logo de facturación se ha guardado correctamente. Los documentos emitidos conservan su aspecto original.",
+              )
+            : undefined,
+        },
+      );
+      return;
+    }
+    if (outcome.uncertain) {
+      // The write may have happened: never offer a blind retry.
+      toast.error(failedTitle, {
+        key: toastKey,
+        description: tr(
+          "The result couldn't be confirmed. Reload saved data before trying again.",
+          "No se pudo confirmar el resultado. Recarga los datos guardados antes de volver a intentarlo.",
+        ),
+        // The existing safe recovery path (with its own confirmation).
+        action: {
+          label: tr("Reload saved data", "Recargar datos guardados"),
+          onClick: () => void reload(),
+        },
+      });
+      return;
+    }
+    // The previous image is untouched; the inline form message is not needed.
+    patch({ message: "" });
+    const rejected =
+      outcome.error instanceof ApiError &&
+      outcome.error.status >= 400 &&
+      outcome.error.status < 500;
+    toast.error(failedTitle, {
+      key: toastKey,
+      description: rejected
+        ? tr(
+            "The image was rejected. Check the file and your permissions.",
+            "La imagen fue rechazada. Revisa el archivo y tus permisos.",
+          )
+        : tr(
+            "Check your connection and try again.",
+            "Comprueba la conexión e inténtalo de nuevo.",
+          ),
+      action: rejected
+        ? undefined
+        : { label: tr("Retry", "Reintentar"), onClick: () => void upload(file, logo) },
+    });
   }
   async function reload() {
     if (
       flight.current ||
-      !window.confirm(
-        tr(
+      !(await confirmMessage(tr(
           "Reload saved data and discard these local edits?",
           "¿Recargar los datos guardados y descartar estos cambios locales?",
-        ),
-      )
+        ), "discard"))
     )
       return;
     const controller = new AbortController();
@@ -353,11 +476,9 @@ export function useBusinessProfile() {
       const saved = await getBilling(controller.signal);
       await refreshBusiness(controller.signal);
       if (same()) cache.setQueryData(key, saved);
-      patch({
-        values: {},
-        dirty: false,
-        uncertain: false,
-        message: tr("Saved data reloaded", "Datos guardados recargados"),
+      patch({ values: {}, dirty: false, uncertain: false, message: "" });
+      toast.success(tr("Saved data reloaded", "Datos guardados recargados"), {
+        key: "business-profile-save",
       });
     } catch {
       patch({ message: t("error") });
@@ -377,6 +498,7 @@ export function useBusinessProfile() {
     update,
     close,
     save,
+    discard,
     upload,
     reload,
     tr,

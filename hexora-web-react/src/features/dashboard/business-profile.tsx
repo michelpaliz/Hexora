@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Building2,
   Camera,
   CheckCircle2,
   FileImage,
   Pencil,
+  Palette,
+  ArrowRight,
   TriangleAlert,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IdentityAvatar } from "@/components/identity-avatar";
 import { EditingSurface, State } from "@/components/surfaces";
-import { HexoraPdfViewer } from "@/components/hexora-pdf-viewer";
-import { api } from "@/services/api";
+import { useWorkspace } from "@/stores/workspace";
 import { businessSetup } from "./business-profile-contracts";
 import { useBusinessProfile } from "./use-business-profile";
 import "./business-profile.css";
@@ -364,38 +366,28 @@ export default function BusinessProfile() {
 function FiscalEditor({ m }: { m: Model }) {
   const { values: v, tr, t, state } = m;
   const ref = useRef<HTMLDialogElement>(null);
-  const [preview, setPreview] = useState("");
-  const [previewError, setPreviewError] = useState(false),
-    [previewBusy, setPreviewBusy] = useState(false);
-  const previewFlight = useRef<AbortController | null>(null);
+  const navigate = useNavigate();
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
-    return () => {
-      dialog?.close();
-      previewFlight.current?.abort();
-    };
+    return () => dialog?.close();
   }, []);
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
-  // Never leave an old preview visible after changing its inputs.
-  useEffect(() => {
-    previewFlight.current?.abort();
-    setPreview("");
-    setPreviewBusy(false);
-  }, [
-    v.invoiceLayout,
-    v.invoiceAccentColor,
-    v.documentFontFamily,
-    v.documentFontScale,
-    v.language,
-  ]);
   const locked = !!state?.busy || !!state?.uncertain || !m.canBill;
-  const tab = v.tab || "general";
+  const tabs = [
+    ["general", "General"],
+    ["contact", tr("Contact", "Contacto")],
+    ["billing", tr("Payments & VAT", "Pagos e IVA")],
+    ["region", tr("Region", "Región")],
+  ];
+  // Retained drafts from the former "documents" tab open on General.
+  const tab = tabs.some(([id]) => id === v.tab) ? v.tab : "general";
+  /** Document appearance lives in Settings → Documentos → Diseño. */
+  async function openDesign() {
+    await m.close();
+    if (useWorkspace.getState().incomeDrafts.businessProfile?.values?.mode) return;
+    useWorkspace.getState().setSettingsView({ section: "documents", documents: "design" });
+    void navigate("/settings?section=documents");
+  }
   const field = (
     key: string,
     label: string,
@@ -437,45 +429,6 @@ function FiscalEditor({ m }: { m: Model }) {
       </select>
     </label>
   );
-  const tabs = [
-    ["general", "General"],
-    ["contact", tr("Contact", "Contacto")],
-    ["documents", tr("Documents", "Documentos")],
-    ["region", tr("Region", "Región")],
-  ];
-  async function showPreview() {
-    if (previewFlight.current) return;
-    const abort = new AbortController();
-    previewFlight.current = abort;
-    setPreviewBusy(true);
-    setPreviewError(false);
-    setPreview("");
-    try {
-      const blob = await api.request<Blob>(
-        `/billing-profiles/group/${encodeURIComponent(m.groupId)}/invoice-design/preview`,
-        {
-          method: "POST",
-          body: {
-            layout: v.invoiceLayout,
-            accentColor: v.invoiceAccentColor,
-            fontFamily: v.documentFontFamily,
-            fontScale: Number(v.documentFontScale),
-            language: v.language || "es",
-          },
-          blob: true,
-          signal: abort.signal,
-        },
-      );
-      if (!abort.signal.aborted) setPreview(URL.createObjectURL(blob));
-    } catch {
-      if (!abort.signal.aborted) setPreviewError(true);
-    } finally {
-      if (previewFlight.current === abort) {
-        previewFlight.current = null;
-        setPreviewBusy(false);
-      }
-    }
-  }
   return (
     <dialog
       ref={ref}
@@ -540,72 +493,30 @@ function FiscalEditor({ m }: { m: Model }) {
               {field("email", t("email"), "email")}
               {field("website", t("dashboardWebsite"))}
             </div>
-            <div hidden={tab !== "documents"} className="business-fiscal-tab">
-              {select(
-                "invoiceLayout",
-                tr("Document layout", "Diseño del documento"),
-                [
-                  ["classic", tr("Classic", "Clásico")],
-                  ["modern", tr("Modern", "Moderno")],
-                  ["compact", tr("Compact", "Compacto")],
-                ],
-              )}
-              {field(
-                "invoiceAccentColor",
-                tr("Accent color", "Color principal"),
-                "color",
-              )}
-              {select(
-                "documentFontFamily",
-                tr("Font", "Tipografía"),
-                ["Inter", "Lato", "DejaVu Serif"].map((font) => [font, font]),
-              )}
-              {select(
-                "documentFontScale",
-                tr("Text size", "Tamaño del texto"),
-                ["0.9", "1", "1.1", "1.2"].map((size) => [
-                  size,
-                  `${Math.round(Number(size) * 100)}%`,
-                ]),
-              )}
+            <div hidden={tab !== "billing"} className="business-fiscal-tab">
               {field("iban", "IBAN")}
               {field(
                 "vatRate",
                 tr("Default VAT (%)", "IVA predeterminado (%)"),
               )}
-              <label>
-                {tr("Upload invoice logo", "Subir logo de facturación")}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  disabled={!m.billing.data || locked}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void m.upload(file, true);
-                  }}
-                />
-              </label>
-              <label>
-                {t("dashboardLogo")}
-                <input value={v.logoUrl || ""} readOnly />
+              <div className="business-fiscal-design-link">
+                <p>
+                  {tr(
+                    "Template, colour, typography and billing logo are in Document design.",
+                    "La plantilla, el color, la tipografía y el logo de facturación están en Diseño de documentos.",
+                  )}
+                </p>
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!v.logoUrl}
-                  onClick={() => m.update("logoUrl", "")}
+                  disabled={locked}
+                  onClick={() => void openDesign()}
                 >
-                  {tr("Remove logo on save", "Eliminar logo al guardar")}
+                  <Palette size={16} aria-hidden="true" />
+                  {tr("Open document design", "Abrir diseño de documentos")}
+                  <ArrowRight size={16} aria-hidden="true" />
                 </Button>
-              </label>
-              <p>
-                <small>
-                  {tr(
-                    "Logo uploads save automatically after fiscal details have been created. These defaults do not modify historical documents.",
-                    "Los logos se guardan automáticamente una vez creados los datos fiscales. Estos valores no modifican documentos históricos.",
-                  )}
-                </small>
-              </p>
+              </div>
             </div>
             <div hidden={tab !== "region"} className="business-fiscal-tab">
               {select(
@@ -641,37 +552,6 @@ function FiscalEditor({ m }: { m: Model }) {
               )}
             </div>
           </fieldset>
-          {tab === "documents" && (
-            <>
-              <Button
-                type="button"
-                disabled={previewBusy || locked}
-                variant="secondary"
-                onClick={() => void showPreview()}
-              >
-                {previewBusy
-                  ? t("loading")
-                  : tr("Preview document design", "Vista previa del diseño")}
-              </Button>
-              <p>
-                <small>
-                  {tr(
-                    "Design preview uses the saved issuer details. Save fiscal edits to include them.",
-                    "La vista previa utiliza los datos fiscales guardados. Guarda los cambios fiscales para incluirlos.",
-                  )}
-                </small>
-              </p>
-              {previewError && <p role="alert">{t("error")}</p>}
-              {preview && (
-                <div className="business-design-preview">
-                  <HexoraPdfViewer
-                    url={preview}
-                    filename="business-design.pdf"
-                  />
-                </div>
-              )}
-            </>
-          )}
           {state?.message && <p role="status">{state.message}</p>}
           {(state?.uncertain || (state?.message && state.dirty)) && (
             <Button

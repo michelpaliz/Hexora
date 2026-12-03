@@ -295,3 +295,78 @@ test("automatic collapse preference is configurable and survives reload", async 
  await expect(tree.locator('[inert]')).toHaveCount(0);
  await page.screenshot({animations:'disabled',path:`/tmp/hexora-accordion-${test.info().project.name}.png`});
 });
+
+test('category height animates with simultaneous siblings and reverses safely', async ({page}) => {
+  await fixture(page, false, true);
+  if(await page.locator('.app-shell').evaluate(el=>el.classList.contains('compact'))) await page.locator('.collapse-action').click();
+  const result = await page.locator('.navigation-tree').evaluate(async tree => {
+    const buttons = Array.from(tree.querySelectorAll<HTMLButtonElement>('.tree-category'));
+    const general = buttons.find(b => b.getAttribute('aria-label') === 'General')!;
+    const operations = buttons.find(b => b.getAttribute('aria-label') === 'Operaciones')!;
+    const panel = (button: HTMLElement) => button.nextElementSibling as HTMLElement;
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+    await wait(250);
+    const before = panel(general).getBoundingClientRect().height;
+    operations.click();
+    await wait(90);
+    const middle = panel(general).getBoundingClientRect().height;
+    const incoming = panel(operations).getBoundingClientRect().height;
+    const inert = panel(general).inert;
+    general.click(); await wait(30); operations.click();
+    await wait(300);
+    return {before,middle,incoming,inert,closed:panel(general).getBoundingClientRect().height,
+      remaining:panel(general).querySelectorAll('button').length,
+      opened:panel(operations).getBoundingClientRect().height,
+      expanded:operations.getAttribute('aria-expanded')};
+  });
+  expect(result.middle).toBeGreaterThan(0);
+  expect(result.middle).toBeLessThan(result.before);
+  expect(result.incoming).toBeGreaterThan(0);
+  expect(result.inert).toBe(true);
+  expect(result.closed).toBe(0);
+  expect(result.remaining).toBe(0);
+  expect(result.opened).toBeGreaterThan(0);
+  expect(result.expanded).toBe('true');
+  await expect(page.getByRole('tab',{name:'Inicio',exact:true})).toHaveAttribute('aria-selected','true');
+});
+
+test('reduced motion removes disclosure transitions and closed descendants', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await fixture(page,false,true);
+  if(await page.locator('.app-shell').evaluate(el=>el.classList.contains('compact'))) await page.locator('.collapse-action').click();
+  const tree = page.locator('.navigation-tree');
+  await tree.getByRole('button',{name:'Operaciones',exact:true}).click();
+  const closed = tree.locator('.tree-section').filter({has:page.getByRole('button',{name:'General',exact:true})}).locator(':scope > .tree-disclosure');
+  await expect(closed.locator('button')).toHaveCount(0);
+  expect(await closed.evaluate(el=>({height:el.getBoundingClientRect().height, duration:getComputedStyle(el).transitionDuration}))).toEqual({height:0,duration:'0s'});
+});
+
+test('workspace motion retains the shell and uses shorter fades for existing tabs', async ({page}) => {
+  await fixture(page);
+  await page.evaluate(() => {
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function(frames, options) {
+      if (this.id === 'workspace-main') {
+        const main = this as HTMLElement;
+        main.dataset.motionRuns = String(Number(main.dataset.motionRuns || 0) + 1);
+        main.dataset.motionDuration = String(typeof options === 'object' ? options.duration : options);
+      }
+      return original.call(this, frames, options);
+    };
+    document.getElementById('workspace-main')!.dataset.retained = 'yes';
+  });
+  await page.locator('.navigation-tree').getByRole('button',{name:'Ajustes',exact:true}).click();
+  const main = page.locator('#workspace-main');
+  await expect(main).toHaveAttribute('data-motion-duration','150');
+  await expect(main).toHaveAttribute('data-retained','yes');
+  if(await page.locator('.mobile-menu-scrim').isVisible()) await page.locator('.collapse-action').click();
+  await page.getByRole('tab',{name:'Inicio',exact:true}).click();
+  await expect(main).toHaveAttribute('data-motion-duration','100');
+  await expect(main).toHaveAttribute('data-motion-runs','2');
+  await page.waitForTimeout(250);
+  await expect(main).toHaveAttribute('data-motion-runs','2');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.getByRole('tab',{name:'Ajustes',exact:true}).click();
+  await expect(main).toHaveAttribute('data-motion-runs','2');
+  expect(await main.evaluate(el => getComputedStyle(el).getPropertyValue('--motion-screen').trim())).toBe('0ms');
+});

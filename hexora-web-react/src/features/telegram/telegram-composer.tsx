@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -420,8 +421,8 @@ export default function TelegramComposer({
         <Button
           type="button"
           variant="secondary"
-          onClick={() => {
-            if (window.confirm(t("tgRetryConfirm")))
+          onClick={async () => {
+            if ((await confirmMessage(t("tgRetryConfirm"), "retry")))
               update({ uncertain: false, error: "" });
           }}
         >

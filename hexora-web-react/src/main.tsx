@@ -10,6 +10,11 @@ import { ApiError } from "./services/api";
 import "./theme.css";
 import "./mobile.css";
 import "./components/workspace-layout.css";
+import "./components/motion/motion.css";
+import "./components/mobile-navigation.css";
+import { ConfirmationViewport } from "./components/confirmation";
+import { ToastViewport } from "./components/toast/toast-viewport";
+import { MotionRuntime } from "./components/motion/motion";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,10 +40,13 @@ createRoot(document.getElementById("root")!).render(
               synchronously too, including Back/Forward, instead of deferring them. */}
           <BrowserRouter basename={import.meta.env.BASE_URL} useTransitions={false}>
             <SessionProvider>
+              <MotionRuntime />
               <Suspense fallback={<State>Hexora…</State>}>
                 <Shell />
               </Suspense>
             </SessionProvider>
+            <ToastViewport />
+            <ConfirmationViewport />
           </BrowserRouter>
         </TooltipProvider>
       </LocaleProvider>

@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBusiness } from "@/app/business-context";
 import { useSession } from "@/app/session";
@@ -116,12 +117,10 @@ export function InvoicePayment({
       return;
     }
     if (
-      !confirm(
-        tr(
+      !(await confirmMessage(tr(
           "¿Guardar el estado de pago de esta factura?",
           "Save this invoice’s payment status?",
-        ),
-      )
+        ), "save"))
     )
       return;
     patch({ busy: true, message: "" });
@@ -267,7 +266,7 @@ export function InvoicePayment({
           type="button"
           variant="secondary"
           onClick={async () => {
-            if (!confirm(t("docReloadConfirm"))) return;
+            if (!(await confirmMessage(t("docReloadConfirm"), "discard"))) return;
             try {
               const source = parseDocument(
                 await api.request(`/invoices/${encodeURIComponent(id)}`),

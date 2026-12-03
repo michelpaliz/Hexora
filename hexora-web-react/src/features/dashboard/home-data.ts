@@ -13,6 +13,18 @@ export function monthPeriod(now: Date) {
 export function parseHomeTotal(raw: unknown) {
   return z.object({ total: amount }).parse(raw).total;
 }
+export function parseHomeFinance(raw: unknown, groupId: string) {
+  const result = z.object({
+    groupId: z.string(),
+    count: z.number().int().nonnegative(),
+    subtotal: amount,
+    taxTotal: amount,
+    total: amount,
+    mismatchCount: z.number().int().nonnegative(),
+  }).parse(raw);
+  if (result.groupId !== groupId) throw new Error("Business mismatch");
+  return result;
+}
 export const recentInvoiceSchema = z.object({
   status: z.string().nullish(),
   _id: z.string().optional(),

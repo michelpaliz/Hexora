@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/services/api";
@@ -167,7 +168,7 @@ export function TelegramExport({
     if (
       !job.data ||
       lock.current ||
-      !confirm(tr("¿Cancelar esta exportación?", "Cancel this export?"))
+      !(await confirmMessage(tr("¿Cancelar esta exportación?", "Cancel this export?"), "cancelExport"))
     )
       return;
     lock.current = true;

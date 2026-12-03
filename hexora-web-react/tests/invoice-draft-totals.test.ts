@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import {
   invoiceDraftAmounts,
+  invoiceDraftBreakdown,
   invoiceLineAmounts,
 } from "../src/features/income/invoice-draft-totals";
 import {
@@ -61,6 +62,7 @@ it("allocates document discount by VAT buckets using the authoritative rule", ()
     },
     "g1",
   );
+  expect(invoiceDraftBreakdown(form)).toMatchObject({discount: 10, buckets: [{rate: 21, base: 95, tax: 19.95}, {rate: 10, base: 95, tax: 9.5}]});
   expect(invoiceDraftAmounts(form)).toEqual({
     subtotal: 190,
     taxTotal: 29.45,

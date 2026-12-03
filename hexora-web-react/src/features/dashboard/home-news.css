@@ -1,6 +1,7 @@
-/* Novedades: compact product-updates feed on the workspace canvas. */
+/* Novedades: product-updates centre. Announcement list (≈38%) and reading
+   pane (≈62%) share the workspace via the shared MasterDetailLayout. Both are
+   compact functional surfaces on the canvas; neither is stretched decoratively. */
 .home-section.home-news-feed {
-  max-width: 880px;
   margin-block: 0 12px;
 }
 .home-news-toolbar.compact-page-toolbar.toolbar {
@@ -22,21 +23,59 @@
   color: var(--primary);
   flex-shrink: 0;
 }
-/* The global label is a column; toolbar filter labels stay inline. */
-.home-news-toolbar .compact-toolbar-filters > label {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
+
+/* Bounded desktop workspace: Home's panel, the feed and the split inherit the
+   shell's remaining height; panes cap to it and scroll internally. */
+@media (min-width: 1001px) and (pointer: fine) {
+  :root .business-home.workspace-fill > [role="tabpanel"] {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .workspace-fill .home-section.home-news-feed {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    margin: 0;
+  }
+  .workspace-fill .home-news-toolbar {
+    flex-shrink: 0;
+  }
+  .workspace-fill .home-news-master {
+    min-height: 0;
+  }
+  .workspace-fill .home-news-list {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .workspace-fill .home-news-article {
+    min-height: 0;
+  }
+  .workspace-fill .home-news-article-body {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
 }
 
+/* List pane */
+.home-news-master {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
 .home-news-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
 }
 .home-news-list[aria-busy] {
   opacity: 0.7;
@@ -54,14 +93,22 @@
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: inset 3px 0 0 transparent;
   color: var(--foreground);
   font: inherit;
   text-align: start;
   cursor: pointer;
   overflow-wrap: anywhere;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    box-shadow var(--motion-fast) var(--motion-ease-standard);
 }
 .home-news-item:hover {
   background: var(--hover);
+}
+.home-news-item[aria-current="true"] {
+  background: var(--selected-tab);
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 .home-news-item:focus-visible {
   outline: 2px solid var(--primary);
@@ -78,12 +125,12 @@
   color: var(--news-tone);
   background: color-mix(in srgb, var(--news-tone) 12%, transparent);
 }
-:is(.home-news-feed, .home-news-dialog) [data-category="feature"] { --news-tone: var(--news-feature); }
-:is(.home-news-feed, .home-news-dialog) [data-category="improvement"] { --news-tone: var(--news-improvement); }
-:is(.home-news-feed, .home-news-dialog) [data-category="fix"] { --news-tone: var(--news-fix); }
-:is(.home-news-feed, .home-news-dialog) [data-category="security"] { --news-tone: var(--news-security); }
-:is(.home-news-feed, .home-news-dialog) [data-category="notice"] { --news-tone: var(--news-notice); }
-:is(.home-news-feed, .home-news-dialog) [data-category="general"] { --news-tone: var(--news-general); }
+.home-news-feed [data-category="feature"] { --news-tone: var(--news-feature); }
+.home-news-feed [data-category="improvement"] { --news-tone: var(--news-improvement); }
+.home-news-feed [data-category="fix"] { --news-tone: var(--news-fix); }
+.home-news-feed [data-category="security"] { --news-tone: var(--news-security); }
+.home-news-feed [data-category="notice"] { --news-tone: var(--news-notice); }
+.home-news-feed [data-category="general"] { --news-tone: var(--news-general); }
 
 .home-news-body {
   display: grid;
@@ -118,6 +165,9 @@
   font-weight: 600;
   line-height: 18px;
 }
+.home-news-item[aria-current="true"] .home-news-unread {
+  background: var(--surface);
+}
 .home-section .home-news-meta time {
   font-size: 12px;
 }
@@ -144,60 +194,92 @@
 .home-news-item:hover .home-news-chevron {
   color: var(--primary);
 }
-.home-news-empty {
-  margin: 8px 4px;
+/* The reading pane is beside the list: no navigation affordance needed. */
+.master-detail[data-layout="split"] .home-news-chevron {
+  display: none;
 }
 .home-news-pagination.pagination {
-  padding-block: 6px 0;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
 }
 
-/* Detail dialog: functional surface, readable at every width. */
-.home-news-dialog {
-  width: min(680px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  inset: 0;
-  padding: 0;
+/* Intentional empty state on the canvas, not a white card. */
+.home-news-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.home-news-empty svg {
+  color: var(--primary);
+}
+.home-section .home-news-empty p {
+  margin: 0;
+}
+/* Nothing to read: let the list column (state/empty) use the full width. */
+.master-detail.home-news-workspace[data-layout="split"]:has(> .master-detail-detail:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-news-workspace > .master-detail-detail:empty {
+  display: none;
+}
+
+/* Reading pane: functional surface with a readable prose measure. */
+.home-news-article {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--foreground);
   overflow: hidden;
 }
-.home-news-dialog[open] {
+.home-news-article-header {
   display: flex;
-  flex-direction: column;
-}
-.home-news-dialog::backdrop {
-  background: #0004;
-}
-.home-news-dialog-header {
-  display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px 8px 16px;
+  min-height: 48px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--border);
 }
-.home-news-dialog-header .home-news-meta {
+.home-news-article-header:has(> button) {
+  padding-inline-start: 6px;
+}
+.home-news-article-header .home-news-meta {
   flex: 1 1 auto;
   min-width: 0;
 }
-.home-news-dialog-body {
-  overflow: auto;
-  overscroll-behavior: contain;
+.home-news-article-body {
   padding: 16px 20px 20px;
   overflow-wrap: anywhere;
 }
-.home-news-dialog-body h2 {
+.home-news-article-body > * {
+  max-width: 72ch;
+}
+.home-section .home-news-article-body h3 {
   margin: 0 0 6px;
   font-size: 19px;
   line-height: 1.3;
 }
-.home-news-dialog-lead {
+.home-news-article-body h3:focus {
+  outline: none;
+}
+.home-news-article-body h3:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.home-section .home-news-article-lead {
   margin: 0 0 14px;
   color: var(--muted);
 }
-.home-news-dialog-body img {
+.home-news-article-body img {
   display: block;
   width: 100%;
   max-height: 320px;
@@ -205,11 +287,11 @@
   margin-bottom: 14px;
   border-radius: var(--radius);
 }
-.home-news-dialog-body .home-prose {
+.home-section .home-news-article-body .home-prose {
   margin: 0 0 14px;
   line-height: 1.6;
 }
-.home-news-dialog-body > a.button {
+.home-news-article-body > a.button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -221,18 +303,10 @@
     min-height: 56px;
     padding-inline: 10px;
   }
-  .home-news-dialog {
-    width: 100vw;
-    max-width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    border: 0;
-    border-radius: 0;
+  .home-news-article-header {
+    padding-inline-end: 12px;
   }
-  .home-news-dialog-header {
-    padding-top: max(8px, env(safe-area-inset-top));
-  }
-  .home-news-dialog-body {
+  .home-news-article-body {
     padding: 14px 16px max(20px, env(safe-area-inset-bottom));
   }
 }

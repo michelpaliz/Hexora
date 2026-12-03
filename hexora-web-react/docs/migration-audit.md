@@ -1085,6 +1085,25 @@ handoff expectation failed for createReceipt, whose migration is changing
 separately. Browser layout verification remains pending. This minor layout change
 does not add a separate public announcement draft.
 
+## Downloads panel increment (2026-12-03)
+
+Reference: Flutter `download_jobs_store.dart`, `download_jobs_top_menu.dart`,
+`download_job_display.dart` and `services/downloads/downloads_api.dart`.
+`features/downloads/` lists `GET /downloads?groupId&mine=true&limit=50` in a
+user:business-scoped query, drops other-business or malformed jobs, polls every
+12 s only while a job is queued/processing, and badges files that become ready
+after the first load (cleared on opening). Labels, statuses and file kinds match
+Flutter. Ready files download through the authenticated client for same-origin
+`/api/…` URLs (default `/api/downloads/:id/file`); external HTTPS URLs are fetched
+with no credentials or token; any other URL is refused. Failures use the shared
+toast with Retry. "View all" expands the list in the popover; Flutter's Settings
+→ generated-files screen (type/date filters) and job creation (VAT audit exports)
+are not migrated. Filenames come from job metadata, not Content-Disposition.
+Validation: 3 unit tests, 8 desktop/mobile fixture cases (listing, tenant
+filtering, authenticated and token-free external downloads, polling stop/start
+with a controlled clock, badge, failure + retry, expansion, popover overflow).
+Live account validation pending.
+
 ## Global bottom bar increment
 
 Reference: Flutter wide_layout.dart `_DashboardTopNav`, global navbar, weather
@@ -1092,8 +1111,9 @@ API client and backend integrations/weatherRoutes.js. Shared React footer spans
 both columns in a dedicated grid row; it does not overlay scrolling content.
 Business selection reuses the shell callback and scope; quick preferences reuse
 existing locale/theme/compact state. Exit/sign-out retain document draft guards.
-Profile, downloads and members link to current Flutter in a new tab; downloads
-and member presence are not migrated and no fabricated badges are displayed.
+Profile and members link to current Flutter in a new tab; member presence is
+not migrated and no fabricated badges are displayed. Downloads are native since
+2026-12-03 (see "Downloads panel increment").
 Notifications reuse the existing permission-gated destination. The back action
 explicitly returns to the business chooser, not arbitrary browser history.
 
@@ -4599,3 +4619,267 @@ queries have a 30-second freshness window. Explicit Refresh and banking mutation
 retain cache invalidation. Reopening the already active workspace destination avoids
 a redundant store update and persistence write. No browser tests or timing measurements
 were run on the VM; runtime performance remains unverified.
+
+
+### Global motion validation — 2026-12-03
+
+Shared tokens and lifecycle helpers in `components/motion/` now cover workspace
+fades, semantic internal tab panels, document/expense steps, sidebar and client
+accordion containers, native modal entry, shared filter exits, tooltips/popovers,
+drawers and appended AI/company chat messages. See `docs/design/motion.md` for
+adoption, immediate transactional/nested-close exceptions and future contracts.
+No API, business calculations, routing or draft persistence was changed.
+
+TypeScript, production build and 266 unit tests passed (one existing skip).
+Final fixture run: 102 desktop/mobile Chromium checks passed, four conditional
+skips. Covers 320–1440px toolbar widths, three themes, navigation/sidebar modes,
+retained client fields, document review, chat scroll, AI planning, menu cancellation
+and focus restoration. An existing column-menu fixture expects three issued rows
+but supplies two issued plus one draft; that case was excluded in both projects.
+HEAD already defaults the register to issued. Other column-filter checks passed.
+No physical-device profiling, live authenticated validation or deployment occurred.
+
+
+### Business document design in React Preferences
+
+Preferences now exposes the existing business billing-profile editor directly on
+its Documents tab, sharing the same draft, permissions, save and PDF-preview
+workflow as Business Profile. Layout, accent color, font and scale remain shared
+across invoices, receipts and quotations; no personal overrides or backend changes
+were added. Historical PDFs remain unchanged.
+
+TypeScript, production build and 271 unit checks passed (one skip). Six targeted
+desktop/mobile browser checks cover save/reload, failed preview without mutation,
+billing access, and Spanish dark mode at 320px. Broader profile suite: 35/38 passed;
+two image-upload cases passed on isolated rerun. The separate toast-injection
+check still fails on desktop and mobile; this Preferences change does not modify
+the notification implementation. Live authenticated validation and deployment
+remain pending.
+
+
+### Compact mobile shell and workflows
+
+Shared mobile navigation now removes the reserved icon rail below 701px, uses a
+52px top company row with expandable secondary controls, a native modal tree
+drawer, and the existing workspace history for switching/closing/reopening. Desktop
+preferences are preserved separately. Shared ResponsiveStepper adopts document,
+expense and recurrence navigation while retaining original validation. Financial
+forms scroll above their compact footer. Proposal editor tabs remain independent.
+See `docs/design/mobile-navigation.md` for the permanent contract.
+
+TypeScript, production build and 274 unit tests passed (one skip). Desktop tree /
+document review regressions: 20 passed. Six phone widths passed shell tests; the
+touch-emulation registry and shell run passed all 11 cases. Populated financial
+editor checks include unsaved invoice retention, receipts/quotations and reduced
+viewport height. Expense tests cover explicit saving and uncertain-write recovery.
+These are local browser fixtures, not a physical keyboard, live API or deployment
+verification. The registry audit covers empty/error screens, not every populated
+module workflow. No backend changes or deployment performed.
+
+### Integration of template/conversion commit 8c51a10b
+
+Applied the four React feature-file changes from `8c51a10b` on
+`codex/member-flow-completion`, plus its required shared composer/dictation dependency
+from `034bab20`. This is a working-tree integration, not a merge of the entire
+branch. At this initial step, member, calendar, map and document changes in that
+preceding commit were excluded; the later 034bab20 integration below supersedes that boundary. Existing local mobile, motion, notification and download work
+is preserved, including the composer's toast-avoid marker.
+
+Includes cancellable template selection, source-qualified async catalogue previews,
+AI edit-conflict confirmation and cancellation, shared optional dictation, scoped
+conversion response validation, new/recovered draft messaging, filtered-selection
+retention and uncertain-timeout guards. No backend or Flutter changes. Cross-session
+conversion atomicity remains a backend concern; real microphone capture and live
+conversion/save/PDF verification remain pending. Local tests recorded in the existing
+react-web-preview release-note draft. Not deployed.
+
+Local integration verification: TypeScript/build and 274 unit tests passed (one
+skip); 28 targeted desktop/mobile template/conversion checks passed. Shared chat:
+20 passed, two skipped, and two existing toast-injection checks fail to render a
+notification. Mocked speech recognition covers preserving typed text and requiring
+explicit send; this does not verify physical microphone/browser service support.
+
+## Member administration follow-up — 2026-12-03
+
+Members and invitations use independent business/user-scoped queries with retries.
+Membership metadata must match the requested business; missing profile rows remain
+visible as fallback identities. Member and invitation role editing uses an explicit
+form, existing rank rules and confirmation. Actions use shared compact row menus.
+Invitation creation validates email and known duplicates before submission. Confirmed
+email delivery failure is a warning with query invalidation, not an uncertain write;
+unknown write outcomes still block duplicates until explicit review of both lists.
+Pending/expired invitations can be resent; expired invitations can also be revoked.
+Search normalizes accents; state messages and dismissible toasts are EN/ES.
+
+Validation: TypeScript and the production build passed. No VM tests or live membership/email mutations ran.
+Browser layout, keyboard/focus behavior and authenticated end-to-end flows remain
+pending; this is not a claim of runtime or delivery verification.
+
+## Home Finance detail follow-up
+
+- Reuses invoice and expense summary APIs with business-scoped queries and response validation; no financial records or backend calculations changed.
+- Adds month selection, refresh, counts, taxable bases, taxes, document averages, discrepancy notices and navigation shortcuts.
+- TypeScript and production build passed. No VM tests performed; browser and authenticated API validation pending. Local implementation, not deployed.
+
+## Document AI acceptance/review follow-up
+
+Source audit fixed pending-proposal bypass, applied-proposal preview baseline and issued-document navigation to the reason field. Shared changes cover invoice, receipt and quotation editors. TypeScript/build passed; no VM tests or live writes. Browser scenarios pending: apply → review → save/reopen; apply/edit → review → save; stale proposal → discard; issued edit → review/reason → save.
+
+## Company documents follow-up
+
+Audited upload/list/update/file replacement/delete contracts and owner/admin/co-admin access parity. Fixed stale preview selection/scope handling, download naming, validation before writes, date timezone stability, file selection reset/removal and notification/empty/permission states. No backend changes or live file mutations. TypeScript/build validation; authenticated browser and Azure CORS/upload/download checks remain pending.
+
+## Calendar reliability audit follow-up
+
+Reviewed calendar permission/data queries, pagination, event save/review, completion/evidence gating, assignment option loading and completion/reopen endpoint contracts. Fixed permission/error gating, out-of-range list pages, scope-sensitive success callbacks and uncertain event resubmission. Existing reopen uses status then done endpoints because the server stores status and isDone separately; unchanged. No live events, notifications or VM tests. Authenticated browser validation remains pending.
+
+## Map follow-up
+
+Reviewed location-list endpoint, coordinate contracts, map token lifecycle, marker selection and contextual planning. Fixed business selection isolation, permission recovery, accent search, date validation, failed-refresh planning context and marker/theme accessibility. No live writes or VM tests. TypeScript/build checks; browser/WebGL, Azure maps and authenticated planning remain unverified in this task.
+
+## AI microphone follow-up
+
+Shared browser speech-recognition hook/control added to General AI, Calendar/Map planning and invoice/receipt/quotation AI chats. Transcript-only, explicit send, scope/context cleanup, typed/external-edit protection and length limits. Unsupported browsers retain typed input. TypeScript/build checks only; no VM tests, microphone capture or live AI actions. Device/browser verification pending. Flutter microphone unchanged.
+
+## Integration of remaining 034bab20 changes — 2026-12-03
+
+Applied the remaining frontend changes from `034bab20` into the current working
+branch, retaining the later template/conversion fixes from `8c51a10b` and local
+mobile, motion, notification and download work. The upstream validation statements
+above describe the source commit; the local verification below supersedes them.
+
+Member/document feedback uses the existing global toast runtime instead of adding
+another module-specific fixed toast. Persistent inline recovery messages and
+uncertain-write locks remain. Mobile document forms now retain their available
+height in AI mode. Removed unused inline-size containment from the invoice AI grid:
+it suppressed the conversation's rendered box after the pending-proposal banner
+was inserted; desktop and mobile attachment/proposal/save checks cover this case.
+
+Backend `origin/main` was fetched and verified at `f7ee001`. Its invoice AI route
+supports an unsaved, permission-checked business/client context; private team notes
+have type/length validation and draft persistence. The three changed JavaScript
+files passed syntax checks. No backend working-tree changes, live writes, restart
+or deployment were performed.
+
+Local TypeScript and production build checks passed, as did 274 unit tests (one
+skipped). Browser checks exercised members/documents, Home Finance, calendar/map,
+review/payment, template/conversion and mocked dictation on desktop/mobile.
+Fixtures were aligned with business-scoped metadata, updated row menus and the
+mobile workspace switcher; animated dialog assertions wait for completion.
+Mocked microphone checks cover preserved typed text, explicit send, permission
+denial and ignoring late speech after manual editing. Physical microphone capture,
+real browser recognition services, Azure tiles/storage and authenticated live
+mutations remain unverified. Local integration is uncommitted and not deployed.
+
+Browser verification detail: the 60-case screen audit and 88-case desktop/mobile
+workflow audit initially exposed stale fixtures/selectors and the invoice AI layout
+conflicts described above. All failed cases subsequently passed targeted reruns:
+50 screen checks (48 initially, then the two member cases), 16 workflow checks
+(14 initially, then both seven-workflow cases), and four invoice AI cases across
+desktop/mobile. The ten screen cases outside the 50-case rerun had already passed.
+No claim is made that the entire repository browser suite is green; the earlier
+unrelated dynamic toast-injection failures remain outside this integration audit.
+
+## Invoice creation stepper — 2026-12-03
+
+Invoice-only adoption of the presentation component `WorkflowStepper` replaces its
+legacy step sidebar. Connected numbered/checkmarked steps, localized progress,
+truncated client context, nested icon-based Manual/AI/JSON methods and a separated
+bottom back action reuse theme/motion tokens. ResponsiveStepper accepts an optional
+localized progress label; other callers retain their existing rendering. The mobile
+mode toolbar remains accessible when workflow navigation is collapsed. No endpoint,
+validation, step callback, draft mutation or leave-guard logic was changed. Receipts,
+quotations and expenses are not restyled.
+
+Production TypeScript/Vite build passed (existing chunk-size warnings). 21 document
+editor/totals/edit unit tests and 20 desktop/mobile editor browser checks passed.
+Four additional fixture checks passed for method and typed AI draft retention,
+Spanish dark mode and reduced motion. Existing manual-line fixtures now select
+Manual explicitly because the current editor defaults to AI. Screenshots reviewed
+on desktop/mobile; no regressions found within this coverage. Physical keyboard,
+screen-reader and live-account validation remain pending. No deployment/publication.
+Pending draft: parent `release-notes/invoice-creation-stepper.md`, key
+`invoice-creation-stepper`.
+
+## Invoice AI conversation and proposal workspace — 2026-12-03
+
+Invoice mode controls now live only under Lines in WorkflowStepper, including mobile.
+The AI workspace uses equal desktop panels and stacked mobile panels, with a mobile
+review shortcut. Pending state and confirmed discard are inside the proposal panel;
+manual/JSON show only a compact link back to a pending proposal. The proposal shows
+actual structured rows (table at wider panel widths, stacked cells when narrow),
+preserved informational blocks/order/dates, units, prices, VAT, retained discounts
+and line totals. The existing calculator exposes its own adjusted VAT buckets and
+invoice discount; no second calculation implementation or save payload was added.
+Proposal content scrolls independently from the bottom actions. The functional
+preview explicitly stretches to avoid generic card alignment collapsing its body.
+
+Apply and continue uses the existing confirmed application and validates the latest
+editor state with documentPayload before entering Review. Apply and edit opens the
+existing Manual editor. Discard confirms and leaves edited lines intact. No save,
+issue or send is triggered by these actions. Receipts/quotations retain their modes
+and application behavior. Voice, attachment and existing saved-draft PDF controls
+remain intact; PDF rendering is inside the proposal scroller.
+
+Validation: production typecheck/build, 26 document/calculation unit checks and 14
+focused desktop/mobile browser checks passed. Additional latest-build checks cover
+actual visible proposal content (not just DOM presence), mobile review shortcut,
+long-content actions, cancelled confirmations, updated proposals, confirmed discard
+and Review navigation without writes. Screenshots reviewed. Live-account/device
+validation remains pending; no deployment. Existing unrelated document suite
+limitations remain recorded in earlier audit sections.
+
+Contract limits: new invoice AI response rows do not expose discount fields;
+existing row discounts are retained by the existing proposal mapper. Withholdings
+and other taxes are absent from this draft calculator. Do not invent such values
+or claim broader fiscal parity. Pending release notes reuse the existing parent
+`release-notes/invoice-ai-live-preview.md` draft/key; older PDF-specific claims in
+that draft are not certified by this task.
+
+## Save draft before invoice Review — 2026-12-03
+
+Continue from Lines now intercepts entry into Review for new/dirty invoice drafts.
+The native confirmation explains that the PDF requires saving, then the existing
+save routine validates, saves and reloads the authoritative document before moving
+to step 4. Cancel/error remains on Lines; no issue/send endpoint is invoked. The
+sidebar Review entry and AI Apply and continue share the gate. This supersedes the
+previous no-save behavior of AI Apply and continue: application still confirms
+separately, and saving needs its own explicit preview confirmation. Clean saved
+drafts enter directly. Issued-document review retains its existing change-reason
+and explicit save workflow; receipt/quotation flows are unchanged.
+
+Production build/typecheck and 4 desktop/mobile browser cases passed: manual cancel,
+failed save and successful save, plus AI proposal application through the new gate.
+No deployment; release draft remains `release-notes/invoice-ai-live-preview.md`.
+
+## Invoice draft session and mobile review — 2026-12-03
+
+The existing scoped editor store now compares editable content against its clean
+snapshot, retains the original ID and lifecycle across steps, and merges form
+callbacks into the latest session. Unchanged drafts navigate without another
+save; updates use the existing draft endpoint. Reverting values restores saved
+status. First-save, issued-document and issuance confirmations remain explicit;
+busy/uncertain protections and authoritative reloads remain in place.
+
+Review caches PDFs by scoped server revision, hides stale content while dirty,
+and protects against delayed older responses. Shared mobile confirmations are
+centered and scroll-safe; proposal monetary rows align without wrapping, units
+are localized, the footer is contextual, and PDF controls fit one row with
+secondary actions in overflow. Review panes consume available editor height.
+No API, database, fiscal-calculation or Flutter runtime changes.
+
+Verification: production build/typecheck, 50 unit checks, and 119 desktop/mobile
+Chromium fixture checks passed. One desktop-only check was intentionally skipped
+in the mobile project. Two additional focused runs verified PDF/footer bounds at
+320/360/375/390/414/430px. Coverage includes five unchanged review round trips,
+same-ID updates, reverted values, failure/uncertain-write retention, duplicate
+submission guards, delayed PDF responses, AI confirmations, groups, issued edits,
+permissions and shared PDF download/navigation/expansion. Light mobile review/PDF,
+centered dialogs and Spanish dark proposals were visually inspected.
+
+No live customer writes, deployment or announcement publication. Physical-device,
+Safari, native printing and live template checks remain pending. Session drafts
+are still in memory, not browser-reload or cross-device recovery. Detailed report:
+`docs/invoice-draft-session.md`. Draft: `../release-notes/invoice-draft-session.md`
+(`invoice-draft-session`). Artifacts: `/tmp/hexora-invoice-session-results` and
+`/tmp/hexora-invoice-session-layout-results`.

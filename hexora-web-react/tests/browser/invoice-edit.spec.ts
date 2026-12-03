@@ -1,3 +1,4 @@
+import { autoConfirm } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 async function setup(
   page: Page,
@@ -79,16 +80,16 @@ async function setup(
       data = { invoiceId: "i1", history: [] };
     await route.fulfill({ json: data });
   });
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page.goto("./invoices");
   await page.getByRole("button", { name: "417-26", exact: true }).click();
   await page
     .locator(".document-drawer")
     .getByRole("button", { name: "Edit document", exact: true })
     .click();
-  await expect(
-    page.getByRole("navigation", { name: "Edit invoice" }),
-  ).toBeVisible();
+  await expect(page.locator('.document-editor')).toBeVisible();
+  if(await page.locator('.mobile-step-summary').isVisible()) await expect(page.locator('.mobile-step-summary')).toContainText('Lines');
+  else await expect(page.getByRole('navigation', {name:'Edit invoice'})).toBeVisible();
   opened = true;
   return writes;
 }
@@ -96,8 +97,9 @@ test("issued editor uses steps and preserves fields through confirmed updates", 
   page,
 }, info) => {
   const writes = await setup(page);
+  if(await page.locator(".mobile-step-summary").isVisible()) await page.locator(".mobile-step-summary").click();
   await expect(
-    page.getByRole("button", { name: "JSON", exact: true }),
+    page.locator(".workflow-methods").getByRole("button", { name: "JSON", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Edit 1", exact: true }).click();
   await page
@@ -132,7 +134,8 @@ test("JSON changes are validated and explicitly applied before saving", async ({
   page,
 }) => {
   const writes = await setup(page);
-  await page.getByRole("button", { name: "JSON", exact: true }).click();
+  if(await page.locator(".mobile-step-summary").isVisible()) await page.locator(".mobile-step-summary").click();
+  await page.locator(".workflow-methods").getByRole("button", { name: "JSON", exact: true }).click();
   const field = page.getByLabel("Document lines JSON");
   await field.fill("{invalid");
   await page.getByRole("button", { name: "Apply to draft" }).click();

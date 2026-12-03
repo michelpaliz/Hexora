@@ -50,7 +50,7 @@ import { weatherSchema } from "@/components/workspace-bottom-bar";
 import {
   monthPeriod,
   parseHomeDocuments,
-  parseHomeTotal,
+  parseHomeFinance,
   safeTime,
   type recentInvoiceSchema,
 } from "./home-data";
@@ -438,94 +438,73 @@ export function HomeActivity({
   );
 }
 export function HomeFinance({ onOpen, now }: { onOpen: Open; now: Date }) {
-  const { groupId, scope, locale, tr, t } = useHome();
-  const period = monthPeriod(now);
-  const income = useQuery({
-    queryKey: ["business", scope, "homeFinance", "income", period],
-    queryFn: async ({ signal }) =>
-      parseHomeTotal(
-        await api.request(
-          `/invoices/summary?${new URLSearchParams({ groupId, ...period, status: "issued", currency: "EUR" })}`,
-          { signal },
-        ),
-      ),
+  const { groupId, scope, locale, tr, t, canRead } = useHome();
+  const [offset, setOffset] = useState(0);
+  useEffect(() => setOffset(0), [scope]);
+  const selected = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const period = monthPeriod(selected);
+  const summaries = useQueries({ queries: [
+    { key: "income", path: "/invoices/summary", status: "issued" },
+    { key: "expenses", path: "/expenses/summary-totals", status: "" },
+  ].map(({ key, path, status }) => ({
+    queryKey: ["business", scope, "homeFinanceDetails", key, period],
+    enabled: canRead && !!groupId,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => parseHomeFinance(
+      await api.request(`${path}?${new URLSearchParams({ groupId, ...period, currency: "EUR", ...(status ? { status } : {}) })}`, { signal }), groupId),
     retry: false,
-  });
-  const expense = useQuery({
-    queryKey: ["business", scope, "homeFinance", "expenses", period],
-    queryFn: async ({ signal }) =>
-      parseHomeTotal(
-        await api.request(
-          `/expenses/summary-totals?${new URLSearchParams({ groupId, ...period, currency: "EUR" })}`,
-          { signal },
-        ),
-      ),
-    retry: false,
-  });
-  const money = (v: number | undefined) =>
-    v === undefined
-      ? "—"
-      : new Intl.NumberFormat(locale, {
-          style: "currency",
-          currency: "EUR",
-        }).format(v);
+  })) });
+  const [income, expense] = summaries;
+  const issued = income.isError ? undefined : income.data;
+  const spent = expense.isError ? undefined : expense.data;
+  const busy = summaries.some(q => q.isFetching);
+  const money = (value: number | undefined) => value === undefined ? "—" : new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(value);
+  const refresh = () => { summaries.forEach(q => { void q.refetch(); }); };
+  const metrics = [
+    { label: tr("Issued invoices", "Facturación emitida"), value: issued?.total, detail: tr("Invoice totals, including tax", "Total de facturas, con impuestos"), destination: "invoices" },
+    { label: tr("Recorded expenses", "Gastos registrados"), value: spent?.total, detail: tr("Expense totals, including tax", "Total de gastos, con impuestos"), destination: "expenses" },
+    { label: tr("Difference", "Diferencia"), value: issued && spent ? new Decimal(issued.total).minus(spent.total).toNumber() : undefined, detail: tr("Issued invoices minus expenses", "Facturación emitida menos gastos"), destination: "incomeAnalysis" },
+  ] as const;
   return (
-    <HomeSection id="finance" title={tr("This month", "Este mes")}>
-      <p>
-        {new Intl.DateTimeFormat(locale, {
-          month: "long",
-          year: "numeric",
-        }).format(now)}{" "}
-        · EUR
-      </p>
-      <div className="home-metrics">
-        {[
-          [
-            tr("Issued income", "Ingresos emitidos"),
-            income.isError ? undefined : income.data,
-            "invoices",
-          ],
-          [
-            t("expenses"),
-            expense.isError ? undefined : expense.data,
-            "expenses",
-          ],
-          [
-            tr("Net", "Neto"),
-            !income.isError &&
-            !expense.isError &&
-            income.data !== undefined &&
-            expense.data !== undefined
-              ? new Decimal(income.data).minus(expense.data).toNumber()
-              : undefined,
-            "incomeAnalysis",
-          ],
-        ].map(([label, value, destination]) => (
-          <button
-            key={String(label)}
-            onClick={() => onOpen(destination as Destination)}
-          >
-            <span>{label}</span>
-            <strong>{money(value as number | undefined)}</strong>
-          </button>
-        ))}
+    <HomeSection id="finance" title={tr("Financial overview", "Resumen financiero")} action={
+      <Button variant="ghost" disabled={busy} onClick={refresh}><RefreshCw size={16} aria-hidden />{busy ? t("loading") : tr("Refresh", "Actualizar")}</Button>
+    }>
+      <div className="home-finance-period" aria-label={tr("Month selection", "Selección de mes")}>
+        <Button variant="ghost" aria-label={tr("Previous month", "Mes anterior")} onClick={() => setOffset(v => v - 1)}><ChevronLeft size={18} /></Button>
+        <strong aria-live="polite">{new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(selected)} · EUR</strong>
+        <Button variant="ghost" aria-label={tr("Next month", "Mes siguiente")} onClick={() => setOffset(v => v + 1)}><ChevronRight size={18} /></Button>
+        {offset !== 0 && <Button variant="ghost" onClick={() => setOffset(0)}>{tr("This month", "Este mes")}</Button>}
       </div>
-      {(income.isPending || expense.isPending) && (
-        <p role="status">{t("loading")}</p>
-      )}
-      {(income.isError || expense.isError) && (
-        <State error>
-          {t("error")}
-          <Button
-            onClick={() => {
-              void income.refetch();
-              void expense.refetch();
-            }}
-          >
-            {t("retry")}
-          </Button>
-        </State>
-      )}
+      <div className="home-metrics home-finance-metrics" aria-busy={busy}>
+        {metrics.map(metric => <button key={metric.destination} onClick={() => onOpen(metric.destination)}>
+          <span>{metric.label}<ChevronRight size={16} aria-hidden /></span>
+          <strong>{money(metric.value)}</strong><small>{metric.detail}</small>
+        </button>)}
+      </div>
+      <p className="home-finance-caption">{tr("Based on document issue dates. These amounts do not represent collected cash or accounting profit. Only EUR documents are included.", "Según la fecha de emisión de los documentos. Estos importes no representan cobros ni beneficio contable. Solo se incluyen documentos en EUR.")}</p>
+      <div className="home-finance-details">
+        {[
+          { title: tr("Invoice details", "Detalle de facturación"), query: income, data: issued, destination: "invoices" as const },
+          { title: tr("Expense details", "Detalle de gastos"), query: expense, data: spent, destination: "expenses" as const },
+        ].map(({ title, query, data, destination }) => <section key={destination} className="home-finance-card">
+          <h3>{title}</h3>
+          {query.isError ? <State error>{tr("Could not load this summary.", "No se pudo cargar este resumen.")} <Button onClick={() => void query.refetch()}>{t("retry")}</Button></State> : query.isPending ? <p role="status">{t("loading")}</p> : data && <>
+            <dl>
+              <div><dt>{tr("Documents", "Documentos")}</dt><dd>{new Intl.NumberFormat(locale).format(data.count)}</dd></div>
+              <div><dt>{tr("Taxable base", "Base imponible")}</dt><dd>{money(data.subtotal)}</dd></div>
+              <div><dt>{tr("Taxes", "Impuestos")}</dt><dd>{money(data.taxTotal)}</dd></div>
+              <div><dt>{tr("Average per document", "Media por documento")}</dt><dd>{data.count ? money(new Decimal(data.total).div(data.count).toNumber()) : "—"}</dd></div>
+            </dl>
+            {data.count === 0 && <p>{tr("No documents in this month.", "No hay documentos en este mes.")}</p>}
+            {data.mismatchCount > 0 && <p role="status">{tr("Documents with amount discrepancies to review", "Documentos con diferencias de importes para revisar")}: {data.mismatchCount}</p>}
+          </>}
+          <Button variant="ghost" onClick={() => onOpen(destination)}>{tr("View all documents", "Ver todos los documentos")}<ChevronRight size={16} aria-hidden /></Button>
+        </section>)}
+      </div>
+      <nav className="home-finance-shortcuts" aria-label={tr("Finance shortcuts", "Accesos de finanzas")}>
+        <Button variant="ghost" onClick={() => onOpen("incomeAnalysis")}>{tr("Income analysis", "Análisis de ingresos")}<ChevronRight size={16} aria-hidden /></Button>
+        <Button variant="ghost" onClick={() => onOpen("receipts")}>{t("receipts")}<ChevronRight size={16} aria-hidden /></Button>
+        <Button variant="ghost" onClick={() => onOpen("presupuestos")}>{tr("Quotations", "Presupuestos")}<ChevronRight size={16} aria-hidden /></Button>
+      </nav>
     </HomeSection>
   );
 }

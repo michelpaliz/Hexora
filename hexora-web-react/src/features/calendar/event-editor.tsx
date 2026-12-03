@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { InformationChip } from "@/components/information-chip";
 import { checkedPayload, planningKey, type Plan } from "./planning-contracts";
 import {
@@ -18,7 +19,7 @@ import { useWorkspace } from "@/stores/workspace";
 import { api, ApiError } from "@/services/api";
 import { Button } from "@/components/ui/button";
 import { State } from "@/components/surfaces";
-import { parseEvent, localDate } from "./contracts";
+import { parseEvent, localDate, validDate } from "./contracts";
 import { useCalendarAccess, useCalendarMutation } from "./use-calendar";
 const localTime = (iso: string) => {
   const d = new Date(iso);
@@ -169,6 +170,14 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
     }
   });
   const [invalid, setInvalid] = useState(false);
+  const [validationError, setValidationError] = useState("");
+  useEffect(() => {
+    if (!mutation.isError || useWorkspace.getState().scope !== scope) return;
+    const error = mutation.error;
+    const uncertain = !(error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408);
+    const current = useWorkspace.getState().calendarDraft;
+    if (uncertain && current) setDraft({ ...current, uncertain: "true" });
+  }, [mutation.isError, mutation.error, scope, setDraft]);
   const original = useQuery({
     queryKey: ["business", scope, "calendarEvent", draft?.id],
     enabled: !!draft?.id && draft.loading === "true",
@@ -229,6 +238,8 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
   if (!draft || !canEdit) return null;
   const update = (patch: Record<string, string>) => {
     setInvalid(false);
+    setValidationError("");
+    setReview(false);
     setDraft({ ...draft, ...patch });
   };
   async function save() {
@@ -236,6 +247,7 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
       !draft ||
       !canEdit ||
       mutation.isPending ||
+      draft.uncertain === "true" ||
       useWorkspace.getState().scope !== scope
     )
       return;
@@ -249,11 +261,46 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
       setInvalid(true);
       return;
     }
+    if (!draft.id && draft.type === "work_visit" && (!draft.clientId || !draft.primaryServiceId)) {
+      setValidationError(tr("Selecciona un cliente y un servicio para la visita.", "Select a customer and service for the visit."));
+      setReview(false);
+      return;
+    }
+    if (!draft.title.trim()) {
+      setValidationError(tr("Introduce un título para el evento.", "Enter an event title."));
+      setReview(false);
+      return;
+    }
+    if (localTime(start.toISOString()) !== draft.startDate ||
+        ((draft.task !== "true" || !!draft.id) && localTime(end.toISOString()) !== draft.endDate)) {
+      setValidationError(tr("Este horario no existe en tu zona horaria. Selecciona otra hora.", "This local time does not exist in your time zone. Choose another time."));
+      setReview(false);
+      return;
+    }
+    if (draft.repeat && draft.repeat !== "keep" && draft.until &&
+        (!validDate(draft.until) || draft.until < draft.startDate.slice(0, 10))) {
+      setValidationError(tr("La repetición debe terminar en la fecha de inicio o después.", "Recurrence must end on or after the start date."));
+      setReview(false);
+      return;
+    }
+    const reminder = Number(draft.reminderTime);
+    if (!draft.reminderTime?.trim() || !Number.isInteger(reminder) || reminder < 0 || reminder > 4320) {
+      setValidationError(tr("El recordatorio debe ser un número entero entre 0 y 4320 minutos.", "Reminder must be a whole number between 0 and 4320 minutes."));
+      setReview(false);
+      return;
+    }
+    if ((draft.requirePhotos === "true" || draft.requireBeforeAfterPhotos === "true") &&
+        (!Number.isInteger(Number(draft.minPhotos ?? 1)) || Number(draft.minPhotos ?? 1) < 1 || Number(draft.minPhotos ?? 1) > 20)) {
+      setValidationError(tr("Indica entre 1 y 20 fotografías obligatorias.", "Choose between 1 and 20 required photos."));
+      setReview(false);
+      return;
+    }
+    setValidationError("");
     if (!review) {
       setReview(true);
       return;
     }
-    if (!window.confirm(t("calReview"))) return;
+    if (!(await confirmMessage(t("calReview"), "continue"))) return;
     const body: Record<string, unknown> = {
       groupId,
       title: draft.title.trim(),
@@ -367,8 +414,8 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
   const title = t(
     draft.id ? "calEdit" : draft.task === "true" ? "calNewTask" : "calNew",
   );
-  const close = () => {
-    if (!mutation.isPending && window.confirm(t("calDiscard"))) setDraft(null);
+  const close = async () => {
+    if (!mutation.isPending && (await confirmMessage(t("calDiscard"), "discard"))) setDraft(null);
   };
   const duration = Math.round(
     (Date.parse(draft.endDate) - Date.parse(draft.startDate)) / 60000,
@@ -448,6 +495,7 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
       aria-label={title}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          e.preventDefault();
           e.stopPropagation();
           close();
         }
@@ -638,6 +686,7 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
                         onChange={(e) => update({ clientId: e.target.value })}
                       >
                         <option value="">—</option>
+                        {draft.clientId && !options.data.clients.some(c => c.id === draft.clientId) && <option value={draft.clientId}>{tr("Cliente guardado no disponible", "Saved customer unavailable")} · {draft.clientId}</option>}
                         {options.data.clients
                           .filter(
                             (c) =>
@@ -674,6 +723,7 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
                         }
                       >
                         <option value="">—</option>
+                        {draft.primaryServiceId && !options.data.services.some(c => c.id === draft.primaryServiceId) && <option value={draft.primaryServiceId}>{tr("Servicio guardado no disponible", "Saved service unavailable")} · {draft.primaryServiceId}</option>}
                         {options.data.services
                           .filter(
                             (c) =>
@@ -997,8 +1047,10 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
                 </Button>
               </p>
             )}
+            {validationError && <p role="alert">{validationError}</p>}
             {invalid && <p role="alert">{t("calInvalidDates")}</p>}
-            {mutation.isError && (
+            {draft.uncertain === "true" && <p role="alert">{tr("El guardado no se pudo confirmar. Cierra el editor y actualiza el calendario para comprobar si se guardó antes de crear otro evento. No vuelvas a enviarlo sin revisarlo.", "The save could not be confirmed. Close the editor and refresh the calendar to check whether it saved before creating another event. Review the result before submitting again.")}</p>}
+            {mutation.isError && draft.uncertain !== "true" && (
               <p role="alert">
                 {draft.aiPayload
                   ? tr(
@@ -1026,6 +1078,7 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
               type="submit"
               disabled={
                 mutation.isPending ||
+                draft.uncertain === "true" ||
                 !draft.title.trim() ||
                 (!draft.id &&
                   draft.type === "work_visit" &&

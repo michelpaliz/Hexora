@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -30,7 +31,7 @@ export default function EventEvidence({ event }: { event: CalendarEvent }) {
   const flight = useRef<AbortController | null>(null);
   useEffect(() => () => flight.current?.abort(), []);
   async function upload() {
-    if (!file || !canEdit || flight.current || !window.confirm(t("calReview")))
+    if (!file || !canEdit || flight.current || !(await confirmMessage(t("calReview"), "continue")))
       return;
     if (
       !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||

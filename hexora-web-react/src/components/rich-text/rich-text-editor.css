@@ -50,7 +50,7 @@
   min-width: 0;
   padding: 10px 12px;
   border-inline-start: 2px solid transparent;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color var(--motion-screen) var(--motion-ease-standard), background-color var(--motion-screen) var(--motion-ease-standard);
 }
 .rich-text-field + .rich-text-field { border-top: 1px solid var(--border); }
 .rich-text-field[data-active] {

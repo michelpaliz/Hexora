@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import { FileText, Search, ArrowLeft, Plus, PenLine } from "lucide-react";
 import { useState } from "react";
@@ -26,8 +27,8 @@ export function MailStationery({ kind }: { kind: "templates" | "footers" }) {
       ),
     retry: false,
   });
-  function choose(item?: z.infer<typeof stationerySchema>) {
-    if (!m.discard()) return;
+  async function choose(item?: z.infer<typeof stationerySchema>) {
+    if (!(await m.discard())) return;
     m.reset(
       item
         ? {
@@ -102,7 +103,7 @@ export function MailStationery({ kind }: { kind: "templates" | "footers" }) {
   async function remove() {
     if (
       !v.id ||
-      !window.confirm(text(`Delete “${v.name}”?`, `¿Eliminar «${v.name}»?`))
+      !(await confirmMessage(text(`Delete “${v.name}”?`, `¿Eliminar «${v.name}»?`), "delete"))
     )
       return;
     await m.run(async () => {
@@ -165,8 +166,8 @@ export function MailStationery({ kind }: { kind: "templates" | "footers" }) {
         .toLocaleLowerCase()
         .includes(search.toLocaleLowerCase()),
     ) ?? [];
-  const closeEditor = () => {
-    if (m.discard()) {
+  const closeEditor = async () => {
+    if ((await m.discard())) {
       m.reset();
       setPreview(null);
     }
@@ -443,8 +444,8 @@ export function MailStationery({ kind }: { kind: "templates" | "footers" }) {
           {m.draft?.busy && <p role="status">{t("loading")}</p>}
           {m.draft?.uncertain && (
             <Button
-              onClick={() => {
-                if (m.discard()) {
+              onClick={async () => {
+                if ((await m.discard())) {
                   m.reset();
                   void query.refetch();
                 }

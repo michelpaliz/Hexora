@@ -1,3 +1,4 @@
+import { answerConfirmation, autoConfirm, stopAutoConfirm } from "./confirmation-test";
 import {openToolbarFilters,closeToolbarFilters} from "./toolbar-helpers";
 import { test, expect, type Page } from "@playwright/test";
 const event = {
@@ -182,7 +183,7 @@ test("task creation, completion and reopen use real routes and preserve failed d
   page,
 }) => {
   const writes = await fixture(page);
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
   await page.getByRole("button", { name: /Call client/ }).click();
   await page.getByRole("button", { name: "Mark done", exact: true }).click();
@@ -217,7 +218,7 @@ test("event editing fetches canonical data and sends a reviewed patch", async ({
   page,
 }) => {
   const writes = await fixture(page);
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page.getByRole("button", { name: /Window cleaning/ }).click();
   await page.getByRole("button", { name: "Edit event", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue(
@@ -244,7 +245,7 @@ test("event creation preserves a failed draft and deletion requires confirmation
   page,
 }) => {
   const writes = await fixture(page);
-  page.on("dialog", (dialog) => dialog.accept());
+  await autoConfirm(page);
   await page.getByRole("button", { name: "New event", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("New cleaning visit");
   await page
@@ -291,9 +292,11 @@ test("event creation preserves a failed draft and deletion requires confirmation
     primaryServiceId: "s1",
   });
   await page.getByRole("button", { name: /Window cleaning/ }).click();
+  stopAutoConfirm(page);
   page.removeAllListeners("dialog");
-  page.once("dialog", (dialog) => dialog.dismiss());
+  const confirmation19 = answerConfirmation(page, "dismiss");
   await page.getByRole("button", { name: "Delete event", exact: true }).click();
+ await confirmation19;
   expect(writes.filter((w) => w.path === "/api/events/e1")).toHaveLength(0);
   let deleted = 0;
   await page.route("**/api/events/e1", (route) => {
@@ -301,8 +304,9 @@ test("event creation preserves a failed draft and deletion requires confirmation
     deleted++;
     return route.fulfill({ json: { deleted: event } });
   });
-  page.once("dialog", (dialog) => dialog.accept());
+  const confirmation20 = answerConfirmation(page, "accept");
   await page.getByRole("button", { name: "Delete event", exact: true }).click();
+ await confirmation20;
   await expect.poll(() => deleted).toBe(1);
   await expect(page.locator(".calendar-detail")).toHaveCount(0);
 });
@@ -310,7 +314,7 @@ test("AI planning includes selected date and only saves after explicit confirmat
   page,
 }) => {
   const writes = await fixture(page);
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page.getByRole("button", { name: "Plan with AI", exact: true }).click();
   await page.locator(".hexora-chat-composer textarea").fill("Plan cleaning tomorrow");
   await page
@@ -344,7 +348,7 @@ test("readers cannot create, edit or plan", async ({ page }) => {
 });
 test("business hours load and save with confirmation", async ({ page }) => {
   const writes = await fixture(page);
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page
     .getByRole("button", { name: "Business hours", exact: true })
     .click();
@@ -360,7 +364,7 @@ test("event failures retain draft and drafts survive switching calendar views", 
   page,
 }) => {
   await fixture(page);
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page.route("**/api/events/tasks", (route) =>
     route.fulfill({ status: 500, json: { message: "Failure" } }),
   );
@@ -373,7 +377,7 @@ test("event failures retain draft and drafts survive switching calendar views", 
     .getByRole("button", { name: "Confirm and save", exact: true })
     .click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "Failure" }),
+    page.getByRole("alert").filter({ hasText: "The save could not be confirmed" }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Back to editing", exact: true })
@@ -392,7 +396,7 @@ test("recurring occurrences edit the parent series and delete only after confirm
   page,
 }) => {
   const writes = await fixture(page);
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page.route("**/api/agenda/work?**", (route) =>
     route.fulfill({
       json: {
@@ -449,7 +453,7 @@ test("all agenda pages are loaded and business changes clear drafts and details"
   expect(pages).toBe(2);
   await page.getByRole("button", { name: "New task", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Private draft");
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page
     .getByRole("combobox", { name: "Business", exact: true })
     .selectOption("g2");
@@ -460,7 +464,7 @@ test("route proposals recalculate order and confirm the complete route once", as
   page,
 }) => {
   await fixture(page);
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   const items = [0, 1].map((i) => ({
     status: "ready_to_create",
     canCreate: true,
@@ -522,7 +526,7 @@ test("required photos are uploaded without auth headers to storage before comple
   page,
 }) => {
   await fixture(page);
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   let uploaded = false,
     registered = false;
   await page.route("**/api/agenda/work?**", (route) =>
@@ -727,7 +731,7 @@ test("clicking an hourly slot prepares the right date and saves a reviewed work 
   page,
 }) => {
   const writes = await fixture(page);
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page.getByRole("button", { name: "Week", exact: true }).click();
   await page
     .getByRole("button", { name: "New event: 2026-12-03 14:00", exact: true })
@@ -817,7 +821,7 @@ test("task status selection uses server filters and invalid edited dates do not 
   page,
 }) => {
   const writes = await fixture(page);
-  page.on("dialog", (d) => d.accept());
+  await autoConfirm(page);
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
   const request = page.waitForRequest(
     (r) =>
@@ -1037,15 +1041,17 @@ test("contextual editor preserves slot, preview, expansion and explicit review",
   await expect(editor.getByLabel("Start", { exact: true })).toHaveValue(
     "2026-12-03T14:00",
   );
-  page.once("dialog", (d) => d.dismiss());
+  const confirmation21 = answerConfirmation(page, "dismiss");
   await editor
     .getByRole("button", { name: "Close editor", exact: true })
     .click();
+ await confirmation21;
   await expect(editor).toBeVisible();
-  page.once("dialog", (d) => d.accept());
+  const confirmation22 = answerConfirmation(page, "accept");
   await editor
     .getByRole("button", { name: "Close editor", exact: true })
     .click();
+ await confirmation22;
   await expect(editor).toHaveCount(0);
   await expect(page.locator(".calendar-draft-event")).toHaveCount(0);
   await expect(page.getByLabel("Selected date", { exact: true })).toHaveValue(
@@ -1114,10 +1120,11 @@ test("editor keeps advanced settings, custom reminder and photo dependencies thr
   expect(writes).toEqual([]);
   await expect(editor.locator(".event-review")).toContainText("37 min");
   await expect(editor.locator(".event-review")).toContainText("Weekly");
-  page.once("dialog", (d) => d.accept());
+  const confirmation23 = answerConfirmation(page, "accept");
   await editor
     .getByRole("button", { name: "Confirm and save", exact: true })
     .click();
+ await confirmation23;
   await expect(editor).toHaveCount(0);
   const body = writes.find((w) => w.path === "/api/events")!.body;
   expect(body).toMatchObject({
@@ -1159,10 +1166,11 @@ test("AI proposal opens shared editor and retains its dedicated confirmation end
     .getByRole("button", { name: "Review and save", exact: true })
     .click();
   expect(writes.filter((w) => w.path.endsWith("/confirm"))).toHaveLength(0);
-  page.once("dialog", (d) => d.accept());
+  const confirmation24 = answerConfirmation(page, "accept");
   await editor
     .getByRole("button", { name: "Confirm and save", exact: true })
     .click();
+ await confirmation24;
   await expect(editor).toHaveCount(0);
   expect(writes.filter((w) => w.path.endsWith("/confirm"))).toHaveLength(1);
   expect(
@@ -1214,11 +1222,13 @@ test("Spanish dark editor fits tablet and narrow screens with visible actions an
   await page.screenshot({
     path: info.outputPath("calendar-editor-spanish-dark.png"),
   });
-  page.once("dialog", (d) => d.dismiss());
+  const confirmation25 = answerConfirmation(page, "dismiss");
   await page.keyboard.press("Escape");
+ await confirmation25;
   await expect(editor).toBeVisible();
-  page.once("dialog", (d) => d.accept());
+  const confirmation26 = answerConfirmation(page, "accept");
   await page.keyboard.press("Escape");
+ await confirmation26;
   await expect(editor).toHaveCount(0);
   expect(writes).toEqual([]);
 });

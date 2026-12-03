@@ -1,0 +1,20 @@
+.invoice-team-note, .invoice-customer-note {
+  margin-top: 16px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.invoice-team-note header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.invoice-team-note h3 { margin: 0; font-size: 14px; }
+.invoice-team-note header > span { background: var(--selected-tab); color: var(--primary); padding: 3px 8px; border-radius: 12px; font-size: 12px; }
+.invoice-team-note p { color: var(--muted); font-size: 13px; margin-block: 8px 16px; }
+.invoice-team-note label, .invoice-customer-note label { display: grid; gap: 4px; font-size: 12px; }
+.invoice-team-note textarea, .invoice-customer-note textarea { width: 100%; min-height: 80px; resize: vertical; margin-top: 4px; }
+.invoice-team-note > small { display: block; text-align: end; color: var(--muted); margin-top: 4px; }
+.invoice-customer-note summary { cursor: pointer; font-size: 13px; padding-block: 6px; }
+.invoice-customer-note label { margin-top: 12px; }
+@media (max-width: 600px) {
+  .invoice-team-note, .invoice-customer-note { padding: 12px; }
+  .invoice-customer-note summary { min-height: 44px; }
+}

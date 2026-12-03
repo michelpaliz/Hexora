@@ -1,0 +1,75 @@
+/* One shared mobile shell contract; desktop geometry remains owned by its components. */
+.mobile-chrome-control, .mobile-workspace-title, .mobile-step-summary, .mobile-document-modes { display: none; }
+.responsive-stepper, .responsive-step-details { display: contents; }
+.workspace-switcher-row { display: flex; align-items: center; }
+.workspace-switcher-row > button:first-child { flex: 1; min-width: 0; }
+.workspace-switcher-row > button:last-child:not(:first-child) { flex: 0 0 44px; }
+@media (max-width: 700px) {
+  :root .app-shell, :root .app-shell.compact { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
+  :root .app-shell > .workspace { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; }
+  :root .app-shell > .global-bottom-bar { grid-column: 1; grid-row: 1; flex-wrap: wrap; gap: 4px; min-height: 52px; padding: max(4px, env(safe-area-inset-top)) 6px 4px; }
+  :root .global-bottom-bar .mobile-chrome-control { display: inline-flex; flex: 0 0 44px; min-height: 44px; }
+  :root .global-bottom-bar :is(.bottom-brand, .bottom-context-separator) { display: none; }
+  :root .global-bottom-bar .bottom-business { display: flex; flex: 1; width: auto; min-width: 0; max-width: none; height: 44px; }
+  :root .global-bottom-bar .bottom-business-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root .global-bottom-bar .bottom-actions, :root .global-bottom-bar .bottom-weather { display: none; }
+  :root .global-bottom-bar.mobile-actions-open .bottom-actions { display: flex; width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  :root .global-bottom-bar.mobile-actions-open .bottom-weather { display: flex; }
+  :root .global-bottom-bar .bottom-actions > .button { width: 44px; height: 44px; }
+  :root .global-bottom-bar .bottom-popover { top: calc(100% + 4px); bottom: auto; }
+  .mobile-navigation-drawer { margin: 0; padding: 0; width: min(300px, 90vw); max-width: 90vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; background: var(--nav); color: var(--nav-text); overflow: hidden; }
+  .mobile-navigation-drawer::backdrop { background: rgb(0 0 0 / .4); }
+  :root .mobile-navigation-drawer .sidebar { display: flex; position: static; width: 100%; height: 100%; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  :root .mobile-navigation-drawer .sidebar :is(span,strong) { display: revert; }
+  :root .tab-strip { min-height: 44px; height: 44px; flex: 0 0 44px; }
+  :root .tab-strip > :is(.workspace-tabs, .tab-scroll) { display: none; }
+  .mobile-workspace-title { display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+  :root .tab-history summary { min-width: 44px; min-height: 44px; }
+  :root .history-popover { max-width: calc(100vw - 20px); max-height: 65dvh; overflow-y: auto; }
+  :root .history-popover button { min-height: 44px; }
+  .responsive-stepper { display: block; min-width: 0; }
+  .mobile-step-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; min-height: 48px; padding: 6px 0; border: 0; background: transparent; color: var(--text); text-align: start; }
+  .mobile-step-summary > span:first-child { flex: 1; font-weight: 600; }
+  .step-segments { display: flex; flex-basis: 100%; gap: 4px; }
+  .step-segments i { flex: 1; height: 3px; border-radius: 3px; background: var(--border); }
+  .step-segments i[data-complete="true"] { background: var(--primary); }
+  .responsive-step-details { display: block; }
+  .steps-expanded .responsive-step-details { display: block; }
+  :root .responsive-step-details nav { padding: 4px 0; border: 0; }
+  :root .responsive-step-details nav > :is(h1,p,progress) { display: none; }
+  .mobile-document-modes { display: flex; }
+  :root .invoice-step-content > .page-heading { margin: 0; }
+  :root .invoice-step-content > .page-heading > h2 { font-size: 1rem; }
+  :root .invoice-wizard { gap: 6px; }
+  :root .invoice-wizard :is(.document-actions, .invoice-wizard-footer), :root .expense-wizard-footer { padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 700px) {
+  :root .app-shell > .global-bottom-bar:not(.mobile-actions-open) { height: calc(52px + env(safe-area-inset-top)); min-height: calc(52px + env(safe-area-inset-top)); padding-block: max(3px, env(safe-area-inset-top)) 3px; flex-wrap: nowrap; }
+  :root .mobile-navigation-drawer .sidebar-header { justify-content: space-between; padding-inline: 14px; }
+  :root .workspace-fill .document-footer { margin-block: 0; padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 700px) {
+  :root .workspace-content:has(> .invoice-wizard) { overflow: hidden; }
+  :root .workspace-content > .invoice-wizard { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  :root .invoice-wizard > .responsive-stepper { flex: 0 0 auto; max-height: 45%; overflow: auto; }
+  :root .invoice-wizard .invoice-step-content { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  :root .invoice-wizard .invoice-step-content > :not(form) { flex-shrink: 0; }
+  :root .invoice-wizard.document-editor .invoice-step-content > form { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  :root .invoice-wizard .document-fields-scroll { overflow: auto; flex: 1 1 0; min-height: 0; min-width: 0; }
+  :root .invoice-wizard :is(.document-footer, .document-review-footer) { position: static; flex-shrink: 0; margin: 0; }
+  :root .invoice-wizard .invoice-step-content > .page-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root .invoice-wizard .invoice-step-intro { margin-block: 4px; font-size: .85rem; }
+}
+@media (max-width: 700px) {
+  :root :is(.document-footer, .document-review-footer, .expense-wizard-footer) .actions { margin-top: 0; gap: 6px; }
+}
+@media (max-width: 700px) {
+  .responsive-step-details .invoice-line-modes { display: none; }
+  :root .expense-wizard-footer { position: sticky; bottom: 0; z-index: 2; background: var(--surface); }
+}
+@media (min-width: 1001px) and (pointer: fine) {
+  :root .workspace-fill.expense-wizard > .responsive-stepper > nav { overflow: auto; min-height: 0; }
+}
+@media (max-width: 700px) {
+  .step-segments i[data-current="true"] { background: var(--primary); outline: 1px solid var(--primary); outline-offset: 1px; }
+}

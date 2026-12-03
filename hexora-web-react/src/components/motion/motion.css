@@ -1,0 +1,64 @@
+/* One timing vocabulary for all themes. Loading spinners retain their own cadence. */
+:root {
+  --motion-instant: 0ms;
+  --motion-micro: 80ms;
+  --motion-fast: 120ms;
+  --motion-tab: 100ms;
+  --motion-screen: 150ms;
+  --motion-normal: 200ms;
+  --motion-collapse: 180ms;
+  --motion-sidebar: 220ms;
+  --motion-panel: 250ms;
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-easing: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-distance-sm: 4px;
+  --motion-distance-md: 8px;
+  --motion-scale-press: .98;
+  --transition: var(--motion-normal);
+}
+.button, [role="tab"], .tabs > button, .data-table tbody tr, .document-register-row {
+  transition: background-color var(--motion-fast) var(--motion-ease-standard), border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard);
+}
+/* Press feedback is opt-in: never shrink dense row actions or navigation. */
+[data-motion-press]:not(:disabled):active { scale: var(--motion-scale-press); }
+[data-motion-press] { transition: scale var(--motion-micro) var(--motion-ease-standard); }
+.app-shell { transition: grid-template-columns var(--motion-sidebar) var(--motion-ease-standard); }
+.sidebar > .sidebar-header { transition: background-color var(--motion-fast) var(--motion-ease-standard); }
+.tooltip { animation: hexora-fade var(--motion-tab) var(--motion-ease-enter); }
+.tooltip[data-state="closed"] { animation: hexora-fade-out var(--motion-tab) var(--motion-ease-exit); }
+:is(.table-context-menu, .tree-flyout, .bottom-popover, .history-popover, [data-motion="popover"]) {
+  animation: hexora-popover var(--motion-screen) var(--motion-ease-enter);
+}
+/* Native dialogs keep their top-layer focus and Escape behavior. */
+dialog[open]:modal { animation: hexora-dialog var(--motion-normal) var(--motion-ease-enter); }
+dialog[open]:modal::backdrop { animation: hexora-fade var(--motion-normal) var(--motion-ease-enter); }
+dialog[open]:is(.date-range-dialog, .column-filter-dialog) { animation-name: hexora-popover; animation-duration: var(--motion-screen); }
+.document-drawer, [data-motion="drawer"] { animation: hexora-drawer var(--motion-sidebar) var(--motion-ease-enter); }
+/* Toasts rise from the bottom edge: fade + 8px over the normal duration. */
+[data-motion="toast"] { animation: hexora-toast-in var(--motion-normal) var(--motion-ease-enter); }
+/* Hidden panels stay mounted where their owners retain form state. */
+[role="tabpanel"]:not(#workspace-main):not([hidden]) { animation: hexora-fade var(--motion-fast) var(--motion-ease-enter); }
+@keyframes hexora-toast-in { from { opacity: 0; translate: 0 var(--motion-distance-md); } to { opacity: 1; translate: 0 0; } }
+@keyframes hexora-fade { from { opacity: .65; } to { opacity: 1; } }
+@keyframes hexora-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hexora-popover { from { opacity: 0; translate: 0 calc(-1 * var(--motion-distance-sm)); } to { opacity: 1; translate: 0 0; } }
+@keyframes hexora-dialog { from { opacity: 0; scale: .97; } to { opacity: 1; scale: 1; } }
+@keyframes hexora-drawer { from { opacity: .65; translate: var(--motion-distance-md) 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes hexora-sheet { from { opacity: .65; translate: 0 var(--motion-distance-md); } to { opacity: 1; translate: 0 0; } }
+@media (max-width: 700px) {
+  dialog[open]:is(.compact-filter-dialog, .date-range-dialog, .column-filter-dialog), [data-motion="sheet"] {
+    animation: hexora-sheet var(--motion-panel) var(--motion-ease-enter);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-instant: 0ms; --motion-micro: 0ms; --motion-fast: 0ms; --motion-tab: 0ms; --motion-screen: 0ms; --motion-normal: 0ms; --motion-collapse: 0ms; --motion-sidebar: 0ms; --motion-panel: 0ms; --motion-distance-sm: 0px; --motion-distance-md: 0px; --motion-scale-press: 1; }
+  :is(.tooltip, .table-context-menu, .tree-flyout, .bottom-popover, .history-popover, .document-drawer, dialog, [role="tabpanel"], [data-motion]) { animation: none !important; }
+  dialog::backdrop { animation: none !important; }
+}
+
+.motion-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--motion-collapse) var(--motion-easing), opacity var(--motion-collapse) var(--motion-easing); }
+.motion-collapse[data-open="true"] { grid-template-rows: 1fr; opacity: 1; transition-duration: var(--motion-normal); }
+.motion-collapse-content { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .motion-collapse { transition: none; } }

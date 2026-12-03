@@ -64,6 +64,7 @@ export const memberSchema = identity.safeExtend({
   photoUrl: z.string().nullish(),
 });
 export const membersMetaSchema = z.object({
+  groupId: z.string(),
   userIds: z.array(z.string()),
   userRoles: z.record(z.string(), z.string()),
 });
@@ -76,6 +77,7 @@ const invitationSchema = identity.safeExtend({
   sendingDate: z.string().nullish(),
   expiresAt: z.string().nullish(),
   attempts: z.number().optional(),
+  meta: z.object({ deliveryStatus: z.string().nullish() }).nullish(),
 });
 export function parseInvitations(raw: unknown, groupId: string) {
   const rows = z

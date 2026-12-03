@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import "./bank.css";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -288,7 +289,7 @@ export function BankMatches({
             !matches.isSuccess ||
             !selected?.apply.supported
           }
-          onClick={() => {
+          onClick={async () => {
             if (
               !selected ||
               !matches.isSuccess ||
@@ -303,12 +304,10 @@ export function BankMatches({
                   Math.abs(selected.score - selected.ai.confidence) >= 0.15) ||
                 Math.abs(selected.amountDelta) >
                   Math.max(Math.abs(row.amount ?? 0) * 0.05, 0.01)) &&
-              !window.confirm(
-                tr(
+              !(await confirmMessage(tr(
                   "This match needs extra review (existing links, low/conflicting confidence or amount difference). Continue to link confirmation?",
                   "Esta coincidencia requiere revisión adicional (vínculos existentes, confianza baja/contradictoria o diferencia de importe). ¿Continuar a la confirmación?",
-                ),
-              )
+                ), "link"))
             )
               return;
             onLink(selected.documents.map((d) => d.id));

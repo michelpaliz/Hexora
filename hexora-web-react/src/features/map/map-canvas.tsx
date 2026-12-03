@@ -22,6 +22,7 @@ export default function MapCanvas({
   const { locale, t } = useLocale();
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<atlas.Map | null>(null);
+  const markers = useRef(new Map<string, HTMLButtonElement>());
   const callback = useRef(onSelect);
   callback.current = onSelect;
   const [ready, setReady] = useState(false);
@@ -32,6 +33,8 @@ export default function MapCanvas({
     let map: atlas.Map | undefined;
     let observer: ResizeObserver | undefined;
     let themeObserver: MutationObserver | undefined;
+    const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+    let updateTheme: (() => void) | undefined;
     setFailed(false);
     setReady(false);
     const timer = setTimeout(() => {
@@ -91,9 +94,9 @@ export default function MapCanvas({
         });
         observer = new ResizeObserver(() => map?.resize());
         observer.observe(container.current);
-        themeObserver = new MutationObserver(() =>
-          map?.setStyle({ style: style() }),
-        );
+        updateTheme = () => map?.setStyle({ style: style() });
+        themeObserver = new MutationObserver(updateTheme);
+        systemTheme.addEventListener("change", updateTheme);
         themeObserver.observe(document.documentElement, {
           attributes: true,
           attributeFilter: ["data-theme"],
@@ -110,6 +113,8 @@ export default function MapCanvas({
       clearTimeout(timer);
       observer?.disconnect();
       themeObserver?.disconnect();
+      if (updateTheme) systemTheme.removeEventListener("change", updateTheme);
+      markers.current.clear();
       map?.dispose();
       mapRef.current = null;
     };
@@ -118,12 +123,16 @@ export default function MapCanvas({
     const map = mapRef.current;
     if (!map || !ready) return;
     map.markers.clear();
+    markers.current.clear();
     for (const location of locations) {
       const button = document.createElement("button");
+      button.type = "button";
       button.className = "map-pin";
+      markers.current.set(location.id, button);
       button.textContent = "●";
       button.title = location.name;
       button.setAttribute("aria-label", location.name);
+      button.setAttribute("aria-pressed", String(location.id === selected));
       button.onclick = () => callback.current(location.id);
       map.markers.add(
         new atlas.HtmlMarker({
@@ -153,6 +162,7 @@ export default function MapCanvas({
     return ()=>{if(mapRef.current===map){map.layers.remove(layer);map.sources.remove(source);}};
   },[route,ready]);
   useEffect(() => {
+    markers.current.forEach((button, id) => button.setAttribute("aria-pressed", String(id === selected)));
     const location = locations.find((point) => point.id === selected);
     if (ready && location)
       mapRef.current?.setCamera({

@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -48,9 +49,9 @@ export function NoteEditor({
       dirty: true,
       message: undefined,
     });
-  const close = () => {
+  const close = async () => {
     if (busy) return;
-    if ((state?.dirty || state?.uncertain) && !window.confirm(t("docLeave")))
+    if ((state?.dirty || state?.uncertain) && !(await confirmMessage(t("docLeave"), "discard")))
       return;
     patch("quickNotes", {
       values: {},
@@ -114,7 +115,7 @@ export function NoteEditor({
       return;
     }
     if (
-      !window.confirm(es ? "¿Confirmar este cambio?" : "Confirm this change?")
+      !(await confirmMessage(es ? "¿Confirmar este cambio?" : "Confirm this change?", "continue"))
     )
       return;
     lock.current = true;

@@ -1,3 +1,4 @@
+import { useAppendMotion } from "@/components/motion/motion";
 import {
   useEffect,
   useLayoutEffect,
@@ -350,6 +351,7 @@ function Conversation({
         .map((message) => [message.id, message]),
     ).values(),
   ];
+  useAppendMotion(scroller, rows.map(row => row.id), `${scope}:${id}`, messages.isSuccess);
   const items = layoutMessages(rows);
   const lastId = rows.at(-1)?.id;
   const firstId = rows[0]?.id;
@@ -487,6 +489,7 @@ function Conversation({
               const bubble = (
                 <li
                   key={message.id}
+                  data-motion-message={message.id}
                   className="chat-message"
                   data-own={own || undefined}
                   data-start={startsGroup || undefined}

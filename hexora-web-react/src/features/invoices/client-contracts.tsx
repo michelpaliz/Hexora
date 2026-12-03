@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useCalendarAccess } from "@/features/calendar/use-calendar";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -94,12 +95,10 @@ export function ClientContracts({
       writeLock.current ||
       !canManageContracts ||
       state?.busy ||
-      !window.confirm(
-        tr(
+      !(await confirmMessage(tr(
           "¿Eliminar este contrato y su archivo? Esta acción no se puede deshacer.",
           "Delete this contract and its file? This cannot be undone.",
-        ),
-      )
+        ), "delete"))
     )
       return;
     writeLock.current = true;
@@ -130,12 +129,10 @@ export function ClientContracts({
     )
       return;
     if (
-      !window.confirm(
-        tr(
+      !(await confirmMessage(tr(
           "¿Guardar este contrato y sus datos?",
           "Save this contract and its details?",
-        ),
-      )
+        ), "save"))
     )
       return;
     writeLock.current = true;
@@ -353,12 +350,10 @@ export function ClientContracts({
                   const result = await query.refetch();
                   if (
                     result.isSuccess &&
-                    window.confirm(
-                      tr(
+                    (await confirmMessage(tr(
                         "¿Has comprobado que es necesario volver a guardar?",
                         "Have you checked that saving again is necessary?",
-                      ),
-                    )
+                      ), "save"))
                   )
                     update({ uncertain: false, message: "" });
                 }}
@@ -370,10 +365,10 @@ export function ClientContracts({
               type="button"
               variant="ghost"
               disabled={state?.busy}
-              onClick={() => {
+              onClick={async () => {
                 if (
                   (state?.dirty || state?.uncertain) &&
-                  !window.confirm(t("docLeave"))
+                  !(await confirmMessage(t("docLeave"), "discard"))
                 )
                   return;
                 update({
@@ -443,10 +438,10 @@ export function ClientContracts({
                   <Button
                     variant="ghost"
                     disabled={state?.busy}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
                         (state?.dirty || state?.uncertain) &&
-                        !window.confirm(t("docLeave"))
+                        !(await confirmMessage(t("docLeave"), "discard"))
                       )
                         return;
                       update({

@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -33,12 +34,27 @@ export function BusinessDocuments() {
     setCategory = (v: string) => m.setView("category", v),
     setStatus = (v: string) => m.setView("status", v),
     setPage = (v: number) => m.setView("page", String(v));
-  const [preview, setPreview] = useState<{ url: string; type: string } | null>(
-      null,
-    ),
+  const [preview, setPreview] = useState<{
+      url: string;
+      type: string;
+      fileName: string;
+      title: string;
+    } | null>(null),
     [fileError, setFileError] = useState("");
+  const [fileLoading, setFileLoading] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const download = useRef<AbortController | null>(null);
-  useEffect(() => () => download.current?.abort(), []);
+  function resetPreview() {
+    download.current?.abort();
+    download.current = null;
+    setPreview(null);
+    setFileLoading(false);
+    setFileError("");
+  }
+  useEffect(() => {
+    resetPreview();
+    return () => download.current?.abort();
+  }, [m.scope]);
   useEffect(
     () => () => {
       if (preview) URL.revokeObjectURL(preview.url);
@@ -59,24 +75,30 @@ export function BusinessDocuments() {
     editing = !!v.mode;
   const label = (map: Record<string, readonly string[]>, key: string) =>
     map[key]?.[m.locale === "es" ? 1 : 0] || key;
+  const normalizeSearch = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .trim();
   const filtered = (query.data || [])
     .filter(
       (d) =>
         (!category || d.category === category) &&
         (!status || d.status === status) &&
-        [d.title, d.fileName, ...d.tags, ...d.counterparties]
-          .join(" ")
-          .toLowerCase()
-          .includes(search.toLowerCase()),
+        normalizeSearch(
+          [d.title, d.fileName, ...d.tags, ...d.counterparties].join(" "),
+        ).includes(normalizeSearch(search)),
     )
     .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
   const shownPage = Math.min(
     page,
     Math.max(1, Math.ceil(filtered.length / 25)),
   );
-  function start(d?: PrivateDocument) {
-    if (m.locked || (m.draft?.dirty && !confirm(t("docLeave")))) return;
-    setPreview(null);
+  async function start(d?: PrivateDocument) {
+    if (m.locked || (m.draft?.dirty && !(await confirmMessage(t("docLeave"), "discard")))) return;
+    resetPreview();
+    setFileInputKey((key) => key + 1);
     m.patch({
       values: {
         mode: d ? "edit" : "new",
@@ -94,16 +116,18 @@ export function BusinessDocuments() {
       message: "",
     });
   }
-  function close() {
-    if (m.locked || (m.draft?.dirty && !confirm(t("docLeave")))) return;
+  async function close() {
+    if (m.locked || (m.draft?.dirty && !(await confirmMessage(t("docLeave"), "discard")))) return;
     m.patch({ values: {}, dirty: false, file: undefined });
-    setPreview(null);
+    resetPreview();
   }
   async function openFile(d: PrivateDocument) {
     download.current?.abort();
     const controller = new AbortController();
     download.current = controller;
     setFileError("");
+    setPreview(null);
+    setFileLoading(true);
     try {
       const raw = z
         .object({
@@ -128,9 +152,25 @@ export function BusinessDocuments() {
       if (!response.ok) throw Error();
       const blob = await response.blob();
       if (controller.signal.aborted) return;
-      setPreview({ url: URL.createObjectURL(blob), type: blob.type });
+      setPreview({
+        url: URL.createObjectURL(blob),
+        type: blob.type || d.mimeType || "",
+        fileName: d.fileName,
+        title: d.title || d.fileName,
+      });
     } catch {
-      if (!controller.signal.aborted) setFileError(t("error"));
+      if (!controller.signal.aborted)
+        setFileError(
+          tr(
+            "Could not load the file. Try Preview / download again.",
+            "No se pudo cargar el archivo. Vuelve a pulsar Vista previa / descargar.",
+          ),
+        );
+    } finally {
+      if (download.current === controller) {
+        setFileLoading(false);
+        download.current = null;
+      }
     }
   }
   const selected = query.data?.find((d) => entityId(d) === v.id);
@@ -139,6 +179,8 @@ export function BusinessDocuments() {
       {name}
       <input
         type={type}
+        required={key === "title"}
+        maxLength={key === "title" ? 200 : undefined}
         value={v[key] || ""}
         onChange={(e) => m.update(key, e.target.value)}
       />
@@ -160,10 +202,21 @@ export function BusinessDocuments() {
       </select>
     </label>
   );
+  if (m.accessLoading) return <State>{t("loading")}</State>;
+  if (m.accessError)
+    return (
+      <State error>
+        {t("error")}
+        <Button onClick={() => void m.retryAccess()}>{t("retry")}</Button>
+      </State>
+    );
   if (!m.canEdit)
     return <State>{tr("Access denied.", "Acceso denegado.")}</State>;
   return (
-    <TableWorkspaceLayout className="business-management">
+    <TableWorkspaceLayout
+      className="business-management"
+      fullHeight={!editing && !preview}
+    >
       <h2>{tr("Business documents", "Documentos de empresa")}</h2>
       <CompactPageToolbar
         search={
@@ -242,6 +295,7 @@ export function BusinessDocuments() {
           </Button>
         }
       />
+
       {m.draft?.message && <p role="status">{m.draft.message}</p>}
       {m.draft?.uncertain && (
         <Button
@@ -249,12 +303,10 @@ export function BusinessDocuments() {
             const result = await query.refetch();
             if (
               result.isSuccess &&
-              confirm(
-                tr(
+              (await confirmMessage(tr(
                   "I have reviewed the documents and want to enable changes again.",
                   "He revisado los documentos y quiero volver a habilitar los cambios.",
-                ),
-              )
+                ), "continue"))
             )
               m.patch({ uncertain: false });
           }}
@@ -267,55 +319,102 @@ export function BusinessDocuments() {
           className="business-management-form table-workspace-editor"
           onSubmit={(e) => {
             e.preventDefault();
-            void m.run(async (signal) => {
-              const payload = {
-                title: v.title,
-                category: v.category,
-                status: v.status,
-                expiryDate: v.expiryDate
-                  ? new Date(`${v.expiryDate}T12:00:00`).toISOString()
-                  : null,
-                notes: v.notes,
-                tags: (v.tags || "")
-                  .split(",")
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-                counterparties: (v.counterparties || "")
-                  .split(",")
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-              };
-              if (v.mode === "new") {
-                if (!m.draft?.file) throw Error("Missing file");
+            if (m.locked) return;
+            if (
+              !v.title?.trim() ||
+              (v.expiryDate &&
+                (!/^\d{4}-\d{2}-\d{2}$/.test(v.expiryDate) ||
+                  Number.isNaN(Date.parse(v.expiryDate)) ||
+                  new Date(v.expiryDate).toISOString().slice(0, 10) !==
+                    v.expiryDate))
+            ) {
+              setFileError(
+                tr(
+                  "Enter a title and a valid expiry date, or leave the date empty.",
+                  "Introduce un título y una fecha válida, o deja la fecha vacía.",
+                ),
+              );
+              return;
+            }
+            if (v.mode === "new") {
+              try {
+                if (!m.draft?.file) throw Error();
                 validatePrivateFile(m.draft.file);
-                const form = new FormData();
-                form.append("file", m.draft.file);
-                for (const [k, val] of Object.entries(payload)) {
-                  if (val !== null)
-                    form.append(
-                      k,
-                      Array.isArray(val) ? JSON.stringify(val) : val,
-                    );
-                }
-                parsePrivateDocument(
-                  await api.request(`${m.base}/private-documents`, {
-                    method: "POST",
-                    body: form,
-                    signal,
-                  }),
-                  m.groupId,
-                );
-              } else
-                parsePrivateDocument(
-                  await api.request(
-                    `${m.base}/private-documents/${encodeURIComponent(v.id)}`,
-                    { method: "PATCH", body: payload, signal },
+              } catch {
+                setFileError(
+                  tr(
+                    "Choose a PDF or image up to 20 MB.",
+                    "Elige un PDF o imagen de hasta 20 MB.",
                   ),
-                  m.groupId,
-                  v.id,
                 );
-              m.patch({ values: {}, file: undefined });
-            });
+                return;
+              }
+            } else if (m.draft?.file) {
+              setFileError(
+                tr(
+                  "Replace or remove the selected file before saving details.",
+                  "Reemplaza o retira el archivo seleccionado antes de guardar los detalles.",
+                ),
+              );
+              return;
+            }
+            setFileError("");
+            void m.run(
+              async (signal) => {
+                const payload = {
+                  title: v.title.trim(),
+                  category: v.category,
+                  status: v.status,
+                  expiryDate: v.expiryDate
+                    ? new Date(`${v.expiryDate}T12:00:00Z`).toISOString()
+                    : null,
+                  notes: v.notes,
+                  tags: (v.tags || "")
+                    .split(",")
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                  counterparties: (v.counterparties || "")
+                    .split(",")
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                };
+                if (v.mode === "new") {
+                  if (!m.draft?.file) throw Error("Missing file");
+                  validatePrivateFile(m.draft.file);
+                  const form = new FormData();
+                  form.append("file", m.draft.file);
+                  for (const [k, val] of Object.entries(payload)) {
+                    if (val !== null)
+                      form.append(
+                        k,
+                        Array.isArray(val) ? JSON.stringify(val) : val,
+                      );
+                  }
+                  parsePrivateDocument(
+                    await api.request(`${m.base}/private-documents`, {
+                      method: "POST",
+                      body: form,
+                      signal,
+                    }),
+                    m.groupId,
+                  );
+                } else
+                  parsePrivateDocument(
+                    await api.request(
+                      `${m.base}/private-documents/${encodeURIComponent(v.id)}`,
+                      { method: "PATCH", body: payload, signal },
+                    ),
+                    m.groupId,
+                    v.id,
+                  );
+                resetPreview();
+                m.patch({ values: {}, file: undefined });
+              },
+              false,
+              v.mode === "new"
+                ? tr("Document uploaded.", "Documento subido.")
+                : tr("Document details saved.", "Detalles guardados."),
+            );
           }}
         >
           <fieldset disabled={m.locked}>
@@ -351,6 +450,7 @@ export function BusinessDocuments() {
               <label>
                 {tr("Notes", "Notas")}
                 <textarea
+                  maxLength={2000}
                   value={v.notes || ""}
                   onChange={(e) => m.update("notes", e.target.value)}
                 />
@@ -364,6 +464,7 @@ export function BusinessDocuments() {
                     "Reemplazar archivo (máximo 20 MB)",
                   )}
               <input
+                key={fileInputKey}
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.jpe,.png,.webp"
                 required={v.mode === "new" && !m.draft?.file}
@@ -373,7 +474,13 @@ export function BusinessDocuments() {
                   try {
                     validatePrivateFile(file);
                     setFileError("");
-                    m.patch({ file, dirty: true });
+                    m.patch({
+                      file,
+                      dirty: true,
+                      ...(v.mode === "new" && !v.title?.trim()
+                        ? { values: { ...v, title: file.name.slice(0, 200) } }
+                        : {}),
+                    });
                   } catch {
                     setFileError(
                       tr(
@@ -386,7 +493,28 @@ export function BusinessDocuments() {
                 }}
               />
             </label>
-            {m.draft?.file && <p>{m.draft.file.name}</p>}
+            <p className="business-members-help">
+              {tr(
+                "PDF, JPG, PNG or WebP · maximum 20 MB. File replacement and detail changes are saved separately.",
+                "PDF, JPG, PNG o WebP · máximo 20 MB. El reemplazo del archivo y los detalles se guardan por separado.",
+              )}
+            </p>
+            {m.draft?.file && (
+              <p>
+                {m.draft.file.name}{" "}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    m.patch({ file: undefined });
+                    setFileInputKey((key) => key + 1);
+                    setFileError("");
+                  }}
+                >
+                  {tr("Remove selection", "Retirar selección")}
+                </Button>
+              </p>
+            )}
             <div className="business-management-actions">
               <Button
                 type="submit"
@@ -402,6 +530,7 @@ export function BusinessDocuments() {
                   <Button
                     type="button"
                     variant="secondary"
+                    disabled={fileLoading}
                     onClick={() => void openFile(selected)}
                   >
                     {tr("Preview / download", "Vista previa / descargar")}
@@ -410,30 +539,37 @@ export function BusinessDocuments() {
                     type="button"
                     variant="secondary"
                     disabled={!m.draft?.file}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
                         !m.draft?.file ||
-                        !confirm(
-                          tr(
+                        !(await confirmMessage(tr(
                             "Replace the stored file?",
                             "¿Reemplazar el archivo guardado?",
-                          ),
-                        )
+                          ), "replace"))
                       )
                         return;
-                      void m.run(async (signal) => {
-                        const form = new FormData();
-                        form.append("file", m.draft!.file!);
-                        parsePrivateDocument(
-                          await api.request(
-                            `${m.base}/private-documents/${encodeURIComponent(v.id)}/file`,
-                            { method: "PATCH", body: form, signal },
-                          ),
-                          m.groupId,
-                          v.id,
-                        );
-                        m.patch({ file: undefined });
-                      }, true);
+                      void m.run(
+                        async (signal) => {
+                          const form = new FormData();
+                          form.append("file", m.draft!.file!);
+                          parsePrivateDocument(
+                            await api.request(
+                              `${m.base}/private-documents/${encodeURIComponent(v.id)}/file`,
+                              { method: "PATCH", body: form, signal },
+                            ),
+                            m.groupId,
+                            v.id,
+                          );
+                          resetPreview();
+                          setFileInputKey((key) => key + 1);
+                          m.patch({ file: undefined });
+                        },
+                        true,
+                        tr(
+                          "File replaced. Save any pending detail changes separately.",
+                          "Archivo reemplazado. Guarda los cambios pendientes en los detalles por separado.",
+                        ),
+                      );
                     }}
                   >
                     {tr("Replace file", "Reemplazar archivo")}
@@ -441,22 +577,29 @@ export function BusinessDocuments() {
                   <Button
                     variant="secondary"
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        confirm(
-                          tr(
+                        (await confirmMessage(tr(
                             "Permanently delete this document?",
                             "¿Eliminar este documento permanentemente?",
-                          ),
-                        )
+                          ), "delete"))
                       )
-                        void m.run(async (signal) => {
-                          await api.request(
-                            `${m.base}/private-documents/${encodeURIComponent(v.id)}`,
-                            { method: "DELETE", signal, responseType: "none" },
-                          );
-                          m.patch({ values: {}, file: undefined });
-                        });
+                        void m.run(
+                          async (signal) => {
+                            await api.request(
+                              `${m.base}/private-documents/${encodeURIComponent(v.id)}`,
+                              {
+                                method: "DELETE",
+                                signal,
+                                responseType: "none",
+                              },
+                            );
+                            resetPreview();
+                            m.patch({ values: {}, file: undefined });
+                          },
+                          false,
+                          tr("Document deleted.", "Documento eliminado."),
+                        );
                     }}
                   >
                     {tr("Delete", "Eliminar")}
@@ -467,21 +610,31 @@ export function BusinessDocuments() {
           </fieldset>
         </form>
       )}
+      {fileLoading && (
+        <p role="status">{tr("Loading file…", "Cargando archivo…")}</p>
+      )}
       {fileError && <p role="alert">{fileError}</p>}
       {preview && (
         <div className="business-document-preview">
+          <Button type="button" variant="ghost" onClick={resetPreview}>
+            {tr("Close preview", "Cerrar vista previa")}
+          </Button>
           {preview.type === "application/pdf" ? (
             <iframe
               title={tr("Document preview", "Vista previa del documento")}
               src={preview.url}
             />
           ) : preview.type.startsWith("image/") ? (
-            <img
-              src={preview.url}
-              alt={selected?.title || selected?.fileName || ""}
-            />
-          ) : null}
-          <a href={preview.url} download={selected?.fileName || "document"}>
+            <img src={preview.url} alt={preview.title} />
+          ) : (
+            <p>
+              {tr(
+                "Preview is unavailable for this file. You can download it below.",
+                "La vista previa no está disponible para este archivo. Puedes descargarlo abajo.",
+              )}
+            </p>
+          )}
+          <a href={preview.url} download={preview.fileName}>
             {tr("Download file", "Descargar archivo")}
           </a>
         </div>
@@ -532,7 +685,15 @@ export function BusinessDocuments() {
             </DataTable>
             {!filtered.length && (
               <State>
-                {tr("No documents found.", "No se encontraron documentos.")}
+                {search || category || status
+                  ? tr(
+                      "No documents match these filters. Clear the filters to see all documents.",
+                      "No hay documentos con estos filtros. Limpia los filtros para ver todos.",
+                    )
+                  : tr(
+                      "No business documents yet. Upload a contract, insurance policy or other company file to get started.",
+                      "Todavía no hay documentos de empresa. Sube un contrato, póliza u otro archivo para empezar.",
+                    )}
               </State>
             )}
           </div>

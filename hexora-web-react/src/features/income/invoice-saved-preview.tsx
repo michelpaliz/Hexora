@@ -29,7 +29,7 @@ export function InvoiceSavedPreview({
   busy?: boolean;
 }) {
   const { locale, t } = useLocale();
-  const [url, setUrl] = useState("");
+  const [preview, setPreview] = useState<{url: string; blob: Blob}>();
   const query = useQuery({
     queryKey: [
       "business",
@@ -46,15 +46,17 @@ export function InvoiceSavedPreview({
         `/${kind === "quotation" ? "presupuestos" : kind === "receipt" ? "receipts" : "invoices"}/${encodeURIComponent(id!)}/pdf${status === "draft" ? "/preview" : ""}`,
         { signal, blob: true },
       ),
-    staleTime: 0,
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
   });
+  const url = preview?.blob === query.data ? preview?.url : "";
   useEffect(() => {
     if (!query.data || dirty) return;
     const next = URL.createObjectURL(query.data);
-    setUrl(next);
+    setPreview({url: next, blob: query.data});
     return () => {
       URL.revokeObjectURL(next);
-      setUrl("");
+      setPreview(undefined);
     };
   }, [query.data, dirty]);
   const header = {

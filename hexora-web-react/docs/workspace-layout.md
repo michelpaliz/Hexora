@@ -87,3 +87,36 @@ ranges. Missing query data must never become zero. Pending tasks precede upcomin
 events on narrow layouts; do not infer overdue status from event start dates.
 Event creation reuses newEventDraft and the existing editor, preserving any open
 draft and the existing role/write guards.
+
+### Master-detail layout and Novedades — 2026-12-03
+
+`components/master-detail-layout.tsx` provides a layout-only list/detail primitive
+(`useMasterDetail` + `MasterDetailLayout`). It measures its own container, not the
+viewport, so it follows sidebar expansion, workspace resizing and zoom: at 720px or
+more the list takes ≈38% and the detail ≈62%; below that it shows one view at a time
+and keeps the hidden list mounted. It paints no surfaces. Inside a bounded desktop
+`workspace-fill` its panes cap to the remaining height (`max-height: 100%`) and their
+owners choose the scroller; short content keeps natural height.
+
+Home → Novedades is the first consumer. Home opts into `workspace-fill` only while
+that tab is active. The list and reading pane are compact white functional surfaces
+on the canvas; the selected row uses the soft-blue selected background with a
+primary inline indicator. Selection, category and page live in the scoped workspace
+store (`newsView`), so they survive internal Home tabs and reset with the business.
+Split view shows the first visible update when nothing matching is selected; only an
+explicit selection records read state. Narrow view opens a dedicated detail with a
+Back action (and Escape), restoring the list scroll position and row focus. The
+detail uses `data-motion-key` for the 120ms content transition. Mail, notifications
+and Business Chat keep their existing split implementations; migrating them is a
+separate task.
+
+## Invoice workflow navigation
+
+`WorkflowStepper` is a presentation-only adapter around `ResponsiveStepper` and
+`AnimatedCollapse`. Only invoices adopt its connected steps and bottom back action;
+receipts, quotations and expenses retain their current presentation. The owner
+supplies disabled states, step callbacks and input-method state. Never derive new
+validation from completion styling. A completed marker means an earlier workflow
+step, not a saved document. Method disclosure follows the active Lines step;
+collapsing it must not clear draft data. The header/back action remain outside the
+step scroll region, with natural mobile navigation and 44px touch targets.

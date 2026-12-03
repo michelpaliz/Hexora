@@ -76,16 +76,16 @@ test("workspace bottom bar preserves business scope and provides responsive cont
     bar.getByRole("button", { name: "Quick preferences", exact: true }),
   ).toBeFocused();
   await bar.getByRole("button", { name: "Downloads", exact: true }).click();
-  await expect(
-    bar.getByText(/This feature remains in current Hexora/),
-  ).toBeVisible();
+  // Downloads is native now: the panel lists this business's generated files.
+  await expect(bar.getByText("Recent downloads", { exact: true })).toBeVisible();
+  await expect(bar.getByText(/This feature remains in current Hexora/)).toHaveCount(0);
   await bar
     .getByRole("combobox", { name: "Business", exact: true })
     .selectOption("b2");
   await expect(
     bar.getByRole("combobox", { name: "Business", exact: true }),
   ).toHaveValue("b2");
-  await expect(bar.getByText(/This feature remains/)).toHaveCount(0);
+  await expect(bar.getByText("Recent downloads", { exact: true })).toHaveCount(0);
   const bounds = await bar.boundingBox();
   expect(bounds!.x).toBe(0);
   expect(

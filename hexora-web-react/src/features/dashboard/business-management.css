@@ -8,6 +8,45 @@
   margin: 0;
   font-size: 18px;
 }
+.business-members-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.business-management .business-management-form {
+  flex: 0 0 auto;
+}
+.business-members-feedback {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.business-member-identity > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.business-members .business-management-form {
+  max-width: 840px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.business-members .business-management-form label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.business-members .business-management-form legend {
+  font-weight: 600;
+}
+.business-members-count {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  color: var(--muted);
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.business-management small.business-member-delivery-error {
+  color: var(--field-error);
+}
 .business-management small {
   display: block;
   color: var(--muted);

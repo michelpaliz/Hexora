@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import {
   RefreshCw as ToolbarRefreshIcon,
@@ -109,16 +110,17 @@ export default function ClientInvoices() {
       return records[0];
     },
   });
-  function create(kind: DocumentKind) {
+  async function create(kind: DocumentKind) {
     const workspace = useWorkspace.getState(),
       old = workspace.documentEditors[kind];
     if (
       old?.busy ||
-      ((old?.dirty || old?.uncertain) && !window.confirm(t("docLeave")))
+      ((old?.dirty || old?.uncertain) && !(await confirmMessage(t("docLeave"), "discard")))
     )
       return;
     workspace.setDocumentEditor(kind, {
       form: { ...newForm(kind), clientId: selected },
+      lineMode: kind === "invoice" ? "ai" : "manual",
       dirty: true,
     });
     void navigate(`/${documentRoutes[kind].editor}`);
@@ -339,13 +341,13 @@ export default function ClientInvoices() {
                     </Button>
                     <Button
                       variant="ghost"
-                      onClick={() => {
+                      onClick={async () => {
                         const old =
                           useWorkspace.getState().incomeDrafts.organizeClients;
                         if (
                           old?.busy ||
                           ((old?.dirty || old?.uncertain) &&
-                            !window.confirm(t("docLeave")))
+                            !(await confirmMessage(t("docLeave"), "discard")))
                         )
                           return;
                         useWorkspace

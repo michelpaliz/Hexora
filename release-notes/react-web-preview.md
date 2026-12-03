@@ -1,10 +1,65 @@
 ---
 announcement_key: react-web-preview
-status: draft
+status: published
 verification: calendar layout build/typecheck, 7 calendar unit tests and 50 desktop/mobile calendar fixture checks passed; Telegram selected chat 226 unit tests and 38 desktop/mobile Telegram/Business Chat fixture checks passed on the production bundle; live authorized parity validation pending
-release_status: React web cutover deployed 2026-12-02 with explicit approval of known gaps; announcement remains draft
+release_status: released
 category: feature
 ---
+
+## Publication record — 2026-12-03
+
+Published with explicit user approval through the authenticated announcement review
+endpoint. Announcement ID: `6b11b4931b288f9f14bb37e5`; key: `react-web-preview`.
+Audience: signed-in users; placements: Home and News. No push notification requested.
+The customer-facing English and Spanish copy below is the published subset.
+The earlier development notes following it remain historical verification records,
+not published content. Device microphone and authenticated workflow validation
+remain pending. An unrelated malformed backend release note prevented the review
+page from loading; the existing upload script validated this release in isolation,
+then the normal authenticated publish endpoint returned published status.
+
+## English
+### Title
+A clearer, more spacious Hexora web workspace
+### Summary
+The latest web update brings compact navigation, more room for your work and improvements to document editing.
+### Content
+Hexora web has been updated with a unified navigation tree and workspace tabs, compact search and action toolbars, and layouts that adapt to smaller screens.
+
+Document editing includes clearer review steps and PDF previews. This update also fixes the invoice AI conversation layout and keeps its send controls accessible on mobile.
+
+The web migration continues. Availability depends on your permissions and enabled business features; some workflows remain in the previous interface. Real-device microphone validation is still pending.
+
+## Español
+### Título
+Un espacio de trabajo web más claro y amplio
+### Resumen
+La última actualización web incorpora navegación compacta, más espacio para trabajar y mejoras en la edición de documentos.
+### Contenido
+Hexora web se ha actualizado con un árbol de navegación unificado y pestañas de trabajo, barras compactas de búsqueda y acciones, y diseños adaptados a pantallas pequeñas.
+
+La edición de documentos incluye pasos de revisión más claros y vistas previas PDF. También se corrige el diseño de la conversación de IA de facturas y se mantienen accesibles sus controles de envío en el móvil.
+
+La migración web continúa. La disponibilidad depende de tus permisos y de las funciones habilitadas para tu empresa; algunos flujos siguen en la interfaz anterior. La validación del micrófono en dispositivos reales sigue pendiente.
+
+### Internal development history (not published)
+
+
+Deployment update / Actualización del despliegue — 2026-12-03 18:24 UTC:
+The current React working tree, including the integrations and local changes
+recorded below, was deployed with the authorized deployment script. Earlier
+“local, not deployed” notes describe their state before this deployment.
+274 unit tests, TypeScript, build and deployment health checks passed; one test
+was skipped. Real microphone/device and authenticated workflow validation remain
+pending. This announcement remains an unpublished draft.
+
+Se desplegó el árbol de trabajo actual de React, incluidas las integraciones y
+los cambios locales descritos abajo, mediante el script autorizado. Las notas
+anteriores «local, sin desplegar» corresponden al estado previo. Pasaron 274
+pruebas unitarias, TypeScript, compilación y comprobaciones del despliegue; una
+prueba se omitió. La validación con micrófono/dispositivo real y flujos autenticados
+sigue pendiente. Este anuncio continúa como borrador sin publicar.
+
 
 Invoice bank linking (local, not deployed): The invoice’s Link tab now reviews
 suggested bank matches and offers searchable, paginated manual selection of unlinked
@@ -2313,27 +2368,37 @@ y las confirmaciones de acciones existentes.
 
 What’s new feed (local, not deployed): Home → What’s new lists product updates as
 compact rows with a category icon, category and date, title and a two-line summary.
-Select an update to read its full content, image and video link without losing your
-place in the list. Filter by New features, Improvements, Fixes or Notices from the
-same toolbar as the title. Categories appear only when the update has one.
+On wider screens the list and a reading pane share the full workspace: select an
+update to read its full content, image and video link right beside the list. On
+phones the update opens as its own view, and Back returns you to the same place.
+Your selection, category and page are kept while you move between Home sections.
+Filter by New features, Improvements, Fixes or Notices from the same toolbar as the
+title. Categories appear only when the update has one.
 
 Feed de novedades (local, sin desplegar): Inicio → Novedades muestra las
 actualizaciones como filas compactas con icono y categoría, fecha, título y un
-resumen de dos líneas. Selecciona una novedad para leer su contenido completo, su
-imagen y su enlace de vídeo sin perder tu posición en la lista. Filtra por Nuevas
-funciones, Mejoras, Correcciones o Avisos desde la misma barra del título. La
+resumen de dos líneas. En pantallas amplias, la lista y un panel de lectura
+comparten todo el espacio de trabajo: selecciona una novedad para leer su contenido
+completo, su imagen y su enlace de vídeo junto a la lista. En el móvil, la novedad
+se abre en su propia vista y Volver te devuelve a la misma posición. La selección,
+la categoría y la página se conservan al cambiar de sección en Inicio. Filtra por
+Nuevas funciones, Mejoras, Correcciones o Avisos desde la misma barra del título. La
 categoría solo aparece cuando la novedad la tiene.
 
-Internal validation: typecheck passed; unit suite 244 passed, 1 existing skipped
-(4 new category/pagination/URL tests). 4 new desktop/mobile fixture checks
-(`tests/browser/home-news.spec.ts`) cover keyboard opening, Escape and focus
-restoration, two-line clamping, unsafe-media suppression, the read write only for
-unread items, server-side category filtering/reset, dark theme and 320/768px
-overflow. home-migration, compact-toolbars and mobile-sections specs (48 cases)
-still pass. Backend category values are mapped exactly: `maintenance` is shown as
-Notice/Aviso; `security` is displayed only if the API returns it (the current
-admin form does not offer it). There is no search because the announcements API
-has no search parameter. Not verified against live announcements.
+Internal validation (master-detail revision, 2026-12-03): typecheck passed; 4 news
+unit tests pass. `tests/browser/home-news.spec.ts` (4 desktop/mobile fixture checks)
+covers the 35–41% list share and bounded panes at 1440px, first-item display without
+a read write, explicit selection writing read state only for unread items, keyboard
+selection, selection retention across Home tabs, the narrow detail view with heading
+focus, Back/Escape focus restoration, unsafe-media suppression, server-side category
+filtering with selection fallback, the empty state and recovery, dark theme and
+320/768/1100px overflow. home-migration, compact-toolbars and mobile-sections specs
+were rerun: 4 cases (compact-toolbars filter dialogs on desktop/mobile; mobile Home
+workspace-tab and shortcut cases) fail at workspace-tab steps and fail identically
+with this change removed, so they are pre-existing in the working tree. Backend
+category values are mapped exactly: `maintenance` is shown as Notice/Aviso;
+`security` is displayed only if the API returns it. There is no search because the
+announcements API has no search parameter. Not verified against live announcements.
 
 
 Sidebar categories and density (local, not deployed): The React menu uses compact
@@ -2449,3 +2514,334 @@ Validation: production build, 11 calendar/data unit tests and 24 desktop/mobile
 browser fixture checks passed. The checks cover event-editor handoff without
 writes, selected dates, nonduplicated events, permissions, internal tabs, business
 switching and narrow/dark layout. Live authenticated validation remains pending.
+
+
+### Shared React motion — draft, pending deployment
+
+EN: Workspace and internal tab changes, menus, dialogs, expandable forms and new
+chat messages use consistent, subtle motion. Reduced-motion preferences are
+respected; existing form drafts and navigation remain under their original owners.
+
+ES: Los cambios de pantalla y pestaña, menús, diálogos, formularios desplegables y
+mensajes nuevos usan animaciones sutiles y coherentes. Se respeta la preferencia de
+movimiento reducido y se conservan los borradores y la navegación existentes.
+
+Verification: TypeScript, production build, 266 unit tests and 102 Chromium browser
+checks passed; one unit and four browser cases skipped. The older column-menu
+fixture expecting drafts in the issued invoice list was excluded (both viewports);
+other column-filter checks passed. No deployment or physical-device performance
+claim. Transactional and nested dialogs retain immediate close where required.
+
+### Change confirmations — local draft, 2026-12-03
+
+Change confirmations (local, not deployed): when you change your business image or
+invoice logo, Hexora now shows that it is saving, then confirms “Business image
+updated” or “Invoice logo updated” once the change is really saved. If it fails,
+your previous image stays in place and you can try again. Saving your business
+profile and creating a client, with its photo and location, are confirmed the
+same way. Confirmations appear briefly in a corner of the screen and do not
+interrupt your work.
+
+Confirmaciones de cambios (local, sin desplegar): al cambiar la imagen de la
+empresa o el logo de facturación, Hexora muestra que se está guardando y después
+confirma «Imagen de empresa actualizada» o «Logo de facturación actualizado»
+cuando el cambio se ha guardado de verdad. Si falla, se mantiene la imagen
+anterior y puedes volver a intentarlo. Guardar el perfil de la empresa y crear un
+cliente, con su foto y ubicación, se confirman de la misma forma. Las
+confirmaciones aparecen brevemente en una esquina de la pantalla y no interrumpen
+tu trabajo.
+
+Internal validation (2026-12-03): typecheck passed; unit suite 271 passed, 1
+existing skipped (5 new toast store tests). Desktop/mobile fixture checks pass for
+logo loading → confirmed success with in-place update and synced preview, business
+image failure keeping the saved image with safe retry and business-selector sync,
+uncertain logo failure offering only Reload, live-region announcements, the
+three-toast cap, deduplication, keyboard dismissal, bottom-bar and chat-composer
+avoidance, and existing business-profile, client-creation, chat and assistant
+flows (54 + 62 cases; recurring-receipt panel and income-overview failures are
+pre-existing and reproduce without these changes). Only the business profile and
+client creation are migrated; other modules keep their inline feedback (audit in
+`hexora-web-react/docs/design/feedback.md`). Flutter is unchanged. Live
+validation pending.
+
+
+### Document design in React Preferences — draft, pending deployment
+
+EN: Preferences now links directly to the shared document-design editor for the
+current business’s invoices, receipts and quotations. Authorized users can adjust
+layout, accent color, font and text size, preview the design and save defaults.
+Historical PDFs are unchanged; these are business settings, not personal overrides.
+
+ES: Preferencias permite acceder directamente al editor de diseño compartido para
+las facturas, recibos y presupuestos del negocio actual. Los usuarios autorizados
+pueden ajustar el formato, color, tipografía y tamaño, previsualizar y guardar los
+valores predeterminados. Los PDF históricos no cambian; son ajustes del negocio,
+no preferencias personales independientes.
+
+Verification: TypeScript, production build and 271 unit checks passed (one skip).
+All six document-design browser checks passed on desktop/mobile, covering saving
+and reloading business defaults, preview failure without saving, billing access
+and Spanish dark mode at 320px. The broader profile run passed 35/38; image-upload
+failures passed on isolated rerun, while the separate toast-injection check still
+fails on both viewports. Live authenticated validation and deployment pending.
+
+### Downloads panel — local draft, 2026-12-03
+
+Downloads (local, not deployed): the Downloads button in the top bar now shows
+your recent generated files for the selected business, such as invoice ZIPs and
+PDFs, VAT audits and bank or analysis reports, without leaving the new web
+workspace. You can see each file's type, status and time, download ready files
+directly, and files still being prepared update on their own. A badge tells you
+when new files are ready. The full generated-files page with filters and starting
+new exports remain in current Hexora for now.
+
+Descargas (local, sin desplegar): el botón Descargas de la barra superior muestra
+ahora tus archivos generados recientes de la empresa seleccionada, como ZIP y PDF
+de facturas, auditorías de IVA e informes bancarios o de análisis, sin salir del
+nuevo espacio web. Puedes ver el tipo, el estado y la hora de cada archivo,
+descargar directamente los que están listos, y los que se están preparando se
+actualizan solos. Un indicador te avisa cuando hay archivos nuevos listos. La
+página completa de archivos generados con filtros y la creación de nuevas
+exportaciones siguen en Hexora actual por ahora.
+
+Internal validation (2026-12-03): typecheck passed; unit suite 274 passed, 1
+existing skipped (3 new download tests). 8 desktop/mobile fixture cases pass:
+listing with Flutter labels, other-business jobs hidden, authenticated download
+with correct filename, external HTTPS link fetched without the API token,
+polling that starts and stops with active jobs (controlled clock), ready badge,
+failure toast with working Retry, list expansion and no popover overflow. Bottom
+bar, bar position, theme, business profile and mobile-sections specs pass; the
+quick-settings failure is a separate concurrent navigation change. Live account
+validation pending.
+
+
+
+### Compact mobile React workspace — draft, pending deployment
+
+EN: On phones, the workspace uses the full screen width with a compact company
+bar, an overlay navigation menu and an open-workspace switcher. Document, expense
+and recurrence steps collapse to a compact progress summary. Invoice, receipt and
+quotation actions stay below scrolling fields, while drafts and desktop navigation
+retain their existing behavior.
+
+ES: En el móvil, el espacio de trabajo aprovecha todo el ancho con una barra de
+empresa compacta, un menú superpuesto y un selector de espacios abiertos. Los
+pasos de documentos, gastos y recurrencias se reducen a un indicador desplegable.
+Las acciones de facturas, recibos y presupuestos permanecen bajo los campos con
+desplazamiento, conservando los borradores y la navegación de escritorio.
+
+Verification: TypeScript, production build and 274 unit tests passed (one skip).
+Desktop navigation/document regressions: 20 passed. All six requested phone widths
+passed the shell tests; the touch-device registry audit passed all 11 cases across
+phone/tablet/desktop sizes. Populated document and expense checks verify draft
+retention, guarded saving and footer visibility with reduced viewport height.
+Physical mobile keyboard testing and live authenticated validation pending. Not deployed.
+
+
+### Template and conversion integration — draft, pending deployment
+
+Template follow-up (local, not deployed): Template catalogue previews recover after
+loading, and cancelling a selection preserves the catalogue. AI proposals warn
+before replacing subsequent edits and cancel pending generation on leaving.
+Template AI uses the shared microphone composer in compatible secure browsers.
+Save timeouts retain uncertain-result protection. TypeScript and production build
+passed; no VM tests ran. Authenticated save/use/PDF and device validation remain pending.
+
+Seguimiento de plantillas (local, sin desplegar): Las vistas previas se recuperan
+tras cargar el catálogo y cancelar una selección mantiene el catálogo abierto.
+La IA avisa antes de sustituir cambios posteriores y cancela la generación al salir.
+El chat de plantillas utiliza el micrófono compartido en navegadores compatibles y
+seguros. Los tiempos de espera al guardar bloquean reintentos de resultado incierto.
+TypeScript y compilación correctos; sin pruebas en la VM. Pendiente la validación
+real de guardado, uso, PDF y dispositivos.
+
+Quotation conversion (local, not deployed): React identifies newly created versus
+recovered invoice drafts, validates the returned document, and allows another
+selection after confirmed success. Selection stays visible during filtering;
+failed loading and uncertain timeouts block submission. TypeScript and production
+build passed; no VM tests or live conversions ran. Concurrent conversions from
+separate sessions still require backend validation: the current server checks for
+an existing invoice before creating one without an atomic conversion constraint.
+
+Conversión de presupuestos (local, sin desplegar): React distingue las facturas en
+borrador nuevas de las recuperadas, valida la respuesta y permite otra selección
+tras confirmar el éxito. Conserva la selección durante la búsqueda y bloquea el
+envío si falla la carga o el resultado es incierto. TypeScript y compilación
+correctos; sin pruebas en VM ni conversiones reales. Queda pendiente validar la
+concurrencia entre sesiones: la comprobación y creación del servidor no son atómicas.
+
+Integration verification on `codex/react-web-migration`: the four feature files
+match `8c51a10b`; required shared dictation/composer files were taken from `034bab20`
+while preserving the local toast-avoid marker. The remainder of that earlier
+commit was not integrated. TypeScript, production build and 274 unit tests passed
+(one skip). Template/conversion browser checks: 28 passed across desktop/mobile,
+including cancelled selection, new/recovered conversion, timeout/foreign-response
+locks, manual-edit conflict warnings and mocked dictation without auto-send.
+Broader shared-chat checks: 20 passed, two conditional skips; two previously seen
+toast-injection cases still fail because the injected notification does not appear.
+No physical microphone capture, live writes, publishing or deployment performed.
+The earlier “no VM tests” statements above describe the source commit's validation.
+
+
+## Remaining 034bab20 integration — draft, pending deployment
+
+The following source-commit notes describe the imported changes and upstream
+verification. Local integration checks are recorded separately below. No deployment
+or backend restart has been performed by this integration.
+
+Member management follow-up (local, not deployed): Invitation creation, role editing,
+member removal, resend and revoke have explicit feedback and dismissible toasts.
+Search handles accented names, missing profiles have readable fallbacks, and members
+remain accessible if invitations fail to load. Failed email delivery does not undo a
+saved invitation or encourage duplicate creation. Expired invitations can be resent
+or revoked. TypeScript validation and the production build passed; no VM tests ran. Authenticated delivery,
+role changes, removals and responsive browser checks remain pending.
+
+
+Mejoras de miembros (local, sin desplegar): Las invitaciones, edición de roles,
+retirada de miembros, reenvíos y revocaciones muestran mensajes específicos y avisos
+que se pueden cerrar. La búsqueda admite nombres con tildes y los perfiles incompletos
+tienen textos alternativos. Un fallo al cargar invitaciones no bloquea los miembros.
+Si falla el correo, se conserva la invitación para reenviarla sin crear duplicados.
+Las invitaciones caducadas se pueden reenviar o revocar. TypeScript y compilación de producción validados; no se
+ejecutaron pruebas en la VM. La validación autenticada y visual sigue pendiente.
+
+## Finance overview follow-up — local, not deployed
+
+EN: Home Finance now offers month navigation and refresh, invoice and expense counts, taxable bases, taxes, averages and shortcuts. Independent loading/error states and discrepancy notices make missing or inconsistent data visible. The difference between invoicing and expenses is explicitly not cash collected or accounting profit. Only EUR documents are included.
+
+ES: Finanzas en Inicio incorpora navegación por meses, actualización, número de documentos, bases imponibles, impuestos, medias y accesos rápidos. Los estados de carga y error independientes y los avisos de discrepancias permiten identificar datos ausentes o inconsistentes. La diferencia entre facturación y gastos no representa cobros ni beneficio contable. Solo se incluyen documentos en EUR.
+
+Validation: TypeScript and production build passed (existing bundle-size warnings). No VM tests or live financial mutations. Browser and authenticated API validation remain pending.
+
+## Invoice team notes — local frontend, backend restart requested
+
+EN: The Dates step now prioritises an optional private team note, saved with the invoice draft. Customer-visible notes remain separate in an expandable PDF-labelled section. Existing customer notes are preserved. Internal notes are limited to 1,000 characters and are not mapped to invoice PDFs.
+
+ES: El paso Fechas incorpora una nota interna opcional para el equipo, guardada con el borrador. Las notas para el cliente siguen disponibles en una sección desplegable identificada como visible en el PDF. Las notas existentes se conservan. Las notas internas admiten 1.000 caracteres y no se incluyen en el PDF de la factura.
+
+Validation: TypeScript, production build and backend syntax check passed. No VM tests run; authenticated save/reload and browser validation remain pending. Frontend not deployed.
+
+## Document content and AI guidance — local, not deployed
+
+EN: Customer-visible invoice notes move from Dates to the content step, alongside line editing. Dates retains private team notes. Document AI chat opens with guidance about work descriptions, attachments and review before saving; invoice chat also explains PDF versus internal notes. Proposal notes are labelled as customer-visible and help stays available during the conversation.
+
+ES: Las notas de factura visibles para el cliente pasan de Fechas al paso de contenido, junto a la edición de partidas. Fechas conserva la nota interna del equipo. El chat abre con indicaciones sobre descripción del trabajo, adjuntos y revisión antes de guardar; el chat de facturas también distingue las notas del PDF de las internas. Las notas propuestas se identifican como visibles para el cliente y la ayuda sigue disponible durante la conversación.
+
+Validation: TypeScript and production build passed. No VM tests run; browser validation remains pending. No backend changes in this follow-up.
+
+## Document chat examples and invoice default — local, not deployed
+
+EN: New invoice creation opens in AI mode, including from client records. Invoice, receipt and quotation chats have document-specific editable examples and image/PDF reference guidance. Clicking an example fills the composer without sending it. Existing editor mode selections are preserved. Receipts and quotations still require explicit draft preparation before chat; invoices can generate proposals before saving.
+
+ES: La creación de facturas nuevas abre en modo IA, también desde la ficha del cliente. Los chats de facturas, recibos y presupuestos incluyen ejemplos editables específicos y orientación sobre imágenes y PDF de referencia. Los ejemplos rellenan el mensaje sin enviarlo. Se conservan las selecciones existentes del editor. Recibos y presupuestos aún requieren preparar explícitamente un borrador antes del chat; las facturas permiten generar propuestas antes de guardar.
+
+Validation: TypeScript and production build passed. No VM tests performed; browser and authenticated end-to-end validation pending.
+
+## AI acceptance and document review fixes — local, not deployed
+
+EN: Invoice, receipt and quotation editors now offer Apply and edit, require a decision on pending AI proposals before continuing, and keep applied proposals eligible for PDF preview. Editing content clears an outdated preview. Issued-document edits can reach Review before entering the mandatory change reason; saving still enforces that requirement. Applying a proposal does not save or issue a document.
+
+ES: Los editores de facturas, recibos y presupuestos ofrecen Aplicar y editar y exigen aplicar o descartar las propuestas pendientes antes de continuar. Las propuestas aplicadas permiten previsualizar el PDF; editar el contenido elimina una previsualización desactualizada. Los documentos emitidos pueden avanzar a Revisión para indicar el motivo obligatorio del cambio; guardar sigue exigiéndolo. Aplicar una propuesta no guarda ni emite el documento.
+
+Validation: TypeScript and production build passed. No VM tests or live document writes; authenticated end-to-end and browser verification remain pending.
+
+## Additional editor flow safeguards — local, not deployed
+
+EN: New-document AI requests omit the untouched initial blank row. Locked editors block form submission, pending AI proposals disable manual saving, and late PDF responses are ignored if the editor content changed. An empty change reason does not prevent reaching Review, but remains required to save issued-document changes.
+
+ES: Las solicitudes de IA omiten la fila inicial vacía sin modificar. El editor bloqueado impide enviar el formulario, las propuestas pendientes deshabilitan el guardado manual y se descartan respuestas de PDF si el contenido ha cambiado. Un motivo vacío no bloquea el acceso a Revisión, pero sigue siendo obligatorio para guardar cambios en documentos emitidos.
+
+Validation: source review and TypeScript check completed; no VM tests or live document writes. Browser and authenticated workflow validation remain pending.
+
+## Company documents reliability — local, not deployed
+
+EN: Company documents now cancel stale previews when switching document or business, retain the correct download name, and show file loading and download fallback guidance. Uploads validate titles/dates/files before submission; replacing a file clears the old preview and explains that detail changes save separately. Notifications cover upload, edit, replacement and deletion. Search handles accents; permission loading and empty/filter states are clearer.
+
+ES: Documentos de empresa cancela vistas previas desactualizadas al cambiar de documento o empresa y conserva el nombre correcto al descargar. Incluye indicadores de carga y alternativa de descarga. Valida títulos, fechas y archivos antes de enviar; al reemplazar un archivo elimina la vista previa anterior e indica que los detalles se guardan por separado. Muestra notificaciones al subir, editar, reemplazar y eliminar. La búsqueda admite acentos y los estados de permisos, lista vacía y filtros son más claros.
+
+Validation: source/API audit and TypeScript check completed. No VM tests or live file mutations. Browser and authenticated Azure download/upload validation remain pending. Frontend only.
+
+## Calendar reliability follow-up — local, not deployed
+
+EN: Calendar event/task loading now waits for confirmed access, with permission-loading and retry states. Agenda pagination stays within available results after deletions or refreshes. An uncertain event save blocks resubmission and directs users to review the calendar. Save callbacks respect business switches; unavailable planning shows access feedback instead of a blank panel.
+
+ES: El calendario carga eventos y tareas tras confirmar los permisos, con estados de carga y reintento. La paginación se mantiene dentro de los resultados disponibles tras eliminar o actualizar. Un guardado de evento incierto bloquea el reenvío e indica revisar el calendario. Los callbacks respetan los cambios de empresa y la planificación no disponible muestra información de acceso.
+
+Validation: source/API audit and TypeScript/production build checks. No VM tests, live event writes or notifications. Authenticated browser coverage for creation, editing, assignment, recurrence, completion/reopening, deletion and AI planning remains pending. These checks do not establish full runtime parity.
+
+## Calendar edit validation — local, not deployed
+
+EN: Event saves revalidate titles, required customer/service selections, recurrence end dates, reminders and photo counts before confirmation. Nonexistent local times during clock changes are rejected with guidance. Saved customer/service references unavailable in current lists remain visibly identified and preserved.
+
+ES: El guardado vuelve a validar el título, cliente y servicio obligatorios, fin de repetición, recordatorios y cantidad de fotos antes de confirmar. Los horarios locales inexistentes durante cambios de hora se rechazan con una explicación. Las referencias guardadas a clientes o servicios no disponibles siguen identificadas y se conservan.
+
+Validation: source review, TypeScript and production build checks. No VM tests or live calendar mutations. Authenticated browser validation, including DST and recurring-event scenarios, remains pending.
+
+## Map reliability and usability — local, not deployed
+
+EN: Map selections and instances are isolated by business, with permission-loading recovery and date validation for planning. Failed location refreshes no longer supply selected-client context to planning. Accent-insensitive search, clear-filter actions and explanatory empty states help users find enabled service locations. Selected markers have visible and accessible states, larger touch targets and system-theme updates. Empty result sets do not initialize the map.
+
+ES: El mapa aísla la selección y la instancia por empresa, muestra recuperación de permisos y valida las fechas de planificación. Una actualización fallida de ubicaciones no aporta el cliente seleccionado al chat. La búsqueda sin distinción de acentos, limpiar filtros y los estados vacíos facilitan encontrar ubicaciones habilitadas. Los marcadores seleccionados tienen estado visible y accesible, objetivos táctiles mayores y actualización del tema del sistema. Sin resultados no se inicializa el mapa.
+
+Validation: source/API audit and TypeScript/production build checks. No VM tests or live planning confirmations. Browser/WebGL, Azure authentication/tiles and authenticated planning validation remain pending. No backend changes.
+
+## AI chat microphone dictation — local, not deployed
+
+EN: React AI Assistant, calendar/map planning and invoice/receipt/quotation chats now share microphone dictation. Compatible secure browsers show live recognised text in the editable message. Stop and review before explicitly sending; dictation never sends or saves documents/events automatically. Typing, switching context or leaving stops recognition. Permission, connection, message-limit and unsupported-browser states provide guidance; typing remains available. Receipt/quotation draft prerequisites still apply.
+
+ES: El Asistente IA de React, la planificación de calendario/mapa y los chats de facturas/recibos/presupuestos comparten dictado por micrófono. En navegadores seguros compatibles, el texto reconocido aparece en el mensaje editable. Detén el dictado y revisa antes de enviar explícitamente; nunca envía ni guarda documentos/eventos automáticamente. Escribir, cambiar de contexto o salir detiene el reconocimiento. Hay indicaciones de permisos, conexión, límite y compatibilidad; siempre se puede escribir. Se mantienen los requisitos de borrador de recibos/presupuestos.
+
+Validation: TypeScript and production build checks. No VM tests, microphone capture or live AI requests. Browser/device speech recognition and microphone permission testing remain pending. No new backend transcription service; availability depends on the browser recognition service. Flutter unchanged.
+
+Microphone pre-commit review: Added a stop timeout, safe browser start/abort handling, hidden-tab cancellation, immediate context/disabled checks and preservation of existing text at the message limit. TypeScript and production build passed. No microphone/device capture or VM tests; real speech recognition remains unverified.
+
+
+## Local integration verification for 034bab20 / f7ee001 — 2026-12-03
+
+This verification updates the upstream-only checks recorded above. The existing
+announcement remains a draft under `react-web-preview`; nothing was published.
+
+EN: Integrated the member/document, finance, calendar/map and document-AI improvements
+with the current React work and later template/conversion fixes. Member feedback
+uses Hexora's shared notifications. Invoice AI conversations remain visible after
+proposal generation, and mobile attachment sending stays reachable above the footer.
+
+ES: Integradas las mejoras de miembros/documentos, finanzas, calendario/mapa e IA
+de documentos con el trabajo actual de React y las correcciones posteriores de
+plantillas/conversión. Los avisos de miembros usan las notificaciones compartidas.
+El chat de facturas sigue visible tras generar la propuesta y el envío de adjuntos
+permanece accesible sobre el pie de página en móvil.
+
+Local verification: TypeScript, production build and 274 unit tests passed (one
+skipped). Targeted mocked desktop/mobile browser checks cover the migrated flows,
+including explicit role changes/invitations, scoped finance, calendar errors,
+invoice attachment → proposal → apply/edit → save, and dictation denial/late-result
+safeguards. Backend origin/main is already f7ee001; changed JavaScript files passed
+syntax checks. No new backend modifications, live mutations or deployment.
+Real microphone/device/service, authenticated end-to-end and Azure integration
+checks remain pending. Frontend integration remains local and uncommitted.
+
+Browser verification detail: the 60-case screen audit and 88-case desktop/mobile
+workflow audit initially exposed stale fixtures/selectors and the invoice AI layout
+conflicts described above. All failed cases subsequently passed targeted reruns:
+50 screen checks (48 initially, then the two member cases), 16 workflow checks
+(14 initially, then both seven-workflow cases), and four invoice AI cases across
+desktop/mobile. The ten screen cases outside the 50-case rerun had already passed.
+No claim is made that the entire repository browser suite is green; the earlier
+unrelated dynamic toast-injection failures remain outside this integration audit.
+
+
+### AI proposal actions follow-up — 2026-12-03 (not part of published announcement)
+
+EN: Long AI document proposals keep the apply and edit controls accessible while
+the proposal content scrolls. Apply and edit opens the existing manual editor;
+confirmation and stale-proposal protections remain in place.
+
+ES: Las propuestas largas de IA mantienen accesibles los controles para aplicar y
+editar mientras se desplaza el contenido. Aplicar y editar abre el editor manual;
+se conservan la confirmación y la protección frente a propuestas desactualizadas.
+
+Verification: four desktop/mobile fixture checks passed for long proposals,
+confirmation cancellation, apply-and-edit, editable descriptions and stale proposals.
+Deployed through the authorized script at 2026-12-03 18:43 UTC; 274 unit tests, TypeScript, build and deployment health checks passed. No new announcement published.
