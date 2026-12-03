@@ -33,8 +33,8 @@ export function ProposalTemplateBrowser({
   libraryDisabled: boolean;
   disabled: boolean;
   selectedId: string;
-  onSelectLibrary: (id: string) => void;
-  onSelectRecommended: (key: string) => void;
+  onSelectLibrary: (id: string) => boolean;
+  onSelectRecommended: (key: string) => boolean;
   onClose: () => void;
 }) {
   const { locale } = useLocale();
@@ -52,10 +52,10 @@ export function ProposalTemplateBrowser({
       content: t,
     })),
   ];
-  const [previewId, setPreviewId] = useState(
-    options.find((o) => o.id === selectedId)?.id ?? options[0]?.id ?? "",
-  );
-  const preview = options.find((o) => o.id === previewId);
+  const [previewKey, setPreviewKey] = useState("");
+  const optionKey = (option: Option) => `${option.kind}:${option.id}`;
+  const preview = options.find((o) => optionKey(o) === previewKey)
+    ?? options.find((o) => o.id === selectedId) ?? options[0];
   useEffect(() => {
     const dialog = ref.current;
     const opener = document.activeElement as HTMLElement | null;
@@ -77,13 +77,13 @@ export function ProposalTemplateBrowser({
           {items.map((option) => (
             <li
               key={`${kind}:${option.id}`}
-              data-selected={option.id === previewId || undefined}
+              data-selected={option === preview || undefined}
             >
               <button
                 type="button"
                 className="template-browser-item"
-                aria-pressed={option.id === previewId}
-                onClick={() => setPreviewId(option.id)}
+                aria-pressed={option === preview}
+                onClick={() => setPreviewKey(optionKey(option))}
               >
                 <strong>
                   {option.content.name || tr("Sin título", "Untitled")}
@@ -94,13 +94,14 @@ export function ProposalTemplateBrowser({
               </button>
               <Button
                 type="button"
-                variant={option.id === previewId ? "default" : "secondary"}
+                variant={option === preview ? "default" : "secondary"}
                 disabled={blocked}
                 aria-label={`${tr("Usar", "Use")} · ${option.content.name}`}
                 onClick={() => {
-                  if (kind === "library") onSelectLibrary(option.id);
-                  else onSelectRecommended(option.id);
-                  onClose();
+                  const selected = kind === "library"
+                    ? onSelectLibrary(option.id)
+                    : onSelectRecommended(option.id);
+                  if (selected) onClose();
                 }}
               >
                 {tr("Usar", "Use")}

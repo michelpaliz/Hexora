@@ -64,9 +64,11 @@ function useWorkflow(id: string) {
     label: string,
     action: () => Promise<unknown>,
     lock = false,
+    successMessage?: () => string,
   ) {
     const current = useWorkspace.getState().incomeDrafts[id];
     if (
+      useWorkspace.getState().scope !== scope ||
       !canWriteDocuments ||
       current?.busy ||
       current?.uncertain ||
@@ -80,7 +82,7 @@ function useWorkflow(id: string) {
         busy: false,
         dirty: false,
         uncertain: lock,
-        message: lock
+        message: successMessage ? successMessage() : lock
           ? tr(
               "Solicitud registrada. Comprueba los documentos o el historial antes de repetir. No confirma la entrega de correo.",
               "Request recorded. Check documents or history before repeating. This does not confirm email delivery.",
@@ -91,6 +93,7 @@ function useWorkflow(id: string) {
     } catch (error) {
       const uncertain = !(
         error instanceof ApiError &&
+        error.status !== 408 &&
         error.status >= 400 &&
         error.status < 500
       );
@@ -957,8 +960,9 @@ function DocumentWorkflow({
   canSend: boolean;
 }) {
   const w = useWorkflow(convert ? "convertQuotation" : "invoiceSends");
-  const { business } = useBusiness();
+  const { business, canRead } = useBusiness();
   const query = useQuery({
+    enabled: canRead,
     queryKey: ["business", w.scope, "income-workflow-documents", convert],
     queryFn: async ({ signal }) => {
       const data = await api.request(
@@ -990,6 +994,7 @@ function DocumentWorkflow({
     },
   });
   const selected = query.data?.find((r) => r.id === w.values.document);
+  const blocked = query.isError || query.isPending || !canRead;
   const account = useQuery({
     queryKey: ["business", w.scope, "sending-account"],
     enabled: !convert && w.canWrite && canSend,
@@ -1030,10 +1035,14 @@ function DocumentWorkflow({
       <label>
         {w.tr("Documento emitido", "Issued document")}
         <select
+          disabled={blocked}
           value={w.values.document || ""}
           onChange={(e) => w.field("document", e.target.value)}
         >
           <option value="">{w.t("select")}</option>
+          {selected && !rows.some((r) => r.id === selected.id) && (
+            <option value={selected.id}>{selected.name} · {selected.client}</option>
+          )}
           {rows.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name} · {r.client}
@@ -1041,6 +1050,9 @@ function DocumentWorkflow({
           ))}
         </select>
       </label>
+      {convert && !blocked && rows.length === 0 && (
+        <State>{w.tr("No hay presupuestos emitidos que coincidan con la búsqueda.", "No issued quotations match your search.")}</State>
+      )}
       {!convert &&
         (canSend ? (
           <>
@@ -1066,7 +1078,7 @@ function DocumentWorkflow({
           onSubmit={(e) => {
             e.preventDefault();
             if (
-              !w.canWrite ||
+              blocked || !w.canWrite ||
               selected.status !== "issued" ||
               (!convert &&
                 (!canSend ||
@@ -1092,11 +1104,12 @@ function DocumentWorkflow({
               });
               return;
             }
+            let conversionMessage = "";
             void w.write(
               convert
                 ? w.tr(
-                    `Convertir ${selected.name} en una factura para ${business.name}? Comprueba primero que no esté convertido.`,
-                    `Convert ${selected.name} into an invoice for ${business.name}? First check it has not already been converted.`,
+                    `¿Crear una factura en borrador desde ${selected.name} para ${business.name}? Si ya existe un borrador, se recuperará. No se enviará correo.`,
+                    `Create a draft invoice from ${selected.name} for ${business.name}? An existing draft will be reused. No email will be sent.`,
                   )
                 : w.tr(
                     `Enviar ${selected.name} a ${w.values.to} con PDF y pie predeterminado?`,
@@ -1118,14 +1131,30 @@ function DocumentWorkflow({
                   throw new ApiError(409, "Document type changed");
                 if (current.id !== selected.id || current.status !== "issued")
                   throw new ApiError(409, "Document changed");
-                await api.request(
+                if (useWorkspace.getState().scope !== w.scope)
+                  throw new ApiError(409, "Business changed");
+                const result = await api.request(
                   convert
                     ? `/presupuestos/${encodeURIComponent(selected.id)}/convert-to-invoice`
                     : "/mail/send",
                   { method: "POST", ...(convert ? {} : { body: payload }) },
                 );
+                if (convert) {
+                  const response = z.object({
+                    ok: z.literal(true), presupuestoId: z.string(), invoiceId: z.string(),
+                    existingDraft: z.boolean().optional(), invoice: z.unknown(),
+                  }).parse(result);
+                  const invoice = scopedRecord(response.invoice, w.groupId);
+                  if (response.presupuestoId !== selected.id || invoice.id !== response.invoiceId || invoice.status !== "draft")
+                    throw new Error("Conversion response mismatch");
+                  conversionMessage = response.existingDraft
+                    ? w.tr("Se ha recuperado la factura en borrador existente. Puedes revisarla en Facturas → Borradores.", "Existing draft invoice recovered. Review it in Invoices → Drafts.")
+                    : w.tr("Factura en borrador creada. Puedes revisarla en Facturas → Borradores. No se ha enviado correo.", "Draft invoice created. Review it in Invoices → Drafts. No email was sent.");
+                  w.patch({ values: { ...w.values, document: "" } });
+                }
               },
-              true,
+              !convert,
+              convert ? () => conversionMessage : undefined,
             );
           }}
         >
@@ -1175,10 +1204,10 @@ function DocumentWorkflow({
             <Button
               type="submit"
               disabled={
-                !convert &&
+                blocked || selected.status !== "issued" || (!convert &&
                 (!canSend ||
                   !account.data?.configured ||
-                  !z.email().safeParse(account.data.emailAddress).success)
+                  !z.email().safeParse(account.data.emailAddress).success))
               }
             >
               {w.tr("Revisar y confirmar", "Review and confirm")}

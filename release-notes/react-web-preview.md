@@ -2555,3 +2555,33 @@ ES: El Asistente IA de React, la planificación de calendario/mapa y los chats d
 Validation: TypeScript and production build checks. No VM tests, microphone capture or live AI requests. Browser/device speech recognition and microphone permission testing remain pending. No new backend transcription service; availability depends on the browser recognition service. Flutter unchanged.
 
 Microphone pre-commit review: Added a stop timeout, safe browser start/abort handling, hidden-tab cancellation, immediate context/disabled checks and preservation of existing text at the message limit. TypeScript and production build passed. No microphone/device capture or VM tests; real speech recognition remains unverified.
+
+Template follow-up (local, not deployed): Template catalogue previews recover after
+loading, and cancelling a selection preserves the catalogue. AI proposals warn
+before replacing subsequent edits and cancel pending generation on leaving.
+Template AI uses the shared microphone composer in compatible secure browsers.
+Save timeouts retain uncertain-result protection. TypeScript and production build
+passed; no VM tests ran. Authenticated save/use/PDF and device validation remain pending.
+
+Seguimiento de plantillas (local, sin desplegar): Las vistas previas se recuperan
+tras cargar el catálogo y cancelar una selección mantiene el catálogo abierto.
+La IA avisa antes de sustituir cambios posteriores y cancela la generación al salir.
+El chat de plantillas utiliza el micrófono compartido en navegadores compatibles y
+seguros. Los tiempos de espera al guardar bloquean reintentos de resultado incierto.
+TypeScript y compilación correctos; sin pruebas en la VM. Pendiente la validación
+real de guardado, uso, PDF y dispositivos.
+
+Quotation conversion (local, not deployed): React identifies newly created versus
+recovered invoice drafts, validates the returned document, and allows another
+selection after confirmed success. Selection stays visible during filtering;
+failed loading and uncertain timeouts block submission. TypeScript and production
+build passed; no VM tests or live conversions ran. Concurrent conversions from
+separate sessions still require backend validation: the current server checks for
+an existing invoice before creating one without an atomic conversion constraint.
+
+Conversión de presupuestos (local, sin desplegar): React distingue las facturas en
+borrador nuevas de las recuperadas, valida la respuesta y permite otra selección
+tras confirmar el éxito. Conserva la selección durante la búsqueda y bloquea el
+envío si falla la carga o el resultado es incierto. TypeScript y compilación
+correctos; sin pruebas en VM ni conversiones reales. Queda pendiente validar la
+concurrencia entre sesiones: la comprobación y creación del servidor no son atómicas.

@@ -45,7 +45,7 @@ export function useProposal(key: string) {
   const tr = (es: string, en: string) => (locale === "es" ? es : en);
   async function mutate(action: () => Promise<void>, label: string) {
     const current = useWorkspace.getState().incomeDrafts[key];
-    if (!allowed || current?.busy || current?.uncertain || !confirm(label))
+    if (useWorkspace.getState().scope !== scope || !allowed || current?.busy || current?.uncertain || !confirm(label))
       return;
     patch({ busy: true, message: "" });
     try {
@@ -64,6 +64,7 @@ export function useProposal(key: string) {
     } catch (e) {
       const uncertain = !(
         e instanceof ApiError &&
+        e.status !== 408 &&
         e.status >= 400 &&
         e.status < 500
       );

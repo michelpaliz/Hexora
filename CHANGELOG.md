@@ -6,6 +6,10 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- React presupuesto conversion distinguishes newly created and recovered invoice drafts, validates conversion responses, preserves searched selections and allows further conversions after confirmed success. Failed loading and uncertain timeouts block unsafe submissions. (`react-web-preview`)
+
+- React presupuesto templates recover previews after loading and keep the selector open when a change is cancelled. AI proposals warn before replacing newer edits, cancel on leaving, and use the shared dictation composer. Uncertain save timeouts block duplicate retries. (`react-web-preview`)
+
 - React Map isolates client selection by business, waits for access, and provides clearer search/empty-state recovery. Selected markers are accessible, planning validates dates and avoids failed location-refresh context, and map styling follows system theme changes. (`react-web-preview`)
 
 - Calendar event saves validate recurrence end dates, reminder/photo limits and local times before confirmation. Saved client/service references missing from current lists remain visibly identified instead of appearing empty. (`react-web-preview`)

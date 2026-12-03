@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { api } from "@/services/api";
 import { useWorkspace } from "@/stores/workspace";
+import { HexoraChatComposer } from "@/components/chat/hexora-chat-composer";
 import { Button } from "@/components/ui/button";
 import { State } from "@/components/surfaces";
 import { HexoraPdfViewer } from "@/components/hexora-pdf-viewer";
@@ -41,6 +42,15 @@ export default function ProposalWorkspace({
     [previewing, setPreviewing] = useState(false);
   const alive = useRef(true);
   const previewRequest = useRef<AbortController | null>(null);
+  const aiRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    if (aiRequest.current) {
+      aiRequest.current.abort();
+      aiRequest.current = null;
+      if (useWorkspace.getState().scope === w.scope)
+        useWorkspace.getState().setIncomeDraft(key, { busy: false });
+    }
+  }, [w.scope, key, id]);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -127,7 +137,7 @@ export default function ProposalWorkspace({
     sourceTemplateId = "",
     preset = "",
   ) => {
-    if (w.blocked || (w.draft?.dirty && !confirm(w.t("docLeave")))) return;
+    if (w.blocked || (w.draft?.dirty && !confirm(w.t("docLeave")))) return false;
     w.patch({
       values: {
         id: selectedId,
@@ -139,6 +149,7 @@ export default function ProposalWorkspace({
       message: "",
       uncertain: false,
     });
+    return true;
   };
   async function save() {
     if (disabled) return;
@@ -333,7 +344,9 @@ export default function ProposalWorkspace({
     );
   }
   async function ai() {
-    if (!templates || disabled || !values.aiInput?.trim()) return;
+    if (!templates || disabled || aiRequest.current || !values.aiInput?.trim()) return;
+    const controller = new AbortController();
+    aiRequest.current = controller;
     w.patch({ busy: true, message: "" });
     try {
       const history = values.aiHistory
@@ -349,6 +362,7 @@ export default function ProposalWorkspace({
         })
         .parse(
           await api.request("/presupuestos/templates/ai-chat", {
+            signal: controller.signal,
             method: "POST",
             body: {
               groupId: w.groupId,
@@ -359,6 +373,7 @@ export default function ProposalWorkspace({
             },
           }),
         );
+      if (controller.signal.aborted || !alive.current) return;
       w.patch({
         busy: false,
         values: {
@@ -370,13 +385,17 @@ export default function ProposalWorkspace({
             { role: "assistant", text: result.reply },
           ]),
           aiReply: result.reply,
+          aiBase: JSON.stringify(proposalPayload(content)),
           aiProposal: result.outOfScope
             ? ""
             : JSON.stringify(result.draftTemplate),
         },
       });
     } catch {
-      w.patch({ busy: false, message: w.t("error") });
+      if (!controller.signal.aborted && alive.current)
+        w.patch({ busy: false, message: w.t("error") });
+    } finally {
+      if (aiRequest.current === controller) aiRequest.current = null;
     }
   }
   const toolbar = (
@@ -392,7 +411,7 @@ export default function ProposalWorkspace({
           onChange={(e) => {
             const selected = library.data?.find((v) => v.id === e.target.value);
             if (selected)
-              choose(
+              return choose(
                 selected.content,
                 templates ? selected.id : "",
                 templates ? "" : selected.id,
@@ -456,15 +475,16 @@ export default function ProposalWorkspace({
           onSelectLibrary={(templateId) => {
             const selected = library.data?.find((v) => v.id === templateId);
             if (selected)
-              choose(
+              return choose(
                 selected.content,
                 templates ? selected.id : "",
                 templates ? "" : selected.id,
               );
+            return false;
           }}
           onSelectRecommended={(key) => {
             const selected = defaults.data?.find((v) => v.key === key);
-            if (selected) choose(selected, "", "", selected.key);
+            return selected ? choose(selected, "", "", selected.key) : false;
           }}
           onClose={() => setBrowsing(false)}
         />
@@ -710,25 +730,16 @@ export default function ProposalWorkspace({
                 {values.aiReply && (
                   <p className="proposal-prose">{values.aiReply}</p>
                 )}
-                <label>
-                  {w.tr("Mensaje para la IA", "Message for AI")}
-                  <textarea
-                    disabled={disabled}
-                    value={values.aiInput || ""}
-                    onChange={(e) =>
-                      w.patch({
-                        values: { ...values, aiInput: e.target.value },
-                        dirty: true,
-                      })
-                    }
-                  />
-                </label>
-                <Button
-                  disabled={disabled || !values.aiInput?.trim()}
-                  onClick={() => void ai()}
-                >
-                  {w.tr("Enviar", "Send")}
-                </Button>
+                <HexoraChatComposer
+                  value={values.aiInput || ""}
+                  onChange={(aiInput) => w.patch({ values: { ...values, aiInput }, dirty: true })}
+                  onSend={() => void ai()}
+                  disabled={disabled}
+                  label={w.tr("Describe la plantilla que necesitas…", "Describe the template you need…")}
+                  sendLabel={w.tr("Enviar", "Send")}
+                  voice
+                  voiceContext={`${w.scope}:${key}:${id}:${values.preset || ""}`}
+                />
                 {values.aiProposal && (
                   <div className="proposal-ai-review">
                     <strong>
@@ -753,8 +764,12 @@ export default function ProposalWorkspace({
                         if (
                           confirm(
                             w.tr(
-                              "¿Aplicar al borrador? Aún no se guardará.",
-                              "Apply to the draft? It will not be saved yet.",
+                              values.aiBase !== JSON.stringify(proposalPayload(content))
+                                ? "Has editado la plantilla desde esta propuesta. ¿Reemplazar esos cambios por la propuesta de IA? Aún no se guardará."
+                                : "¿Aplicar al borrador? Aún no se guardará.",
+                              values.aiBase !== JSON.stringify(proposalPayload(content))
+                                ? "You edited the template since this proposal. Replace those changes with the AI proposal? It will not be saved yet."
+                                : "Apply to the draft? It will not be saved yet.",
                             ),
                           )
                         )
