@@ -1,0 +1,48 @@
+.note-editor {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+}
+.note-editor::backdrop {
+  background: color-mix(in srgb, var(--foreground) 35%, transparent);
+}
+.note-editor h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.note-editor fieldset {
+  display: grid;
+  gap: 16px;
+  border: 0;
+  padding: 20px 0;
+  margin: 0;
+  min-width: 0;
+}
+.note-editor label {
+  display: grid;
+  gap: 6px;
+}
+.note-editor :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+}
+.note-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.note-editor textarea {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input);
+  padding: 10px;
+  color: var(--foreground);
+  resize: vertical;
+}

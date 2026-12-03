@@ -1,0 +1,301 @@
+/* Home bank summary. Series colours validated for CVD separation in both themes
+   (dataviz validate_palette: light vs #fcfcfb, dark vs #192b40). */
+.bank-overview,
+.bank-dashboard-toolbar {
+  --bank-series-income: #1760cf;
+  --bank-series-expense: #b9500b;
+  --bank-series-missing: var(--border);
+}
+:root[data-theme="dark"] .bank-overview,
+:root[data-theme="dark"] .bank-dashboard-toolbar {
+  --bank-series-income: #3b8ae6;
+  --bank-series-expense: #d06a26;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="lightBlue"]) .bank-overview,
+  :root:not([data-theme="light"]):not([data-theme="lightBlue"]) .bank-dashboard-toolbar {
+    --bank-series-income: #3b8ae6;
+    --bank-series-expense: #d06a26;
+  }
+}
+
+/* Compact toolbar in the section header. */
+#home-bank > header { row-gap: 8px; }
+.bank-dashboard-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.bank-period {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.bank-period select,
+.bank-range input,
+.bank-overview-controls select {
+  height: 36px;
+  min-width: 0;
+}
+.bank-range { display: inline-flex; align-items: center; gap: 4px; }
+.bank-range input { width: 9.5em; }
+.bank-overview-scope {
+  margin: 4px 0 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.bank-overview-warning {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bank-negative);
+}
+
+.bank-overview {
+  container-type: inline-size;
+  display: grid;
+  gap: 12px;
+}
+.bank-overview td,
+.bank-overview dd,
+.bank-overview-metric strong,
+.bank-chart text,
+.bank-chart-tooltip dd {
+  font-variant-numeric: tabular-nums;
+}
+
+/* KPI cards: four equal columns, two on tablets, stacked pairs on phones. */
+.bank-overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.bank-overview-metric {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  min-width: 0;
+}
+.bank-overview-metric > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.bank-overview-metric svg { flex-shrink: 0; color: var(--muted); }
+.bank-overview-metric[data-tone="income"] svg { color: var(--bank-series-income); }
+.bank-overview-metric[data-tone="expense"] svg { color: var(--bank-series-expense); }
+.bank-overview-metric strong {
+  display: block;
+  margin-top: 4px;
+  font-size: clamp(17px, 2.1cqi, 24px);
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.bank-overview [data-negative],
+.bank-overview-metric[data-tone="negative"] strong,
+.bank-chart-tooltip [data-negative] {
+  color: var(--bank-negative);
+}
+
+/* 60 / 40 main split. */
+.bank-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+  align-items: start;
+}
+.bank-overview-trends,
+.bank-overview-split,
+.bank-overview-volume {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.bank-overview-details { display: grid; gap: 12px; min-width: 0; }
+.bank-overview-trends > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.home-section .bank-overview h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.bank-overview-note { margin: 4px 0 8px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.bank-overview-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bank-segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--canvas);
+}
+.bank-segmented button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.bank-segmented button[aria-pressed="true"] { background: var(--selected-tab); color: var(--primary); font-weight: 600; }
+.bank-segmented button:disabled { opacity: 0.45; cursor: not-allowed; }
+.bank-segmented button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.bank-overview-legend { display: flex; gap: 14px; font-size: 12px; margin-bottom: 4px; }
+.bank-overview-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  background: var(--bank-series-income);
+}
+.bank-overview-legend [data-series="expense"]::before { background: var(--bank-series-expense); }
+
+/* SVG chart. */
+.bank-chart { position: relative; min-width: 0; }
+.bank-chart svg { display: block; width: 100%; overflow: visible; }
+.bank-chart svg:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.bank-chart-grid line { stroke: var(--border); stroke-width: 1; }
+.bank-chart-grid line[data-zero] { stroke: var(--muted); }
+.bank-chart text { fill: var(--muted); font-size: 11px; }
+.bank-chart-hit { fill: transparent; }
+g[data-active] > .bank-chart-hit { fill: var(--hover); }
+.bank-chart-bar[data-series="income"] { fill: var(--bank-series-income); }
+.bank-chart-bar[data-series="expense"] { fill: var(--bank-series-expense); }
+.bank-chart-bar[data-series="net"],
+.bank-chart-bar[data-series="count"] { fill: var(--primary); }
+.bank-chart-bar[data-series="net"][data-negative] { fill: var(--bank-negative); }
+g[data-partial] .bank-chart-bar { fill-opacity: 0.6; }
+.bank-chart-missing { fill: none; stroke: var(--bank-series-missing); stroke-dasharray: 4 3; }
+.bank-chart-tooltip {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  min-width: 170px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+  font-size: 12px;
+  pointer-events: none;
+  z-index: 2;
+}
+.bank-chart-tooltip dl { display: grid; gap: 2px; margin: 6px 0 0; }
+.bank-chart-tooltip dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.bank-chart-tooltip dt { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.bank-chart-tooltip [data-series="income"] dt::before,
+.bank-chart-tooltip [data-series="expense"] dt::before {
+  content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--bank-series-income);
+}
+.bank-chart-tooltip [data-series="expense"] dt::before { background: var(--bank-series-expense); }
+.bank-chart-tooltip dd { margin: 0; font-weight: 600; }
+.bank-chart-tooltip small { display: block; margin-top: 4px; color: var(--muted); }
+.bank-overview-data summary { cursor: pointer; font-size: 12px; color: var(--muted); padding-block: 4px; }
+
+/* Distribution. */
+.bank-overview-distribution {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--hover);
+  margin: 8px 0 10px;
+}
+.bank-overview-distribution span:first-child { background: var(--bank-series-income); }
+.bank-overview-distribution span:last-child { background: var(--bank-series-expense); }
+.bank-overview-split dl { display: grid; gap: 6px; margin: 0; }
+.bank-overview-split dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  column-gap: 16px;
+}
+.bank-overview-split dt { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.bank-overview-split dt::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--bank-series-income); }
+.bank-overview-split [data-series="expense"] dt::before { background: var(--bank-series-expense); }
+.bank-overview-split dd { margin: 0; text-align: right; font-size: 14px; font-weight: 650; }
+.bank-overview-split dd.bank-overview-percent { font-size: 12px; font-weight: 500; color: var(--muted); }
+
+/* Tables keep natural height. */
+.bank-overview-table { overflow-x: auto; }
+.bank-overview table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.bank-overview th,
+.bank-overview td { padding: 6px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.bank-overview tbody tr:last-child > * { border-bottom: 0; }
+.bank-overview th:first-child { text-align: left; }
+.bank-overview thead th { font-weight: 500; color: var(--muted); }
+.bank-overview tbody th abbr { text-decoration: none; color: var(--muted); margin-left: 2px; }
+.bank-overview-missing { text-align: center !important; color: var(--muted); font-style: italic; }
+.bank-overview-action { width: 1%; padding-block: 0 !important; }
+.bank-overview-action .button { width: 32px; height: 32px; min-width: 32px; }
+
+@container (max-width: 1100px) {
+  .bank-overview-volume [data-optional="volume"] { display: none; }
+}
+@container (max-width: 900px) {
+  .bank-overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .bank-overview-volume [data-optional="volume"] { display: table-cell; }
+}
+@container (max-width: 760px) {
+  .bank-overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 520px) {
+  .bank-overview [data-optional] { display: none !important; }
+  .bank-overview-trends,
+  .bank-overview-split,
+  .bank-overview-volume { padding: 10px; }
+}
+@media (max-width: 600px) {
+  .bank-dashboard-toolbar { width: 100%; }
+  .bank-period select { flex: 1; }
+}
+
+/* Override global label/dl layouts for these compact controls. */
+.bank-dashboard-toolbar .bank-period {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+}
+.bank-dashboard-toolbar .bank-range input { width: 11.5em; }
+.bank-overview .bank-overview-split dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.bank-overview .bank-chart-tooltip dl { grid-template-columns: minmax(0, 1fr); margin: 6px 0 0; }
+@media (max-width: 600px) {
+  /* Period on its own row; actions share the next row. */
+  .bank-dashboard-toolbar .bank-period { flex: 1 1 100%; }
+  .bank-dashboard-toolbar .bank-range { flex: 1 1 100%; order: 0; }
+  .bank-dashboard-toolbar .bank-range input { flex: 1; width: auto; min-width: 0; }
+  .bank-dashboard-toolbar > .button[aria-pressed] { flex: 1 1 auto; }
+}
+@media (max-width: 600px) {
+  .bank-dashboard-toolbar .bank-range {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    width: 100%;
+  }
+  .bank-dashboard-toolbar .bank-range input { width: 100%; }
+}
+@media (max-width: 420px) {
+  .bank-dashboard-toolbar .bank-range { grid-template-columns: minmax(0, 1fr); }
+  .bank-dashboard-toolbar .bank-range > span { display: none; }
+}

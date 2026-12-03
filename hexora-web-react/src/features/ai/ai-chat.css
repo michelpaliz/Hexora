@@ -1,0 +1,54 @@
+.workspace-content:has(> .assistant-workspace) { display:flex; overflow:hidden; padding:0; }
+.assistant-workspace { display:flex; flex-direction:column; flex:1; min-height:0; min-width:0; color:var(--foreground); }
+.assistant-header { display:flex; align-items:center; gap:10px; padding:10px 20px; background:var(--surface); border-bottom:1px solid var(--border); flex-shrink:0; }
+.assistant-header h1 { font-size:16px; margin:0; flex:1; }
+.assistant-header button { min-height:44px; }
+.hexora-ai-identity { display:inline-flex; align-items:center; justify-content:center; color:var(--primary); background:var(--hover); border-radius:var(--radius); padding:10px; }
+.assistant-session-info { font-size:13px; color:var(--muted); padding:10px 20px; margin:0; }
+.assistant-content { display:flex; flex:1; min-height:0; min-width:0; }
+.assistant-conversation { display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; overflow:auto; padding:24px; }
+.assistant-workspace:not([data-active]) .assistant-conversation { justify-content:safe center; }
+.assistant-welcome { text-align:center; width:100%; max-width:820px; margin:0 auto 28px; }
+.assistant-welcome h2 { font-size:clamp(24px, 3vw, 34px); letter-spacing:-.7px; margin:20px 0 10px; }
+.assistant-welcome p { color:var(--muted); margin:0 0 16px; }
+.assistant-business { font-size:13px; color:var(--muted); }
+.assistant-compose-area { width:100%; max-width:820px; margin:0 auto; flex-shrink:0; padding-bottom:env(safe-area-inset-bottom); }
+.assistant-scroll { flex:1; min-height:80px; overflow:auto; overflow-wrap:anywhere; margin-bottom:16px; }
+.assistant-messages { list-style:none; margin:0 auto; padding:0; max-width:820px; }
+.assistant-message { margin:0 0 24px; padding:8px 0; line-height:1.65; }
+.assistant-message[data-own] { margin-left:auto; padding:12px 16px; width:fit-content; max-width:85%; background:var(--hover); border-radius:var(--radius); }
+.assistant-message-heading { display:flex; align-items:center; gap:8px; font-size:13px; }
+.assistant-message-heading svg { color:var(--primary); }
+.assistant-message p { white-space:pre-wrap; margin:8px 0 0; }
+.assistant-thinking { display:flex; gap:10px; max-width:820px; margin:0 auto; color:var(--muted); }
+.assistant-suggestions { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0; }
+.assistant-suggestions button { justify-content:flex-start; text-align:left; height:auto; padding:14px; white-space:normal; border:1px solid var(--border); }
+.assistant-suggestions span { display:grid; gap:5px; }
+.assistant-suggestions small { color:var(--muted); font-weight:400; }
+.assistant-disclaimer { display:block; text-align:center; color:var(--muted); font-size:12px; margin-top:12px; }
+.assistant-compose-area .ai-options { max-height:25dvh; overflow:auto; background:var(--surface); padding:12px; border:1px solid var(--border); border-radius:var(--radius); }
+.assistant-content > .ai-results { width:45%; padding:20px; overflow:auto; border-left:1px solid var(--border); }
+@media (max-width:900px) {
+ .assistant-content[data-results] { flex-direction:column; overflow:auto; }
+ .assistant-content[data-results] .assistant-conversation { flex:none; overflow:visible; }
+ .assistant-content[data-results] .assistant-scroll { max-height:45dvh; flex:none; }
+ .assistant-content > .ai-results { width:100%; overflow:visible; border-left:0; border-top:1px solid var(--border); }
+}
+@media (max-width:600px) {
+ .assistant-conversation { padding:16px 12px; }
+ .assistant-header { padding:8px; gap:4px; flex-wrap:wrap; }
+ .assistant-header h1 { font-size:14px; }
+ .assistant-header > .hexora-ai-identity { padding:6px; }
+ .assistant-header button { font-size:11px; padding:8px; }
+ .assistant-welcome { margin-bottom:20px; }
+ .assistant-suggestions { gap:8px; }
+ .assistant-suggestions button { padding:10px; align-items:flex-start; }
+ .assistant-suggestions svg { display:none; }
+ .assistant-message[data-own] { max-width:95%; }
+}
+.assistant-prose h3 { font-size:1.05rem; margin:16px 0 8px; }
+.assistant-prose ul, .assistant-prose ol { padding-inline-start:24px; }
+.assistant-content .ai-result-table [style*="right"] { font-variant-numeric:tabular-nums; }
+
+.assistant-prose ul { list-style:disc; }
+.assistant-prose ol { list-style:decimal; }

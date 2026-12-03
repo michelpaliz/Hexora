@@ -1,0 +1,181 @@
+.navigation-tree, .tree-flyout {
+  --navigation-accent: color-mix(in srgb, var(--primary) 85%, var(--foreground));
+  --navigation-active-background: var(--selected-tab);
+  --navigation-expanded: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+/* Navy chrome needs its own accessible accent, derived from the host palette. */
+:root[data-theme="lightBlue"] :is(.navigation-tree, .tree-flyout) {
+  --navigation-accent: color-mix(in srgb, var(--primary) 35%, var(--chrome-text));
+  --navigation-active-background: color-mix(in srgb, var(--navigation-accent) 22%, var(--chrome-surface));
+}
+.app-shell[data-navigation-layout="tree"] .sidebar {
+  background: var(--surface);
+  color: var(--foreground);
+}
+.navigation-tree ul,
+.tree-flyout ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.navigation-tree .tree-row,
+.tree-flyout .tree-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  padding: 7px 8px;
+  text-align: start;
+  font-size: 13px;
+  margin-block: 2px;
+}
+.tree-row span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.navigation-tree .tree-row:hover,
+.tree-flyout .tree-row:hover {
+  background: var(--hover);
+}
+.navigation-tree .tree-row[aria-expanded="true"],
+.tree-flyout .tree-row[aria-expanded="true"] {
+  background: var(--navigation-expanded);
+}
+.navigation-tree .tree-row[aria-current="page"],
+.tree-flyout .tree-row[aria-current="page"] {
+  background: var(--navigation-active-background);
+  color: var(--navigation-accent);
+  border-inline-start-color: var(--navigation-accent);
+  font-weight: 600;
+}
+.navigation-tree .tree-children,
+.tree-flyout .tree-children {
+  margin-inline-start: 11px;
+  padding-inline-start: 5px;
+  border-inline-start: 1px solid var(--border);
+  animation: tree-open 140ms ease-out;
+}
+.tree-chevron {
+  flex-shrink: 0;
+  transition: transform 140ms ease;
+}
+.tree-children .navigation-icon { width: 16px; height: 16px; }
+.tree-row > svg { flex-shrink: 0; }
+
+.navigation-tree > ul > li:has(> .tree-children) { margin-block: 8px; }
+.navigation-tree, .sidebar, .tree-flyout {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+:root[data-theme="lightBlue"] :is(.navigation-tree, .sidebar, .tree-flyout) {
+  scrollbar-color: var(--chrome-border) transparent;
+}
+.tree-row:focus-visible { outline-offset: -2px; }
+[aria-expanded="true"] > .tree-chevron {
+  transform: rotate(90deg);
+}
+.tree-flyout {
+  position: fixed;
+  z-index: 80;
+  width: min(280px, calc(100vw - 90px));
+  max-height: min(540px, calc(100dvh - 100px));
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 8px 24px #0002;
+}
+.tree-flyout > strong {
+  display: block;
+  padding: 4px 8px 10px;
+}
+.navigation-tree .tree-icon {
+  justify-content: center;
+  min-height: 40px;
+}
+@keyframes tree-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navigation-tree .tree-children,
+  .tree-flyout .tree-children {
+    animation: none;
+  }
+  .tree-chevron {
+    transition: none;
+  }
+}
+.navigation-tree .tree-children[data-closing="true"],
+.tree-flyout .tree-children[data-closing="true"] {
+  animation: tree-close 140ms ease-in forwards;
+}
+@keyframes tree-close {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.app-shell[data-navigation-layout="tree"] .menu-control {
+  background: transparent;
+  color: var(--foreground);
+}
+.app-shell[data-navigation-layout="tree"] .menu-control > strong {
+  display: block;
+  padding: 8px 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .navigation-tree .tree-children[data-closing],
+  .tree-flyout .tree-children[data-closing] {
+    animation: none;
+  }
+}
+@media (max-width: 700px) { .navigation-tree .tree-row, .tree-flyout .tree-row { min-height: 44px; } }
+
+
+/* Match the shared bars in Claro azul, including portalled compact menus. */
+:root[data-theme="lightBlue"] .app-shell[data-navigation-layout="tree"] .sidebar,
+:root[data-theme="lightBlue"] .tree-flyout {
+  --foreground: var(--chrome-text);
+  --hover: var(--chrome-hover);
+  --selected-tab: var(--chrome-hover);
+  --border: var(--chrome-border);
+  background: var(--chrome-surface);
+  color: var(--chrome-text);
+}
+
+/* Claro keeps navigation on the functional white surface, distinct from canvas. */
+:root[data-theme="light"] .app-shell[data-navigation-layout="tree"] .sidebar,
+:root[data-theme="light"] .tree-flyout {
+  background: var(--surface);
+}
+
+.navigation-tree .tree-category { padding: 14px 11px 5px; font-size: 11px; font-weight: 600; text-transform: uppercase; opacity: .8; }
+/* An ancestor communicates context; only the current destination owns selection. */
+.navigation-tree .tree-row[data-active-branch="true"],
+.tree-flyout .tree-row[data-active-branch="true"] {
+  color: var(--navigation-accent);
+}
+.navigation-tree .tree-icon[data-active-branch="true"] {
+  background: var(--navigation-active-background);
+  color: var(--navigation-accent);
+  border-inline-start-color: var(--navigation-accent);
+  font-weight: 600;
+}

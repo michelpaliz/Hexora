@@ -1,0 +1,98 @@
+.bank-analytics {
+  min-width: 0;
+}
+.bank-analytics .toolbar {
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+.bank-analytics label {
+  display: grid;
+  gap: 4px;
+  max-width: 100%;
+}
+.bank-analytics select {
+  max-width: min(280px, 100%);
+}
+.bank-analytics input[type="number"] {
+  width: 110px;
+}
+.bank-graph-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding-block: 12px;
+}
+.bank-graph-metrics dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.bank-graph-metrics dd {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.bank-graph {
+  display: grid;
+  gap: 18px;
+  max-width: 1000px;
+  margin-block: 16px;
+}
+.bank-graph-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 180px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+.bank-graph-row > strong {
+  overflow-wrap: anywhere;
+}
+.bank-graph-value {
+  margin-block: 6px;
+  font-size: 13px;
+}
+.bank-graph-value b {
+  font-variant-numeric: tabular-nums;
+}
+.bank-graph-track {
+  background: var(--hover);
+  border-radius: var(--radius);
+  height: 12px;
+  margin-top: 3px;
+  overflow: hidden;
+}
+.bank-graph-track i {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+.bank-graph-track i[data-series="expense"] {
+  background: var(--identity-purple);
+}
+.bank-graph-track i[data-series="net"] {
+  background: var(--muted);
+}
+.bank-graph-data {
+  margin-block: 20px;
+}
+.bank-graph-data summary {
+  cursor: pointer;
+  min-height: 44px;
+  color: var(--primary);
+}
+@media (max-width: 600px) {
+  .bank-graph-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .bank-analytics label {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .bank-analytics select {
+    width: 100%;
+  }
+}
+.bank-analytics label[hidden] { display: none; }
+.bank-analytics .table-scroll { scrollbar-width: thin; }

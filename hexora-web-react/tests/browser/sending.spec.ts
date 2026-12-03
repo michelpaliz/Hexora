@@ -1,0 +1,210 @@
+import { test, expect, type Page } from "@playwright/test";
+import { fixturePdf } from "../fixtures/pdf";
+async function setup(page: Page, mode = "normal") {
+  const writes: unknown[] = [];
+  let delivered = false;
+  const customer = {
+    id: "c1",
+    groupId: "g1",
+    name: "Maria",
+    billing: { email: "billing@example.com" },
+  };
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      "hexora.react.session",
+      JSON.stringify({ accessToken: "fixture", refreshToken: "fixture" }),
+    );
+    sessionStorage.setItem("hexora.react.business.u1", "g1");
+  });
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/invoices/i1/pdf/preview")
+      return route.fulfill({ contentType: "application/pdf", body: fixturePdf() });
+    if (url.pathname === "/api/invoices/i2/pdf/preview")
+      return route.fulfill({ contentType: "text/html", body: "not a PDF" });
+    if (url.pathname === "/api/auth/profile")
+      return route.fulfill({ json: { id: "u1", userName: "tester" } });
+    if (url.pathname === "/api/users/me/preferences")
+      return route.fulfill({ json: { locale: "en", themeMode: "light" } });
+    if (url.pathname === "/api/groups/user/tester")
+      return route.fulfill({
+        json: [
+          { id: "g1", name: "Business", features: { premiumEmail: true } },
+        ],
+      });
+    if (url.pathname.endsWith("/permissions"))
+      return route.fulfill({
+        json: {
+          groupId: "g1",
+          currentUserRole: mode === "denied" ? "member" : "owner",
+          permissions: {
+            canViewAllData: true,
+            canManageBilling: mode !== "denied",
+          },
+        },
+      });
+    if (url.pathname === "/api/invoices/group/g1")
+      return route.fulfill({
+        json: [
+          {
+            id: "i1",
+            groupId: "g1",
+            clientId: "c1",
+            clientName: "Maria",
+            status: "issued",
+            invoiceNumber: "001",
+            issueDate: "2026-12-01",
+            total: 100,
+            currency: "EUR",
+            deliveryStatus: delivered ? "sent" : "not_sent",
+          },
+          {
+            id: "i2",
+            groupId: "g1",
+            clientId: "c1",
+            clientName: "Maria",
+            status: "issued",
+            invoiceNumber: "002",
+            issueDate: "2026-12-01",
+            total: 50,
+            currency: "EUR",
+            deliveryStatus: delivered ? "sent" : "not_sent",
+          },
+          {
+            id: "i3",
+            groupId: "g1",
+            clientId: "c2",
+            clientName: "No email",
+            status: "issued",
+            invoiceNumber: "003",
+            total: 70,
+            currency: "EUR",
+          },
+        ],
+      });
+    if (url.pathname === "/api/clients")
+      return route.fulfill({
+        json: [customer, { id: "c2", groupId: "g1", name: "No email" }],
+      });
+    if (url.pathname === "/api/clients/c1")
+      return route.fulfill({ json: customer });
+    if (url.pathname === "/api/mail/account")
+      return route.fulfill({
+        json: { configured: true, emailAddress: "office@example.com" },
+      });
+    if (url.pathname === "/api/mail/footers/default")
+      return route.fulfill({ json: { footer: null } });
+    if (url.pathname === "/api/mail/templates/recommendations/invoices")
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              key: "i1,i2",
+              template: {
+                id: "tpl",
+                subject: "Invoices {{invoiceNumbers}}",
+                text: "Hello {{clientName}}",
+              },
+            },
+          ],
+        },
+      });
+    if (url.pathname === "/api/mail/send") {
+      writes.push(route.request().postDataJSON());
+      if (mode === "unknown")
+        return route.fulfill({
+          status: 202,
+          json: { ok: true, inProgress: true },
+        });
+      delivered = true;
+      return route.fulfill({ json: { ok: true, messageId: "msg" } });
+    }
+    return route.fulfill({ status: 404, json: {} });
+  });
+  await page.goto("./invoiceSends");
+  return writes;
+}
+test("groups, reviews and sends only eligible invoices", async ({
+  page,
+}, testInfo) => {
+  const writes = await setup(page);
+  await expect(
+    page.getByRole("heading", { name: "Invoice sending" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "No email", exact: true }),
+  ).toBeDisabled();
+  await page.screenshot({
+    path: `/tmp/hexora-sending-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "View invoices: Maria" }).click();
+  await expect(page.getByText("001", { exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Maria", exact: true }).check();
+  await page
+    .getByRole("button", { name: "Review sending", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("billing@example.com");
+  await expect(dialog).toContainText("Invoices 001, 002");
+  expect(writes).toHaveLength(0);
+  await dialog.getByRole("button", { name: "Preview PDF 001", exact: true }).click();
+  const viewer = dialog.locator(".hexora-pdf");
+  await expect(viewer.locator("canvas").first()).toBeVisible();
+  if (await viewer.locator(".hexora-pdf-overflow").isVisible()) await viewer.locator(".hexora-pdf-overflow summary").click();
+  const download = page.waitForEvent("download");
+  await viewer.getByRole("link", {name: "Download PDF", exact: true}).click();
+  const stream = await (await download).createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+  expect(Buffer.concat(chunks).toString()).toBe(fixturePdf());
+  expect(writes).toHaveLength(0);
+  await dialog.getByRole("button", { name: "Close PDF 001", exact: true }).click();
+  await expect(viewer).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Preview PDF 002", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("The PDF could not be loaded.");
+  await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  expect(writes).toHaveLength(0);
+  await page.getByRole("button", { name: "Confirm and send (1)" }).click();
+  await expect(page.getByRole("status")).toContainText("1 sent");
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    to: ["billing@example.com"],
+    invoiceIds: ["i1", "i2"],
+    attachInvoicePdf: true,
+  });
+  await page.getByRole("tab", { name: "History", exact: true }).click();
+  await expect(page.getByText("Maria", { exact: true })).toBeVisible();
+  if (testInfo.project.name === "mobile")
+    await page.setViewportSize({ width: 320, height: 740 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+test("pending send result is not success and cannot be resubmitted", async ({
+  page,
+}) => {
+  const writes = await setup(page, "unknown");
+  await page.getByRole("checkbox", { name: "Maria", exact: true }).check();
+  await page
+    .getByRole("button", { name: "Review sending", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Confirm and send (1)" }).click();
+  await expect(page.getByRole("status")).toContainText("0 sent");
+  await expect(page.getByRole("status")).toContainText("1 to verify");
+  await expect(
+    page.getByRole("checkbox", { name: "Maria", exact: true }),
+  ).toBeDisabled();
+  expect(writes).toHaveLength(1);
+});
+test("denied user cannot enter sending workflow", async ({ page }) => {
+  const writes = await setup(page, "denied");
+  await expect(
+    page.getByText(
+      "You do not have permission to manage sending for this business.",
+    ),
+  ).toBeVisible();
+  expect(writes).toHaveLength(0);
+});

@@ -1,0 +1,63 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Hexora React: dev",
+            "type": "npm",
+            "script": "dev",
+            "isBackground": true,
+            "problemMatcher": []
+        },
+        {
+            "label": "Hexora React: build",
+            "type": "npm",
+            "script": "build",
+            "group": "build",
+            "problemMatcher": "$tsc"
+        },
+        {
+            "label": "Hexora React: test",
+            "type": "npm",
+            "script": "test",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Hexora React: debug server",
+            "type": "process",
+            "command": "bash",
+            "args": [
+                "${workspaceFolder}/scripts/debug-web.sh"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "VITE_BASE_PATH": "/hexora-react/",
+                    "NO_COLOR": "1"
+                }
+            },
+            "isBackground": true,
+            "problemMatcher": {
+                "owner": "hexora-react-vite",
+                "pattern": {
+                    "regexp": "^(.*):(\\d+):\\d+ - (.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "message": 3
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "VITE.*",
+                    "endsPattern": "Local:.*http://127\\.0\\.0\\.1:5173/hexora-react/"
+                }
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
+            "runOptions": {
+                "instanceLimit": 1
+            }
+        }
+    ]
+}

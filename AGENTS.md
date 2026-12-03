@@ -101,3 +101,13 @@ This is a source audit and implementation guide, not a claim that the shared des
 Backend boundaries inspected: `routes/insights/insightsRoutes.js`, `middleware/requireInsightsAdminAccess.js`, `controllers/insights/conversations.js`, document `lines/ai-chat` and `lines/ai-preview` routes, quotation `templates/ai-chat`, and `routes/communication/chatRoutes.js`. Insights history is scoped by user/business; document APIs and human conversations have independent workflows. Recheck these guards before changing entry points or persistence.
 
 Shared surfaces and presentation primitives have been adopted across the existing families; calendar planning now has a responsive contextual panel and selected-date input, and template proposals are accessible through the compact document workspace. This source implementation does not establish runtime parity. Verify each migrated consumer's desktop, tablet and mobile layout, light/dark theme, keyboard, errors, permissions and draft retention. Respect session-specific verification restrictions; do not run VM tests when the user has prohibited them.
+
+## Product rule: compact search and action toolbars
+
+Search screens must prioritize usable content height: tabs → flexible search →
+inline filters → grouped secondary actions → primary creation. Consolidate related
+page controls when width allows; use a date-range control, accessible icon actions,
+conditional filter reset and responsive filter dialogs with active counts. Preserve
+permissions, business state, themes and touch targets. React implementation and
+future-screen contract: `hexora-web-react/docs/design/compact-toolbars.md`. Reuse
+that frontend's shared components; this task does not migrate Flutter runtime UI.

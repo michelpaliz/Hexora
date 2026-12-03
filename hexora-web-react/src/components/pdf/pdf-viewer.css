@@ -1,0 +1,56 @@
+.hexora-pdf { position: relative; inset: auto; display: flex; flex-direction: column; width: 100%; height: min(72dvh, 850px); min-height: 320px; min-width: 0; margin: 0; padding: 0; border: 0; color: var(--foreground); background: var(--canvas); container-type: inline-size; }
+.hexora-pdf:popover-open { position: fixed; inset: 16px; width: auto; height: auto; max-width: none; max-height: none; margin: 0; border-radius: var(--radius); box-shadow: 0 8px 40px rgb(0 0 0 / .2); }
+.hexora-pdf::backdrop { background: rgb(0 0 0 / .4); }
+.pdf-preview-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; min-height: 52px; flex-shrink: 0; background: var(--surface); border-bottom: 1px solid var(--border); }
+.pdf-preview-title, .pdf-preview-actions { display: flex; align-items: center; gap: 10px; }
+.pdf-preview-title { min-width: 0; flex-wrap: wrap; font-size: 14px; }
+.pdf-preview-title > svg { color: var(--primary); flex-shrink: 0; }
+.pdf-preview-draft { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--hover); color: var(--muted); }
+.pdf-preview-draft { color: var(--status-progress); border-color: color-mix(in srgb, var(--status-progress) 35%, transparent); background: color-mix(in srgb, var(--status-progress) 10%, var(--surface)); }
+.pdf-preview-actions { flex-shrink: 0; gap: 8px; }
+.pdf-preview-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 36px; height: 36px; padding: 6px; border: 0; border-radius: 4px; background: transparent; color: var(--primary); font-weight: 600; cursor: pointer; }
+.pdf-preview-actions button:last-child { border-left: 1px solid var(--border); border-radius: 0; padding-left: 14px; color: var(--foreground); }
+.pdf-preview-actions button:hover { background: var(--hover); }
+.pdf-preview-actions button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.pdf-preview-actions button:disabled { opacity: .4; cursor: default; }
+.pdf-review-toolbar { padding-inline: 12px; gap: 6px; }
+.pdf-toolbar-spacer { flex: 1; }
+.invoice-edit-preview { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.invoice-edit-preview .hexora-pdf:not(:popover-open) { border-radius: var(--radius); }
+@media (max-width: 600px) { .pdf-preview-header { padding: 8px; gap: 6px; } .pdf-preview-actions button span { display: none; } .pdf-review-toolbar { gap: 2px; padding-inline: 4px; } }
+.hexora-pdf-toolbar { display: flex; align-items: center; flex-shrink: 0; flex-wrap: wrap; gap: 2px; padding: 4px; background: var(--surface); border-bottom: 1px solid var(--border); position: relative; z-index: 1; }
+.hexora-pdf-toolbar :is(button, a, summary) { display: inline-flex; align-items: center; justify-content: center; height: 36px; min-width: 32px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; padding: 4px; }
+.hexora-pdf-toolbar :is(button, a, summary):hover { background: var(--hover); }
+.hexora-pdf-toolbar :is(button, a, summary):focus-visible, .hexora-pdf-thumbnails button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.hexora-pdf-toolbar button:disabled { opacity: .4; cursor: default; }
+.hexora-pdf-toolbar [aria-pressed="true"] { background: var(--selected-tab); color: var(--primary); }
+.hexora-pdf-toolbar span { font-size: 12px; white-space: nowrap; }
+.hexora-pdf-secondary { display: flex; gap: 2px; }
+.hexora-pdf-body { display: flex; min-height: 0; flex: 1; overflow: hidden; background: var(--hover); }
+.hexora-pdf-scroll { flex: 1; min-width: 0; overflow: auto; padding: 16px; overscroll-behavior: contain; }
+.hexora-pdf-page { position: relative; flex-shrink: 0; background: white; margin: 0 auto 16px; box-shadow: 0 1px 4px rgb(0 0 0 / .12); overflow: hidden; }
+.hexora-pdf-page canvas { display: block; width: 100%; height: 100%; }
+.hexora-pdf-thumbnails { flex: 0 0 126px; overflow: auto; padding: 8px; }
+.hexora-pdf-thumbnails button { width: 100%; padding: 6px; background: transparent; border: 2px solid transparent; border-radius: 6px; color: inherit; }
+.hexora-pdf-thumbnails button[aria-current] { border-color: var(--primary); background: var(--selected-tab); color: var(--primary); }
+.hexora-pdf-thumbnails .hexora-pdf-page { margin-bottom: 4px; }
+.hexora-pdf-overflow { display: none; }
+.hexora-pdf-overflow > div { position: absolute; right: 4px; top: 100%; display: flex; background: var(--surface); box-shadow: 0 2px 8px rgb(0 0 0 / .15); padding: 4px; border-radius: 6px; }
+@container (max-width: 620px) { .hexora-pdf-secondary { display: none; } .hexora-pdf-overflow { display: block; } }
+@media (max-width: 600px) { .hexora-pdf:popover-open { inset: 0; border-radius: 0; } }
+
+/* PDF.js text positioning only; these transparent spans never restyle document ink. */
+.hexora-pdf-text { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; transform-origin: 0 0; text-size-adjust: none; forced-color-adjust: none; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.hexora-pdf-text :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0 0; user-select: text; }
+.hexora-pdf-text > :not(.markedContent), .hexora-pdf-text .markedContent span:not(.markedContent) { --font-height: 0; --scale-x: 1; --rotate: 0deg; font-size: calc(var(--text-scale-factor) * var(--font-height)); transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.hexora-pdf-text .markedContent { display: contents; }
+.hexora-pdf-text ::selection { background: rgb(0 100 255 / .25); }
+
+/* Keep PDF controls usable with touch, including the expanded top-layer viewer. */
+@media (max-width: 700px), (pointer: coarse) {
+  .hexora-pdf-toolbar :is(button, a, summary), .pdf-preview-actions button {
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
+  }
+}

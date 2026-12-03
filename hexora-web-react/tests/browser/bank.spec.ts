@@ -1,0 +1,104 @@
+import {openDateRange,applyDateRange,openToolbarFilters,closeToolbarFilters} from "./toolbar-helpers";
+import { test, expect } from "@playwright/test";
+
+test("banking loads scoped transactions and imports; restricted businesses never fetch banking data", async ({ page, isMobile }) => {
+  const bankRequests: string[] = [];
+  const graphRequests: string[] = [];
+  let failGraphs = false;
+  const mutations: string[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/api/**", async route => {
+    const url = new URL(route.request().url());
+    if(route.request().method() !== "GET" && url.pathname !== "/api/auth/login") mutations.push(url.pathname);
+    let data: unknown;
+    if(url.pathname === "/api/auth/login") data = {accessToken:"fixture",refreshToken:"fixture"};
+    else if(url.pathname === "/api/auth/profile") data = {_id:"u1",userName:"tester",name:"Test"};
+    else if(url.pathname === "/api/users/me/preferences") data = {locale:"en",themeMode:"light",navigationDisplayMode:"iconsAndText"};
+    else if(url.pathname === "/api/groups/user/tester") data = [{_id:"b1",name:"Bank business",features:{premiumBanking:true}},{_id:"b2",name:"Restricted",features:{premiumBanking:false}}];
+    else if(url.pathname.endsWith("/permissions")) data = {groupId:url.pathname.split("/")[3],currentUserRole:"owner",permissions:{canViewAllData:true,canManageBilling:true}};
+    else if(url.pathname === "/api/statements/entries") {
+      bankRequests.push(url.search);
+      data = {items:[{_id:"e1",groupId:"b1",date:"2026-12-01T00:00:00Z",valueDate:"2026-12-02T00:00:00Z",description:"Garden payment",details:"Transfer",notes:"Reviewed",clientName:"Cabo del sol",invoiceNumbers:["417-26"],amount:123.45,balance:500}],page:Number(url.searchParams.get("page")),size:50,total:1,totalPages:1};
+    } else if(url.pathname === "/api/statements/i1/summary") {
+      graphRequests.push(url.search);
+      if (failGraphs) return route.fulfill({status:500,json:{message:"Fixture failure"}});
+      data = {batchId:"i1",years:[{year:2026,income:1200,expense:300,net:900,count:4}],months:[{year:2026,month:12,income:1200,expense:300,net:900,count:4}],topMerchants:{income:[{merchant:"Garden customer",total:1200,count:3}],expense:[{merchant:"Tools",total:300,count:1}]}};
+    } else if(url.pathname === "/api/statements") {
+      bankRequests.push(url.search);
+      data = {count:1,batches:[{_id:"i1",groupId:"b1",originalName:"statement.xlsx",entryCount:1,uploadedAt:"2026-12-01"}]};
+    } else return route.fulfill({status:404,json:{message:"Not in fixture"}});
+    await route.fulfill({json:data});
+  });
+  await page.goto("./");
+  await page.getByLabel("Email",{exact:true}).fill("test@example.com");
+  await page.getByLabel("Password",{exact:true}).fill("password");
+  await page.getByRole("button",{name:"Sign in",exact:true}).click();
+  await page.getByRole("button",{name:"Bank business",exact:true}).click();
+  await expect(page.getByRole("tabpanel",{name:"Home",exact:true})).toBeVisible();
+  expect(bankRequests).toEqual([]);
+  await page.goto("./bank");
+  if (isMobile) await page.locator(".sidebar > .sidebar-header").click();
+  await expect(page.getByRole("button",{name:"Garden payment",exact:true})).toBeVisible();
+  await expect(page.getByRole("cell", {name:"Cabo del sol",exact:true})).toBeVisible();
+  await expect(page.getByRole("cell", {name:"417-26",exact:true})).toBeVisible();
+  await openDateRange(page);
+  await expect(page.getByLabel("From", {exact:true})).toBeVisible();
+  await page.getByLabel("From", {exact:true}).fill("2026-12-01");
+  await applyDateRange(page);
+  await expect.poll(() => bankRequests.some(query => query.includes("date_from=2026-12-01"))).toBe(true);
+
+  await page.screenshot({path: test.info().outputPath("bank-layout.png"), fullPage:true});
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await page.screenshot({path: test.info().outputPath("bank-layout-dark.png"), fullPage:true});
+  await page.getByRole("button",{name:"Garden payment",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Transaction details",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Close details",exact:true}).click();
+  await openToolbarFilters(page);
+  await page.getByRole("combobox",{name:"Transaction type",exact:true}).selectOption("income");
+  await closeToolbarFilters(page);
+  await expect.poll(() => bankRequests.some(query => query.includes("amountType=income"))).toBe(true);
+  await page.getByRole("button",{name:"Statement history",exact:true}).click();
+  await expect(page.getByRole("cell",{name:"statement.xlsx"})).toBeVisible();
+  expect(graphRequests).toEqual([]);
+  await page.getByRole("button",{name:"Graphs",exact:true}).click();
+  const graphs = page.getByRole("region",{name:"Bank graphs",exact:true});
+  await expect(graphs.getByRole("heading",{name:"Overview",exact:true})).toBeVisible();
+  await expect(graphs.locator(".bank-graph-metrics")).toContainText("1,200.00");
+  await graphs.getByLabel("Year",{exact:true}).fill("2026");
+  await graphs.getByLabel("Month",{exact:true}).selectOption("12");
+  await expect.poll(()=>graphRequests.some(q=>new URLSearchParams(q).get("month")==="12")).toBe(true);
+  for(const report of ["trends","split","volume","averages","ticket","linked","activity","merchants"]) {
+    await graphs.getByLabel("Report",{exact:true}).selectOption(report);
+    await expect(graphs.locator(".bank-graph").first()).toBeVisible();
+  }
+  await expect(graphs).toContainText("Garden customer");
+  await graphs.getByLabel("Statement",{exact:true}).selectOption("i1");
+  await expect(graphs.locator(".bank-graph").first()).toBeVisible();
+  await page.getByRole("button",{name:"Statement history",exact:true}).click();
+  await page.getByRole("button",{name:"Graphs",exact:true}).click();
+  await expect(graphs.getByLabel("Year",{exact:true})).toHaveValue("2026");
+  await expect(graphs.getByLabel("Report",{exact:true})).toHaveValue("merchants");
+  await page.screenshot({path:test.info().outputPath("bank-graphs-dark.png"),fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  failGraphs = true;
+  await graphs.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(graphs.getByRole("alert")).toBeVisible();
+  await expect(graphs.locator(".bank-graph")).toHaveCount(0);
+  failGraphs = false;
+  await graphs.getByRole("button",{name:"Retry",exact:true}).click();
+  await expect(graphs.locator(".bank-graph").first()).toBeVisible();
+  await page.getByRole("combobox",{name:"Business",exact:true}).selectOption("b2");
+  await page.goto("./bank");
+  if (isMobile) await page.locator(".sidebar > .sidebar-header").click();
+  await expect(page.getByRole("heading",{name:"Banking access restricted",exact:true})).toBeVisible();
+  expect(bankRequests.every(query => new URLSearchParams(query).get("groupId") === "b1")).toBe(true);
+  await expect(page.getByRole("button",{name:"Garden payment",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("tab",{name:"Bank",exact:true})).toBeVisible();
+  await expect(page.getByRole("contentinfo",{name:"Workspace bar"})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Banking access restricted",exact:true})).toBeVisible();
+  expect(graphRequests.every(q=>new URLSearchParams(q).get("groupId")==="b1")).toBe(true);
+  expect(mutations).toEqual([]);
+  expect(errors).toEqual([]);
+});

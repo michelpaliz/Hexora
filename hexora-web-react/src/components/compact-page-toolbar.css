@@ -1,0 +1,215 @@
+/* Shared page-level sizing. Form/editor toolbars deliberately remain independent. */
+.compact-page-toolbar.toolbar {
+  --toolbar-control-height: 38px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin-block: 0 12px;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--surface);
+  border-radius: var(--radius, 10px);
+  container-type: inline-size;
+}
+.compact-toolbar-search {
+  flex: 1 1 180px;
+  min-width: 140px;
+  max-width: 100%;
+}
+.compact-toolbar-search > .search,
+.compact-toolbar-search > label,
+.compact-toolbar-search > input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.compact-toolbar-search .search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.compact-toolbar-search input {
+  width: 100%;
+  min-width: 0;
+}
+.compact-toolbar-tabs,
+.compact-toolbar-filters,
+.compact-toolbar-actions,
+.compact-toolbar-primary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.compact-toolbar-tabs {
+  flex: 0 1 auto;
+}
+.compact-toolbar-tabs .section-tabs {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.compact-toolbar-filters > label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.compact-toolbar-filters select {
+  max-width: 180px;
+}
+.compact-toolbar-actions {
+  flex: 0 1 auto;
+}
+.compact-page-toolbar .button,
+.compact-page-toolbar select,
+.compact-page-toolbar input:not([type="checkbox"]):not([type="radio"]),
+.compact-page-toolbar .section-tabs button {
+  min-height: var(--toolbar-control-height);
+  height: var(--toolbar-control-height);
+  margin-block: 0;
+}
+.compact-page-toolbar .search {
+  height: var(--toolbar-control-height);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.compact-page-toolbar .search input {
+  height: 100%;
+  min-height: 0;
+}
+.compact-page-toolbar .icon-button {
+  width: var(--toolbar-control-height);
+  padding: 0;
+  flex-shrink: 0;
+}
+.compact-page-toolbar svg {
+  flex-shrink: 0;
+}
+.compact-page-toolbar [data-active="true"],
+.compact-filter-trigger[data-active="true"] {
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  border-radius: 6px;
+}
+.compact-filter-count {
+  font-variant-numeric: tabular-nums;
+}
+.compact-filter-dialog {
+  background: var(--surface);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  width: min(440px, calc(100vw - 24px));
+  max-height: 80dvh;
+  padding: 16px;
+  overflow: auto;
+}
+.compact-filter-dialog::backdrop {
+  background: rgb(0 0 0 / 0.25);
+}
+.compact-filter-dialog header,
+.compact-filter-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.compact-filter-dialog footer {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.compact-filter-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.compact-filter-fields label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.compact-filter-fields select,
+.compact-filter-fields input:not([type="checkbox"]) {
+  max-width: 100%;
+  min-width: 0;
+  flex: 1;
+}
+@container (max-width:1000px) {
+  .compact-toolbar-actions .toolbar-action-label {
+    display: none;
+  }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .compact-page-toolbar.toolbar {
+    --toolbar-control-height: 44px;
+    gap: 6px;
+  }
+  .compact-page-toolbar input,
+  .compact-page-toolbar select {
+    font-size: 16px;
+  }
+  .compact-toolbar-tabs {
+    flex-basis: 100%;
+  }
+  .compact-toolbar-tabs .section-tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .compact-toolbar-primary .button {
+    white-space: normal;
+    height: auto;
+  }
+  .compact-filter-dialog {
+    margin: auto 12px 12px;
+    width: calc(100vw - 24px);
+  }
+}
+
+section:has(> .compact-page-toolbar) > .page-heading {
+  margin-bottom: 8px;
+  justify-content: flex-start;
+}
+section:has(> .compact-page-toolbar) > .page-heading h1 {
+  font-size: 20px;
+}
+.compact-page-toolbar .compact-toolbar-tabs {
+  flex-shrink: 1;
+}
+.compact-toolbar-tabs > nav,
+.compact-toolbar-tabs > div {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.compact-toolbar-tabs button {
+  min-height: var(--toolbar-control-height);
+}
+.compact-page-toolbar .compact-toolbar-filters {
+  flex: 0 1 auto;
+}
+
+.compact-page-toolbar .compact-toolbar-search > input {
+  max-width: none;
+  width: 100%;
+}
+@container (max-width:1200px) {
+  .compact-toolbar-tabs .calendar-tabs .toolbar-action-label {
+    display: none;
+  }
+  .compact-toolbar-tabs .calendar-tabs .button {
+    width: var(--toolbar-control-height);
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+.compact-page-toolbar[data-filtered] > .icon-button {
+  color: var(--primary);
+  background: var(--selected-tab);
+}

@@ -1,0 +1,111 @@
+/* Shared responsive contract. Keep desktop density and generated PDFs untouched. */
+:root {
+  --touch-target: 44px;
+  --mobile-workspace-gutter: 10px;
+}
+.workspace-content > *,
+.toolbar > *,
+.page-heading > *,
+.search,
+.search input {
+  min-width: 0;
+}
+.search input {
+  flex: 1;
+  width: 100%;
+}
+.table-scroll {
+  max-width: 100%;
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  /* Utility chrome and portalled menus sit outside the workspace content. */
+  .global-bottom-bar {
+    padding-inline: max(6px, env(safe-area-inset-left))
+      max(6px, env(safe-area-inset-right));
+  }
+  .global-bottom-bar .bottom-actions {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .global-bottom-bar .bottom-actions > .button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    height: auto;
+    flex-shrink: 0;
+  }
+  .global-bottom-bar :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .table-context-menu [role="menuitem"] {
+    min-height: var(--touch-target);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .workspace-content {
+    padding-inline: max(
+        var(--mobile-workspace-gutter),
+        env(safe-area-inset-left)
+      )
+      max(var(--mobile-workspace-gutter), env(safe-area-inset-right));
+  }
+  .workspace-content :is(.page-heading, .pagination) {
+    flex-wrap: wrap;
+  }
+  .workspace-content .page-heading :is(h1, h2) {
+    overflow-wrap: anywhere;
+  }
+  .workspace-content .module-header-actions {
+    max-width: 100%;
+  }
+  .workspace-content .toolbar > :is(input, select, label) {
+    max-width: 100%;
+  }
+  .workspace-content .section-tabs {
+    min-width: 0;
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+    align-items: stretch;
+  }
+  .workspace-content .section-tabs button {
+    flex-shrink: 0;
+    height: auto;
+    min-height: var(--touch-target);
+    white-space: nowrap;
+  }
+  .workspace-content :is(.button, .icon-button, .column-filter-trigger),
+  dialog :is(.button, .icon-button),
+  .workspace-tab .close-tab {
+    min-height: var(--touch-target);
+  }
+  .workspace-content .button,
+  dialog .button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .workspace-content .icon-button,
+  dialog .icon-button,
+  .workspace-tab .close-tab {
+    min-width: var(--touch-target);
+  }
+  /* Prevent focus zoom on iOS without disabling the user's own zoom controls. */
+  :root .workspace-content :is(input, select, textarea),
+  :root dialog :is(input, select, textarea) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .workspace-content
+    :is(input, select):not([type="checkbox"]):not([type="radio"]):not(
+      [type="color"]
+    ) {
+    min-height: var(--touch-target);
+  }
+  .workspace-content .pagination > span:first-child {
+    flex: 1 1 100%;
+  }
+  .workers-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  }
+}

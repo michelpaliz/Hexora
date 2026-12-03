@@ -1,0 +1,257 @@
+.business-profile-card {
+  display: grid;
+  grid-template-columns: minmax(160px, 210px) minmax(0, 1fr) minmax(
+      220px,
+      260px
+    );
+  gap: 20px;
+  align-items: start;
+  container-type: inline-size;
+}
+.business-profile-card > * {
+  min-width: 0;
+}
+.business-profile-photo {
+  position: relative;
+  align-self: stretch;
+  min-height: 170px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--canvas);
+}
+.business-profile-photo > .identity-avatar {
+  width: 100%;
+  height: 100%;
+  min-height: 170px;
+  border-radius: inherit;
+}
+.business-profile-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.business-photo-control {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  border: 0;
+  color: var(--foreground);
+  background: transparent;
+}
+.business-photo-control span,
+.business-photo-control svg {
+  background: var(--surface);
+  padding: 4px;
+  border-radius: 4px;
+}
+.business-photo-control svg {
+  box-sizing: content-box;
+}
+.business-photo-control:hover,
+.business-photo-control:focus-visible {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.business-profile-info h2 {
+  font-size: 18px;
+  margin: 0 0 4px;
+}
+.business-description {
+  color: var(--muted);
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+.business-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  border: 0;
+  padding: 0;
+  margin: 12px 0;
+  min-width: 0;
+}
+.business-profile-fields > *,
+.business-profile-fields label {
+  min-width: 0;
+}
+.business-profile-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.business-profile-fields input,
+.business-profile-fields textarea,
+.business-profile-fields select {
+  width: 100%;
+  min-width: 0;
+}
+.business-profile-fields dt,
+.business-profile-config small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.business-profile-fields dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.business-profile-config {
+  display: grid;
+  gap: 12px;
+}
+.business-setup-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--hover);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.business-setup-status svg {
+  flex-shrink: 0;
+}
+.business-setup-status[data-complete="true"] {
+  color: var(--primary);
+}
+.business-setup-issues ul {
+  padding-left: 18px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.business-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.business-logo-row > .identity-avatar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: var(--canvas);
+}
+.business-logo-row > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.business-logo-row strong {
+  display: block;
+  font-size: 12px;
+}
+.business-profile-message {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.business-profile-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.business-fiscal-dialog {
+  width: min(940px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--foreground);
+  background: var(--canvas);
+}
+.business-fiscal-dialog::backdrop {
+  background: color-mix(in srgb, var(--foreground) 45%, transparent);
+}
+.business-fiscal-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--surface);
+}
+.business-fiscal-dialog h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.business-fiscal-dialog > nav {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--surface);
+  padding: 8px;
+}
+.business-fiscal-dialog form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.business-fiscal-body {
+  overflow: auto;
+  max-height: calc(100dvh - 230px);
+  padding: 16px;
+}
+.business-fiscal-body > fieldset {
+  display: block;
+  background: var(--surface);
+  padding: 16px;
+  border-radius: var(--radius);
+}
+.business-fiscal-tab:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.business-fiscal-dialog footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.business-design-preview {
+  height: 450px;
+  margin-top: 12px;
+}
+@media (max-width: 1150px) {
+  .business-profile-card {
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+  .business-profile-config {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+@media (max-width: 700px) {
+  .business-profile-card {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .business-profile-photo {
+    height: 150px;
+    min-height: 150px;
+  }
+  .business-profile-photo > .identity-avatar {
+    min-height: 150px;
+  }
+  .business-profile-config {
+    grid-template-columns: 1fr;
+  }
+  .business-profile-fields,
+  .business-fiscal-tab:not([hidden]) {
+    grid-template-columns: 1fr;
+  }
+  .business-fiscal-body {
+    padding: 8px;
+  }
+  .business-fiscal-body > fieldset {
+    padding: 12px;
+  }
+}

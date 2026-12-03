@@ -1,0 +1,124 @@
+.client-invoice-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 24px;
+}
+.client-invoice-layout > * {
+  min-width: 0;
+}
+.client-invoice-layout aside .toolbar {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+.client-invoice-layout aside label:has(input[type="checkbox"]) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.client-invoice-picker {
+  max-height: 55dvh;
+  overflow: auto;
+  margin-top: 12px;
+}
+.client-invoice-picker button {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+.client-invoice-picker button small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.client-invoice-picker button:hover {
+  background: var(--hover);
+}
+.client-invoice-picker button[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: inset 3px 0 var(--primary);
+}
+.client-invoice-identity {
+  padding: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+.client-invoice-identity p {
+  color: var(--muted);
+}
+.client-invoice-content .section-tabs {
+  overflow: auto;
+  max-width: 100%;
+  margin-bottom: 16px;
+}
+.client-invoice-content .invoice-body.with-details {
+  display: block;
+}
+.client-invoice-content fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border: 0;
+}
+.client-contract-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.client-contract-row p {
+  color: var(--muted);
+}
+@media (max-width: 850px) {
+  .client-invoice-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .client-invoice-picker {
+    max-height: 240px;
+  }
+  .client-contract-row {
+    flex-direction: column;
+  }
+}
+
+.client-invoice-workspace input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  flex: 0 0 18px;
+  accent-color: var(--primary);
+}
+.client-invoice-layout aside label:has(input[type="checkbox"]) {
+  gap: 10px;
+  min-height: 40px;
+}
+.client-invoice-workspace > .page-heading { flex-wrap:wrap; gap:12px; }
+.client-invoice-workspace > .page-heading > div { flex:1; min-width:200px; }
+@media(max-width:650px) { .client-invoice-workspace > .page-heading > div { flex-basis:100%; } .client-invoice-workspace > .page-heading > button { flex:1; } }
+
+/* Give document rows priority over repeated client metadata and toolbar spacing. */
+.client-invoice-workspace > .page-heading { margin-bottom: 12px; }
+.client-invoice-workspace > .page-heading h1 { font-size: 22px; }
+.client-invoice-identity { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; padding-bottom: 8px; }
+.client-invoice-summary { flex: 1 1 280px; min-width: 0; }
+.client-invoice-summary h2 { font-size: 18px; margin: 0 0 4px; }
+.client-invoice-summary p { margin: 3px 0; font-size: 13px; line-height: 1.4; }
+.client-invoice-identity .actions { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.client-invoice-content .section-tabs { margin-bottom: 8px; }
+.client-invoice-content > .toolbar { padding: 8px 12px; gap: 8px 12px; margin-bottom: 8px; }
+.client-invoice-content > .toolbar label { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.client-invoice-content .table-scroll { max-height: none; scrollbar-width: thin; }
+@media (min-width: 851px) and (pointer: fine) {
+  .client-invoice-content > .toolbar input, .client-invoice-content > .toolbar select, .client-invoice-content > .toolbar .button, .client-invoice-identity .button { min-height: 34px; height: 34px; padding-block: 4px; }
+  .client-invoice-content .section-tabs button { min-height: 34px; padding-block: 6px; }
+}
+@media (max-width: 600px) {
+  .client-invoice-content > .toolbar label { flex-wrap: wrap; }
+}

@@ -1,0 +1,6 @@
+.hexora-chat-composer { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px; min-width:0; }
+.hexora-chat-composer textarea { display:block; width:100%; min-height:40px; max-height:180px; resize:none; border:0; background:transparent; color:var(--foreground); padding:8px; font:inherit; line-height:1.5; }
+.hexora-chat-composer-tools { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.hexora-chat-composer-tools select { width:auto; max-width:100%; min-height:40px; background:var(--surface); }
+.hexora-chat-composer-tools button { flex-shrink:0; min-height:44px; min-width:44px; }
+.hexora-chat-mode-description { display:block; color:var(--muted); font-size:12px; padding:6px 8px 0; }

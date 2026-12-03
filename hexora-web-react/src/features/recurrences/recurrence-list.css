@@ -1,0 +1,26 @@
+/* Invoice register density and surfaces; recurrence rules/actions stay independent. */
+.recurrence-register .recurrence-toolbar {
+  padding: 10px 12px;
+  gap: 10px;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.recurrence-register .recurrence-search { min-width: 160px; flex: 1 1 250px; }
+.recurrence-search input { width: 100%; min-width: 0; height: 38px; }
+.recurrence-search svg { flex-shrink: 0; color: var(--muted); }
+.recurrence-register .recurrence-table-scroll { margin-top: 12px; overscroll-behavior: contain; }
+.recurrence-register .series-list-table { min-width: 960px; border-collapse: separate; border-spacing: 0; }
+.recurrence-register .series-list-table td:nth-child(3),
+.recurrence-register .series-list-table td:nth-child(4) { color: var(--muted); }
+.recurrence-register .series-list-table .recurrence-open { color: var(--foreground); font-weight: 600; }
+.recurrence-register .recurrence-status { font-size: 12px; font-weight: 500; }
+.recurrence-register .recurrence-open:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 3px; }
+@media (max-width: 700px) {
+  .recurrence-register .series-list-table { min-width: 0; }
+}
+@media (max-width: 600px) {
+  .recurrence-register .recurrence-toolbar { padding: 8px; }
+  .recurrence-register .recurrence-search { flex-basis: 100%; order: 2; }
+  .recurrence-register .recurrence-sort { flex: 1; min-width: 0; }
+  .recurrence-register .recurrence-sort select { min-width: 0; width: 100%; }
+}

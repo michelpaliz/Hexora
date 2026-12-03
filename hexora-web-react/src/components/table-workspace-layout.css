@@ -1,0 +1,38 @@
+/* Keep native disabled-fieldset semantics without its anonymous layout box. */
+.table-workspace > fieldset.table-workspace-guard { display: contents; }
+/* One bounded record scroller. No viewport offsets or record-row stretching. */
+@media (min-width: 701px) and (pointer: fine) {
+  .workspace-content:has(> .table-workspace) { display: flex; flex-direction: column; overflow: hidden; }
+  .workspace-content > .table-workspace {
+    display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; min-width: 0;
+  }
+  .table-workspace > * { flex-shrink: 0; }
+  .table-workspace .table-workspace-body,
+  .table-workspace > .invoice-body { flex: 1 1 0; min-height: 0; }
+  .table-workspace .table-workspace-body,
+  .table-workspace .invoice-results { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .table-workspace .invoice-body { grid-template-rows: minmax(0, 1fr); }
+  .table-workspace .invoice-results > *,
+  .table-workspace .table-workspace-body > * { flex-shrink: 0; }
+  .table-workspace .table-workspace-body > .table-scroll,
+  .table-workspace .invoice-results > .table-scroll,
+  .table-workspace > .table-scroll,
+  .table-workspace .table-workspace-records {
+    flex: 1 1 0; min-height: 0; max-height: none; overflow: auto;
+    scrollbar-gutter: stable;
+  }
+  .table-workspace .table-scroll > .data-table { height: auto; }
+  .table-workspace .data-table > thead { position: sticky; top: 0; z-index: 2; }
+  .table-workspace .data-table > tfoot { position: sticky; bottom: 0; z-index: 2; transform: translateY(var(--table-footer-gap, 0px)); }
+  .table-workspace .pagination { flex: 0 0 auto; margin-block: 0; }
+  .table-workspace .invoice-results > .state:only-child,
+  .table-workspace .table-workspace-body > .state:last-child { flex: 1; }
+  .table-workspace .detail-panel { min-height: 0; overflow: auto; }
+  .table-workspace.workers-workspace { display: grid; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  .table-workspace .workers-directory { min-height: 0; }
+  .table-workspace .workers-panel { min-height: 0; overflow: auto; }
+}
+/* On touch devices keep a single natural page scroller, plus horizontal table scrolling. */
+@media (max-width: 700px), (pointer: coarse) {
+  .table-workspace .table-scroll { max-height: none; }
+}

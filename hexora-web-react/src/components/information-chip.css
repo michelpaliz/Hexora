@@ -1,0 +1,11 @@
+.information-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  background: var(--selected-tab);
+  color: var(--primary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

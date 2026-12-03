@@ -1,0 +1,94 @@
+.quotation-list .module-header {
+  margin-bottom: 10px;
+}
+.quotation-list .module-header h1 {
+  font-size: 20px;
+}
+.quotation-filters {
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+.quotation-filters .search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.quotation-filters .quotation-status {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding-left: 10px;
+}
+.quotation-status select {
+  border: 0;
+  background: transparent;
+  padding-left: 2px;
+}
+.quotation-filters [data-active="true"] {
+  color: var(--primary);
+}
+.quotation-status[data-active="true"] {
+  border-color: var(--primary);
+}
+.quotation-list .table-scroll {
+  max-height: none;
+  scrollbar-width: thin;
+}
+.quotation-list .pagination {
+  background: var(--surface);
+  padding-inline: 10px;
+  border-top: 1px solid var(--border);
+}
+.quotation-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.creation-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: normal;
+}
+.creation-option strong {
+  font-weight: 600;
+}
+.creation-option small {
+  color: var(--muted);
+  font-weight: 400;
+}
+@media (min-width: 701px) and (pointer: fine) {
+  .quotation-list .module-header .button,
+  .quotation-filters .button,
+  .quotation-filters input,
+  .quotation-filters select {
+    min-height: 34px;
+    height: 34px;
+    padding-block: 4px;
+  }
+  .quotation-filters .quotation-status {
+    height: 34px;
+  }
+  .quotation-status select {
+    height: 32px;
+    min-height: 32px;
+  }
+  .quotation-list .pagination {
+    min-height: 38px;
+  }
+}
+@media (max-width: 700px) {
+  .quotation-filters {
+    flex-wrap: wrap;
+  }
+  .quotation-filters .search {
+    flex-basis: 100%;
+  }
+  .quotation-list .pagination {
+    flex-wrap: wrap;
+  }
+}

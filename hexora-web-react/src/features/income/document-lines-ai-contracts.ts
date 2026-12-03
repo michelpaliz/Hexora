@@ -1,0 +1,31 @@
+import { z } from "zod";
+import { documentPayload, newLine, type DocumentForm, type DocumentKind } from "./document-contracts";
+import { invoiceAiDraftLines, invoiceAiProposal, invoiceAiResponse } from "./invoice-ai-contracts";
+
+const amount = z.union([z.number(), z.string().regex(/^\d+(\.\d+)?$/).transform(Number)]).pipe(z.number().finite().min(0).max(1e12));
+const receiptResponse = z.object({ reply: z.string(), outOfScope: z.boolean().optional(), draftLines: z.array(z.object({
+  description: z.string(), quantity: amount, unitPrice: amount, unit: z.string().nullish(), unitLabel: z.string().nullish(),
+})).max(1000) });
+
+export function documentAiLines(form: DocumentForm, kind: DocumentKind) {
+  if (kind !== "receipt") return invoiceAiDraftLines(kind === "quotation" ? { ...form, lines: form.lines.filter(line => line.raw.isBillable !== false) } : form);
+  return form.lines.map(line => ({ draftId: line.key, description: line.description, quantity: Number(line.quantity), unitPrice: Number(line.price), unit: line.unit, unitLabel: line.unitLabel || null }));
+}
+
+export function documentAiProposal(raw: unknown, form: DocumentForm, kind: DocumentKind) {
+  if (kind !== "receipt") {
+    const data = invoiceAiResponse.parse(raw);
+    if (data.outOfScope || data.requiresSingleInvoice) throw new Error("blocked");
+    return { reply: data.reply, lines: invoiceAiProposal(data, form, kind), notes: kind === "invoice" ? data.invoiceNote ?? form.notes : form.notes };
+  }
+  const data = receiptResponse.parse(raw);
+  if (data.outOfScope) throw new Error("blocked");
+  const lines = data.draftLines.map(line => ({ ...newLine("receipt"), description: line.description, quantity: String(line.quantity), price: String(line.unitPrice), unit: line.unit || "unit", unitLabel: line.unitLabel || "", numericDirty: true }));
+  documentPayload({ ...form, lines, linesDirty: true, reason: form.reason || "Proposal validation" }, kind, "validation");
+  return { reply: data.reply, lines, notes: form.notes };
+}
+
+export function documentAiPreview(form: DocumentForm, kind: DocumentKind) {
+  const payload = documentPayload({ ...form, linesDirty: true, reason: form.reason || "Preview validation" }, kind, "preview");
+  return kind === "receipt" ? { draftLines: payload.lines } : { blocks: payload.blocks, notes: form.notes, ...(form.source?.advancePercent != null ? { advancePercent: form.source.advancePercent } : {}) };
+}

@@ -1,0 +1,125 @@
+.services-subtitle {
+  color: var(--muted);
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.services-workspace > .page-heading > div {
+  flex: 1;
+}
+.service-color-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-inline-end: 8px;
+}
+.services-workspace .status-badge[data-active="true"] {
+  color: var(--status-done);
+  background: color-mix(in srgb, var(--status-done) 10%, transparent);
+}
+:is(.service-editor, .record-editor) {
+  margin: auto;
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 24px;
+  color: var(--foreground);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+:is(.service-editor, .record-editor)::backdrop {
+  background: color-mix(in srgb, var(--foreground) 40%, transparent);
+}
+:is(.service-editor, .record-editor) h2 {
+  margin: 0;
+  font-size: 20px;
+}
+:is(.service-editor, .record-editor) header p,
+:is(.service-editor, .record-editor) small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+:is(.service-editor, .record-editor) fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+:is(.service-editor, .record-editor) label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+:is(.service-editor, .record-editor) input,
+:is(.service-editor, .record-editor) select {
+  width: 100%;
+}
+:is(.service-editor-grid, .record-editor-grid) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+:is(.service-editor, .record-editor) .service-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.service-toggle input {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.service-toggle small {
+  display: block;
+  margin-top: 3px;
+}
+:is(.service-editor, .record-editor) .service-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.service-colors legend {
+  margin-bottom: 8px;
+}
+.service-colors button {
+  width: 44px;
+  height: 44px;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  color: var(--primary-foreground);
+  font-size: 20px;
+}
+.service-colors button[aria-pressed="true"] {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+:is(.service-editor-footer, .record-editor-footer) {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 24px;
+}
+@media (max-width: 600px) {
+  :is(.service-editor, .record-editor) {
+    padding: 16px;
+  }
+  :is(.service-editor-grid, .record-editor-grid) {
+    grid-template-columns: 1fr;
+  }
+  .services-workspace > .page-heading {
+    flex-wrap: wrap;
+  }
+  .services-workspace > .page-heading > div {
+    flex-basis: 100%;
+  }
+}
+
+.service-colors input[type="color"] { width: 44px; height: 44px; padding: 3px; cursor: pointer; }
+:is(.service-editor, .record-editor) .service-toggle { flex-direction: row; }

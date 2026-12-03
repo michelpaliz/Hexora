@@ -1,0 +1,297 @@
+.document-review-layout {
+  container-type: inline-size;
+  min-width: 0;
+}
+.review-columns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.review-summary,
+.review-preview {
+  min-width: 0;
+}
+.review-panel-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+}
+.review-panel-tabs button {
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.review-panel-tabs [aria-selected="true"] {
+  background: var(--selected-tab);
+  color: var(--primary);
+}
+.document-review-layout[data-tab="summary"] .review-preview,
+.document-review-layout[data-tab="pdf"] .review-summary {
+  display: none;
+}
+.review-information,
+.review-financial {
+  background: var(--surface);
+  padding: 12px;
+  border-radius: var(--radius);
+}
+.review-summary header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.review-summary h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.review-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 10px 0 0;
+}
+.review-info-grid div {
+  min-width: 0;
+}
+.review-info-grid dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.review-info-grid dd {
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+.review-info-grid small {
+  display: block;
+  color: var(--muted);
+}
+.review-concepts {
+  margin: 16px 0;
+}
+.review-concept {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.review-concept[data-group="true"] {
+  color: var(--primary);
+  padding-top: 16px;
+}
+.review-concept p,
+.review-notes p {
+  white-space: pre-wrap;
+  margin: 4px 0;
+}
+.review-concept small {
+  display: block;
+  color: var(--muted);
+}
+.review-concept-amount {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.review-financial {
+  display: grid;
+  gap: 8px;
+}
+.review-financial > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.review-financial small,
+.review-total small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.review-total {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.review-total strong {
+  font-size: 18px;
+  color: var(--primary);
+  margin-left: 8px;
+}
+.review-chip,
+.review-help summary {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.review-help summary {
+  cursor: pointer;
+}
+.document-review-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+}
+.document-review-footer > .button:first-child {
+  margin-right: auto;
+}
+.review-save-state {
+  font-size: 12px;
+  color: var(--muted);
+}
+.document-review-footer [role="alert"] {
+  flex-basis: 100%;
+}
+.document-editor.document-reviewing form {
+  min-height: 0;
+}
+.document-reviewing .document-fields {
+  flex: none;
+}
+.document-reviewing .invoice-step-content {
+  min-width: 0;
+}
+.review-preview .invoice-edit-preview {
+  margin: 0;
+}
+.review-preview .hexora-pdf-viewer {
+  height: 65dvh;
+  min-height: 320px;
+}
+.review-preview .state {
+  padding: 16px;
+}
+.review-preview-empty {
+  padding: 14px;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.review-preview-empty p {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+@container (min-width:960px) {
+  .review-columns {
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+    gap: 20px;
+  }
+  .review-panel-tabs {
+    display: none;
+  }
+  .document-review-layout[data-tab] .review-summary,
+  .document-review-layout[data-tab] .review-preview {
+    display: block;
+  }
+  .review-preview {
+    position: sticky;
+    top: 8px;
+  }
+}
+@media (max-width: 600px) {
+  .document-review-footer > .review-total {
+    margin-left: auto;
+  }
+  .review-save-state {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .review-info-grid {
+    gap: 8px;
+  }
+}
+@media (max-width: 600px) {
+  .document-reviewing .invoice-steps {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+  }
+  .document-reviewing .invoice-steps h1 {
+    width: 100%;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .document-reviewing .invoice-steps > p,
+  .document-reviewing .invoice-steps > progress {
+    display: none;
+  }
+  .document-reviewing .invoice-steps > .button {
+    flex: 1 1 auto;
+    font-size: 12px;
+    min-height: 36px;
+    padding: 6px;
+    gap: 5px;
+  }
+  .document-reviewing .invoice-steps > .button span {
+    width: 20px;
+    height: 20px;
+    font-size: 11px;
+  }
+  .document-reviewing .invoice-step-content > .page-heading {
+    margin: 8px 0;
+  }
+  .document-reviewing .invoice-step-content > .page-heading h2 {
+    font-size: 16px;
+  }
+  .document-review-footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+  }
+  .document-review-footer > .button:first-child {
+    margin: 0;
+    justify-self: start;
+  }
+  .document-review-footer > .review-total {
+    margin: 0;
+    justify-self: end;
+    min-width: 0;
+  }
+  .document-review-footer > .review-total small {
+    display: none;
+  }
+  .document-review-footer .review-total > span {
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .document-review-footer .review-total strong {
+    font-size: 16px;
+  }
+  .document-review-footer .button {
+    min-width: 0;
+    white-space: normal;
+    min-height: 36px;
+  }
+  .document-review-footer .review-save-state {
+    grid-column: 1/-1;
+    font-size: 11px;
+    order: 3;
+  }
+  .document-review-footer [role="alert"] {
+    grid-column: 1/-1;
+  }
+  .review-preview .hexora-pdf-viewer {
+    height: 55dvh;
+    min-height: 260px;
+  }
+}
+.review-concept[data-member="true"] { margin-inline-start: 12px; border-inline-start: 2px solid var(--border); padding-inline-start: 12px; }

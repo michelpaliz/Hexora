@@ -1,0 +1,91 @@
+/* Contextual rich-text toolbar: one compact toolbar for several fields. */
+.rich-text-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 4px 4px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.rich-text-target {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rich-text-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.rich-text-tools .button {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+}
+.rich-text-tools select {
+  min-width: 0;
+  max-width: 180px;
+  height: 36px;
+  background: transparent;
+}
+.rich-text-divider {
+  width: 1px;
+  height: 20px;
+  margin-inline: 4px;
+  background: var(--border);
+}
+.rich-text-secondary { display: contents; }
+.rich-text-overflow { display: none; }
+
+.rich-text-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-inline-start: 2px solid transparent;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.rich-text-field + .rich-text-field { border-top: 1px solid var(--border); }
+.rich-text-field[data-active] {
+  border-inline-start-color: var(--primary);
+  background: var(--hover);
+}
+.rich-text-field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.rich-text-field[data-active] label { color: var(--primary); }
+.rich-text-field textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  overflow-y: auto;
+  line-height: 1.45;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.rich-text-field textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+@media (max-width: 600px) {
+  .rich-text-toolbar { padding-left: 8px; gap: 4px; }
+  .rich-text-target { display: none; }
+  .rich-text-tools { flex: 1; }
+  .rich-text-tools select { flex: 1; max-width: none; }
+  .rich-text-secondary { display: none; }
+  .rich-text-overflow { display: contents; }
+  .rich-text-field { padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rich-text-field { transition: none; }
+}

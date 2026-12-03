@@ -1,0 +1,164 @@
+/* Invoice chat retains its file-only send and in-flight draft capabilities. */
+.document-content-modes { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+.document-content-modes [aria-pressed="true"] { background: var(--selected-tab); color: var(--primary); }
+.document-content-modes + form .invoice-ai-conversation { min-height: clamp(360px, calc(100dvh - 390px), 700px); padding-bottom: 16px; }
+.document-content-modes + form .invoice-ai-composer { margin-top: auto; }
+.invoice-ai-workspace {
+  container-type: inline-size;
+  align-items: start;
+  gap: 16px;
+}
+.invoice-ai-workspace .invoice-ai-conversation {
+  min-height: 0;
+  gap: 12px;
+}
+.invoice-ai-panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.invoice-ai-panel-heading h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.invoice-ai-panel-heading > span {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.invoice-ai-workspace .invoice-ai-messages {
+  flex: 0 1 auto;
+  max-height: 44dvh;
+  scrollbar-width: thin;
+}
+.invoice-ai-message p {
+  margin-bottom: 0;
+  line-height: 1.6;
+}
+.invoice-ai-workspace .invoice-ai-composer {
+  margin-top: 6px;
+  border-radius: 16px;
+}
+.invoice-ai-composer textarea {
+  resize: vertical;
+}
+.invoice-ai-proposal.document-section {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.invoice-ai-proposal-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.invoice-ai-proposal-heading h3 {
+  font-size: 16px;
+  margin: 6px 0 0;
+}
+.invoice-ai-state {
+  font-size: 12px;
+  color: var(--primary);
+}
+.invoice-ai-proposed-lines {
+  max-height: 42dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.invoice-ai-proposed-line {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.invoice-ai-proposed-line:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.invoice-ai-line-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  justify-content: space-between;
+}
+.invoice-ai-line-heading b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+.invoice-ai-proposed-line p {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.invoice-ai-proposed-line small {
+  display: block;
+  color: var(--muted);
+}
+.invoice-ai-proposed-line dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 12px 0 0;
+}
+.invoice-ai-proposed-line dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.invoice-ai-proposed-line dd {
+  margin: 3px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.invoice-ai-proposed-line[data-type="section"],
+.invoice-ai-proposed-line[data-type="subsection"] {
+  color: var(--primary);
+}
+.invoice-ai-proposal .review-financial {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.invoice-ai-preview-info {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.invoice-ai-preview-info summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.invoice-ai-preview-info p {
+  line-height: 1.5;
+}
+.invoice-ai-proposal .actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.invoice-wizard.invoice-lines-step:has(.invoice-ai-workspace) {
+  min-height: 0;
+}
+.invoice-lines-step .invoice-step-content > form:has(.invoice-ai-workspace) {
+  min-height: 0;
+  flex: none;
+}
+@media (max-width: 1000px) {
+  .invoice-ai-workspace[data-proposal="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .invoice-ai-line-heading {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .invoice-ai-proposal.document-section {
+    padding: 14px;
+  }
+}

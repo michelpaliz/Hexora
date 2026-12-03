@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Hexora React (Chrome debug)",
+            "type": "chrome",
+            "request": "launch",
+            "url": "http://127.0.0.1:5173/hexora-react/",
+            "webRoot": "${workspaceFolder}",
+            "preLaunchTask": "Hexora React: debug server",
+            "sourceMaps": true
+        }
+    ]
+}

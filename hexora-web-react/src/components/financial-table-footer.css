@@ -1,0 +1,73 @@
+/* One table formatting context owns header, body and summary column geometry. */
+table.data-table > tfoot.financial-table-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+table.data-table > tfoot.financial-table-footer > tr > :is(th, td) {
+  height: var(--table-footer-height);
+  padding: var(--table-cell-padding-y) var(--table-cell-padding-x);
+  vertical-align: middle;
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+table.data-table > tfoot.financial-table-footer > tr > [data-column="actions"] {
+  padding-inline: 8px;
+}
+table.data-table > tfoot.financial-table-footer > tr > [data-column="total"] {
+  font-weight: 700;
+}
+table.data-table > tfoot.financial-table-footer .financial-footer-label {
+  text-align: left;
+  white-space: normal;
+}
+.financial-footer-note {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+/* Card-mode consumers have no shared body columns on phones. Retain a compact,
+   labelled summary; regular financial tables keep their native horizontal scroll. */
+@media (max-width: 700px) {
+  table.data-table[data-layout="cards"] > tfoot.financial-table-footer {
+    display: block;
+    position: static;
+  }
+  table.data-table[data-layout="cards"] > tfoot.financial-table-footer > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    border-top: 1px solid var(--border);
+  }
+  table.data-table[data-layout="cards"]
+    > tfoot.financial-table-footer
+    > tr
+    > :is(th, td) {
+    height: auto;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  table.data-table[data-layout="cards"]
+    > tfoot.financial-table-footer
+    .financial-footer-label {
+    grid-column: 1 / -1;
+  }
+  table.data-table[data-layout="cards"]
+    > tfoot.financial-table-footer
+    [data-footer-empty] {
+    display: none;
+  }
+  table.data-table[data-layout="cards"]
+    > tfoot.financial-table-footer
+    [data-numeric] {
+    grid-column: auto;
+  }
+}

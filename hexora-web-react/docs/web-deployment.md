@@ -1,0 +1,108 @@
+# React web cutover — 2026-12-02
+
+The user explicitly approved replacing Flutter at `/hexora/` despite incomplete
+migration/live parity. This does not certify every migrated feature or publish
+the pending product announcement.
+
+- React: https://hexora.dev/hexora/
+- Flutter fallback: https://hexora.dev/hexora-flutter/
+- Existing marketing root, API, Socket.IO and server-rendered admin routes unchanged.
+- SSH deployment alias: `wicchu-server`.
+- React release: `/var/www/hexora-react-20261202T220458Z`.
+- Original Flutter rollback tree (unchanged): `/var/www/hexora-web`.
+- Fallback copy: `/var/www/hexora-flutter-20261202T220458Z` (base href adjusted;
+  `assets` links to the build's `asset_releases/1796203935/assets` for plugin URLs).
+- Active nginx config: `/etc/nginx/sites-enabled/hexora.conf`.
+- Original nginx backup: `/etc/nginx/hexora.pre-react-20261202T220458Z.conf`.
+
+## Build and future deployments
+
+Run the deployment script from `hexora-web-react`:
+
+```sh
+npm run deploy:web
+```
+
+It asks you to type `deploy`, tests and builds an isolated production bundle,
+uploads a new versioned directory, backs up nginx, validates/reloads it and checks
+the served entry, deep link and cleanup worker. Activation errors automatically
+restore the prior configuration. It prints an explicit rollback command.
+Flutter and API routing remain unchanged. Old hashed assets remain available to
+already-open tabs. No old releases are automatically deleted.
+
+Prerequisites: Node 24 LTS (minimum 22.12), dependencies installed with `npm ci`,
+SSH/rsync and the configured `wicchu-server` SSH identity with passwordless sudo.
+The script deploys the current working tree, including uncommitted changes.
+
+```sh
+npm run deploy:web -- --check  # tests/build only: no server access
+npm run deploy:web -- --yes    # deploy without interactive confirmation
+```
+
+Local build artifacts, remote uploads, versioned releases and backups are retained
+for diagnosis/rollback. Review disk usage and prune specific obsolete releases
+manually after confirming no active or rollback route depends on them. Do not edit
+nginx concurrently with activation. Automated checks do not replace authenticated
+workflow validation. Script syntax and local check mode were verified; the new
+activation script has not yet been used for a live deployment.
+
+Use the normal Node environment, then build with explicit public settings:
+
+```sh
+VITE_BASE_PATH=/hexora/ VITE_FLUTTER_URL=https://hexora.dev/hexora-flutter/ npm run build
+```
+
+The default `/hexora-react/` remains for isolated local previews. Do not upload a
+default preview build over production. `VITE_*` settings contain no secrets.
+Production uses existing same-origin `/api`; the Vite development proxy is not
+the production server. The deployed snapshot was built in an isolated temporary
+directory to avoid concurrent development builds changing the uploaded bundle.
+
+Upload future builds to a new versioned directory, verify files, back up the
+current nginx configuration, update its React static paths, run `sudo nginx -t`,
+then reload nginx. Retain prior release assets for open tabs when updating React.
+Do not run Flutter's deployment script to deploy React.
+
+Keep `public/flutter_service_worker.js` at the old worker URL with no-cache
+headers. It retires only former Flutter caches and unregisters itself; it does
+not provide React offline caching. Existing tabs may need a full reload.
+
+## Roll back this cutover
+
+The original Flutter directory was not overwritten. To restore its original routing:
+
+```sh
+ssh wicchu-server 'sudo cp -a /etc/nginx/hexora.pre-react-20261202T220458Z.conf /etc/nginx/sites-enabled/hexora.conf && sudo nginx -t && sudo systemctl reload nginx'
+```
+
+This restores the pre-cutover nginx config, including removal of fallback routing.
+Before a later rollback, compare intervening configuration changes; do not overwrite
+unrelated server work. Versioned React and fallback files are retained, not deleted.
+
+## Validation and limitations
+
+Production-base build/typecheck and 178 unit tests passed. Public HTTP checks:
+React entry/deep link 200, API health 200, unauthenticated profile 401, cleanup
+worker 200/no-cache. Clean Chromium rendered React sign-in on both entry and deep
+link without page/network errors. Flutter fallback rendered its registration UI;
+its legacy plugin asset path was repaired in the fallback copy.
+
+No live credentials were used, and no business writes, email sends or AI requests
+were exercised. Map rendering and full authorized workflow parity remain pending.
+The existing release-note draft remains internal and unapproved.
+
+## Email UX update — 2026-12-02 22:35 UTC
+
+User-authorized deployment via `npm run deploy:web -- --yes` activated
+`/var/www/hexora-react-20261202T223554Z-7fMj2rRa`. The script passed 189 unit tests,
+production build/typecheck, nginx validation and exact-byte entry/deep-link, asset
+and cleanup-worker checks. Mail workflows had 32 desktop/mobile fixture passes.
+
+The first activation safely rolled back after receiving the previous entry during
+nginx's graceful reload. Activation now retries the exact-byte entry check up to
+six times, one second apart; persistent mismatches still roll back. The second
+activation passed. Existing Flutter fallback and API routes remain in place.
+
+Previous configuration (rollback; compare later changes before restoring):
+`/etc/nginx/hexora.before-hexora-react-20261202T223554Z-7fMj2rRa.conf`.
+No live email sends or authenticated business writes were tested.

@@ -1,0 +1,3 @@
+import { defineConfig, devices } from '@playwright/test';
+import base from './playwright.config';
+export default defineConfig({...base,workers:4,outputDir:'/tmp/hexora-toolbar-results',use:{...base.use,baseURL:'http://127.0.0.1:4231/hexora-react/'},projects:[{name:'desktop',use:{...devices['Desktop Chrome'],viewport:{width:1440,height:900}}},{name:'mobile',use:{...devices['iPhone 13'],defaultBrowserType:'chromium'}}],webServer:{command:'npx tsc -b && npx vite build --bypass-lock --outDir /tmp/hexora-toolbar-preview && npm run preview -- --port 4231 --strictPort --bypass-lock --outDir /tmp/hexora-toolbar-preview',url:'http://127.0.0.1:4231/hexora-react/',reuseExistingServer:false}});

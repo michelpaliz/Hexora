@@ -1,0 +1,159 @@
+/* Toolbars adapt to the workspace left after navigation and detail panels. */
+.document-register { container: document-register / inline-size; }
+.document-register .row-link,
+.invoice-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.document-register .row-link svg,
+.invoice-state svg {
+  flex-shrink: 0;
+}
+.invoice-state {
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 12px;
+}
+.invoice-state[data-positive] {
+  color: var(--status-done);
+  background: color-mix(in srgb, var(--status-done) 10%, transparent);
+}
+.invoice-state[data-linked] {
+  color: var(--primary);
+  background: var(--selected-tab);
+}
+.invoice-state[data-error] {
+  color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 10%, transparent);
+}
+/* Per-status document counts inside the register tabs (receipts). */
+.document-register .section-tabs .tab-count {
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: var(--hover);
+  color: var(--muted);
+}
+.document-register .section-tabs [aria-pressed="true"] .tab-count {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+}
+/* One compact control surface; page identity already lives in workspace tabs. */
+.document-register > .invoice-toolbar {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  align-items: center;
+}
+.invoice-toolbar-main,
+.invoice-toolbar-actions,
+.invoice-toolbar-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.invoice-toolbar-main {
+  justify-content: space-between;
+}
+.invoice-toolbar-main > .search {
+  flex: 1 1 220px;
+  min-width: 120px;
+}
+.invoice-toolbar-main > .search input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  min-height: 38px;
+}
+.invoice-toolbar-actions {
+  flex-shrink: 0;
+  gap: 8px;
+}
+.invoice-toolbar-main .section-tabs {
+  min-width: 0;
+  overflow-x: auto;
+}
+.invoice-toolbar-main .section-tabs button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.invoice-toolbar-filters > label:not(.search) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.invoice-toolbar-filters .search {
+  min-width: 160px;
+}
+.invoice-toolbar-filters .search input {
+  width: 100%;
+  min-width: 0;
+}
+.invoice-toolbar-filters :is(input, select) {
+  height: 38px;
+  min-height: 38px;
+}
+.invoice-toolbar-filters input[type="date"] {
+  width: 142px;
+}
+.invoice-toolbar-filters select {
+  width: 112px;
+}
+.invoice-toolbar-filters > .button {
+  flex-shrink: 0;
+}
+.document-register .invoice-body {
+  margin-top: 12px;
+}
+@container document-register (max-width: 1000px) {
+  .invoice-toolbar-filters {
+    flex-wrap: wrap;
+  }
+  .invoice-toolbar-filters .search {
+    flex-basis: 100%;
+  }
+  .invoice-toolbar-filters > label:not(.search) {
+    flex: 1 1 135px;
+  }
+  .invoice-toolbar-filters > label:not(.search) :is(input, select) {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+  }
+}
+@container document-register (max-width: 600px) {
+  .document-register > .invoice-toolbar {
+    padding: 8px;
+  }
+  .invoice-toolbar-main {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .invoice-toolbar-actions {
+    order: -1;
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .invoice-toolbar-main .section-tabs {
+    width: 100%;
+  }
+  .invoice-toolbar-main .section-tabs button {
+    flex: 1;
+    padding-inline: 8px;
+  }
+  .invoice-toolbar-filters > label:not(.search) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .invoice-toolbar-filters .button {
+    align-self: end;
+  }
+}

@@ -1,0 +1,1641 @@
+{
+  "date": "2026-12-03",
+  "scope": "Chromium emulation and API fixtures; not live or physical-device certification",
+  "widths": [
+    320,
+    390,
+    768,
+    1024,
+    1440
+  ],
+  "sections": [
+    {
+      "id": "home",
+      "route": "/",
+      "external": false
+    },
+    {
+      "id": "aiChat",
+      "route": "/aiChat",
+      "external": false
+    },
+    {
+      "id": "premiumPlans",
+      "route": "/premiumPlans",
+      "external": false
+    },
+    {
+      "id": "invoices",
+      "route": "/invoices",
+      "external": false
+    },
+    {
+      "id": "recurringInvoices",
+      "route": "/recurringInvoices",
+      "external": false
+    },
+    {
+      "id": "invoiceSends",
+      "route": "/invoiceSends",
+      "external": false
+    },
+    {
+      "id": "createInvoice",
+      "route": "/createInvoice",
+      "external": false
+    },
+    {
+      "id": "receipts",
+      "route": "/receipts",
+      "external": false
+    },
+    {
+      "id": "recurringReceipts",
+      "route": "/recurringReceipts",
+      "external": false
+    },
+    {
+      "id": "createReceipt",
+      "route": "/createReceipt",
+      "external": false
+    },
+    {
+      "id": "invoiceClients",
+      "route": "/invoiceClients",
+      "external": false
+    },
+    {
+      "id": "proposals",
+      "route": "/proposals",
+      "external": false
+    },
+    {
+      "id": "createProposal",
+      "route": "/createProposal",
+      "external": false
+    },
+    {
+      "id": "proposalTemplates",
+      "route": "/proposalTemplates",
+      "external": false
+    },
+    {
+      "id": "proposalImages",
+      "route": "/proposalImages",
+      "external": false
+    },
+    {
+      "id": "proposalVariables",
+      "route": "/proposalVariables",
+      "external": false
+    },
+    {
+      "id": "presupuestos",
+      "route": "/presupuestos",
+      "external": false
+    },
+    {
+      "id": "createQuotation",
+      "route": "/createQuotation",
+      "external": false
+    },
+    {
+      "id": "convertQuotation",
+      "route": "/convertQuotation",
+      "external": false
+    },
+    {
+      "id": "expenses",
+      "route": "/expenses",
+      "external": false
+    },
+    {
+      "id": "bankImport",
+      "route": "/bankImport",
+      "external": false
+    },
+    {
+      "id": "bank",
+      "route": "/bank",
+      "external": false
+    },
+    {
+      "id": "bankOverview",
+      "route": "/bankOverview",
+      "external": false
+    },
+    {
+      "id": "bankSplit",
+      "route": "/bankSplit",
+      "external": false
+    },
+    {
+      "id": "bankVolume",
+      "route": "/bankVolume",
+      "external": false
+    },
+    {
+      "id": "bankTicket",
+      "route": "/bankTicket",
+      "external": false
+    },
+    {
+      "id": "bankAverageMovement",
+      "route": "/bankAverageMovement",
+      "external": false
+    },
+    {
+      "id": "bankTrends",
+      "route": "/bankTrends",
+      "external": false
+    },
+    {
+      "id": "bankLinked",
+      "route": "/bankLinked",
+      "external": false
+    },
+    {
+      "id": "bankActivity",
+      "route": "/bankActivity",
+      "external": false
+    },
+    {
+      "id": "bankMerchants",
+      "route": "/bankMerchants",
+      "external": false
+    },
+    {
+      "id": "bankComparison",
+      "route": "/bankComparison",
+      "external": false
+    },
+    {
+      "id": "bankStatus",
+      "route": "/bankStatus",
+      "external": false
+    },
+    {
+      "id": "clients",
+      "route": "/clients",
+      "external": false
+    },
+    {
+      "id": "services",
+      "route": "/services",
+      "external": false
+    },
+    {
+      "id": "providers",
+      "route": "/providers",
+      "external": false
+    },
+    {
+      "id": "organizeClients",
+      "route": "/organizeClients",
+      "external": false
+    },
+    {
+      "id": "incomeAnalysis",
+      "route": "/incomeAnalysis",
+      "external": false
+    },
+    {
+      "id": "createClientService",
+      "route": "/createClientService",
+      "external": false
+    },
+    {
+      "id": "workers",
+      "route": "/workers",
+      "external": false
+    },
+    {
+      "id": "calendar",
+      "route": "/calendar",
+      "external": false
+    },
+    {
+      "id": "map",
+      "route": "/map",
+      "external": false
+    },
+    {
+      "id": "quickNotes",
+      "route": "/quickNotes",
+      "external": false
+    },
+    {
+      "id": "businessChat",
+      "route": "/businessChat",
+      "external": false
+    },
+    {
+      "id": "emails",
+      "route": "/emails",
+      "external": false
+    },
+    {
+      "id": "telegram",
+      "route": "/telegram",
+      "external": false
+    },
+    {
+      "id": "notifications",
+      "route": "/notifications",
+      "external": false
+    },
+    {
+      "id": "settings",
+      "route": "/settings",
+      "external": false
+    }
+  ],
+  "exploratory_full_suite": {
+    "startTime": "2026-12-03T09:05:56.899Z",
+    "duration": 983945.051,
+    "expected": 871,
+    "skipped": 5,
+    "unexpected": 90,
+    "flaky": 0
+  },
+  "final_isolated_targeted_suite": {
+    "startTime": "2026-12-03T09:19:04.996Z",
+    "duration": 179936.301,
+    "expected": 57,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "exploratory_failures": [
+    {
+      "file": "bar-position.spec.ts",
+      "test": "main bar moves between viewport edges and retains the saved placement",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCSS(expected) failed\n\nLocator:  locator('.global-bottom-bar').locator('.bottom-business')\nExpected: \"44px\"\nReceived: \"50px\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCSS\" locator('.global-bottom-bar').locator('.bottom-business') with timeout 5000ms\n  - waiting for locator('.global-bottom-bar').locator('.bottom-business')\n    14 × locator resolved to",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "bar-position.spec.ts",
+      "test": "main bar moves between viewport edges and retains the saved placement",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCSS(expected) failed\n\nLocator:  locator('.global-bottom-bar').locator('.bottom-business')\nExpected: \"44px\"\nReceived: \"50px\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCSS\" locator('.global-bottom-bar').locator('.bottom-business') with timeout 5000ms\n  - waiting for locator('.global-bottom-bar').locator('.bottom-business')\n    14 × locator resolved to",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "bar-position.spec.ts",
+      "test": "main bar moves between viewport edges and retains the saved placement",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCSS(expected) failed\n\nLocator:  locator('.global-bottom-bar').locator('.bottom-business')\nExpected: \"44px\"\nReceived: \"50px\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCSS\" locator('.global-bottom-bar').locator('.bottom-business') with timeout 5000ms\n  - waiting for locator('.global-bottom-bar').locator('.bottom-business')\n    14 × locator resolved to",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "column-filters.spec.ts",
+      "test": "shared column filters work across directory and financial tables",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: receipts row\n\nexpect(received).toBe(expected) // Object.is equality\n\nExpected: 44\nReceived: 30\n\n  170 |       expect((await table.locator(\"thead tr\").first().boundingBox())!.height, `${destination} header`).toBe(36);\n  171 |       if (destination !== \"notifications\") {\n> 172 |         // Measure a data row; month group headers have their own height.\n      |                                                          ",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "column-filters.spec.ts",
+      "test": "shared column filters work across directory and financial tables",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCount(expected) failed\n\nLocator:  locator('table').first().locator('tbody tr:not(.invoice-month)')\nExpected: 2\nReceived: 0\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCount\" locator('table').first().locator('tbody tr:not(.invoice-month)') with timeout 5000ms\n  - waiting for locator('table').first().locator('tbody tr:not(.invoice-month)')\n    14 × locator resolved to 0 ",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "column-filters.spec.ts",
+      "test": "shared column filters work across directory and financial tables",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCount(expected) failed\n\nLocator:  locator('table').first().locator('tbody tr:not(.invoice-month)')\nExpected: 2\nReceived: 0\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCount\" locator('table').first().locator('tbody tr:not(.invoice-month)') with timeout 5000ms\n  - waiting for locator('table').first().locator('tbody tr:not(.invoice-month)')\n    14 × locator resolved to 0 ",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "document-detail.spec.ts",
+      "test": "invoices: selection opens summary, lines, history and PDF; navigation and Escape work",
+      "project": "mobile",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('region', { name: 'Document details' }).getByText('Version 1 → 2', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('region', { name: 'Document details' }).getByText('Version 1 → 2', { exact: true }) with timeout 5000ms\n  - waiting for getByRole('region', { name: 'Document details' }).getByText('Vers"
+    },
+    {
+      "file": "document-detail.spec.ts",
+      "test": "receipts: selection opens summary, lines, history and PDF; navigation and Escape work",
+      "project": "mobile",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('region', { name: 'Document details' }).getByText('Version 1 → 2', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('region', { name: 'Document details' }).getByText('Version 1 → 2', { exact: true }) with timeout 5000ms\n  - waiting for getByRole('region', { name: 'Document details' }).getByText('Vers"
+    },
+    {
+      "file": "document-detail.spec.ts",
+      "test": "presupuestos: selection opens summary, lines, history and PDF; navigation and Escape work",
+      "project": "mobile",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('region', { name: 'Document details' }).getByText('Version 1 → 2', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('region', { name: 'Document details' }).getByText('Version 1 → 2', { exact: true }) with timeout 5000ms\n  - waiting for getByRole('region', { name: 'Document details' }).getByText('Vers"
+    },
+    {
+      "file": "document-review.spec.ts",
+      "test": "invoice: shared review, responsive PDF and direct editing preserve document",
+      "project": "tablet",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: expect(locator).toBeHidden() failed\n\nLocator:  locator('.document-editor').locator('.document-review-layout').getByRole('tab', { name: 'PDF', exact: true })\nExpected: hidden\nReceived: visible\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeHidden\" locator('.document-editor').locator('.document-review-layout').getByRole('tab', { name: 'PDF', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').locator('.docume"
+    },
+    {
+      "file": "document-review.spec.ts",
+      "test": "receipt: shared review, responsive PDF and direct editing preserve document",
+      "project": "tablet",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: expect(locator).toBeHidden() failed\n\nLocator:  locator('.document-editor').locator('.document-review-layout').getByRole('tab', { name: 'PDF', exact: true })\nExpected: hidden\nReceived: visible\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeHidden\" locator('.document-editor').locator('.document-review-layout').getByRole('tab', { name: 'PDF', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').locator('.docume"
+    },
+    {
+      "file": "document-review.spec.ts",
+      "test": "quotation: shared review, responsive PDF and direct editing preserve document",
+      "project": "tablet",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: expect(locator).toBeHidden() failed\n\nLocator:  locator('.document-editor').locator('.document-review-layout').getByRole('tab', { name: 'PDF', exact: true })\nExpected: hidden\nReceived: visible\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeHidden\" locator('.document-editor').locator('.document-review-layout').getByRole('tab', { name: 'PDF', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').locator('.docume"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "invoices: create, retain draft, add/remove, save, issue and audited edit",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeDisabled() failed\n\nLocator:  locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\nExpected: disabled\nReceived: enabled\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeDisabled\" locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\u001b[22"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "invoices: create, retain draft, add/remove, save, issue and audited edit",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeDisabled() failed\n\nLocator:  locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\nExpected: disabled\nReceived: enabled\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeDisabled\" locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\u001b[22"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "invoices: create, retain draft, add/remove, save, issue and audited edit",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeDisabled() failed\n\nLocator:  locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\nExpected: disabled\nReceived: enabled\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeDisabled\" locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\u001b[22"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "receipts: create, retain draft, add/remove, save, issue and audited edit",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeDisabled() failed\n\nLocator:  locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\nExpected: disabled\nReceived: enabled\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeDisabled\" locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\u001b[22"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "receipts: create, retain draft, add/remove, save, issue and audited edit",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeDisabled() failed\n\nLocator:  locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\nExpected: disabled\nReceived: enabled\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeDisabled\" locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\u001b[22"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "receipts: create, retain draft, add/remove, save, issue and audited edit",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeDisabled() failed\n\nLocator:  locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\nExpected: disabled\nReceived: enabled\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeDisabled\" locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\u001b[22"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "presupuestos: create, retain draft, add/remove, save, issue and audited edit",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeDisabled() failed\n\nLocator:  locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\nExpected: disabled\nReceived: enabled\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeDisabled\" locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\u001b[22"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "presupuestos: create, retain draft, add/remove, save, issue and audited edit",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeDisabled() failed\n\nLocator:  locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\nExpected: disabled\nReceived: enabled\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeDisabled\" locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\u001b[22"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "presupuestos: create, retain draft, add/remove, save, issue and audited edit",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeDisabled() failed\n\nLocator:  locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\nExpected: disabled\nReceived: enabled\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeDisabled\" locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByRole('button', { name: 'Save draft', exact: true })\u001b[22"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "ambiguous create failure locks resubmission and retains user text",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "ambiguous create failure locks resubmission and retains user text",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "ambiguous create failure locks resubmission and retains user text",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "invoice step three has compact lines, reorder controls and reviewed draft saving",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "invoice step three has compact lines, reorder controls and reviewed draft saving",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "invoice step three has compact lines, reorder controls and reviewed draft saving",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "invoice groups inherit metadata, preserve overrides and round-trip with reviewed AI proposals",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveValue(expected) failed\n\nLocator:  locator('.document-editor').getByLabel('Service date 2', { exact: true })\nExpected: \"2026-12-02\"\nReceived: \"\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveValue\" locator('.document-editor').getByLabel('Service date 2', { exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByLabel('Service date 2', { exact: true })\u001b["
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "invoice groups inherit metadata, preserve overrides and round-trip with reviewed AI proposals",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveValue(expected) failed\n\nLocator:  locator('.document-editor').getByLabel('Service date 2', { exact: true })\nExpected: \"2026-12-02\"\nReceived: \"\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveValue\" locator('.document-editor').getByLabel('Service date 2', { exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByLabel('Service date 2', { exact: true })\u001b["
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "invoice groups inherit metadata, preserve overrides and round-trip with reviewed AI proposals",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveValue(expected) failed\n\nLocator:  locator('.document-editor').getByLabel('Service date 2', { exact: true })\nExpected: \"2026-12-02\"\nReceived: \"\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveValue\" locator('.document-editor').getByLabel('Service date 2', { exact: true }) with timeout 5000ms\n  - waiting for locator('.document-editor').getByLabel('Service date 2', { exact: true })\u001b["
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "receipts edit menu restores existing fields and retains changes across steps",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.document-editor').locator('.hexora-pdf canvas').first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.document-editor').locator('.hexora-pdf canvas').first() with timeout 5000ms\n  - waiting for locator('.document-editor').locator('.hexora-pdf canvas').first()\n\n\n  1308 |  await expect(editor.getByText(\"Documen"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "presupuestos edit menu restores existing fields and retains changes across steps",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.document-editor').locator('.hexora-pdf canvas').first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.document-editor').locator('.hexora-pdf canvas').first() with timeout 5000ms\n  - waiting for locator('.document-editor').locator('.hexora-pdf canvas').first()\n\n\n  1308 |  await expect(editor.getByText(\"Documen"
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "document screens switch by click without reloading and retain their own drafts",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "document screens switch by click without reloading and retain their own drafts",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "documents.spec.ts",
+      "test": "document screens switch by click without reloading and retain their own drafts",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "expense-create.spec.ts",
+      "test": "document, details, review and explicit saving",
+      "project": "desktop",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: expect(locator).toHaveAttribute(expected) failed\n\nLocator: getByRole('link', { name: 'Open PDF', exact: true })\nExpected pattern: /^blob:/\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toHaveAttribute\" getByRole('link', { name: 'Open PDF', exact: true }) with timeout 5000ms\n  - waiting for getByRole('link', { name: 'Open PDF', exact: true })\n\n\n  57 |   await expect(\n  58 |     page.get"
+    },
+    {
+      "file": "expense-create.spec.ts",
+      "test": "uncertain save retains draft and prevents duplicate submission",
+      "project": "desktop",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: expect(locator).toHaveAttribute(expected) failed\n\nLocator: getByRole('link', { name: 'Open PDF', exact: true })\nExpected pattern: /^blob:/\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toHaveAttribute\" getByRole('link', { name: 'Open PDF', exact: true }) with timeout 5000ms\n  - waiting for getByRole('link', { name: 'Open PDF', exact: true })\n\n\n  57 |   await expect(\n  58 |     page.get"
+    },
+    {
+      "file": "income-workflows.spec.ts",
+      "test": "all seven income workflows have native content and confirmation-gated actions",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Monthly' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Monthly' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Monthly' })\n\n\n  53 |   for (const destination of [\"recurringInvoices\", \"recurringReceipts\"]) {\n  54 |     await page.goto(\"./\" + desti"
+    },
+    {
+      "file": "income-workflows.spec.ts",
+      "test": "all seven income workflows have native content and confirmation-gated actions",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Monthly' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Monthly' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Monthly' })\n\n\n  53 |   for (const destination of [\"recurringInvoices\", \"recurringReceipts\"]) {\n  54 |     await page.goto(\"./\" + desti"
+    },
+    {
+      "file": "income-workflows.spec.ts",
+      "test": "all seven income workflows have native content and confirmation-gated actions",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Monthly' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Monthly' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Monthly' })\n\n\n  53 |   for (const destination of [\"recurringInvoices\", \"recurringReceipts\"]) {\n  54 |     await page.goto(\"./\" + desti"
+    },
+    {
+      "file": "income-workflows.spec.ts",
+      "test": "recurring receipts readable list, search and pagination in es",
+      "project": "desktop",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: true\nReceived: false\n\n  150 |     await page.screenshot({ path: info.outputPath(`recurring-${locale}.png`) });\n  151 |     await page.setViewportSize({ width: 320, height: 900 });\n> 152 |     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);\n      |                                                       "
+    },
+    {
+      "file": "income-workflows.spec.ts",
+      "test": "recurring receipts readable list, search and pagination in en",
+      "project": "desktop",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: true\nReceived: false\n\n  150 |     await page.screenshot({ path: info.outputPath(`recurring-${locale}.png`) });\n  151 |     await page.setViewportSize({ width: 320, height: 900 });\n> 152 |     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);\n      |                                                       "
+    },
+    {
+      "file": "income.spec.ts",
+      "test": "income keeps every contextual submenu and restores collapsed sections",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.split-context')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.split-context') with timeout 5000ms\n  - waiting for locator('.split-context')\n\n\n  41 |   const heading = page.locator(\".invoice-page > .page-heading\");\n  42 |   const wide = page.viewportSize()!.width >= 1100;\n> 43 |   if (wide) await expect(page.l",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "income.spec.ts",
+      "test": "income keeps every contextual submenu and restores collapsed sections",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.invoice-page > .page-heading').locator('.module-tools')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.invoice-page > .page-heading').locator('.module-tools') with timeout 5000ms\n  - waiting for locator('.invoice-page > .page-heading').locator('.module-tools')\n\n\n  42 |   const wide = page.viewportSize()!.width",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "income.spec.ts",
+      "test": "income keeps every contextual submenu and restores collapsed sections",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.invoice-page > .page-heading').locator('.module-tools')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.invoice-page > .page-heading').locator('.module-tools') with timeout 5000ms\n  - waiting for locator('.invoice-page > .page-heading').locator('.module-tools')\n\n\n  42 |   const wide = page.viewportSize()!.width",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "main-menu.spec.ts",
+      "test": "all navigation destinations remain available in the tree",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCount(expected) failed\n\nLocator:  locator('.navigation-tree').locator('button:not([aria-expanded])')\nExpected: 31\nReceived: 32\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCount\" locator('.navigation-tree').locator('button:not([aria-expanded])') with timeout 5000ms\n  - waiting for locator('.navigation-tree').locator('button:not([aria-expanded])')\n    14 × locator resolv",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "main-menu.spec.ts",
+      "test": "all navigation destinations remain available in the tree",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCount(expected) failed\n\nLocator:  locator('.navigation-tree').locator('button:not([aria-expanded])')\nExpected: 31\nReceived: 32\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCount\" locator('.navigation-tree').locator('button:not([aria-expanded])') with timeout 5000ms\n  - waiting for locator('.navigation-tree').locator('button:not([aria-expanded])')\n    14 × locator resolv",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "main-menu.spec.ts",
+      "test": "all navigation destinations remain available in the tree",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCount(expected) failed\n\nLocator:  locator('.navigation-tree').locator('button:not([aria-expanded])')\nExpected: 31\nReceived: 32\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCount\" locator('.navigation-tree').locator('button:not([aria-expanded])') with timeout 5000ms\n  - waiting for locator('.navigation-tree').locator('button:not([aria-expanded])')\n    14 × locator resolv",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "mobile-sections.spec.ts",
+      "test": "all registered sections contain their layout at 1024px",
+      "project": "tablet",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: invoices: workspace horizontal overflow\n\nexpect(received).toBeLessThanOrEqual(expected)\n\nExpected: <= 777\nReceived:    778\n\n  118 |         expect\n  119 |           .soft(overflow.scroll, `${node.id}: workspace horizontal overflow`)\n> 120 |           .toBeLessThanOrEqual(overflow.width + 1);\n      |            ^\n  121 |         expect\n  122 |           .soft(overflow.right, `${node.id}: outside viewport`)\n  123 | "
+    },
+    {
+      "file": "mobile-sections.spec.ts",
+      "test": "all registered sections contain their layout at 1024px",
+      "project": "mobile",
+      "passed_in_targeted_rerun": true,
+      "error": "Error: invoices: workspace horizontal overflow\n\nexpect(received).toBeLessThanOrEqual(expected)\n\nExpected: <= 777\nReceived:    778\n\n  118 |         expect\n  119 |           .soft(overflow.scroll, `${node.id}: workspace horizontal overflow`)\n> 120 |           .toBeLessThanOrEqual(overflow.width + 1);\n      |            ^\n  121 |         expect\n  122 |           .soft(overflow.right, `${node.id}: outside viewport`)\n  123 | "
+    },
+    {
+      "file": "premium.spec.ts",
+      "test": "premium shows actual terms and flags, restores tabs and isolates businesses",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Premium features', exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Premium features', exact: true }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Premium features', exact: true })\n\n\n  25 |   await fixture(page);\n  26 |   await page.goto",
+      "passed_in_settings_premium_sending_rerun": true
+    },
+    {
+      "file": "premium.spec.ts",
+      "test": "premium shows actual terms and flags, restores tabs and isolates businesses",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Premium features', exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Premium features', exact: true }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Premium features', exact: true })\n\n\n  25 |   await fixture(page);\n  26 |   await page.goto",
+      "passed_in_settings_premium_sending_rerun": true
+    },
+    {
+      "file": "premium.spec.ts",
+      "test": "premium shows actual terms and flags, restores tabs and isolates businesses",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Premium features', exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Premium features', exact: true }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Premium features', exact: true })\n\n\n  25 |   await fixture(page);\n  26 |   await page.goto",
+      "passed_in_settings_premium_sending_rerun": true
+    },
+    {
+      "file": "proposals.spec.ts",
+      "test": "quotation variables preserve automatic fields, issued reasons and scoped drafts",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "proposals.spec.ts",
+      "test": "quotation variables preserve automatic fields, issued reasons and scoped drafts",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "proposals.spec.ts",
+      "test": "quotation variables preserve automatic fields, issued reasons and scoped drafts",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "proposals.spec.ts",
+      "test": "quotation variables reject foreign responses and hide writes for readers",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "proposals.spec.ts",
+      "test": "quotation variables reject foreign responses and hide writes for readers",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "proposals.spec.ts",
+      "test": "quotation variables reject foreign responses and hide writes for readers",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "proposals.spec.ts",
+      "test": "quotation row menu opens the document editor and variable failures retain edits",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "proposals.spec.ts",
+      "test": "quotation row menu opens the document editor and variable failures retain edits",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "proposals.spec.ts",
+      "test": "quotation row menu opens the document editor and variable failures retain edits",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "quick-settings.spec.ts",
+      "test": "quick preferences persist layout, bar, appearance and language with recoverable errors",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded.",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "quick-settings.spec.ts",
+      "test": "quick preferences persist layout, bar, appearance and language with recoverable errors",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded.",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "quick-settings.spec.ts",
+      "test": "quick preferences persist layout, bar, appearance and language with recoverable errors",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded.",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "recurrences.spec.ts",
+      "test": "recurrence header menus combine with existing list filters",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCSS(expected) failed\n\nLocator:  locator('.series-list-table tbody tr').first().locator('td').first()\nExpected: \"6px\"\nReceived: \"5px\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCSS\" locator('.series-list-table tbody tr').first().locator('td').first() with timeout 5000ms\n  - waiting for locator('.series-list-table tbody tr').first().locator('td').first()\n\u001b",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "sending.spec.ts",
+      "test": "groups, reviews and sends only eligible invoices",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveAttribute(expected) failed\n\nLocator: getByRole('dialog').getByRole('link', { name: 'Open PDF in another tab · 001' })\nExpected pattern: /^blob:/\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toHaveAttribute\" getByRole('dialog').getByRole('link', { name: 'Open PDF in another tab · 001' }) with timeout 5000ms\n  - waiting for getByRole('dialog').getByRole('link', { name: ",
+      "passed_in_settings_premium_sending_rerun": true
+    },
+    {
+      "file": "sending.spec.ts",
+      "test": "groups, reviews and sends only eligible invoices",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveAttribute(expected) failed\n\nLocator: getByRole('dialog').getByRole('link', { name: 'Open PDF in another tab · 001' })\nExpected pattern: /^blob:/\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toHaveAttribute\" getByRole('dialog').getByRole('link', { name: 'Open PDF in another tab · 001' }) with timeout 5000ms\n  - waiting for getByRole('dialog').getByRole('link', { name: ",
+      "passed_in_settings_premium_sending_rerun": true
+    },
+    {
+      "file": "sending.spec.ts",
+      "test": "groups, reviews and sends only eligible invoices",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveAttribute(expected) failed\n\nLocator: getByRole('dialog').getByRole('link', { name: 'Open PDF in another tab · 001' })\nExpected pattern: /^blob:/\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toHaveAttribute\" getByRole('dialog').getByRole('link', { name: 'Open PDF in another tab · 001' }) with timeout 5000ms\n  - waiting for getByRole('dialog').getByRole('link', { name: ",
+      "passed_in_settings_premium_sending_rerun": true
+    },
+    {
+      "file": "settings.spec.ts",
+      "test": "settings mirrors workspace controls and preserves business scope without writes",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.settings-page').getByRole('heading', { name: 'Settings', exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.settings-page').getByRole('heading', { name: 'Settings', exact: true }) with timeout 5000ms\n  - waiting for locator('.settings-page').getByRole('heading', { name: 'Settings', exact: true })\n\n\n",
+      "passed_in_settings_premium_sending_rerun": true
+    },
+    {
+      "file": "settings.spec.ts",
+      "test": "settings mirrors workspace controls and preserves business scope without writes",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.settings-page').getByRole('heading', { name: 'Settings', exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.settings-page').getByRole('heading', { name: 'Settings', exact: true }) with timeout 5000ms\n  - waiting for locator('.settings-page').getByRole('heading', { name: 'Settings', exact: true })\n\n\n",
+      "passed_in_settings_premium_sending_rerun": true
+    },
+    {
+      "file": "settings.spec.ts",
+      "test": "settings mirrors workspace controls and preserves business scope without writes",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.settings-page').getByRole('heading', { name: 'Settings', exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.settings-page').getByRole('heading', { name: 'Settings', exact: true }) with timeout 5000ms\n  - waiting for locator('.settings-page').getByRole('heading', { name: 'Settings', exact: true })\n\n\n",
+      "passed_in_settings_premium_sending_rerun": true
+    },
+    {
+      "file": "worker-migration.spec.ts",
+      "test": "Flutter worker layout, partner classification, monthly hours and retained editing",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.workers-panel').getByText('Garden work')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.workers-panel').getByText('Garden work') with timeout 5000ms\n  - waiting for locator('.workers-panel').getByText('Garden work')\n\n\n  155 |   await page.locator(\".workers-directory\").getByRole(\"button\", { name: /^More actions"
+    },
+    {
+      "file": "worker-migration.spec.ts",
+      "test": "Flutter worker layout, partner classification, monthly hours and retained editing",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.workers-panel').getByText('Garden work')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.workers-panel').getByText('Garden work') with timeout 5000ms\n  - waiting for locator('.workers-panel').getByText('Garden work')\n\n\n  155 |   await page.locator(\".workers-directory\").getByRole(\"button\", { name: /^More actions"
+    },
+    {
+      "file": "worker-migration.spec.ts",
+      "test": "Flutter worker layout, partner classification, monthly hours and retained editing",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.workers-panel').getByText('Garden work')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.workers-panel').getByText('Garden work') with timeout 5000ms\n  - waiting for locator('.workers-panel').getByText('Garden work')\n\n\n  155 |   await page.locator(\".workers-directory\").getByRole(\"button\", { name: /^More actions"
+    },
+    {
+      "file": "workers.spec.ts",
+      "test": "workers search beyond page one, retain filters and isolate businesses",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "workspace-tabs.spec.ts",
+      "test": "workspace tabs match Flutter controls and remain keyboard accessible",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded.",
+      "passed_in_continued_rerun": true
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "business chat allows members, loads history and hides deleted content",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveAttribute(expected) failed\n\nLocator: getByRole('button', { name: 'General', exact: true })\nExpected: \"true\"\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toHaveAttribute\" getByRole('button', { name: 'General', exact: true }) with timeout 5000ms\n  - waiting for getByRole('button', { name: 'General', exact: true })\n\n\n  81 |   await page.getByRole(\"tab\", { name: \"Hom"
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "providers search, paginate and retain their read-only details",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "providers search, paginate and retain their read-only details",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "providers search, paginate and retain their read-only details",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "API contract fixture: list, filter, selection, pagination and responsive canvas",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCount(expected) failed\n\nLocator:  locator('tbody tr')\nExpected: 50\nReceived: 51\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCount\" locator('tbody tr') with timeout 5000ms\n  - waiting for locator('tbody tr')\n    14 × locator resolved to 51 elements\n       - unexpected value \"51\"\n\n\n  355 |     .click();\n  356 |   await expect(page.getByRole(\"table\")).toBeVi"
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "API contract fixture: list, filter, selection, pagination and responsive canvas",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCount(expected) failed\n\nLocator:  locator('tbody tr')\nExpected: 50\nReceived: 51\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCount\" locator('tbody tr') with timeout 5000ms\n  - waiting for locator('tbody tr')\n    14 × locator resolved to 51 elements\n       - unexpected value \"51\"\n\n\n  355 |     .click();\n  356 |   await expect(page.getByRole(\"table\")).toBeVi"
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "API contract fixture: list, filter, selection, pagination and responsive canvas",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Error: expect(locator).toHaveCount(expected) failed\n\nLocator:  locator('tbody tr')\nExpected: 50\nReceived: 51\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveCount\" locator('tbody tr') with timeout 5000ms\n  - waiting for locator('tbody tr')\n    14 × locator resolved to 51 elements\n       - unexpected value \"51\"\n\n\n  355 |     .click();\n  356 |   await expect(page.getByRole(\"table\")).toBeVi"
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "PDF action uses authenticated endpoint and downloads only on request",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "PDF action uses authenticated endpoint and downloads only on request",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "PDF action uses authenticated endpoint and downloads only on request",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "Spanish, dark surfaces and keyboard tab navigation",
+      "project": "desktop",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "Spanish, dark surfaces and keyboard tab navigation",
+      "project": "tablet",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    },
+    {
+      "file": "workspace.spec.ts",
+      "test": "Spanish, dark surfaces and keyboard tab navigation",
+      "project": "mobile",
+      "passed_in_targeted_rerun": false,
+      "error": "Test timeout of 30000ms exceeded."
+    }
+  ],
+  "continued_workflow_audit": {
+    "date": "2026-12-03",
+    "scope": "Current production build; Chromium desktop, touch-tablet and phone with API fixtures. Test maintenance only; no application behavior changed.",
+    "runs": [
+      {
+        "startTime": "2026-12-03T09:30:18.808Z",
+        "duration": 60856.479999999996,
+        "expected": 73,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      {
+        "startTime": "2026-12-03T09:31:34.101Z",
+        "duration": 14366.381,
+        "expected": 9,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      {
+        "startTime": "2026-12-03T09:32:11.542Z",
+        "duration": 7479.317,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    ],
+    "latest_outcomes": [
+      {
+        "file": "bar-position.spec.ts",
+        "test": "main bar moves between viewport edges and retains the saved placement",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "bar-position.spec.ts",
+        "test": "main bar moves between viewport edges and retains the saved placement",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "bar-position.spec.ts",
+        "test": "main bar moves between viewport edges and retains the saved placement",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "bar-position.spec.ts",
+        "test": "main bar applies locally despite save failure and retries an empty acknowledgement",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "bar-position.spec.ts",
+        "test": "main bar applies locally despite save failure and retries an empty acknowledgement",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "bar-position.spec.ts",
+        "test": "main bar applies locally despite save failure and retries an empty acknowledgement",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "bar-position.spec.ts",
+        "test": "main bar applies locally despite load failure and retries an empty acknowledgement",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "bar-position.spec.ts",
+        "test": "main bar applies locally despite load failure and retries an empty acknowledgement",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "bar-position.spec.ts",
+        "test": "main bar applies locally despite load failure and retries an empty acknowledgement",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "column-filters.spec.ts",
+        "test": "column menus filter, sort, clear, retain tabs and isolate business state",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "column-filters.spec.ts",
+        "test": "column menus filter, sort, clear, retain tabs and isolate business state",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "column-filters.spec.ts",
+        "test": "column menus filter, sort, clear, retain tabs and isolate business state",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "column-filters.spec.ts",
+        "test": "shared column filters work across directory and financial tables",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "column-filters.spec.ts",
+        "test": "shared column filters work across directory and financial tables",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "column-filters.spec.ts",
+        "test": "shared column filters work across directory and financial tables",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "column-filters.spec.ts",
+        "test": "issued invoice header filters combine values and date ranges without including drafts",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "column-filters.spec.ts",
+        "test": "issued invoice header filters combine values and date ranges without including drafts",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "column-filters.spec.ts",
+        "test": "issued invoice header filters combine values and date ranges without including drafts",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "income.spec.ts",
+        "test": "income tree preserves branch state across compact mode, navigation and reload",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "income.spec.ts",
+        "test": "income tree preserves branch state across compact mode, navigation and reload",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "income.spec.ts",
+        "test": "income tree preserves branch state across compact mode, navigation and reload",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "main-menu.spec.ts",
+        "test": "all navigation destinations remain available in the tree",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "main-menu.spec.ts",
+        "test": "all navigation destinations remain available in the tree",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "main-menu.spec.ts",
+        "test": "all navigation destinations remain available in the tree",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "quick-settings.spec.ts",
+        "test": "quick preferences preserve the tree and persist bar, appearance and language with recoverable errors",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "quick-settings.spec.ts",
+        "test": "quick preferences preserve the tree and persist bar, appearance and language with recoverable errors",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "quick-settings.spec.ts",
+        "test": "quick preferences preserve the tree and persist bar, appearance and language with recoverable errors",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "recurrence header menus combine with existing list filters",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "recurrence header menus combine with existing list filters",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "recurrence header menus combine with existing list filters",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "existing recurrence opens the rule editor and retains changes across history tabs",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "existing recurrence opens the rule editor and retains changes across history tabs",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "existing recurrence opens the rule editor and retains changes across history tabs",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "recurrence table filters client, status and frequency and shows real details",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "recurrence table filters client, status and frequency and shows real details",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "recurrence table filters client, status and frequency and shows real details",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "create requires a current server preview, confirms and saves once",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "create requires a current server preview, confirms and saves once",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "create requires a current server preview, confirms and saves once",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "preview and uncertain-save errors retain the form and block duplicate writes",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "preview and uncertain-save errors retain the form and block duplicate writes",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "preview and uncertain-save errors retain the form and block duplicate writes",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "editing checks conflicts and status changes require confirmation",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "editing checks conflicts and status changes require confirmation",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "editing checks conflicts and status changes require confirmation",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "read-only users cannot create or change series; foreign data fails closed",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "read-only users cannot create or change series; foreign data fails closed",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "read-only users cannot create or change series; foreign data fails closed",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "draft survives tab changes and Spanish dark mode remains usable",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "draft survives tab changes and Spanish dark mode remains usable",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "draft survives tab changes and Spanish dark mode remains usable",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "save edits, generate only the chosen series, and cancel with confirmation",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "save edits, generate only the chosen series, and cancel with confirmation",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "save edits, generate only the chosen series, and cancel with confirmation",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "recurrence selection opens a dismissible dialog and the wizard preserves step values",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "recurrence selection opens a dismissible dialog and the wizard preserves step values",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "recurrence selection opens a dismissible dialog and the wizard preserves step values",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "row actions edit the latest series and remove only future occurrences",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "row actions edit the latest series and remove only future occurrences",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "row actions edit the latest series and remove only future occurrences",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "failed row removal retains the series and prevents an automatic retry",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "failed row removal retains the series and prevents an automatic retry",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "failed row removal retains the series and prevents an automatic retry",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "read-only list hides edit and remove actions",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "read-only list hides edit and remove actions",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "read-only list hides edit and remove actions",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "row editing loads current values and stale removal makes no write",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "row editing loads current values and stale removal makes no write",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "row editing loads current values and stale removal makes no write",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "shared density keeps rows compact, multiline content visible and menus accessible",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "shared density keeps rows compact, multiline content visible and menus accessible",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "recurrences.spec.ts",
+        "test": "shared density keeps rows compact, multiline content visible and menus accessible",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "workspace-tabs.spec.ts",
+        "test": "workspace tabs match Flutter controls and remain keyboard accessible",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "workspace-tabs.spec.ts",
+        "test": "workspace tabs match Flutter controls and remain keyboard accessible",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "workspace-tabs.spec.ts",
+        "test": "workspace tabs match Flutter controls and remain keyboard accessible",
+        "project": "mobile",
+        "status": "expected"
+      }
+    ],
+    "unique_checks_passed": 75,
+    "additional_exploratory_failures_cleared": 17,
+    "exploratory_failures_not_recertified": 61
+  },
+  "settings_premium_sending_audit": {
+    "date": "2026-12-03",
+    "scope": "Chromium desktop/tablet/phone fixtures and current production build; test-only maintenance, no live mail sent.",
+    "runs": [
+      {
+        "startTime": "2026-12-03T09:36:03.749Z",
+        "duration": 41711.876,
+        "expected": 20,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      {
+        "startTime": "2026-12-03T09:37:13.711Z",
+        "duration": 10098.067,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    ],
+    "latest_outcomes": [
+      {
+        "file": "premium.spec.ts",
+        "test": "premium shows actual terms and flags, restores tabs and isolates businesses",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "premium.spec.ts",
+        "test": "premium shows actual terms and flags, restores tabs and isolates businesses",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "premium.spec.ts",
+        "test": "premium shows actual terms and flags, restores tabs and isolates businesses",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "premium.spec.ts",
+        "test": "premium direct links preserve the existing admin visibility guard",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "premium.spec.ts",
+        "test": "premium direct links preserve the existing admin visibility guard",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "premium.spec.ts",
+        "test": "premium direct links preserve the existing admin visibility guard",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "quick-settings.spec.ts",
+        "test": "quick preferences preserve the tree and persist bar, appearance and language with recoverable errors",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "quick-settings.spec.ts",
+        "test": "quick preferences preserve the tree and persist bar, appearance and language with recoverable errors",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "quick-settings.spec.ts",
+        "test": "quick preferences preserve the tree and persist bar, appearance and language with recoverable errors",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "sending.spec.ts",
+        "test": "groups, reviews and sends only eligible invoices",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "sending.spec.ts",
+        "test": "groups, reviews and sends only eligible invoices",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "sending.spec.ts",
+        "test": "groups, reviews and sends only eligible invoices",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "sending.spec.ts",
+        "test": "pending send result is not success and cannot be resubmitted",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "sending.spec.ts",
+        "test": "pending send result is not success and cannot be resubmitted",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "sending.spec.ts",
+        "test": "pending send result is not success and cannot be resubmitted",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "sending.spec.ts",
+        "test": "denied user cannot enter sending workflow",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "sending.spec.ts",
+        "test": "denied user cannot enter sending workflow",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "sending.spec.ts",
+        "test": "denied user cannot enter sending workflow",
+        "project": "mobile",
+        "status": "expected"
+      },
+      {
+        "file": "settings.spec.ts",
+        "test": "settings mirrors workspace controls and preserves business scope without business-data writes",
+        "project": "desktop",
+        "status": "expected"
+      },
+      {
+        "file": "settings.spec.ts",
+        "test": "settings mirrors workspace controls and preserves business scope without business-data writes",
+        "project": "tablet",
+        "status": "expected"
+      },
+      {
+        "file": "settings.spec.ts",
+        "test": "settings mirrors workspace controls and preserves business scope without business-data writes",
+        "project": "mobile",
+        "status": "expected"
+      }
+    ],
+    "unique_checks_passed": 21,
+    "additional_exploratory_failures_cleared": 9,
+    "exploratory_failures_not_recertified": 52
+  },
+  "production_deployment": {
+    "date": "2026-12-03",
+    "release": "hexora-react-20261203T094459Z-p3cCBBtz",
+    "url": "https://hexora.dev/hexora/",
+    "source_snapshot": "/tmp/hexora-release-responsive-7d8hma04",
+    "source_manifest": "/tmp/hexora-release-source-manifest.json",
+    "unit_tests": {
+      "passed": 227,
+      "skipped": 1
+    },
+    "production_path_browser_checks": {
+      "startTime": "2026-12-03T09:39:56.129Z",
+      "duration": 272208.49600000004,
+      "expected": 64,
+      "skipped": 2,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "public_asset_layout_checks": {
+      "startTime": "2026-12-03T09:45:20.777Z",
+      "duration": 130063.7,
+      "expected": 5,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "public_asset_checks": [
+      {
+        "path": "index.html",
+        "status": 200,
+        "sha256": "c821800eef87e6c64fe40ff4ec7c8b1e0f9357b13cd5131b3795f9f6462b8265",
+        "cache_control": "no-cache, no-store, must-revalidate"
+      },
+      {
+        "path": "flutter_service_worker.js",
+        "status": 200,
+        "sha256": "81470d06634050a8628e72cff265111f30968b1baf7c597f8373c90ce5cf6a89",
+        "cache_control": "no-cache, no-store, must-revalidate"
+      },
+      {
+        "path": "assets/index-DaymWz45.js",
+        "status": 200,
+        "sha256": "f8fbdc672e3a11e6e1f1d70d40906f374a07768653d0a3133df725757d16f11b",
+        "cache_control": "max-age=604800"
+      },
+      {
+        "path": "assets/index-c3qdi2hG.css",
+        "status": 200,
+        "sha256": "8f4226f40a62522176ad8aab8f6d62be42e82e6ce8baeb065d98ff908f371f40",
+        "cache_control": "max-age=604800"
+      }
+    ],
+    "layout_coverage": {
+      "sections": 48,
+      "widths": [
+        320,
+        390,
+        768,
+        1024,
+        1440
+      ],
+      "predeploy_profiles": [
+        "desktop",
+        "tablet",
+        "mobile"
+      ],
+      "public_site_profiles": [
+        "desktop"
+      ],
+      "api_data": "mocked; no customer records changed"
+    },
+    "remaining_historical_workflow_checks": 52,
+    "announcement_status": "draft",
+    "deployment_log": "/tmp/hexora-responsive-production-deploy.log",
+    "nginx_backup": "/etc/nginx/hexora.before-hexora-react-20261203T094459Z-p3cCBBtz.conf"
+  }
+}
