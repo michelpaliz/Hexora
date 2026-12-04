@@ -37,7 +37,8 @@ test("welcome requires explicit selection and supports search, favorites and ret
   await page.getByRole("button", { name: "Two", exact: true }).click();
   await expect(page.locator(".business-home")).toBeVisible();
   expect([...new Set(permissions)]).toEqual(["/api/groups/business2/permissions"]);
-  await page.getByRole("button", { name: "Businesses", exact: true }).click();
+  if (await page.getByRole("button", {name:"More actions",exact:true}).isVisible()) await page.getByRole("button", {name:"More actions",exact:true}).click();
+  await page.getByRole("button", { name: "Back to businesses", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Select a business", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "One", exact: true }).click();
   await expect(page.getByLabel("Business", { exact: true })).toHaveValue("business1");
@@ -61,6 +62,7 @@ test("user and business photos render with safe fallbacks across business change
   await expect(page.getByRole("button", {name:"One", exact:true}).locator("img")).toBeVisible();
   await expect(page.getByRole("button", {name:"Two", exact:true}).locator(".welcome-business-icon svg")).toBeVisible();
   await page.getByRole("button", {name:"One", exact:true}).click();
+  if (await page.getByRole("button", {name:"More actions",exact:true}).isVisible()) await page.getByRole("button", {name:"More actions",exact:true}).click();
   await expect(page.locator(".bottom-avatar img")).toBeVisible();
   await expect(page.locator(".bottom-business-photo img")).toBeVisible();
   await page.getByLabel("Business", {exact:true}).selectOption("business2");
@@ -98,4 +100,34 @@ test("business picker offers clear search, recoverable favorites and keyboard se
   await page.keyboard.press("Enter");
   await expect(page.locator(".business-home")).toBeVisible();
   expect([...new Set(permissions)]).toEqual(["/api/groups/business1/permissions"]);
+});
+
+test("compact welcome keeps business selection first and unique actions accessible", async ({page}) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await login(page);
+  await expect(page.locator(".welcome-promo")).toHaveCount(0);
+  await expect(page.getByRole("link", {name:"My profile",exact:true})).toHaveCount(1);
+  await expect(page.getByRole("link", {name:"My profile",exact:true})).toHaveAttribute("href", /#\/profile-details$/);
+  expect(await page.locator(".welcome-primary > section").first().getAttribute("id")).toBe("business-picker");
+  for(const width of [320,360,375,390,414,430,768,1024,1440]) {
+    await page.setViewportSize({width,height:900});
+    await expect(page.getByRole("button", {name:"Create group",exact:true})).toBeVisible();
+    expect(await page.locator(".welcome-page").evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    expect((await page.locator(".welcome-star").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.screenshot({path:test.info().outputPath("welcome-compact-desktop.png"),fullPage:true,animations:"disabled"});
+  await page.getByLabel("Language",{exact:true}).selectOption("es");
+  await expect(page.getByRole("link",{name:"Mi perfil",exact:true})).toBeVisible();
+  await page.setViewportSize({width:320,height:740});
+  await page.evaluate(()=>document.documentElement.setAttribute("data-theme","dark"));
+  await page.screenshot({path:test.info().outputPath("welcome-compact-mobile-dark.png"),fullPage:true,animations:"disabled"});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  expect(await page.locator(".welcome-star").first().evaluate(el=>getComputedStyle(el).transitionDuration)).toBe("0s");
+  for(const target of ["#business-picker", "#welcome-news", "#welcome-help"]) {
+    await page.locator(`.welcome-nav nav a[href="${target}"]`).click();
+    await expect(page.locator(target)).toBeInViewport();
+  }
+  expect(errors).toEqual([]);
 });

@@ -2861,3 +2861,12 @@ se conservan la confirmación y la protección frente a propuestas desactualizad
 Verification: four desktop/mobile fixture checks passed for long proposals,
 confirmation cancellation, apply-and-edit, editable descriptions and stale proposals.
 Deployed through the authorized script at 2026-12-03 18:43 UTC; 274 unit tests, TypeScript, build and deployment health checks passed. No new announcement published.
+
+
+## Welcome workspace refinement — 2026-12-04
+
+EN: Business selection now leads the welcome screen, with compact navigation, search and favourites. The oversized promotional card and duplicate Home/business shortcuts are removed. A single My profile action and group creation remain readily available. News and help remain accessible. Shared surfaces, icon sizing, 200 ms colour transitions, reduced-motion support and mobile safe-area spacing keep the experience consistent across devices without changing authentication, permissions, selection or API behavior.
+
+ES: La selección de negocio pasa a ser la tarea principal de la bienvenida, con navegación, búsqueda y favoritos compactos. Se eliminan la tarjeta promocional grande y los accesos duplicados a Inicio y negocios. Mi perfil y Crear grupo siguen accesibles. Se mantienen las novedades y la ayuda. Las superficies compartidas, los iconos coherentes, las transiciones de color de 200 ms, el movimiento reducido y los márgenes seguros móviles mantienen la coherencia sin cambiar autenticación, permisos, selección ni API.
+
+Verification: production build and 24 desktop/mobile browser fixture checks passed. Coverage includes search, favourites, explicit selection and return, photos/fallbacks, group creation safeguards, English/Spanish, dark mode, reduced motion and widths 320/360/375/390/414/430/768/1024/1440 px. No live business writes. Deployment pending; announcement remains draft. Physical-device/keyboard verification remains outside this browser-emulation scope.

@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import {
   Building2,
-  House,
   Megaphone,
   Search,
   Star,
@@ -107,10 +106,6 @@ export default function Welcome({
           Hexora
         </a>
         <nav aria-label={t("menu")}>
-          <a href="#welcome-top">
-            <House size={18} />
-            {t("home")}
-          </a>
           <a href="#business-picker">
             <Building2 size={18} />
             {t("chooseBusiness")}
@@ -145,7 +140,7 @@ export default function Welcome({
           />
           <div>
             <h1>
-              <Sunrise size={24} aria-hidden="true" /> {t(greeting)}, {name}
+              <Sunrise size={20} aria-hidden="true" /> {t(greeting)}, {name}
             </h1>
             <p>
               {new Intl.DateTimeFormat(locale, { dateStyle: "full" }).format(
@@ -156,48 +151,6 @@ export default function Welcome({
         </section>
         <div className="welcome-columns">
           <div className="welcome-primary">
-            <section id="welcome-news" className="welcome-panel">
-              <h2>
-                <Megaphone size={22} aria-hidden="true" />
-                {t("welcomeNews")}
-              </h2>
-              {news.isPending ? (
-                <State>{t("loading")}</State>
-              ) : news.isError ? (
-                <State error>
-                  {t("error")}
-                  <Button variant="ghost" onClick={() => void news.refetch()}>
-                    {t("retry")}
-                  </Button>
-                </State>
-              ) : !news.data.announcements.length ? (
-                <p>{t("welcomeNoNews")}</p>
-              ) : (
-                <div className="welcome-news-grid">
-                  {news.data.announcements.map((item, index) => (
-                    <article className="welcome-news-item" key={index}>
-                      <Megaphone size={24} aria-hidden="true" />
-                      <h3>{item.title}</h3>
-                      <p>{item.description}</p>
-                      {item.content && (
-                        <details>
-                          <summary>{t("select")}</summary>
-                          <p>{item.content}</p>
-                        </details>
-                      )}
-                      {item.publishedAt &&
-                        Number.isFinite(Date.parse(item.publishedAt)) && (
-                          <time dateTime={item.publishedAt}>
-                            {new Intl.DateTimeFormat(locale, {
-                              dateStyle: "medium",
-                            }).format(new Date(item.publishedAt))}
-                          </time>
-                        )}
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
             <section
               id="business-picker"
               className="business-picker"
@@ -205,7 +158,7 @@ export default function Welcome({
             >
               <header className="business-picker-heading">
                 <span className="business-picker-symbol">
-                  <Building2 size={24} aria-hidden="true" />
+                  <Building2 size={20} aria-hidden="true" />
                 </span>
                 <div>
                   <h2 id="business-picker-title">{t("selectBusiness")}</h2>
@@ -295,7 +248,7 @@ export default function Welcome({
                           name={business.name}
                           photoUrl={business.photoUrl}
                           fit="contain"
-                          fallback={<Building2 size={24} />}
+                          fallback={<Building2 size={20} />}
                         />
                         <span className="welcome-business-copy">
                           <strong>{business.name}</strong>
@@ -378,18 +331,50 @@ export default function Welcome({
                 </div>
               )}
             </section>
+            <section id="welcome-news" className="welcome-panel">
+              <h2>
+                <Megaphone size={20} aria-hidden="true" />
+                {t("welcomeNews")}
+              </h2>
+              {news.isPending ? (
+                <State>{t("loading")}</State>
+              ) : news.isError ? (
+                <State error>
+                  {t("error")}
+                  <Button variant="ghost" onClick={() => void news.refetch()}>
+                    {t("retry")}
+                  </Button>
+                </State>
+              ) : !news.data.announcements.length ? (
+                <p>{t("welcomeNoNews")}</p>
+              ) : (
+                <div className="welcome-news-grid">
+                  {news.data.announcements.map((item, index) => (
+                    <article className="welcome-news-item" key={index}>
+                      <Megaphone size={20} aria-hidden="true" />
+                      <h3>{item.title}</h3>
+                      <p>{item.description}</p>
+                      {item.content && (
+                        <details>
+                          <summary>{t("select")}</summary>
+                          <p>{item.content}</p>
+                        </details>
+                      )}
+                      {item.publishedAt &&
+                        Number.isFinite(Date.parse(item.publishedAt)) && (
+                          <time dateTime={item.publishedAt}>
+                            {new Intl.DateTimeFormat(locale, {
+                              dateStyle: "medium",
+                            }).format(new Date(item.publishedAt))}
+                          </time>
+                        )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
           <aside className="welcome-secondary">
-            <section className="welcome-promo">
-              <Building2 size={34} aria-hidden="true" />
-              <h2>{t("welcomeMore")}</h2>
-              <p>{t("welcomeMoreBody")}</p>
-              <Button asChild variant="secondary">
-                <a href={legacy("/profile")}>
-                  {t("welcomeProfile")} <ArrowRight size={18} />
-                </a>
-              </Button>
-            </section>
             <section className="welcome-panel">
               <h2>{t("welcomeShortcuts")}</h2>
               <div className="welcome-shortcuts">
@@ -398,22 +383,18 @@ export default function Welcome({
                   className="create-group-trigger"
                   onClick={() => setCreating(true)}
                 >
-                  <Plus size={24} />
+                  <Plus size={20} />
                   {t("welcomeCreate")}
                 </button>
                 <a href={legacy("/profile-details")}>
-                  <UserRound size={24} />
+                  <UserRound size={20} />
                   {t("welcomeProfile")}
-                </a>
-                <a href="#business-picker">
-                  <Building2 size={24} />
-                  {t("selectBusiness")}
                 </a>
               </div>
             </section>
             <section id="welcome-help" className="welcome-panel">
               <h2>
-                <CircleHelp size={22} />
+                <CircleHelp size={20} />
                 {t("welcomeHelp")}
               </h2>
               <p>{t("welcomeHelpBody")}</p>

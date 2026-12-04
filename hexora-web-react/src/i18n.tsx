@@ -702,7 +702,7 @@ const es = {
   welcomeNews: "Novedades de Hexora",
   welcomeNoNews: "No hay novedades por ahora.",
   welcomeShortcuts: "Accesos rápidos",
-  welcomeProfile: "Mi perfil en Hexora actual",
+  welcomeProfile: "Mi perfil",
   welcomeCreate: "Crear grupo",
   welcomeHelp: "¿Necesitas ayuda?",
   welcomeHelpBody:
@@ -1718,7 +1718,7 @@ const en: typeof es = {
   welcomeNews: "Hexora news",
   welcomeNoNews: "No updates for now.",
   welcomeShortcuts: "Quick access",
-  welcomeProfile: "My profile in current Hexora",
+  welcomeProfile: "My profile",
   welcomeCreate: "Create group",
   welcomeHelp: "Need help?",
   welcomeHelpBody:
