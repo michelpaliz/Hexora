@@ -241,3 +241,20 @@ Rollback configuration:
 `/etc/nginx/hexora.before-hexora-react-20261203T210915Z-olVsLagR.conf`.
 New visits/reloads receive the release; existing tabs retain unsaved work.
 The bilingual `invoice-ai-generation-recovery` announcement remains an unpublished draft.
+
+## Compact document editing — 2026-12-04 10:20 UTC
+
+Deployed using `npm run deploy:web -- --yes`, under the user's existing instruction
+to update the app for all users. Active release:
+`/var/www/hexora-react-20261204T102051Z-Ffyx1FwB`.
+
+290 unit tests passed (one skipped), 30 targeted desktop/mobile cases passed,
+and production TypeScript/Vite build and deployment health checks passed. The
+changes cover invoice/quotation concept editing, receipt row presentation,
+shared notes, payment feedback and the unified footer. Detailed scope and validation
+boundaries: `design/document-editing.md`. No backend changes or live business writes.
+
+Rollback configuration:
+`/etc/nginx/hexora.before-hexora-react-20261204T102051Z-Ffyx1FwB.conf`.
+New visits/reloads receive this version. Save work before refreshing existing tabs.
+The English/Spanish `compact-document-editing` announcement remains a draft.

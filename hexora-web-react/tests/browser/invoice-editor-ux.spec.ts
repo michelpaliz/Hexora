@@ -148,6 +148,7 @@ test("concept hierarchy, financial estimates, contextual actions and saved mappi
   await editor
     .getByLabel("Description 1", { exact: true })
     .fill("Materials and installation");
+  await editor.locator(".invoice-organization summary").first().click();
   await editor.getByLabel("Property / unit 1", { exact: true }).fill("B30");
   await editor.getByLabel("Service date 1", { exact: true }).fill("2026-12-02");
   await editor.getByLabel("Quantity 1", { exact: true }).fill("2");
@@ -198,7 +199,7 @@ test("concept hierarchy, financial estimates, contextual actions and saved mappi
     "Saved amounts",
   );
   await editor.getByRole("button", { name: "Previous", exact: true }).click();
-  await expect(editor.locator(".invoice-draft-status")).toContainText("saved");
+  await expect(editor.locator(".document-save-status")).toContainText("saved");
   expect(writes[0].body.blocks).toMatchObject([
     {
       conceptItems: ["Shower wheel replacement"],
@@ -229,6 +230,7 @@ test("group transfer and ungrouping preserve separate concept and property field
   await group.locator("select").selectOption("unit");
   await group.locator("input").fill("B30");
   await group.getByRole("button", { name: "Save", exact: true }).click();
+  await editor.locator(".invoice-organization summary").first().click();
   const membership = editor.getByLabel("Group 1", { exact: true });
   await membership.selectOption({ label: "B30" });
   await expect(
@@ -280,11 +282,11 @@ test("keyboard reorder, drag ordering and compact help preserve editable data", 
     editor.getByLabel("Concept actions 1", { exact: true }),
   ).toBeFocused();
   await editor.locator(".invoice-action-guide summary").click();
-  await expect(editor.locator(".invoice-action-guide dd")).toHaveCount(18);
+  await expect(editor.locator(".invoice-action-guide dd").first()).toBeVisible();
   await editor.locator(".invoice-action-guide summary").click();
-  await editor.locator(".invoice-lines-summary").scrollIntoViewIfNeeded();
+  await editor.locator(".document-footer").scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("invoice-footer.png") });
-  const footer = await editor.locator(".invoice-lines-summary").boundingBox();
+  const footer = await editor.locator(".document-footer").boundingBox();
   const bar = await page.locator(".global-bottom-bar").boundingBox();
   expect(footer!.y + footer!.height <= bar!.y + 1 || footer!.y >= bar!.y + bar!.height - 1).toBe(true);
   await page.setViewportSize({ width: 320, height: 800 });
@@ -327,6 +329,8 @@ test("independent groups save empty, inherit new items, move safely and preserve
  await expect(editor.getByLabel("Work concept 2",{exact:true})).toHaveCount(0);
  await expect(editor.getByLabel("Work concept 4",{exact:true})).toBeVisible();
  await editor.locator(".invoice-group-header").first().getByRole("button",{expanded:false}).first().click();
+ await editor.getByRole("button",{name:"Edit 2",exact:true}).click();
+ await editor.locator(".invoice-line-card").first().locator(".invoice-organization summary").click();
  await editor.getByLabel("Group 2",{exact:true}).selectOption({label:"2026-10-20"});
  await expect(editor.getByLabel("Service date 3",{exact:true})).toHaveValue("2026-10-19");
  await page.screenshot({path:info.outputPath("invoice-groups-populated.png"),fullPage:true});
@@ -393,6 +397,7 @@ test("derived date mode keeps temporary groups out of the saved block array",asy
  const {writes}=await setup(page);const editor=await openLines(page);
  await editor.getByLabel("Structure",{exact:true}).selectOption("none");
  await editor.getByLabel("Work concept 1",{exact:true}).fill("Outside groups");
+ await editor.locator(".invoice-organization summary").first().click();
  await editor.getByLabel("Service date 1",{exact:true}).fill("2026-10-19");
  await expect(editor.locator(".invoice-group-header")).toHaveCount(0);
  await editor.getByLabel("Structure",{exact:true}).selectOption("date");

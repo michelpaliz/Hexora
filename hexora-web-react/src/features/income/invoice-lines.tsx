@@ -8,7 +8,6 @@ import {
   FolderPlus,
   Percent,
   Plus,
-  Save,
   StickyNote,
   Trash2,
 } from "lucide-react";
@@ -32,41 +31,30 @@ import {
   type GroupKind,
 } from "./invoice-groups";
 import { InvoiceLineItem } from "./invoice-line-item";
-import { InvoiceAmountSummary } from "./invoice-amount-summary";
+import { DocumentNote } from "./document-note";
+import "./document-editing.css";
 import type { EditorLine } from "./document-contracts";
 
 export function InvoiceLines({
   kind = "invoice",
   form,
   change,
-  save,
-  canSave,
   busy,
-  error,
   dirty,
   initiallyExpanded = false,
 }: {
   kind?: "invoice" | "quotation";
   form: DocumentForm;
   change: (patch: Partial<DocumentForm>) => void;
-  save: () => void;
-  canSave: boolean;
   busy: boolean;
-  error?: string;
   dirty: boolean;
   initiallyExpanded?: boolean;
 }) {
   const { t, locale } = useLocale();
-  const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(
-      form.lines.map((line) => [
-        line.key,
-        initiallyExpanded ||
-          (!line.description && !Array.isArray(line.raw.conceptItems)),
-      ]),
-    ),
-  );
-  const [notesOpen, setNotesOpen] = useState(!!form.notes);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
+    const first = form.lines.find(line => initiallyExpanded || (!line.description && !Array.isArray(line.raw.conceptItems)));
+    return first ? {[first.key]: true} : {};
+  });
   const [groupEditor, setGroupEditor] = useState<EditorLine | "new" | null>(
     null,
   );
@@ -137,7 +125,7 @@ export function InvoiceLines({
       group,
     );
     setLines([...lines, line]);
-    setExpanded({ ...expanded, [line.key]: true });
+    setExpanded({ [line.key]: true });
     if (group) {
       setSelectedGroup(group.key);
       setCollapsed({ ...collapsed, [String(group.raw.blockId)]: false });
@@ -198,9 +186,7 @@ export function InvoiceLines({
             type="button"
             variant="ghost"
             onClick={() =>
-              setExpanded(
-                Object.fromEntries(form.lines.map((line) => [line.key, true])),
-              )
+              setExpanded({ [form.lines.find(line => expanded[line.key] && editableLine(line, kind))?.key || form.lines.find(line => editableLine(line, kind))?.key || ""]: true })
             }
           >
             <Percent size={18} aria-hidden="true" />
@@ -227,7 +213,6 @@ export function InvoiceLines({
             </Button>
           )}
           {kind === "invoice" && <InvoiceActionGuide />}
-        </Toolbar>
         {kind === "invoice" && (
           <div className="invoice-structure-controls">
             <label>
@@ -289,6 +274,8 @@ export function InvoiceLines({
             )}
           </div>
         )}
+        </Toolbar>
+        <p className="invoice-lines-context">{locale === "es" ? "Importes por concepto con IVA incluido" : "Item totals include VAT"}</p>
         {groupEditor && (
           <InvoiceGroupForm
             key={groupEditor === "new" ? "new" : groupEditor.key}
@@ -498,7 +485,7 @@ export function InvoiceLines({
               setLines={setLines}
               expanded={!!expanded[line.key]}
               setExpanded={(open) =>
-                setExpanded({ ...expanded, [line.key]: open })
+                setExpanded(open ? { [line.key]: true } : {})
               }
               currency={currency}
             />
@@ -536,27 +523,7 @@ export function InvoiceLines({
               : t("invoiceNewGroup")}
           </Button>
         )}
-        <Button
-          action="note"
-          type="button"
-          variant="ghost"
-          aria-expanded={notesOpen}
-          onClick={() => setNotesOpen(!notesOpen)}
-        >
-          {t("docNotes")}
-        </Button>
-        {notesOpen && (
-          <EditingSurface className="document-section invoice-line-notes">
-            <label>
-              {t("docNotes")}
-              <textarea
-                aria-label={t("docNotes")}
-                value={form.notes}
-                onChange={(event) => change({ notes: event.target.value })}
-              />
-            </label>
-          </EditingSurface>
-        )}
+        <DocumentNote value={form.notes} onChange={notes => change({notes})} disabled={busy}/>
         {kind === "invoice" && (
           <InvoicePayment
             form={form}
@@ -571,41 +538,7 @@ export function InvoiceLines({
             }}
           />
         )}
-        <div className="invoice-lines-summary">
-          <Button
-            action="save"
-            type="button"
-            variant="secondary"
-            disabled={!canSave || busy}
-            onClick={save}
-          >
-            <Save size={17} aria-hidden="true" />
-            {t(
-              busy
-                ? "docSaving"
-                : form.source?.status === "issued"
-                  ? "save"
-                  : "invoiceSaveDraft",
-            )}
-          </Button>
-          <span className="invoice-draft-status" role="status">
-            {form.lines.filter((line) => editableLine(line, "invoice")).length}{" "}
-            {t("invoiceConceptCount")} ·{" "}
-            {form.source?.status === "issued" && !dirty && !busy
-              ? locale === "es"
-                ? "Cambios guardados"
-                : "Changes saved"
-              : t(
-                  busy
-                    ? "invoiceDraftSaving"
-                    : dirty || !form.source
-                      ? "invoiceDraftUnsaved"
-                      : "invoiceDraftSaved",
-                )}
-          </span>
-          <InvoiceAmountSummary form={form} />
-        </div>
-        {error && <p role="alert">{error}</p>}
+
       </div>
     </InvoiceActionHelpProvider>
   );

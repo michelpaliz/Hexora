@@ -1,3 +1,5 @@
+import { ReceiptLineEditor } from "./receipt-line-editor";
+import { DocumentNote } from "./document-note";
 import { IssuedInvoiceBilling } from "./issued-invoice-billing";
 import { documentSnapshot } from "./document-save-state";
 import { DocumentSaveStatus } from "./document-save-status";
@@ -65,6 +67,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
   const [search, setSearch] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [expandAiLines, setExpandAiLines] = useState(false);
+  const [expandedReceipt, setExpandedReceipt] = useState<string | null | undefined>(undefined);
   const aiBusyRef = useRef(false);
   const onAiBusyChange = useCallback((value: boolean) => { aiBusyRef.current = value; setAiBusy(value); }, []);
   const [clientMode, setClientMode] = useState<"search" | "select">("select");
@@ -705,15 +708,8 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                         />
                       </label>
                     )}
-                    {kind !== "invoice" && <label>
-                      {t("docNotes")}
-                      <textarea
-                        aria-label={t("docNotes")}
-                        rows={3}
-                        value={form.notes}
-                        onChange={(e) => change({ notes: e.target.value })}
-                      />
-                    </label>}
+                    {kind === "receipt" && <DocumentNote value={form.notes} onChange={notes => change({notes})} disabled={lock}/>}
+
                   </>
                 )}
               </EditingSurface>
@@ -736,13 +732,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
               }}>{locale === "es" ? "Descartar propuesta" : "Discard proposal"}</Button>
             </div>}
             {kind === "invoice" && step === 2 && pendingAiProposal && state.lineMode !== "ai" && <p className="invoice-proposal-reminder"><Button type="button" variant="ghost" disabled={lock} onClick={() => update({ ...state, lineMode: "ai" })}>{locale === "es" ? "Propuesta pendiente · Revisar propuesta" : "Pending proposal · Review proposal"}</Button></p>}
-            {kind === "invoice" && step === 2 && (state.lineMode || "manual") !== "ai" && (
-              <details className="invoice-customer-note">
-                <summary>{locale === "es" ? "Nota para el cliente · visible en el PDF" : "Customer note · visible in PDF"}{form.notes.trim() ? (locale === "es" ? " · Añadida" : " · Added") : ""}</summary>
-                <p className="invoice-terms-help">{locale === "es" ? "Esta nota se muestra en la factura. Usa los bloques Nota para añadir observaciones junto a una partida o grupo. Las indicaciones privadas del equipo permanecen en Fechas." : "This note appears on the invoice. Use Note blocks for comments beside an item or group. Private team instructions remain in Dates."}</p>
-                <label>{locale === "es" ? "Nota general de la factura" : "General invoice note"}<textarea rows={3} disabled={lock} value={form.notes} onChange={event => change({ notes: event.target.value })} /></label>
-              </details>
-            )}
+            {step === 2 && state.lineMode === "json" && <DocumentNote value={form.notes} onChange={notes => change({notes})} disabled={lock}/>}
             {step === 2 && state.lineMode === "ai" && (
               <InvoiceAiChat
                 kind={kind}
@@ -788,10 +778,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                 dirty={!!state.dirty}
                 form={form}
                 change={change}
-                save={() => void save()}
-                canSave={valid && !pendingAiProposal && !paymentUncertain && state.invoiceJson === undefined && (!!state.dirty || !state.id)}
                 busy={lock}
-                error={state.error}
               />
             )}
             {step === 2 && state.lineMode === "json" && <InvoiceJson value={state.invoiceJson ?? (() => { try { return invoiceJson(form, groupId, kind); } catch { return "[]"; } })()} disabled={lock} error={state.invoiceJsonError}
@@ -807,26 +794,10 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                       {String(line.raw.title || line.raw.text || line.raw.type)}
                     </p>
                   ) : (
-                    <EditingSurface className="document-section" key={line.key}>
-                      <div className="page-heading">
-                        <h3>
-                          {t("docLine")} {index + 1}
-                        </h3>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={async () => {
-                            if ((await confirmMessage(t("docRemoveConfirm"), "delete")))
-                              change({
-                                lines: form.lines.filter(
-                                  (l) => l.key !== line.key,
-                                ),
-                              });
-                          }}
-                        >
-                          {t("docRemove")}
-                        </Button>
-                      </div>
+                    <ReceiptLineEditor key={line.key} line={line} index={index} currency={form.currency || "EUR"}
+                      expanded={expandedReceipt === line.key || (expandedReceipt === undefined && index === 0)}
+                      toggle={() => setExpandedReceipt(expandedReceipt === line.key || (expandedReceipt === undefined && index === 0) ? null : line.key)}
+                      remove={async () => { if (await confirmMessage(t("docRemoveConfirm"), "delete")) change({lines: form.lines.filter(item => item.key !== line.key)}); }}>
                       <div className="document-grid">
                         {(
                           [
@@ -953,15 +924,13 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                           );
                         })}
                       </div>
-                    </EditingSurface>
+                    </ReceiptLineEditor>
                   ),
                 )}
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() =>
-                    change({ lines: [...form.lines, newLine(kind)] })
-                  }
+                  onClick={() => { const line = newLine(kind); change({lines: [...form.lines, line]}); setExpandedReceipt(line.key); }}
                 >
                   {t("docAddLine")}
                 </Button>
@@ -999,7 +968,12 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
               <>
                 {state.error && <p role="alert">{state.error}</p>}
                 {state.uncertain && state.id && <Button type="button" variant="secondary" onClick={async () => { if ((await confirmMessage(t("docReloadConfirm"), "discard"))) { cache.removeQueries({ queryKey: ["business", scope, "document-editor", kind, state.id] }); update({ id: state.id }); } }}>{t("docReload")}</Button>}
-                <DocumentSaveStatus state={state}/>
+                <div className="document-footer-save">
+                  <DocumentSaveStatus state={state}/>
+                  {step === 2 && <><span className="document-concept-count">{form.lines.filter(line => editableLine(line, kind)).length} {t("invoiceConceptCount")}</span>
+                  <Button type="button" variant="secondary" disabled={lock || paymentUncertain || !valid || pendingAiProposal || state.invoiceJson !== undefined || (!!state.id && !state.dirty)} onClick={() => void save()}>{form.source?.status === "issued" ? t("save") : t("invoiceSaveDraft")}</Button></>}
+                </div>
+                {step === 2 && (kind === "receipt" ? <DocumentFinancialSummary form={form} kind={kind} dirty={!!state.dirty} compact/> : <InvoiceAmountSummary form={form}/>)}
                 <div className="actions">
                   {step > 0 && (
                     <Button

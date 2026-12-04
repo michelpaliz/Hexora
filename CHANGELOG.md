@@ -16,6 +16,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- React document editing shows compact concept rows, one active editor, collapsible organisation fields and PDF notes, and one footer for draft status, saving, totals and navigation. Invoices, receipts and quotations retain their fields and validation; unchanged saved drafts stay saved when navigating backwards. Deployed on 2026-12-04. (`compact-document-editing`)
+
 - The React Clients workspace now uses compact rows, clear status badges, row actions, a resizable desktop detail panel and full-screen mobile details. Contact and billing sections support copying email/tax IDs; linked document tabs and background client counts improve navigation while editing preserves the list state. Deployed to the React web app on 2026-12-04. (`client-directory-workspace`)
 
 - Issued-invoice editing in React now supports historical invoices stored as lines, invoice-specific client/issuer billing corrections and client reassignment through the existing audited update. Invoice numbers and separate payment controls remain protected. Deployed to the React web app on 2026-12-04. (`issued-invoice-billing-editing`)

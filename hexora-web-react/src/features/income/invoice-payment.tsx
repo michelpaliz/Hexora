@@ -1,3 +1,4 @@
+import { toast } from "@/components/toast/toast";
 import { confirmMessage } from "@/components/confirmation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBusiness } from "@/app/business-context";
@@ -151,8 +152,11 @@ export function InvoicePayment({
         busy: false,
         message: tr("Pago guardado.", "Payment saved."),
       });
+      toast.success(tr("Pago guardado", "Payment saved"));
       void cache.invalidateQueries({ queryKey: ["business", scope] });
     } catch (e) {
+      if (useWorkspace.getState().scope !== scope) return;
+      toast.error(tr("No se pudo confirmar el pago. Revisa su estado antes de reintentar.", "Payment could not be confirmed. Review its status before retrying."));
       const uncertain =
         written &&
         !(e instanceof ApiError && e.status >= 400 && e.status < 500);
@@ -171,6 +175,7 @@ export function InvoicePayment({
     <EditingSurface className="invoice-payment-summary">
       <h3>{t("invoicePaymentStatus")}</h3>
       <fieldset disabled={locked}>
+        <small className="payment-save-state">{draft?.busy ? tr("Guardando…", "Saving…") : draft?.dirty ? tr("Cambios de pago sin guardar", "Unsaved payment changes") : id ? tr("Pago guardado", "Saved payment") : tr("Sin pago registrado", "No payment recorded")}</small>
         <div
           className="section-tabs"
           role="group"

@@ -126,14 +126,14 @@ test("issued editor uses steps and preserves fields through confirmed updates", 
     .fill("Updated pump hire");
   await expect(
     page
-      .locator(".invoice-lines-summary")
+      .locator(".document-footer")
       .getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await page
     .getByLabel("Reason for change")
     .fill("Correct service description");
   await page
-    .locator(".invoice-lines-summary")
+    .locator(".document-footer")
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect.poll(() => writes.length).toBe(1);
@@ -198,7 +198,7 @@ test("changed issued invoice blocks writes and retains edits", async ({
   const writes = await setup(page, { conflict: true });
   await page.getByLabel("Reason for change").fill("Correction");
   await page
-    .locator(".invoice-lines-summary")
+    .locator(".document-footer")
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByRole("alert").first()).toBeVisible();
@@ -235,7 +235,7 @@ test("legacy issued invoice lines can be edited without creating another invoice
  await page.getByRole('button',{name:'Edit 1',exact:true}).click();
  await page.getByLabel('Description 1',{exact:true}).fill('Corrected legacy service');
  await page.getByLabel('Reason for change').fill('Correct legacy description');
- await page.locator('.invoice-lines-summary').getByRole('button',{name:'Save',exact:true}).click();
+ await page.locator('.document-footer').getByRole('button',{name:'Save',exact:true}).click();
  await expect.poll(()=>writes.length).toBe(1);
  expect(writes[0].path).toBe('/invoices/i1/issued');
  expect(writes[0].body.blocks[0]).toMatchObject({description:'Corrected legacy service',qty:2,unitPrice:60});

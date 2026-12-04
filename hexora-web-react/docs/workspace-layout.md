@@ -120,3 +120,9 @@ validation from completion styling. A completed marker means an earlier workflow
 step, not a saved document. Method disclosure follows the active Lines step;
 collapsing it must not clear draft data. The header/back action remain outside the
 step scroll region, with natural mobile navigation and 44px touch targets.
+
+Document editing now combines manual concept controls and uses a single footer
+for saving, status, financial totals and step navigation. Optional organisation
+and PDF-note fields collapse without altering document data; receipt fields retain
+their own model. See [compact document editing](design/document-editing.md) for
+components, regression coverage and device/live verification boundaries.
