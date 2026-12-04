@@ -134,5 +134,22 @@ it("replaces inline image data without dropping adjacent message text or links",
   ).toBe("Hola [Imagen incrustada] fin");
 });
 it("compacts blank email spacing while retaining paragraphs and line content", () => {
-  expect(readableMailText("\r\nHello\r\n\r\n  \r\n\r\nInvoice 001\r\nAmount: 10\r\n", "Image")).toBe("Hello\n\nInvoice 001\nAmount: 10");
+  expect(
+    readableMailText(
+      "\r\nHello\r\n\r\n  \r\n\r\nInvoice 001\r\nAmount: 10\r\n",
+      "Image",
+    ),
+  ).toBe("Hello\n\nInvoice 001\nAmount: 10");
+});
+
+it("outgoing previews can show HTTPS images without enabling scripts or forms", () => {
+  const html = mailHtmlDocument(
+    '<img src="https://assets.example.com/logo.png">',
+    true,
+  );
+  expect(html).toContain("img-src data: https:");
+  expect(html).toContain("default-src 'none'");
+  expect(html).toContain("form-action 'none'");
+  expect(html).toContain("base-uri 'none'");
+  expect(mailHtmlDocument("incoming")).toContain("img-src data:;");
 });

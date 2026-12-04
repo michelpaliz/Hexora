@@ -19,7 +19,10 @@ async function setup(page: Page, mode = "normal") {
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/api/invoices/i1/pdf/preview")
-      return route.fulfill({ contentType: "application/pdf", body: fixturePdf() });
+      return route.fulfill({
+        contentType: "application/pdf",
+        body: fixturePdf(),
+      });
     if (url.pathname === "/api/invoices/i2/pdf/preview")
       return route.fulfill({ contentType: "text/html", body: "not a PDF" });
     if (url.pathname === "/api/auth/profile")
@@ -93,7 +96,22 @@ async function setup(page: Page, mode = "normal") {
         json: { configured: true, emailAddress: "office@example.com" },
       });
     if (url.pathname === "/api/mail/footers/default")
-      return route.fulfill({ json: { footer: null } });
+      return route.fulfill({
+        json: {
+          footer:
+            mode === "images"
+              ? {
+                  html: '<img alt="Business logo" src="https://assets.example.test/logo.png"><script>parent.previewScriptRan = true</script>',
+                }
+              : null,
+        },
+      });
+    if (url.pathname === "/api/mail/footers/preview")
+      return route.fulfill({
+        json: {
+          html: '<img alt="Business logo" src="https://assets.example.test/logo.png"><script>parent.previewScriptRan = true</script>',
+        },
+      });
     if (url.pathname === "/api/mail/templates/recommendations/invoices")
       return route.fulfill({
         json: {
@@ -148,22 +166,33 @@ test("groups, reviews and sends only eligible invoices", async ({
   await expect(dialog).toContainText("billing@example.com");
   await expect(dialog).toContainText("Invoices 001, 002");
   expect(writes).toHaveLength(0);
-  await dialog.getByRole("button", { name: "Preview PDF 001", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Preview PDF 001", exact: true })
+    .click();
   const viewer = dialog.locator(".hexora-pdf");
   await expect(viewer.locator("canvas").first()).toBeVisible();
-  if (await viewer.locator(".hexora-pdf-overflow").isVisible()) await viewer.locator(".hexora-pdf-overflow summary").click();
+  if (await viewer.locator(".hexora-pdf-overflow").isVisible())
+    await viewer.locator(".hexora-pdf-overflow summary").click();
   const download = page.waitForEvent("download");
-  await viewer.getByRole("link", {name: "Download PDF", exact: true}).click();
+  await viewer.getByRole("link", { name: "Download PDF", exact: true }).click();
   const stream = await (await download).createReadStream();
   const chunks: Buffer[] = [];
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
   expect(Buffer.concat(chunks).toString()).toBe(fixturePdf());
   expect(writes).toHaveLength(0);
-  await dialog.getByRole("button", { name: "Close PDF 001", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Close PDF 001", exact: true })
+    .click();
   await expect(viewer).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Preview PDF 002", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText("The PDF could not be loaded.");
-  await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Preview PDF 002", exact: true })
+    .click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The PDF could not be loaded.",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Retry", exact: true }),
+  ).toBeVisible();
   expect(writes).toHaveLength(0);
   await page.getByRole("button", { name: "Confirm and send (1)" }).click();
   await expect(page.getByRole("status")).toContainText("1 sent");
@@ -206,5 +235,46 @@ test("denied user cannot enter sending workflow", async ({ page }) => {
       "You do not have permission to manage sending for this business.",
     ),
   ).toBeVisible();
+  expect(writes).toHaveLength(0);
+});
+
+test("review renders HTTPS footer images inside a sandbox without sending", async ({
+  page,
+}) => {
+  const imageHeaders: Record<string, string>[] = [];
+  await page.route("https://assets.example.test/logo.png", async (route) => {
+    imageHeaders.push(route.request().headers());
+    await route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0y8AAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+  });
+  const writes = await setup(page, "images");
+  await page.getByRole("checkbox", { name: "Maria", exact: true }).check();
+  await page
+    .getByRole("button", { name: "Review sending", exact: true })
+    .click();
+  const frame = page.frameLocator('iframe[title="Email footer"]');
+  await expect(frame.getByAltText("Business logo")).toBeVisible();
+  await expect
+    .poll(() =>
+      frame
+        .getByAltText("Business logo")
+        .evaluate((el) => (el as HTMLImageElement).naturalWidth),
+    )
+    .toBe(1);
+  expect(imageHeaders).toHaveLength(1);
+  expect(imageHeaders[0]).not.toHaveProperty("authorization");
+  expect(imageHeaders[0]).not.toHaveProperty("referer");
+  expect(
+    await page.evaluate(() => (window as any).previewScriptRan),
+  ).toBeUndefined();
+  await expect(page.locator('iframe[title="Email footer"]')).toHaveAttribute(
+    "sandbox",
+    "",
+  );
   expect(writes).toHaveLength(0);
 });

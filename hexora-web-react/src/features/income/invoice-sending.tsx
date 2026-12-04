@@ -1,3 +1,4 @@
+import { MailHtml } from "@/features/emails/mail-html";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import { DateRangeFilter } from "@/components/date-range-filter";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -608,162 +609,172 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
 
       {state?.message && <p role="alert">{state.message}</p>}
       <div className="sending-content workspace-stack">
-      {invoices.isPending || clients.isPending ? (
-        <State>{tr("Cargando…", "Loading…")}</State>
-      ) : invoices.isError || clients.isError ? (
-        <State error>
-          {tr(
-            "No se pudieron cargar los envíos.",
-            "Could not load sending data.",
-          )}
-          <Button onClick={() => void refresh()}>
-            {tr("Reintentar", "Retry")}
-          </Button>
-        </State>
-      ) : (
-        <>
-          <div className="sending-records workspace-scroll">
-          <div className="sending-table-header">
-            <input
-              type="checkbox"
-              aria-label={tr("Seleccionar disponibles", "Select available")}
-              disabled={
-                tab === "history" || state?.busy || !visible.some(available)
-              }
-              checked={
-                visible.some(available) &&
-                visible
-                  .filter(available)
-                  .every((group) => selected.includes(group.id))
-              }
-              onChange={(event) =>
-                update({
-                  selected: JSON.stringify(
-                    event.target.checked
-                      ? visible.filter(available).map((group) => group.id)
-                      : [],
-                  ),
-                })
-              }
-            />
-            <span>{tr("Cliente / Destinatario", "Customer / Recipient")}</span>
-            <span>{tr("Facturas", "Invoices")}</span>
-            <span>{tr("Total", "Total")}</span>
-            <span>{tr("Estado", "Status")}</span>
-            <span />
-          </div>
-          {visible.slice(page * 20, page * 20 + 20).map((group) => (
-            <div
-              key={group.id}
-              className="sending-customer"
-              data-selected={selected.includes(group.id)}
-            >
-              <div className="sending-row">
+        {invoices.isPending || clients.isPending ? (
+          <State>{tr("Cargando…", "Loading…")}</State>
+        ) : invoices.isError || clients.isError ? (
+          <State error>
+            {tr(
+              "No se pudieron cargar los envíos.",
+              "Could not load sending data.",
+            )}
+            <Button onClick={() => void refresh()}>
+              {tr("Reintentar", "Retry")}
+            </Button>
+          </State>
+        ) : (
+          <>
+            <div className="sending-records workspace-scroll">
+              <div className="sending-table-header">
                 <input
                   type="checkbox"
-                  aria-label={group.name}
+                  aria-label={tr("Seleccionar disponibles", "Select available")}
                   disabled={
-                    state?.busy || tab === "history" || !available(group)
+                    tab === "history" || state?.busy || !visible.some(available)
                   }
-                  checked={selected.includes(group.id)}
+                  checked={
+                    visible.some(available) &&
+                    visible
+                      .filter(available)
+                      .every((group) => selected.includes(group.id))
+                  }
                   onChange={(event) =>
                     update({
                       selected: JSON.stringify(
                         event.target.checked
-                          ? [...selected, group.id]
-                          : selected.filter((id) => id !== group.id),
+                          ? visible.filter(available).map((group) => group.id)
+                          : [],
                       ),
                     })
                   }
                 />
-                <div>
-                  <strong>{group.name}</strong>
-                  <small>
-                    {group.email ||
-                      tr("Sin correo electrónico", "No email address")}
-                  </small>
-                </div>
-                <span>{group.rows.length}</span>
-                <strong className="sending-amount">{amount(group.rows)}</strong>
-                <span
-                  className={
-                    reason(group) && tab !== "history" ? "sending-warning" : ""
-                  }
-                >
-                  {tab === "history"
-                    ? tr("Enviado", "Sent")
-                    : reason(group) || tr("Listo", "Ready")}
+                <span>
+                  {tr("Cliente / Destinatario", "Customer / Recipient")}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`${tr("Ver facturas", "View invoices")}: ${group.name}`}
-                  aria-expanded={expanded.includes(group.id)}
-                  onClick={() =>
-                    setExpanded((current) =>
-                      current.includes(group.id)
-                        ? current.filter((id) => id !== group.id)
-                        : [...current, group.id],
-                    )
-                  }
-                >
-                  <ChevronDown size={18} />
-                </Button>
+                <span>{tr("Facturas", "Invoices")}</span>
+                <span>{tr("Total", "Total")}</span>
+                <span>{tr("Estado", "Status")}</span>
+                <span />
               </div>
-              {expanded.includes(group.id) && (
-                <div className="sending-invoices">
-                  {group.rows.map((row) => (
-                    <div key={row.id}>
-                      <span>{row.invoiceNumber || row.id}</span>
-                      <span>{row.issueDate?.slice(0, 10) || "—"}</span>
-                      <strong>
-                        {formatMoney(row.total, row.currency || "EUR", locale)}
-                      </strong>
+              {visible.slice(page * 20, page * 20 + 20).map((group) => (
+                <div
+                  key={group.id}
+                  className="sending-customer"
+                  data-selected={selected.includes(group.id)}
+                >
+                  <div className="sending-row">
+                    <input
+                      type="checkbox"
+                      aria-label={group.name}
+                      disabled={
+                        state?.busy || tab === "history" || !available(group)
+                      }
+                      checked={selected.includes(group.id)}
+                      onChange={(event) =>
+                        update({
+                          selected: JSON.stringify(
+                            event.target.checked
+                              ? [...selected, group.id]
+                              : selected.filter((id) => id !== group.id),
+                          ),
+                        })
+                      }
+                    />
+                    <div>
+                      <strong>{group.name}</strong>
+                      <small>
+                        {group.email ||
+                          tr("Sin correo electrónico", "No email address")}
+                      </small>
                     </div>
-                  ))}
-                  {reason(group) && (
-                    <a href={legacy}>
-                      {tr(
-                        "Corregir en Hexora actual",
-                        "Resolve in current Hexora",
-                      )}{" "}
-                      ↗
-                    </a>
+                    <span>{group.rows.length}</span>
+                    <strong className="sending-amount">
+                      {amount(group.rows)}
+                    </strong>
+                    <span
+                      className={
+                        reason(group) && tab !== "history"
+                          ? "sending-warning"
+                          : ""
+                      }
+                    >
+                      {tab === "history"
+                        ? tr("Enviado", "Sent")
+                        : reason(group) || tr("Listo", "Ready")}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`${tr("Ver facturas", "View invoices")}: ${group.name}`}
+                      aria-expanded={expanded.includes(group.id)}
+                      onClick={() =>
+                        setExpanded((current) =>
+                          current.includes(group.id)
+                            ? current.filter((id) => id !== group.id)
+                            : [...current, group.id],
+                        )
+                      }
+                    >
+                      <ChevronDown size={18} />
+                    </Button>
+                  </div>
+                  {expanded.includes(group.id) && (
+                    <div className="sending-invoices">
+                      {group.rows.map((row) => (
+                        <div key={row.id}>
+                          <span>{row.invoiceNumber || row.id}</span>
+                          <span>{row.issueDate?.slice(0, 10) || "—"}</span>
+                          <strong>
+                            {formatMoney(
+                              row.total,
+                              row.currency || "EUR",
+                              locale,
+                            )}
+                          </strong>
+                        </div>
+                      ))}
+                      {reason(group) && (
+                        <a href={legacy}>
+                          {tr(
+                            "Corregir en Hexora actual",
+                            "Resolve in current Hexora",
+                          )}{" "}
+                          ↗
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
+              ))}
+              {!visible.length && (
+                <State>
+                  {tr(
+                    "No hay facturas en esta vista.",
+                    "No invoices in this view.",
+                  )}
+                </State>
               )}
             </div>
-          ))}
-          {!visible.length && (
-            <State>
-              {tr(
-                "No hay facturas en esta vista.",
-                "No invoices in this view.",
-              )}
-            </State>
-          )}
-          </div>
-          <div className="pagination">
-            <span>
-              {page + 1} / {Math.max(1, Math.ceil(visible.length / 20))}
-            </span>
-            <Button
-              variant="ghost"
-              disabled={!page}
-              onClick={() => update({ page: String(page - 1) })}
-            >
-              ‹
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={(page + 1) * 20 >= visible.length}
-              onClick={() => update({ page: String(page + 1) })}
-            >
-              ›
-            </Button>
-          </div>
-        </>
-      )}
+            <div className="pagination">
+              <span>
+                {page + 1} / {Math.max(1, Math.ceil(visible.length / 20))}
+              </span>
+              <Button
+                variant="ghost"
+                disabled={!page}
+                onClick={() => update({ page: String(page - 1) })}
+              >
+                ‹
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={(page + 1) * 20 >= visible.length}
+                onClick={() => update({ page: String(page + 1) })}
+              >
+                ›
+              </Button>
+            </div>
+          </>
+        )}
       </div>
       <footer className="sending-footer workspace-actions">
         <div>
@@ -832,10 +843,10 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
           </p>
           <div className="sending-review-items">
             {footerPreview && (
-              <iframe
+              <MailHtml
                 title={tr("Pie de correo", "Email footer")}
-                sandbox=""
-                srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">${footerPreview}`}
+                html={footerPreview}
+                remoteImages
               />
             )}
             {review.map((item) => (
@@ -853,10 +864,10 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
                   />
                 ))}
                 {item.html ? (
-                  <iframe
+                  <MailHtml
                     title={`${tr("Vista previa", "Preview")} ${item.group.name}`}
-                    sandbox=""
-                    srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">${item.html}`}
+                    html={item.html}
+                    remoteImages
                   />
                 ) : (
                   <p style={{ whiteSpace: "pre-wrap" }}>{item.text}</p>

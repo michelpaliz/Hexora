@@ -6,6 +6,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- Invoice sending reviews now display HTTPS logos and icons in business footers and templates while preserving sandbox protections, explicit send confirmation and incoming-mail image blocking. Pending deployment. (`sending-preview-images`)
+
 - React invoice date and note edits can save after unrelated server corrections, preserving the latest CIF and untouched fields. Competing edits still require review. (`invoice-save-conflict-recovery`)
 
 - React presupuesto conversion distinguishes newly created and recovered invoice drafts, validates conversion responses, preserves searched selections and allows further conversions after confirmed success. Failed loading and uncertain timeouts block unsafe submissions. (`react-web-preview`)

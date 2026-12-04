@@ -188,8 +188,8 @@ export function recipients(value: string, required = false) {
     throw new Error("Invalid recipients");
   return [...new Set(items)];
 }
-export function mailHtmlDocument(html: string) {
-  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><style>body{font:15px system-ui;overflow-wrap:anywhere;margin:12px}img,table{max-width:100%}pre{white-space:pre-wrap}</style></head><body>${html}</body></html>`;
+export function mailHtmlDocument(html: string, remoteImages = false) {
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${remoteImages ? " https:" : ""}; form-action 'none'; base-uri 'none'"><style>body{font:15px system-ui;overflow-wrap:anywhere;margin:12px}img,table{max-width:100%}pre{white-space:pre-wrap}</style></head><body>${html}</body></html>`;
 }
 export function storageUploadUrl(value: string) {
   const url = new URL(value);
