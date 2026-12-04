@@ -1,3 +1,4 @@
+import { SendingProgress } from "./sending-progress";
 import { MailHtml } from "@/features/emails/mail-html";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import { DateRangeFilter } from "@/components/date-range-filter";
@@ -12,7 +13,6 @@ import {
   Mail,
   RefreshCw,
   Search,
-  Send,
   Settings,
   TriangleAlert,
   Users,
@@ -379,6 +379,13 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
     const originalScope = useWorkspace.getState().scope;
     const sameScope = () => useWorkspace.getState().scope === originalScope;
     patch("invoiceSends", { busy: true, message: "", uncertain: false });
+    update({
+      batchIds: JSON.stringify(batch.map((item) => item.group.id)),
+      batchInvoices: String(
+        batch.reduce((sum, item) => sum + item.group.rows.length, 0),
+      ),
+      summaryHidden: "false",
+    });
     const statuses = { ...jobs };
     for (const item of batch) {
       if (!sameScope()) break;
@@ -508,7 +515,11 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
         }
         tabs={
           <>
-            <div role="tablist" aria-label={tr("Envíos", "Sending")}>
+            <div
+              className="section-tabs"
+              role="tablist"
+              aria-label={tr("Envíos", "Sending")}
+            >
               {(["pending", "history", "attention"] as const).map((value) => (
                 <button
                   role="tab"
@@ -760,6 +771,7 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
               </span>
               <Button
                 variant="ghost"
+                aria-label={tr("Página anterior", "Previous page")}
                 disabled={!page}
                 onClick={() => update({ page: String(page - 1) })}
               >
@@ -767,6 +779,7 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
               </Button>
               <Button
                 variant="ghost"
+                aria-label={tr("Página siguiente", "Next page")}
                 disabled={(page + 1) * 20 >= visible.length}
                 onClick={() => update({ page: String(page + 1) })}
               >
@@ -776,48 +789,50 @@ export default function InvoiceSending({ canSend }: { canSend: boolean }) {
           </>
         )}
       </div>
-      <footer className="sending-footer workspace-actions">
-        <div>
-          {state?.busy
-            ? tr("Enviando facturas…", "Sending invoices…")
-            : checked.length
-              ? `${checked.length} ${tr("correos", "emails")} · ${checked.reduce((sum, group) => sum + pending(group).length, 0)} ${tr("facturas seleccionadas", "selected invoices")}`
-              : tr(
-                  "Selecciona clientes para continuar",
-                  "Select customers to continue",
-                )}
-          {Object.keys(jobs).length > 0 && (
-            <p role="status">
-              {Object.values(jobs).filter((value) => value === "sent").length}{" "}
-              {tr("enviados", "sent")} ·{" "}
-              {Object.values(jobs).filter((value) => value === "failed").length}{" "}
-              {tr("errores", "errors")} ·{" "}
-              {
-                Object.values(jobs).filter((value) => value === "uncertain")
-                  .length
-              }{" "}
-              {tr("por comprobar", "to verify")}
-            </p>
-          )}
-        </div>
-        <Button
-          disabled={
-            !checked.length ||
-            preparing ||
-            state?.busy ||
-            state?.uncertain ||
-            !account.data?.configured ||
-            footer.isPending ||
-            footer.isError
+      {(tab !== "history" || state?.busy || preparing) && (
+        <SendingProgress
+          jobs={jobs}
+          ids={JSON.parse(values.batchIds || JSON.stringify(Object.keys(jobs)))}
+          invoiceCount={
+            values.batchInvoices ? Number(values.batchInvoices) : undefined
           }
-          onClick={() => void prepare()}
-        >
-          <Send size={18} />
-          {preparing
-            ? tr("Preparando…", "Preparing…")
-            : tr("Revisar envío", "Review sending")}
-        </Button>
-      </footer>
+          busy={!!state?.busy}
+          preparing={preparing}
+          selectionCount={checked.length}
+          selectionInvoices={checked.reduce(
+            (sum, group) => sum + pending(group).length,
+            0,
+          )}
+          canReview={
+            !!checked.length &&
+            !preparing &&
+            !state?.busy &&
+            !state?.uncertain &&
+            !!account.data?.configured &&
+            !footer.isPending &&
+            !footer.isError
+          }
+          showResult={values.summaryHidden !== "true"}
+          onReview={() => void prepare()}
+          onHistory={() =>
+            update({
+              tab: "history",
+              page: "0",
+              selected: "[]",
+              summaryHidden: "true",
+            })
+          }
+          onAttention={() =>
+            update({
+              tab: "attention",
+              page: "0",
+              selected: "[]",
+              summaryHidden: "true",
+            })
+          }
+        />
+      )}
+
       {review && (
         <ReviewDialog
           onCancel={() => setReview(null)}

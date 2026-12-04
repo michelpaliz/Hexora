@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fixturePdf } from "../fixtures/pdf";
-async function setup(page: Page, mode = "normal") {
+async function setup(page: Page, mode = "normal", waitForSend?: Promise<void>) {
   const writes: unknown[] = [];
   let delivered = false;
   const customer = {
@@ -129,6 +129,12 @@ async function setup(page: Page, mode = "normal") {
       });
     if (url.pathname === "/api/mail/send") {
       writes.push(route.request().postDataJSON());
+      await waitForSend;
+      if (mode === "failed")
+        return route.fulfill({
+          status: 400,
+          json: { message: "Invalid recipient" },
+        });
       if (mode === "unknown")
         return route.fulfill({
           status: 202,
@@ -202,7 +208,11 @@ test("groups, reviews and sends only eligible invoices", async ({
     invoiceIds: ["i1", "i2"],
     attachInvoicePdf: true,
   });
-  await page.getByRole("tab", { name: "History", exact: true }).click();
+  await expect(
+    page.getByText("Sending completed", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "View history", exact: true }).click();
+  await expect(page.locator(".sending-footer")).toHaveCount(0);
   await expect(page.getByText("Maria", { exact: true })).toBeVisible();
   if (testInfo.project.name === "mobile")
     await page.setViewportSize({ width: 320, height: 740 });
@@ -277,4 +287,63 @@ test("review renders HTTPS footer images inside a sandbox without sending", asyn
     "",
   );
   expect(writes).toHaveLength(0);
+});
+
+test("shows real progress and preserves completion until history is opened", async ({
+  page,
+}, testInfo) => {
+  let finish!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const writes = await setup(page, "normal", gate);
+  await page.getByRole("checkbox", { name: "Maria", exact: true }).check();
+  await page
+    .getByRole("button", { name: "Review sending", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Confirm and send (1)" }).click();
+  const footer = page.locator(".sending-footer");
+  await expect(footer).toContainText("Sending invoices…");
+  await expect(footer.getByRole("progressbar")).toHaveAttribute("value", "0");
+  await expect(footer).toContainText("1 pending");
+  finish();
+  await expect(footer).toContainText("Sending completed");
+  await expect(footer).toContainText("2 invoices");
+  await expect(footer).not.toContainText("Select customers to continue");
+  await expect(footer.getByRole("progressbar")).toHaveCount(0);
+  if (testInfo.project.name === "mobile")
+    await page.setViewportSize({ width: 320, height: 740 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: `/tmp/hexora-send-complete-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  await page.getByRole("tab", { name: "History", exact: true }).click();
+  await page.getByRole("tab", { name: "Pending", exact: true }).click();
+  await expect(footer).toContainText("Sending completed");
+  expect(writes).toHaveLength(1);
+});
+test("failed sending offers attention without retrying the write", async ({
+  page,
+}) => {
+  const writes = await setup(page, "failed");
+  await page.getByRole("checkbox", { name: "Maria", exact: true }).check();
+  await page
+    .getByRole("button", { name: "Review sending", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Confirm and send (1)" }).click();
+  await expect(page.locator(".sending-footer")).toContainText(
+    "Completed with issues",
+  );
+  await page
+    .getByRole("button", { name: "Review errors", exact: true })
+    .click();
+  await expect(
+    page.getByRole("checkbox", { name: "Maria", exact: true }),
+  ).toBeDisabled();
+  expect(writes).toHaveLength(1);
 });
