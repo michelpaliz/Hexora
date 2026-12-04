@@ -1,5 +1,28 @@
 # React web cutover — 2026-12-02
 
+## Client and issued-invoice editing release — 2026-12-04 09:51 UTC
+
+Commit `39492fcd` was pushed to `codex/react-web-migration` and deployed with the
+existing release script, activating `/var/www/hexora-react-20261204T095138Z-dkG224vK`.
+The prior live release did not contain these migrations. A browser check against
+that prior release confirmed older line-based invoices hit the unsupported-document
+state instead of opening the editor; this is not proof of the exact cause of the
+user's reported no-op on their own invoice.
+
+TypeScript/production build and 287 unit tests passed (one optional check skipped).
+34 desktop/mobile client and invoice editing cases passed locally and again against
+the deployed public assets, with API fixtures and no uncaught browser errors.
+The invoice suite asserts menu navigation, editor visibility, same-invoice saving,
+billing corrections, client reassignment, conflicts and uncertain-write recovery.
+No live business records were modified. Public entry and createInvoice HTML exactly
+matched the release; JS/CSS assets returned 200 with correct MIME types. Existing
+open tabs need a reload to receive the new code; preserve unsaved work first.
+
+Rollback configuration:
+`/etc/nginx/hexora.before-hexora-react-20261204T095138Z-dkG224vK.conf`.
+Announcement drafts `react-client-editing` and `issued-invoice-billing-editing`
+remain unpublished. Unrelated working-tree documentation was left untouched.
+
 ## Invoice draft persistence release — 2026-12-03 21:46 UTC
 
 User-authorized commit, push and production deployment of `3df2f1ca` on

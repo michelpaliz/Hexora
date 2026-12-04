@@ -1,8 +1,8 @@
 ---
 announcement_key: react-client-editing
 status: draft
-verification: local_build_unit_and_browser_tests_passed
-release_status: unreleased
+verification: build_unit_and_deployed_browser_fixture_tests_passed
+release_status: deployed_2026-12-04
 category: feature
 ---
 
@@ -33,5 +33,11 @@ Editing cases assert no uncaught browser errors, cover all six phone widths,
 Spanish/dark mode, permissions, scope mismatches, unchanged/reverted values,
 duplicate clicks, discard cancellation, server conflicts, known failures and
 uncertain-write recovery. API responses are fixtures; no live client was modified.
-Not deployed or published. Photo and service-location editing remain in Flutter;
+Deployed on 2026-12-04; announcement remains unpublished. Photo and service-location editing remain in Flutter;
 this editor preserves those values and uses the existing client PATCH endpoint.
+
+Deployment verification: commit `39492fcd`, release
+`/var/www/hexora-react-20261204T095138Z-dkG224vK`. All 287 unit tests passed
+(one optional check skipped), and 34 desktop/mobile client and issued-invoice
+browser cases passed against the public deployed assets with intercepted API
+fixtures and no uncaught browser errors. No live business records were modified.

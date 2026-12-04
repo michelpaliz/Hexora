@@ -6,7 +6,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Feature
 
-- Clients in the React workspace can be edited directly from their details: contact and billing information, status, document preferences, PDF names and classification. Unsaved changes are protected and failed saves retain input. Pending deployment. (`react-client-editing`)
+- Clients in the React workspace can be edited directly from their details: contact and billing information, status, document preferences, PDF names and classification. Unsaved changes are protected and failed saves retain input. Deployed to the React web app on 2026-12-04. (`react-client-editing`)
 
 - React AI chats support microphone dictation in compatible secure browsers: live text appears in the message draft for review, with explicit stop/send controls and permission/error guidance. Available in the general assistant, calendar/map planning, and invoice/receipt/quotation chats. (`react-web-preview`)
 
@@ -16,7 +16,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
-- Issued-invoice editing in React now supports historical invoices stored as lines, invoice-specific client/issuer billing corrections and client reassignment through the existing audited update. Invoice numbers and separate payment controls remain protected. Pending deployment. (`issued-invoice-billing-editing`)
+- Issued-invoice editing in React now supports historical invoices stored as lines, invoice-specific client/issuer billing corrections and client reassignment through the existing audited update. Invoice numbers and separate payment controls remain protected. Deployed to the React web app on 2026-12-04. (`issued-invoice-billing-editing`)
 
 - Invoice creation has more compact mobile proposals and review, aligned monetary amounts, centered confirmations and a single-row PDF toolbar. Pending deployment. (`invoice-draft-session`)
 
