@@ -38,7 +38,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
-- The React welcome screen prioritizes business selection with compact navigation and actions, removes duplicate shortcuts and the oversized promotion, and uses “Mi perfil” / “My profile”. Responsive spacing, touch targets, theme-aware surfaces and reduced-motion transitions preserve the existing workflows. (`react-web-preview`)
+- The React welcome screen prioritizes business selection with compact navigation and actions, removes duplicate shortcuts and the oversized promotion, and uses “Mi perfil” / “My profile”. Responsive spacing, touch targets, theme-aware surfaces and reduced-motion transitions preserve the existing workflows. Deployed on 2026-12-04. (`react-web-preview`)
 
 - React invoice sending now shows Flutter-style live progress and a lasting completion summary with history/error actions, instead of asking for a new selection after sending. Unconfirmed outcomes stay distinct from successful sends. Deployed to the React web app on 2026-12-04. (`invoice-sending-center`)
 

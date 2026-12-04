@@ -5034,3 +5034,10 @@ skip; its four failures were the old issued-conflict expectation and two
 multi-width PDF cases hitting the 30-second budget. After correcting that fixture,
 all four passed with two workers and a 60-second budget (actual 5–14 seconds per
 case). Total: 85 active browser cases verified. No live data mutations or deployment.
+
+
+### Welcome workspace refinement — 2026-12-04
+
+The business chooser precedes news, navigation and unique account actions are compact, the duplicate business/Home links and oversized promotional card are removed, and the shared profile label is Mi perfil / My profile. Existing search, favourites persistence, explicit business selection, group creation, profile handoff, news and help remain intact. Presentation uses existing semantic tokens, 200 ms colour transitions and reduced motion; phone safe areas and 44 px favourite targets are preserved.
+
+Deployed revision `a12108af`. Production build and 296 unit tests passed (one existing skip); 24 welcome/group-creation browser fixtures passed locally and against the public app. Checked EN/ES, dark mode, keyboard selection, reduced motion and 320/360/375/390/414/430/768/1024/1440 px. No live business writes or physical-device checks. Scope is presentation; backend/authentication/permissions/business-selection semantics are unchanged.
