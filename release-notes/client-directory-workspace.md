@@ -1,8 +1,8 @@
 ---
 announcement_key: client-directory-workspace
 status: draft
-verification: local_build_unit_and_browser_tests_passed
-release_status: unreleased
+verification: build_unit_and_deployed_browser_fixture_tests_passed
+release_status: deployed_2026-12-04
 category: improvement
 ---
 
@@ -45,3 +45,11 @@ skipped). 58 desktop/mobile browser cases passed. Fixtures cover existing editin
 relationship scoping, resize keyboard controls, navigation, copy success/failure,
 list state after editing and 320–1024 px overflow. No backend/schema changes or live
 business record writes. Announcement remains an internal, unpublished draft.
+
+
+Deployment: commit `e0181775` was pushed and released from an isolated checkout,
+excluding concurrent unrelated invoice-editor work. Active release:
+`/var/www/hexora-react-20261204T101116Z-UFNJLEdz`. All 58 desktop/mobile browser
+cases also passed against the deployed assets using intercepted API fixtures.
+Public entry and /clients HTML matched the isolated release, with correct asset
+MIME types and no-cache entry responses. No announcement was published.

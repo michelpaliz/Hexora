@@ -1,5 +1,24 @@
 # React web cutover — 2026-12-02
 
+## Client directory workspace release — 2026-12-04 10:11 UTC
+
+Commit `e0181775` was pushed to `codex/react-web-migration` and deployed from the
+isolated checkout `/tmp/hexora-clients-release-e0181775`, excluding concurrent
+uncommitted invoice-editor work. The release script activated
+`/var/www/hexora-react-20261204T101116Z-UFNJLEdz`.
+
+The isolated production build and 290 unit tests passed (one optional check
+skipped). 58 desktop/mobile client creation, editing, document relationship and
+workspace cases passed locally and again against the deployed assets with
+intercepted API fixtures. No live business records were modified. Root and /clients
+HTML exactly matched the isolated release; entry assets returned correct MIME
+with no-cache entry headers. Existing tabs need a reload to receive the new UI;
+save any pending work first.
+
+Rollback configuration:
+`/etc/nginx/hexora.before-hexora-react-20261204T101116Z-UFNJLEdz.conf`.
+The bilingual `client-directory-workspace` announcement remains an unpublished draft.
+
 ## Client and issued-invoice editing release — 2026-12-04 09:51 UTC
 
 Commit `39492fcd` was pushed to `codex/react-web-migration` and deployed with the
