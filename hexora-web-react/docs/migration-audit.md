@@ -4883,3 +4883,72 @@ are still in memory, not browser-reload or cross-device recovery. Detailed repor
 `docs/invoice-draft-session.md`. Draft: `../release-notes/invoice-draft-session.md`
 (`invoice-draft-session`). Artifacts: `/tmp/hexora-invoice-session-results` and
 `/tmp/hexora-invoice-session-layout-results`.
+
+## Client editing from the list — 2026-12-04
+
+The Clients detail panel now opens a native React editor for name/contact, billing,
+active status, document capabilities/default, PDF alias/prefix and standard
+classification. The existing creator and client contract validation are reused;
+unknown metadata, legacy classifications, images and locations are never sent back
+by the editor. Photo/location editing remains available through the Flutter link.
+
+Audited Flutter `services/clients/client_api.dart` and the add-client controller,
+plus the deployed backend `routes/clients/clientRoutes.js` and
+`services/client/clientService.js` read-only. Uses GET/PATCH `/clients/:id` with
+identity/business checks; no endpoint, backend or database modifications. PATCH
+sends only changed fields. Contact clearing uses empty strings (backend null
+means preserve); billing clearing uses explicit null in the merged billing patch.
+Fiscal completeness remains an issuance requirement. The existing React
+canManageBilling write gate is retained, independently of server authorization.
+
+Scoped `incomeDrafts` retain edits and uncertain-write locks. Shared confirmations
+protect discard/reload, and the shared toast announces server-confirmed saves.
+Preflight GET detects changed editable values/revisions and avoids stale updates;
+this is not an atomic concurrency guarantee. Network/408/5xx or malformed write
+responses lock repeat saves until explicit server reload. Known rejection preserves
+input for retry. The native modal retains keyboard focus, uses shared surfaces,
+scrolls content above the actions, and becomes full-screen on phones.
+
+Verification: build/TypeScript, 284 unit passes (one optional backend test skipped),
+and 30 desktop/mobile creation/editing browser passes. New edit checks capture
+uncaught runtime errors and cover 320/360/375/390/414/430px, Spanish/dark theme,
+identity mismatches, permissions, draft preservation, duplicates, server conflicts
+and failure recovery. Two existing creation tests were updated to use the current
+mobile workspace switcher and utility menu. Fixture coverage only; no live business
+write, physical device or Safari verification. Pending deployment.
+Release draft: `../release-notes/react-client-editing.md`.
+
+## Issued-invoice editing completion — 2026-12-04
+
+The existing row-menu/detail Edit action now reaches a more complete standard
+issued-invoice flow. Audited Flutter's invoice editor controller/view and the
+production `updateIssuedInvoice` handler read-only. No backend changes were made.
+Historical invoices containing plain lines instead of blocks now load in position
+order, matching Flutter's fallback. Source records remain intact; lines are sent
+as blocks only when explicitly edited. Existing special-type/evidence exclusions
+remain, with the current Flutter handoff rather than unsafe conversion.
+
+Client and issuer fiscal snapshots are editable in Client/Review. The fields match
+Flutter's issued billing form, preserve other snapshot fields and never PATCH a
+client/business record. Client selection is enabled for issued invoices; a changed
+client ID is sent through `/invoices/:id/issued`, where the server validates group
+and document eligibility and rebuilds the client snapshot. Fiscal client changes
+are disabled during reassignment because that same write ignores clientSnapshot;
+users can correct the new invoice snapshot after saving. Numbering, appearance,
+server date/order constraints, version history and payment logic stay server-owned.
+
+The native required reason field previously prevented submitting Continue to reach
+Review. It is now natively required at Review; payload validation still requires it
+for every issued save, including direct line-editor saves. Existing confirmation,
+conflict checks and uncertain-write recovery remain. Snapshot changes now take part
+in revision checks, and asynchronous editor-switch confirmation rechecks scope and
+state before replacing a draft.
+
+Validation: production build and TypeScript passed; 287 unit tests passed (one
+optional backend test skipped). 69 desktop/mobile browser cases passed (one
+layout case intentionally skipped on mobile). New cases cover the row-menu entry,
+historical lines, billing corrections and client reassignment; existing cases
+cover payments, JSON, save failures, draft recovery and review/PDF refresh.
+Initial dev-server runs double-requested PDFs due to StrictMode; production-bundle
+verification passed without weakening request-count assertions. No live invoice
+was modified. Release draft: `../release-notes/issued-invoice-billing-editing.md`.

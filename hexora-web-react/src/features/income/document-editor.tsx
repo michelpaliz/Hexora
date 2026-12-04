@@ -1,3 +1,4 @@
+import { IssuedInvoiceBilling } from "./issued-invoice-billing";
 import { documentSnapshot } from "./document-save-state";
 import { DocumentSaveStatus } from "./document-save-status";
 import { confirmMessage, confirmAction } from "@/components/confirmation";
@@ -111,7 +112,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
   }, [detail.data, detail.isFetching, state?.id, state?.form, kind]);
   const clients = useQuery({
     queryKey: ["business", scope, "document-clients", debounced, page],
-    enabled: canWriteDocuments && !!state?.form && !state.form.source,
+    enabled: canWriteDocuments && !!state?.form && (!state.form.source || (kind === "invoice" && state.form.source.status === "issued")),
     queryFn: async ({ signal }) =>
       parseClients(
         await api.request(
@@ -137,7 +138,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
     enabled:
       canWriteDocuments &&
       !!selectedClientId &&
-      (!source || documentClient(source) === selectedClientId),
+      (!source || documentClient(source) === selectedClientId || selectedClientId !== source.clientId),
     queryFn: async ({ signal }) => {
       const value = clientSchema.parse(
         await api.request(`/clients/${encodeURIComponent(selectedClientId!)}`, {
@@ -512,7 +513,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
               >
                 {(!wizard || step === 0) && (
                   <>
-                    {form.source ? (
+                    {form.source && !(kind === "invoice" && form.source.status === "issued") ? (
                       <p>
                         <strong>{t("client")}:</strong>{" "}
                         {documentClient(form.source) === form.source.clientId
@@ -632,7 +633,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                                     ?.slice(0, 50)
                                     .some((c) => c.id === form.clientId) && (
                                     <option value={form.clientId}>
-                                      {client.data?.name ||
+                                      {client.data?.name || (form.source?.clientId === form.clientId ? documentClient(form.source) : "") ||
                                         t(
                                           client.isFetching
                                             ? "loading"
@@ -717,6 +718,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                 )}
               </EditingSurface>
             )}
+            {kind === "invoice" && form.source?.status === "issued" && (step === 0 || reviewing) && <IssuedInvoiceBilling form={form} onChange={change}/>}
             {kind === "invoice" && step === 0 && form.clientId && (
               <InvoiceClientContext
                 key={form.clientId}
@@ -973,7 +975,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
                   {t("docReason")}
                   <textarea
                     aria-label={t("docReason")}
-                    required
+                    required={reviewing}
                     maxLength={1000}
                     value={form.reason}
                     onChange={(e) => change({ reason: e.target.value })}

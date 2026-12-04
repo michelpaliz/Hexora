@@ -14,6 +14,7 @@ import { useLocale } from "@/i18n";
 import { State, EditingSurface } from "@/components/surfaces";
 import { Button } from "@/components/ui/button";
 import { parseClients } from "./contracts";
+import { ClientEditor, clientEditorKey } from "./client-editor";
 import {
   useColumnFilters,
   ColumnFilterHeader,
@@ -21,9 +22,14 @@ import {
 } from "@/components/column-filters";
 
 export default function ClientList() {
-  const { business } = useBusiness();
+  const { business, canWriteDocuments } = useBusiness();
   const { user } = useSession();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const drafts = useWorkspace((s) => s.incomeDrafts);
+  const editingKey = Object.keys(drafts).find(
+    (key) =>
+      key.startsWith("clientEditor:") && drafts[key].values.open === "true",
+  );
   const groupId = entityId(business);
   const filters = useWorkspace((s) => s.clientFilters);
   const setFilters = useWorkspace((s) => s.setClientFilters);
@@ -261,11 +267,42 @@ export default function ClientList() {
                     .join(", ") || "—"}
                 </dd>
               </dl>
+              {canWriteDocuments && (
+                <Button
+                  onClick={() => {
+                    const key = clientEditorKey(selected.id);
+                    const state = useWorkspace.getState();
+                    state.setIncomeDraft(key, {
+                      values: {
+                        ...state.incomeDrafts[key]?.values,
+                        open: "true",
+                      },
+                    });
+                  }}
+                >
+                  {locale === "es" ? "Editar cliente" : "Edit client"}
+                </Button>
+              )}
               <a href={flutterUrl}>{t("legacy")} ↗</a>
             </EditingSurface>
           </aside>
         )}
       </div>
+      {editingKey && (
+        <ClientEditor
+          key={editingKey}
+          id={editingKey.slice("clientEditor:".length)}
+          onClose={() => {
+            const state = useWorkspace.getState();
+            state.setIncomeDraft(editingKey, {
+              values: {
+                ...state.incomeDrafts[editingKey]?.values,
+                open: "false",
+              },
+            });
+          }}
+        />
+      )}
     </TableWorkspaceLayout>
   );
 }

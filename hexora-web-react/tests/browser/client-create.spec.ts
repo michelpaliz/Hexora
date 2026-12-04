@@ -123,8 +123,10 @@ test("unified form keeps values across sections and modes, reviews, creates, the
   await page.screenshot({ path: info.outputPath("client-expanded.png"), fullPage: true });
 
   // Draft and expansion survive leaving the workspace tab.
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("tab", { name: /^Create client or services/ }).click();
+  await page.getByLabel("Open tabs", { exact: true }).click();
+  await page.locator(".history-popover").getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByLabel("Open tabs", { exact: true }).click();
+  await page.locator(".history-popover").getByRole("button", { name: /^Create client or services/ }).click();
   await expect(page.getByLabel("Billing name", { exact: true })).toHaveValue(
     "Alondras S.L.",
   );
@@ -294,6 +296,8 @@ test("sections and document options work by keyboard, in Spanish dark mode and a
   await page.getByRole("radio", { name: "Both" }).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("radio", { name: "Receipts" })).toBeChecked();
+  if (!(await page.locator("#bottom-preferences").isVisible()))
+    await page.getByRole("button", { name: "More actions", exact: true }).click();
   await page.locator("#bottom-preferences").click();
   await page
     .getByRole("dialog", { name: "Quick preferences" })

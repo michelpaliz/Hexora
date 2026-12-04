@@ -41,7 +41,9 @@ export function DocumentAction({
         if (old?.id !== id || !id) {
           if ((old?.dirty || old?.uncertain) && !(await confirmMessage(t("docLeave"), "discard")))
             return;
-          workspace.setDocumentEditor(kind, { id });
+          const current = useWorkspace.getState();
+          if (current.scope !== workspace.scope || current.documentEditors[kind] !== old || current.documentEditors[kind]?.busy) return;
+          current.setDocumentEditor(kind, { id });
         }
         void navigate(`/${documentRoutes[kind].editor}`);
       }}

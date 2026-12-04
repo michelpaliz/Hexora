@@ -6,6 +6,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Feature
 
+- Clients in the React workspace can be edited directly from their details: contact and billing information, status, document preferences, PDF names and classification. Unsaved changes are protected and failed saves retain input. Pending deployment. (`react-client-editing`)
+
 - React AI chats support microphone dictation in compatible secure browsers: live text appears in the message draft for review, with explicit stop/send controls and permission/error guidance. Available in the general assistant, calendar/map planning, and invoice/receipt/quotation chats. (`react-web-preview`)
 
 - React’s Downloads button now lists your generated files (invoice ZIPs and PDFs, VAT audits, bank and analysis reports) for the selected business instead of sending you to current Hexora. Each file shows its type, status and time; ready files download directly, files still being prepared refresh automatically, and the button shows how many new files are ready. Failed downloads explain the problem and offer Retry. (`react-web-preview`)
@@ -13,6 +15,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - React Calendar and Map now share contextual AI planning chats with retained follow-ups, selected-date/client context and reviewable event or route proposals. Saving still requires explicit confirmation, and map proposals can be edited in the calendar editor. Local implementation, pending deployment. (`react-web-preview`)
 
 ### Improvement
+
+- Issued-invoice editing in React now supports historical invoices stored as lines, invoice-specific client/issuer billing corrections and client reassignment through the existing audited update. Invoice numbers and separate payment controls remain protected. Pending deployment. (`issued-invoice-billing-editing`)
 
 - Invoice creation has more compact mobile proposals and review, aligned monetary amounts, centered confirmations and a single-row PDF toolbar. Pending deployment. (`invoice-draft-session`)
 
@@ -63,6 +67,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - React navigation has denser rows, independently saved collapsible categories and a compact Premium/Settings footer. Active pages remain identifiable when categories close, and navigation reveals them when switching workspace tabs. (`react-web-preview`)
 
 ### Bug Fix
+
+- The issued-invoice editor no longer blocks Continue before Review because the change reason is empty. Saving still requires a reason and explicit confirmation. (`issued-invoice-billing-editing`)
 
 - Invoice creation retains its saved draft and PDF between Lines and Review. Unchanged drafts skip additional saves; changes update the same draft, reverted edits restore the saved indicator, and failed saves preserve input without displaying an outdated PDF as current. Pending deployment. (`invoice-draft-session`)
 
