@@ -7,6 +7,7 @@ import {
   supportedDocument,
   savePath,
   documentRevision,
+  reconcileInvoicePayload,
   validInvoiceTerms,
 } from "../src/features/income/document-contracts";
 
@@ -292,4 +293,40 @@ it("itemized quotations preserve rich lines and currency through the shared edit
   expect(savePath("quotation", { id: "q1", form: restored })).toBe("/presupuestos/q1/draft");
   restored.currency = "invalid";
   expect(() => documentPayload(restored, "quotation", "g1")).toThrow();
+});
+
+describe("invoice field-level save reconciliation", () => {
+  const source = () => parseDocument({
+    _id: "i1", groupId: "g1", clientId: "c1", status: "draft",
+    issueDate: "2026-10-26T16:30:00Z", notes: null, internalNotes: null,
+    currency: "EUR", updatedAt: "2026-12-01T10:00:00Z",
+    clientSnapshot: { taxId: "H053779633" }, blocks: [block],
+  }, "g1");
+  it("saves a date edit across a CIF/timestamp correction without resending untouched fields", () => {
+    const base = source(), form = formFromDocument(base, "invoice");
+    form.issueDate = "2026-10-27";
+    const fresh = { ...base, updatedAt: "2026-12-04T10:00:00Z", notes: "Remote note", clientSnapshot: { taxId: "H05377963" } };
+    expect(reconcileInvoicePayload(base, fresh, documentPayload(form, "invoice", "g1"))).toEqual({ issueDate: "2026-10-27" });
+  });
+  it("rejects competing date changes, while accepting the same intended date", () => {
+    const base = source(), patch = { issueDate: "2026-10-27" };
+    expect(reconcileInvoicePayload(base, { ...base, issueDate: "2026-10-28" }, patch)).toBeNull();
+    expect(reconcileInvoicePayload(base, { ...base, issueDate: "2026-10-27T12:00:00Z" }, patch)).toEqual({});
+  });
+  it("preserves remote lines for metadata edits but rejects overlapping financial changes", () => {
+    const base = source(), fresh = { ...base, blocks: [{ ...block, unitPrice: 70 }] };
+    expect(reconcileInvoicePayload(base, fresh, { notes: "Local note" })).toEqual({ notes: "Local note" });
+    expect(reconcileInvoicePayload(base, fresh, { blocks: [{ ...block, description: "Local line" }] })).toBeNull();
+    expect(reconcileInvoicePayload(base, { ...base, discountPercent: 10 }, { blocks: [{ ...block, description: "Local line" }] })).toBeNull();
+  });
+  it("fails closed on status, identity, client and unsupported structure changes", () => {
+    const base = source();
+    for (const change of [{ status: "issued" as const }, { _id: "other" }, { groupId: "other" }, { clientId: "other" }, { invoiceType: "advance" }]) {
+      expect(reconcileInvoicePayload(base, { ...base, ...change }, { notes: "Local note" })).toBeNull();
+    }
+  });
+  it("preserves issued edit reasons and treats object key order as insignificant", () => {
+    const base = { ...source(), status: "issued" as const, grouping: { mode: "none", offsetDays: 0 } };
+    expect(reconcileInvoicePayload(base, { ...base, grouping: { offsetDays: 0, mode: "none" }, currentVersion: 2 }, { notes: "Correction", grouping: base.grouping, reason: "User correction" })).toEqual({ notes: "Correction", reason: "User correction" });
+  });
 });

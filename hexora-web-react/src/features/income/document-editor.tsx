@@ -26,6 +26,7 @@ import {
   documentNumber,
   documentClient,
   documentRevision,
+  reconcileInvoicePayload,
   parseDocument,
   newForm,
   formFromDocument,
@@ -259,7 +260,14 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
           groupId,
           current.id,
         );
-        if (documentRevision(fresh) !== documentRevision(current.form.source)) {
+        // Invoice PATCHes can preserve unrelated server edits. Issuing still
+        // requires the exact reviewed version; other document contracts retain
+        // their existing conservative preflight check.
+        const reconciled = kind === "invoice" && !issue && payload
+          ? reconcileInvoicePayload(current.form.source, fresh, payload)
+          : undefined;
+        if (reconciled === null || (reconciled === undefined &&
+          documentRevision(fresh) !== documentRevision(current.form.source))) {
           update({
             ...current,
             busy: false,
@@ -268,6 +276,7 @@ export default function DocumentEditor({ kind }: { kind: DocumentKind }) {
           });
           return;
         }
+        if (reconciled) payload = reconciled;
       }
       attemptedWrite = true;
       const response = await api.request<Record<string, unknown>>(

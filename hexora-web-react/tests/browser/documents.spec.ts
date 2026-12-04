@@ -1379,3 +1379,40 @@ test("development shell refresh preserves the active receipt and React root", as
   expect(errors).toEqual([]);
   expect(writes).toEqual([]);
 });
+
+for (const competingDate of [false, true]) test(`invoice date edit ${competingDate ? "blocks competing date" : "preserves unrelated server correction"}`, async ({ page }) => {
+  const { documents, writes, errors } = await setup(page);
+  documents.set("invoices", {
+    _id: "i1", groupId: "g1", clientId: "c1", clientName: "Client One",
+    status: "draft", invoiceNumber: "INV-TEST", issueDate: "2026-10-26T12:00:00Z",
+    currency: "EUR", total: 121, notes: "", updatedAt: "2026-12-01T10:00:00Z",
+    clientSnapshot: { billingName: "Client One", taxId: "H053779633" },
+    blocks: [{ blockId: "b1", type: "item", description: "Maintenance", qty: 1, unitPrice: 100, taxRate: 21, unit: "unit" }],
+  });
+  await page.goto("./invoices");
+  await page.getByRole("button", { name: "Drafts", exact: true }).click();
+  await page.getByText("Client One", { exact: true }).first().click();
+  await page.getByRole("button", { name: "Edit document", exact: true }).click();
+  const editor = page.locator(".document-editor");
+  await editor.getByRole("button", { name: "Dates", exact: true }).click();
+  await editor.getByLabel("Date", { exact: true }).fill("2026-10-27");
+  documents.set("invoices", {
+    ...documents.get("invoices")!, updatedAt: "2026-12-04T10:00:00Z",
+    notes: "Remote note", clientSnapshot: { billingName: "Client One", taxId: "H05377963" },
+    ...(competingDate ? { issueDate: "2026-10-28T12:00:00Z" } : {}),
+  });
+  await editor.getByRole("button", { name: "Continue", exact: true }).click();
+  await editor.getByRole("button", { name: "Continue", exact: true }).click();
+  page.once("dialog", dialog => dialog.accept());
+  await editor.getByRole("button", { name: "Save draft", exact: true }).click();
+  if (competingDate) {
+    await expect(editor.getByRole("alert")).toContainText("changed on the server");
+    expect(writes).toHaveLength(0);
+  } else {
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0].body).toEqual({ issueDate: "2026-10-27" });
+    await expect(editor.getByRole("button", { name: "Issue document", exact: true })).toBeEnabled();
+    expect(documents.get("invoices")).toMatchObject({ issueDate: "2026-10-27", notes: "Remote note", clientSnapshot: { taxId: "H05377963" } });
+  }
+  expect(errors).toEqual([]);
+});

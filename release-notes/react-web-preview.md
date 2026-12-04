@@ -6,6 +6,23 @@ release_status: React web cutover deployed 2026-12-02 with explicit approval of 
 category: feature
 ---
 
+Invoice save conflict recovery (local, not deployed): Date and note edits can be
+saved after unrelated server corrections, including a corrected client CIF. The
+editor sends only changed fields and preserves other server updates. Competing
+edits, changed invoice status and overlapping financial changes still require
+review. Issuing retains the existing reviewed-version check.
+Validation: build/typecheck, 17 document-editor unit tests and six focused
+desktop/mobile fixtures passed. Live validation remains pending; the existing
+backend preflight-to-write race is not addressed by this frontend fix.
+
+Recuperación de conflictos al guardar facturas (local, sin desplegar): Los cambios
+de fecha y notas pueden guardarse después de correcciones independientes en el
+servidor, incluido el CIF del cliente. El editor envía solo los campos modificados
+y conserva los demás cambios del servidor. Los cambios incompatibles, de estado
+o financieros coincidentes siguen requiriendo revisión. La emisión mantiene la
+comprobación de la versión revisada.
+
+
 Invoice bank linking (local, not deployed): The invoice’s Link tab now reviews
 suggested bank matches and offers searchable, paginated manual selection of unlinked
 incoming transactions. Linking requires confirmation and banking access, refreshes

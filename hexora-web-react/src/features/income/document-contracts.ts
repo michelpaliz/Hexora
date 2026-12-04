@@ -495,6 +495,48 @@ export function documentPayload(
       : {}),
   };
 }
+/** Reconcile invoice PATCH fields against the version the user actually edited.
+ * This is a preflight check, not an atomic server-side compare-and-swap.
+ * Financial/structural inputs are one dependency group: never merge line edits
+ * across changed discounts, currency, grouping or server line calculations.
+ */
+export function reconcileInvoicePayload(
+  source: DocumentRecord,
+  fresh: DocumentRecord,
+  payload: Record<string, unknown>,
+): Record<string, unknown> | null {
+  const canonical = (value: unknown): string => JSON.stringify(value, (_key, item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
+      : item,
+  );
+  const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
+  if (
+    documentId(source) !== documentId(fresh) || source.groupId !== fresh.groupId ||
+    source.status !== fresh.status || source.clientId !== fresh.clientId ||
+    !supportedDocument(fresh, "invoice")
+  ) return null;
+  const patch = { ...payload };
+  const value = (doc: DocumentRecord, field: string) => {
+    if (field === "notes" || field === "internalNotes") return doc[field] || "";
+    if (field === "issueDate") return doc.issueDate?.slice(0, 10) || null;
+    return doc[field];
+  };
+  for (const field of Object.keys(patch)) {
+    if (field === "reason") continue;
+    const before = value(source, field), latest = value(fresh, field);
+    // Untouched fields must not overwrite remote changes (including null/empty notes).
+    if (same(patch[field], before) || same(patch[field], latest)) {
+      delete patch[field];
+    } else if (!same(before, latest)) return null;
+  }
+  if (["blocks", "currency", "grouping"].some(field => field in patch)) {
+    for (const field of ["blocks", "lines", "currency", "grouping", "discountAmount", "discountPercent", "totals"]) {
+      if (!same(source[field], fresh[field])) return null;
+    }
+  }
+  return patch;
+}
 export function documentRevision(doc: DocumentRecord) {
   // Preflight conflict detection; the existing API has no atomic If-Match contract.
   return JSON.stringify([

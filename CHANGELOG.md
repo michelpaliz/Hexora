@@ -6,6 +6,8 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- React invoice date and note edits can save after unrelated server corrections, preserving the latest CIF and untouched fields. Competing edits still require review. (`react-web-preview`)
+
 - React presupuesto conversion distinguishes newly created and recovered invoice drafts, validates conversion responses, preserves searched selections and allows further conversions after confirmed success. Failed loading and uncertain timeouts block unsafe submissions. (`react-web-preview`)
 
 - React presupuesto templates recover previews after loading and keep the selector open when a change is cancelled. AI proposals warn before replacing newer edits, cancel on leaving, and use the shared dictation composer. Uncertain save timeouts block duplicate retries. (`react-web-preview`)

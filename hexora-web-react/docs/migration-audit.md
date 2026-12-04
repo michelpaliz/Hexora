@@ -4640,3 +4640,24 @@ Reviewed location-list endpoint, coordinate contracts, map token lifecycle, mark
 ## AI microphone follow-up
 
 Shared browser speech-recognition hook/control added to General AI, Calendar/Map planning and invoice/receipt/quotation AI chats. Transcript-only, explicit send, scope/context cleanup, typed/external-edit protection and length limits. Unsupported browsers retain typed input. TypeScript/build checks only; no VM tests, microphone capture or live AI actions. Device/browser verification pending. Flutter microphone unchanged.
+
+## Invoice save conflict reconciliation — 2026-12-04
+
+Invoice saves now compare each submitted field with the original and freshly
+fetched document. Unchanged fields are omitted, so a date edit can coexist with a
+CIF correction, remote notes or other unrelated updates. Same-field conflicts,
+changed document/business/client identity or status, unsupported structure and
+interdependent line/currency/grouping/discount changes still fail closed with the
+local draft retained. Issuing and receipt/quotation saves retain their existing
+revision checks. Successful saves reload authoritative data and totals.
+
+Compatibility boundary: this fixes React's overly broad preflight rejection; the
+existing backend still has no atomic If-Match contract. A write racing after the
+preflight remains outside this change. No backend or production data changes and
+no deployment were performed for this fix.
+
+Validation: build/typecheck and 17 document-editor unit tests passed; six focused
+desktop/mobile browser fixtures passed (unrelated CIF correction, competing date
+change, unchanged receipt conflict protection). The broader existing invoice
+create/edit scenario times out before saving at its obsolete Dates-step Document
+note locator; it does not validate this change. Live validation is pending.
