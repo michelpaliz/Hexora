@@ -164,10 +164,10 @@ test("native client workspace isolates documents and retains selection across ta
   ).toBeVisible();
   await tabs.getByRole("button", { name: "Statistics", exact: true }).click();
   await expect(page.getByText("2026-12", { exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page
-    .getByRole("tab", { name: "Invoices by client", exact: true })
-    .click();
+  await page.getByLabel("Open tabs", { exact: true }).click();
+  await page.locator(".history-popover").getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByLabel("Open tabs", { exact: true }).click();
+  await page.locator(".history-popover").getByRole("button", { name: "Invoices by client", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Garden One", exact: true }),
   ).toBeVisible();
@@ -209,8 +209,8 @@ test("missing invoice filter is server-backed and create invoice preselects the 
     .getByRole("button", { name: "Create invoice", exact: true })
     .click();
   await expect(
-    page.getByText("Garden Two", { exact: true }).first(),
-  ).toBeVisible();
+    page.getByRole("combobox", { name: "Client", exact: true }),
+  ).toHaveValue("c2");
 });
 test("contracts upload requires confirmation and saved file remains scoped", async ({
   page,

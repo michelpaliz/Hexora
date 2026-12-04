@@ -34,7 +34,7 @@ import {
 } from "@/components/column-filters";
 import { formatMoney } from "./summary";
 import { invoiceLinkState } from "./presentation";
-import { clientDocuments } from "./client-invoice-contracts";
+import { fetchClientDocuments } from "./client-invoice-contracts";
 import { ClientContracts } from "./client-contracts";
 const tabs = ["invoice", "receipt", "quotation", "contracts", "stats"] as const;
 export default function ClientInvoices() {
@@ -508,23 +508,7 @@ function ClientDocumentList({
   const query = useQuery({
     queryKey: ["business", scope, "client-documents", kind, clientId],
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams({
-        groupId,
-        clientId,
-      });
-      const path =
-        kind === "invoice"
-          ? `/invoices/group/${encodeURIComponent(groupId)}`
-          : kind === "receipt"
-            ? `/receipts?${params}`
-            : `/presupuestos/group/${encodeURIComponent(groupId)}?${params}`;
-      const docs = clientDocuments(
-        await api.request(path, { signal }),
-        groupId,
-        clientId,
-      );
-      if (kind === "invoice") docs.forEach((row) => invoiceSchema.parse(row));
-      return docs;
+      return fetchClientDocuments(kind, groupId, clientId, signal);
     },
   });
   const rows = (query.data || []).filter(

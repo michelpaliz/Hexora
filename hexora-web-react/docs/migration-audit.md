@@ -4952,3 +4952,40 @@ cover payments, JSON, save failures, draft recovery and review/PDF refresh.
 Initial dev-server runs double-requested PDFs due to StrictMode; production-bundle
 verification passed without weakening request-count assertions. No live invoice
 was modified. Release draft: `../release-notes/issued-invoice-billing-editing.md`.
+
+
+## Client directory workspace — 2026-12-04
+
+Reuses TableWorkspaceLayout, CompactPageToolbar, compact DataTable, ColumnFilters,
+RowActions, ClientEditor, DocumentDetail, shared toast and theme/motion tokens.
+The existing client-document read query was extracted to fetchClientDocuments;
+Invoices by client continues using the same scope checks and request paths.
+No backend/schema/write contract changes. Row actions expose only existing detail,
+edit and Flutter handoff capabilities, respecting existing billing permissions.
+Historical document tabs remain available regardless of current client preferences;
+no new document creation actions are offered.
+
+Desktop uses the full parent flex/grid chain, one table scroller, sticky headers,
+40–41 px rows and a 360 px detail panel resizable from 320 to 520 px by pointer or
+keyboard. The selected light-blue row is an intentional client-screen override
+requested by the user; all colours still resolve through shared theme tokens.
+Tablet detail is a native modal drawer; mobile is a full-screen native dialog with
+back navigation. Existing editor and document detail retain their own lifecycle.
+The parent list remains mounted; edit saves preserve query/filter/page/scroll state.
+Motion uses the existing 180 ms collapse token and reduced-motion handling.
+
+GET /clients returns arrays without total metadata. Its existing server-side limit
+supports up to 200 rows; a cancellable, cached background read counts those pages
+only when the visible page proves that more records exist. A partial count uses +
+until complete. Repeated IDs or scope mismatches reject the count rather than
+claiming a false total; totals are snapshots, not atomic concurrent-write counts.
+No additional request is needed for a single-page result. Refresh and existing
+client-save invalidation refresh the count as well as the visible list.
+
+Validation: production build/TypeScript and 290 unit tests passed (one optional
+check skipped). 58 desktop/mobile browser cases passed. Fixtures verify relationship scoping, existing edit
+protections, state preservation, row heights, resize keyboard controls, clipboard
+success/failure, reduced-width layouts and no uncaught browser errors. Two stale
+Invoices by client mobile test selectors were updated to use the existing open-tab
+switcher and selected client field. No live business records were modified.
+Pending bilingual draft: ../release-notes/client-directory-workspace.md.
