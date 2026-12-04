@@ -27,11 +27,14 @@
   :root .workspace-fill :is(.document-footer, .document-review-footer) { position: static; flex: 0 0 auto; margin-block: 0; }
   :root .workspace-fill .document-fields-scroll:has(.invoice-ai-workspace, .document-review-layout) { display: flex; flex-direction: column; overflow: hidden; }
   :root .workspace-fill :is(.invoice-ai-workspace, .document-review-layout) { flex: 1 1 0; min-height: 0; align-items: stretch; }
-  :root .workspace-fill .invoice-ai-workspace { overflow: hidden; }
+  :root .workspace-fill .invoice-ai-workspace { overflow: hidden; grid-template-rows: minmax(0, 1fr); }
   :root .workspace-fill .invoice-ai-conversation { display: flex; flex-direction: column; min-height: 0; }
   :root .workspace-fill .invoice-ai-messages { flex: 1 1 0; min-height: 0; max-height: none; overflow: auto; }
   :root .workspace-fill .invoice-ai-composer { flex: 0 0 auto; margin-top: auto; }
-  :root .workspace-fill .invoice-ai-proposal { min-height: 0; overflow: auto; }
+  :root .workspace-fill .invoice-ai-proposal { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  :root .workspace-fill .invoice-ai-proposal-heading,
+  :root .workspace-fill .invoice-ai-proposal-actions { flex: 0 0 auto; }
+  :root .workspace-fill .invoice-ai-proposal-body { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   :root .workspace-fill .invoice-ai-proposed-lines { max-height: none; overflow: visible; }
   :root .workspace-fill .document-review-layout { display: flex; flex-direction: column; }
   :root .workspace-fill .review-columns { flex: 1 1 0; min-height: 0; align-items: stretch; }
@@ -132,4 +135,17 @@
   height: max-content;
   min-width: 0;
   max-width: 100%;
+}
+
+/* Review panes use the editor's remaining height; the document itself keeps its
+   aspect ratio and owns panning only after an explicit zoom. */
+@media (min-width: 1001px) and (pointer: fine), (max-width: 700px) {
+  :root .workspace-fill.document-reviewing .document-fields-scroll { display: flex; flex-direction: column; overflow: hidden; }
+  :root .workspace-fill.document-reviewing .document-fields { display: contents; }
+  :root .workspace-fill.document-reviewing .document-review-layout { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  :root .workspace-fill.document-reviewing .review-columns { flex: 1 1 0; min-height: 0; align-items: stretch; }
+  :root .workspace-fill.document-reviewing .review-summary { overflow: auto; }
+  :root .workspace-fill.document-reviewing .review-preview { min-height: 0; overflow: hidden; }
+  :root .workspace-fill.document-reviewing .invoice-edit-preview { height: 100%; min-height: 0; margin: 0; }
+  :root .workspace-fill.document-reviewing .invoice-edit-preview .hexora-pdf:not(:popover-open) { height: 100%; min-height: 0; }
 }

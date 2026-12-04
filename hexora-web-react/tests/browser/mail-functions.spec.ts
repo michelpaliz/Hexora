@@ -1,3 +1,4 @@
+import { answerConfirmation, autoConfirm } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 
 for (const stale of [false, true]) test(`compose customer invoice PDFs with review and stale check (${stale})`, async ({ page }, info) => {
@@ -25,12 +26,14 @@ for (const stale of [false, true]) test(`compose customer invoice PDFs with revi
   await page.getByRole("tab", { name: "Home", exact: true }).click();
   await page.getByRole("tab", { name: /^Emails(?: Unsaved)?$/ }).click();
   await expect(page.getByRole("button", { name: "Remove invoice INV-1", exact: true })).toBeVisible();
-  page.once("dialog", dialog => { expect(dialog.message()).toContain("INV-1 (Customer One)"); void dialog.dismiss(); });
+  const feedbackDecision1 = answerConfirmation(page, 'dismiss', "INV-1 (Customer One)");
   await page.getByRole("button", { name: "Review and send", exact: true }).click();
+  await feedbackDecision1;
   expect(writes.filter(row => row.path === "/api/mail/send")).toHaveLength(0);
   changed = stale;
-  page.once("dialog", dialog => void dialog.accept());
+  const feedbackDecision2 = answerConfirmation(page, 'accept');
   await page.getByRole("button", { name: "Review and send", exact: true }).click();
+  await feedbackDecision2;
   if (stale) {
     await expect(page.getByRole("status")).toContainText("request failed");
     expect(writes.filter(row => row.path === "/api/mail/send")).toHaveLength(0);
@@ -287,7 +290,7 @@ test("mail message actions, reply, forward, attachment download and isolated HTM
   page,
 }) => {
   const writes = await setup(page);
-  page.on("dialog", (d) => void d.accept());
+  await autoConfirm(page);
   const remote: string[] = [];
   await page.route("https://tracker.invalid/**", async (route) => {
     remote.push(route.request().url());
@@ -371,7 +374,7 @@ test("compose validates, applies templates, uploads attachments, retains failed 
   page,
 }) => {
   const writes = await setup(page, { send: "fail" });
-  page.on("dialog", (d) => void d.accept());
+  await autoConfirm(page);
   await page.getByRole("button", { name: "Compose", exact: true }).click();
   await expect(page.getByRole("button", { name: "Review and send", exact: true })).toBeDisabled();
   expect(writes).toEqual([]);
@@ -431,7 +434,7 @@ test("uncertain send blocks duplicates and preserves draft across tab changes", 
   page,
 }) => {
   const writes = await setup(page, { send: "uncertain" });
-  page.on("dialog", (d) => void d.accept());
+  await autoConfirm(page);
   await page.getByRole("button", { name: "Compose", exact: true }).click();
   await page
     .getByRole("textbox", { name: "To", exact: true })
@@ -466,7 +469,7 @@ test("account verification and sync keep passwords out of stored drafts", async 
   page,
 }) => {
   const writes = await setup(page);
-  page.on("dialog", (d) => void d.accept());
+  await autoConfirm(page);
   await nav(page, "Email account").click();
   await expect(
     page.getByRole("textbox", { name: "Email address", exact: true }),
@@ -503,7 +506,7 @@ test("templates and signatures create, preview, update and delete", async ({
   page,
 }) => {
   const writes = await setup(page);
-  page.on("dialog", (d) => void d.accept());
+  await autoConfirm(page);
   await nav(page, "Templates").click();
   await page.getByRole("button", { name: "New", exact: true }).click();
   await page
@@ -588,16 +591,14 @@ test("move actions require confirmation and apply only to the latest message", a
   page,
 }) => {
   const writes = await setup(page);
-  const dismiss = (dialog: import("@playwright/test").Dialog) =>
-    void dialog.dismiss();
-  page.on("dialog", dismiss);
+  const dismissDecision = answerConfirmation(page, 'dismiss');
   await openThread(page);
   await page
     .getByRole("button", { name: "Move latest to trash", exact: true })
     .click();
+  await dismissDecision;
   expect(writes).toEqual([]);
-  page.off("dialog", dismiss);
-  page.on("dialog", (dialog) => void dialog.accept());
+  await autoConfirm(page);
   await page
     .getByRole("button", { name: "Move latest to trash", exact: true })
     .click();
@@ -650,11 +651,13 @@ test("template library has readable categories, recoverable search and guarded r
   await search.fill("Invoice");
   await page.getByRole("button",{name:/Payment reminder/}).click();
   await page.getByRole("textbox",{name:"Name",exact:true}).fill("Unsaved name");
-  page.once("dialog",d=>void d.dismiss());
+  const feedbackDecision3 = answerConfirmation(page, 'dismiss');
   await page.getByRole("button",{name:"Back to library",exact:true}).click();
+  await feedbackDecision3;
   await expect(page.getByRole("textbox",{name:"Name",exact:true})).toHaveValue("Unsaved name");
-  page.once("dialog",d=>void d.accept());
+  const feedbackDecision4 = answerConfirmation(page, 'accept');
   await page.getByRole("button",{name:"Back to library",exact:true}).click();
+  await feedbackDecision4;
   await expect(search).toHaveValue("Invoice");
   expect(writes).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);

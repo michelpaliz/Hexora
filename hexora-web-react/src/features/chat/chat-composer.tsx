@@ -62,7 +62,7 @@ export function ChatComposer({
     }
   }
   return (
-    <div className="business-chat-composer">
+    <div className="business-chat-composer" data-toast-avoid>
       {draft?.error && (
         <p className="business-chat-composer-error" role="alert">
           {draft.error}

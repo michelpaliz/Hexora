@@ -9,7 +9,7 @@ import {
 } from "./document-contracts";
 import { derivedInvoiceLines } from "./invoice-groups";
 import { validDate } from "./document-contracts";
-import { invoiceDraftAmounts } from "./invoice-draft-totals";
+import { invoiceDraftAmounts, invoiceDraftBreakdown } from "./invoice-draft-totals";
 import { flutterUrl } from "@/app/session";
 import "./document-review.css";
 export function reviewAmounts(
@@ -62,10 +62,13 @@ export function DocumentFinancialSummary({
         form.currency || form.source?.currency || "EUR",
         locale,
       );
+  const breakdown = kind !== "receipt" && !compact ? invoiceDraftBreakdown(form) : null;
+  // Detailed rates are shown only when they reconcile with the authoritative totals.
+  const matchingBreakdown = breakdown && (amounts.subtotal != null && amounts.total != null && "taxTotal" in amounts && amounts.taxTotal != null) && Math.abs(breakdown.subtotal - Number(amounts.subtotal)) < 0.005 && Math.abs(breakdown.taxTotal - Number(amounts.taxTotal)) < 0.005 && Math.abs(breakdown.total - Number(amounts.total)) < 0.005;
   return (
     <div className={compact ? "review-total" : "review-financial"}>
       <small>
-        {t(amounts.confirmed ? "invoiceConfirmed" : "invoiceEstimate")}
+        {amounts.confirmed ? (locale === "es" ? "Importes guardados" : "Saved amounts") : t("invoiceEstimate")}
       </small>
       {!compact && kind !== "receipt" && (
         <>
@@ -73,10 +76,10 @@ export function DocumentFinancialSummary({
             {t("invoiceBase")}
             <b>{money(amounts.subtotal)}</b>
           </span>
-          <span>
+          {matchingBreakdown ? breakdown!.buckets.map(bucket => <span key={bucket.rate}>{t("invoiceVat")} ({new Intl.NumberFormat(locale).format(bucket.rate)}%)<b>{money(bucket.tax)}</b></span>) : <span>
             {t("invoiceVat")}
             <b>{money("taxTotal" in amounts ? amounts.taxTotal : null)}</b>
-          </span>
+          </span>}
         </>
       )}
       <span>
@@ -93,7 +96,7 @@ export function DocumentReviewLayout({
   summary: ReactNode;
   preview: ReactNode;
 }) {
-  const { t } = useLocale(),
+  const { t, locale } = useLocale(),
     id = useId(),
     [tab, setTab] = useState("summary");
   return (
@@ -129,7 +132,7 @@ export function DocumentReviewLayout({
               }
             }}
           >
-            {value === "summary" ? t("detailSummary") : "PDF"}
+            {value === "summary" ? t("detailSummary") : (locale === "es" ? "Vista PDF" : "PDF view")}
           </button>
         ))}
       </div>
@@ -225,7 +228,7 @@ export function DocumentReviewSummary({
           </div>
           <div>
             <dt>{t("status")}</dt>
-            <dd>{t(form.source?.status || "draft")}</dd>
+            <dd>{form.source?.status === "draft" || !form.source ? tr("Borrador", "Draft") : t(form.source.status)}</dd>
           </div>
         </dl>
       </section>
@@ -347,5 +350,5 @@ export function DocumentReviewSummary({
   );
 }
 export function DocumentReviewFooter({ children }: { children: ReactNode }) {
-  return <footer className="document-review-footer">{children}</footer>;
+  return <footer className="document-review-footer" data-toast-avoid>{children}</footer>;
 }

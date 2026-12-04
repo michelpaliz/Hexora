@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -700,13 +701,12 @@ export function QuotationPicker({
         Date.parse(b.issueDate || b.createdAt || "") -
           Date.parse(a.issueDate || a.createdAt || "") || 0,
     );
-  function attach() {
+  async function attach() {
     const chosen = (quotations.data ?? []).filter((row) => selected.has(row.id));
     const drafts = chosen.filter((row) => row.status === "draft").length;
     if (
       drafts &&
-      !window.confirm(
-        drafts === 1
+      !(await confirmMessage(drafts === 1
           ? tr(
               "Este presupuesto todavía es un borrador. ¿Quieres enviarlo igualmente?",
               "This budget is still a draft and may change. Do you want to send it anyway?",
@@ -714,8 +714,7 @@ export function QuotationPicker({
           : tr(
               `${drafts} presupuestos todavía son borradores. ¿Quieres enviarlos igualmente?`,
               `${drafts} budgets are still drafts and may change. Do you want to send them anyway?`,
-            ),
-      )
+            ), "send"))
     )
       return;
     onAttach(

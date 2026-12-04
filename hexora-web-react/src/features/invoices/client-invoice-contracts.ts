@@ -1,3 +1,6 @@
+import { api } from "@/services/api";
+import { invoiceSchema } from "@/services/contracts";
+import type { DocumentKind } from "@/features/income/document-contracts";
 import { z } from "zod";
 import {
   parseDocument,
@@ -51,4 +54,27 @@ export function clientDocuments(
     .parse(value)
     .map((v) => parseDocument(v, groupId))
     .filter((v) => v.clientId === clientId);
+}
+
+/** The existing client-document relationship queries, shared by both client views. */
+export async function fetchClientDocuments(
+  kind: DocumentKind,
+  groupId: string,
+  clientId: string,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams({ groupId, clientId });
+  const path =
+    kind === "invoice"
+      ? `/invoices/group/${encodeURIComponent(groupId)}`
+      : kind === "receipt"
+        ? `/receipts?${params}`
+        : `/presupuestos/group/${encodeURIComponent(groupId)}?${params}`;
+  const docs = clientDocuments(
+    await api.request(path, { signal }),
+    groupId,
+    clientId,
+  );
+  if (kind === "invoice") docs.forEach((row) => invoiceSchema.parse(row));
+  return docs;
 }

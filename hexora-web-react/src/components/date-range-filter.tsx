@@ -1,3 +1,4 @@
+import { useMotionDismiss } from "./motion/motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronDown, SlidersHorizontal, X } from "lucide-react";
@@ -126,7 +127,7 @@ function RangeDialog({
   value,
   onChange,
   anchor,
-  close,
+  close: dismiss,
   title,
   children,
 }: {
@@ -139,6 +140,7 @@ function RangeDialog({
 }) {
   const { t } = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
+  const close = useMotionDismiss(dialog, dismiss);
   const [draft, setDraft] = useState(value);
   const [preset, setPreset] = useState<string>("rangeCustom");
   const invalid = !!(draft.from && draft.to && draft.from > draft.to);
@@ -164,7 +166,8 @@ function RangeDialog({
       ref={dialog}
       className="date-range-dialog"
       aria-label={title}
-      onCancel={close}
+      onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } }}
+      onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           const r = e.currentTarget.getBoundingClientRect();
@@ -183,7 +186,7 @@ function RangeDialog({
           e.preventDefault();
           if (!invalid) {
             onChange(draft);
-            close();
+            close(true);
           }
         }}
       >
@@ -240,7 +243,7 @@ function RangeDialog({
             variant="ghost"
             onClick={() => {
               onChange({ from: "", to: "" });
-              close();
+              close(true);
             }}
           >
             {t("rangeClear")}

@@ -1,4 +1,7 @@
-import { useRef } from "react";
+import { AnimatedCollapse } from "@/components/motion/animated-collapse";
+import { useAutosizeTextarea } from "@/components/chat/use-autosize-textarea";
+import { confirmMessage } from "@/components/confirmation";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -10,7 +13,7 @@ import { useLocale } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Help } from "@/components/ui/tooltip";
 import { formatMoney } from "@/features/invoices/summary";
-import { newLine, type EditorLine } from "./document-contracts";
+import { newLine, validDate, type EditorLine } from "./document-contracts";
 import {
   moveInvoiceMember,
   isGroup,
@@ -38,10 +41,20 @@ export function InvoiceLineItem({
 }) {
   const { t, locale } = useLocale();
   const menu = useRef<HTMLDetailsElement>(null);
+  const header = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (expanded) header.current?.scrollIntoView({block: "nearest", inline: "nearest"});
+  }, [expanded]);
   const groups = lines.filter(isGroup);
   const concepts = Array.isArray(line.raw.conceptItems)
     ? (line.raw.conceptItems.filter((v) => typeof v === "string") as string[])
     : [];
+  const conceptRef = useRef<HTMLTextAreaElement>(null);
+  const detailRef = useRef<HTMLTextAreaElement>(null);
+  useAutosizeTextarea(conceptRef, concepts.join("\n"));
+  useAutosizeTextarea(detailRef, line.description);
+  const [organizationOpen, setOrganizationOpen] = useState(false);
+  const invalidServiceDate = !!line.raw.serviceDate && !validDate(String(line.raw.serviceDate));
   const title =
     concepts.find((v) => v.trim())?.trim() ||
     line.description.trim() ||
@@ -65,6 +78,7 @@ export function InvoiceLineItem({
   };
   const openOrganization = () => {
     setExpanded(true);
+    setOrganizationOpen(true);
     requestAnimationFrame(() =>
       document.getElementById(`group-${line.key}`)?.focus(),
     );
@@ -92,7 +106,9 @@ export function InvoiceLineItem({
         );
       }}
     >
-      <header className="invoice-item-header">
+      <header ref={header} className="invoice-item-header" onClick={event => {
+        if (!(event.target as HTMLElement).closest("button, summary, details, a, input")) setExpanded(!expanded);
+      }}>
         <Help label={t("invoiceDrag")}>
           <button
             type="button"
@@ -113,9 +129,6 @@ export function InvoiceLineItem({
         <ListPlus size={18} aria-hidden="true" />
         <div className="invoice-item-title">
           <strong title={title}>{title}</strong>
-          {concepts.length > 0 && line.description && (
-            <small>{line.description}</small>
-          )}
           <small>
             {line.quantity} {line.unit} ×{" "}
             {formatMoney(line.price, currency, locale)}
@@ -125,7 +138,7 @@ export function InvoiceLineItem({
         </div>
         <div className="invoice-item-total">
           <strong>{money(amounts?.total)}</strong>
-          <small>{t("invoiceEstimate")}</small>
+
         </div>
         <details
           ref={menu}
@@ -219,8 +232,8 @@ export function InvoiceLineItem({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => {
-                if (window.confirm(t("docRemoveConfirm")))
+              onClick={async () => {
+                if ((await confirmMessage(t("docRemoveConfirm"), "delete")))
                   setLines(lines.filter((item) => item.key !== line.key));
               }}
             >
@@ -242,16 +255,16 @@ export function InvoiceLineItem({
           </Button>
         </Help>
       </header>
+      <AnimatedCollapse open={expanded} keepMounted>
       <div
         id={`line-${line.key}`}
         className="invoice-item-editor"
-        hidden={!expanded}
       >
         <fieldset className="invoice-item-content">
           <legend>{t("invoiceContent")}</legend>
           <label>
             {t("invoiceWorkConcept")}
-            <textarea
+            <textarea ref={conceptRef} rows={1} placeholder={t("invoiceWorkConcept")}
               aria-label={`${t("invoiceWorkConcept")} ${index + 1}`}
               value={concepts.join("\n")}
               onChange={(e) => {
@@ -265,7 +278,7 @@ export function InvoiceLineItem({
           </label>
           <label>
             {t("invoiceDetail")}
-            <textarea
+            <textarea ref={detailRef} rows={1} placeholder={t("invoiceDetail")}
               aria-label={`${t("docDescription")} ${index + 1}`}
               value={line.description}
               onChange={(e) => patch({ description: e.target.value })}
@@ -285,7 +298,7 @@ export function InvoiceLineItem({
           ).map(([field, label]) => (
             <label key={field}>
               {t(label)}
-              {field === "tax" ? " (%)" : ""}
+              {field === "tax" ? " (%)" : field === "price" ? ` (${currency})` : ""}
               <input
                 aria-label={`${t(label)} ${index + 1}`}
                 inputMode={field === "unit" ? "text" : "decimal"}
@@ -299,21 +312,12 @@ export function InvoiceLineItem({
               />
             </label>
           ))}
-          <div className="invoice-amount-strip">
-            <span>
-              {t("invoiceBase")} <strong>{money(amounts?.subtotal)}</strong>
-            </span>
-            <span>
-              {t("invoiceVat")} <strong>{money(amounts?.taxTotal)}</strong>
-            </span>
-            <span>
-              {t("invoiceTotal")} <strong>{money(amounts?.total)}</strong>
-            </span>
-            <small>{t("invoiceEstimate")}</small>
-          </div>
+
         </fieldset>
-        <fieldset className="invoice-item-organization">
-          <legend>{t("invoiceOrganization")}</legend>
+        <details className="invoice-organization" open={organizationOpen || invalidServiceDate} onToggle={event => setOrganizationOpen(event.currentTarget.open)}>
+          <summary>{t("invoiceOrganization")}<span>{[line.raw.conceptTitle, String(line.raw.serviceDate || "").slice(0, 10)].filter(Boolean).join(" · ")}</span></summary>
+        <fieldset className="invoice-item-organization" onInvalid={() => setOrganizationOpen(true)}>
+          <legend className="sr-only">{t("invoiceOrganization")}</legend>
           <label>
             {t("invoiceProperty")}
             <input
@@ -326,6 +330,7 @@ export function InvoiceLineItem({
             {t("invoiceServiceDate")}
             <input
               type="date"
+              aria-invalid={invalidServiceDate || undefined}
               aria-label={`${t("invoiceServiceDate")} ${index + 1}`}
               value={String(line.raw.serviceDate || "").slice(0, 10)}
               onChange={(e) =>
@@ -355,7 +360,20 @@ export function InvoiceLineItem({
             </label>
           )}
         </fieldset>
+        </details>
+          <div className="invoice-amount-strip">
+            <span>
+              {t("invoiceBase")} <strong>{money(amounts?.subtotal)}</strong>
+            </span>
+            <span>
+              {t("invoiceVat")} <strong>{money(amounts?.taxTotal)}</strong>
+            </span>
+            <span>
+              {t("invoiceTotal")} <strong>{money(amounts?.total)}</strong>
+            </span>
+          </div>
       </div>
+      </AnimatedCollapse>
     </article>
   );
 }

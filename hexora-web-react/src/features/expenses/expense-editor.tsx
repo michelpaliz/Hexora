@@ -1,3 +1,5 @@
+import { confirmMessage } from "@/components/confirmation";
+import { ResponsiveStepper } from "@/components/mobile-navigation";
 import { HexoraPdfViewer } from "@/components/hexora-pdf-viewer";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -64,16 +66,14 @@ export function ExpenseEditor() {
     }
     patch("expenseCreate", { file: next, dirty: true, message: "" });
   };
-  const close = () => {
+  const close = async () => {
     if (draft?.busy) return;
     if (
       (draft?.dirty || draft?.uncertain) &&
-      !window.confirm(
-        tr(
+      !(await confirmMessage(tr(
           "¿Descartar este borrador? Si el guardado es incierto, comprueba la lista antes de crear otro gasto.",
           "Discard this draft? If saving is uncertain, check the list before creating another expense.",
-        ),
-      )
+        ), "discard"))
     )
       return;
     patch("expenseCreate", {
@@ -171,7 +171,7 @@ export function ExpenseEditor() {
   ];
   return (
     <section className="workspace-fill expense-wizard">
-      <nav aria-label={tr("Pasos del gasto", "Expense steps")}>
+      <ResponsiveStepper current={step} total={steps.length} label={steps[step]}><nav aria-label={tr("Pasos del gasto", "Expense steps")}>
         <h1>{tr("Nuevo gasto", "New expense")}</h1>
         <p>
           {tr("Paso", "Step")} {step + 1} {tr("de", "of")} 4
@@ -192,8 +192,8 @@ export function ExpenseEditor() {
             {label}
           </button>
         ))}
-      </nav>
-      <div className="expense-wizard-main">
+      </nav></ResponsiveStepper>
+      <div className="expense-wizard-main" data-motion-key={step}>
         {step === 0 && (
           <p className="expense-guidance">
             {tr(

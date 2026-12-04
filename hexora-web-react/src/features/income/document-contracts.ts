@@ -117,6 +117,8 @@ export type DocumentForm = {
   notes: string;
   internalNotes?: string;
   reason: string;
+  clientSnapshot?: Record<string, unknown>;
+  issuerSnapshot?: Record<string, unknown>;
   lines: EditorLine[];
   linesDirty?: boolean;
   groupingMode?: string;
@@ -124,6 +126,8 @@ export type DocumentForm = {
   source?: DocumentRecord;
 };
 export type EditorState = {
+  lastSavedSnapshot?: string;
+  lastSavedAt?: string;
   lineMode?: "manual" | "ai" | "json";
   invoiceJson?: string;
   invoiceJsonError?: string;
@@ -200,12 +204,14 @@ export function supportedDocument(doc: DocumentRecord, kind: DocumentKind) {
     (doc.invoiceType && doc.invoiceType !== "standard")
   )
     return false;
-  if (!doc.blocks?.length && doc.lines?.length) return false;
+  if (!doc.blocks?.length && doc.lines?.length && kind !== "invoice") return false;
 
   if (
     doc.lines?.some((l) => l.evidenceUrl || l.evidenceBlobName || l.attachments)
   )
     return false;
+  if (kind === "invoice" && !doc.blocks?.length && doc.lines?.length)
+    return (doc.grouping as {mode?: string} | undefined)?.mode !== "explicit" && doc.lines.every(l => typeof l.description === "string" && validNumbers(l, false));
   if (
     kind !== "invoice" &&
     (doc.grouping as { mode?: string } | undefined)?.mode === "explicit"
@@ -247,6 +253,19 @@ export function supportedDocument(doc: DocumentRecord, kind: DocumentKind) {
           b.conceptItems.every((item) => typeof item === "string"))),
   );
 }
+/** Match Flutter's historical line fallback; keep source intact until an explicit edit. */
+function editorLines(doc: DocumentRecord, kind: DocumentKind): Record<string, unknown>[] {
+  if (kind === "receipt") return doc.lines ?? [];
+  if (kind !== "invoice" || doc.blocks?.length) return doc.blocks ?? [];
+  return [...(doc.lines ?? [])]
+    .sort((a, b) => Number(a.position || 0) - Number(b.position || 0))
+    .map(line => ({
+      ...line,
+      type: "item",
+      qty: line.qty ?? line.quantity,
+      blockId: line.blockId ?? line._id ?? line.id,
+    }));
+}
 export function formFromDocument(
   doc: DocumentRecord,
   kind: DocumentKind,
@@ -262,7 +281,11 @@ export function formFromDocument(
     notes: doc.notes || "",
     internalNotes: doc.internalNotes || "",
     reason: "",
-    lines: (kind === "receipt" ? (doc.lines ?? []) : (doc.blocks ?? [])).map(
+    ...(kind === "invoice" && doc.status === "issued" ? {
+      clientSnapshot: { ...doc.clientSnapshot },
+      issuerSnapshot: { ...doc.issuerSnapshot },
+    } : {}),
+    lines: editorLines(doc, kind).map(
       (raw) => ({
         key:
           typeof raw.blockId === "string" ? raw.blockId : crypto.randomUUID(),
@@ -315,6 +338,7 @@ export function documentPayload(
   )
     throw new Error("Invalid due date");
   if (!form.source && !form.clientId) throw new Error("Client required");
+  if (kind === "invoice" && form.source?.status === "issued" && form.clientId !== form.source.clientId && !form.clientId.trim()) throw new Error("Client required");
   if (
     form.source?.status === "issued" &&
     (!form.reason.trim() || form.reason.length > 1000)
@@ -490,6 +514,11 @@ export function documentPayload(
       ? { currency: form.currency }
       : {}),
     ...(form.source?.status === "issued" ? { reason: form.reason.trim() } : {}),
+    ...(kind === "invoice" && form.source?.status === "issued" ? {
+      ...(form.clientId !== form.source.clientId ? { clientId: form.clientId } : {}),
+      ...(form.clientId === form.source.clientId && form.clientSnapshot && JSON.stringify(form.clientSnapshot) !== JSON.stringify(form.source.clientSnapshot ?? {}) ? { clientSnapshot: form.clientSnapshot } : {}),
+      ...(form.issuerSnapshot && JSON.stringify(form.issuerSnapshot) !== JSON.stringify(form.source.issuerSnapshot ?? {}) ? { issuerSnapshot: form.issuerSnapshot } : {}),
+    } : {}),
     ...(!form.source || form.linesDirty
       ? { [kind === "receipt" ? "lines" : "blocks"]: lines }
       : {}),
@@ -544,6 +573,8 @@ export function documentRevision(doc: DocumentRecord) {
     doc.currentVersion,
     doc.status,
     doc.clientId,
+    doc.clientSnapshot,
+    doc.issuerSnapshot,
     doc.issueDate,
     doc.currency,
     doc.notes,

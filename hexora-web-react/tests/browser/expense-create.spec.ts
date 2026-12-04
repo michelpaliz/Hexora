@@ -78,8 +78,15 @@ test("document, details, review and explicit saving", async ({
   const writes = await setup(page);
   await complete(page);
   expect(writes).toHaveLength(0);
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("tab", { name: /Expenses/ }).click();
+  if (await page.locator('.mobile-workspace-title').isVisible()) {
+    await page.locator('.tab-history summary').click();
+    await page.locator('.workspace-switcher-row').getByRole('button', {name:'Home',exact:true}).click();
+    await page.locator('.tab-history summary').click();
+    await page.locator('.workspace-switcher-row').getByRole('button', {name:/^Expenses/}).click();
+  } else {
+    await page.getByRole("tab", { name: "Home", exact: true }).click();
+    await page.getByRole("tab", { name: /Expenses/ }).click();
+  }
   await expect(page.getByRole("heading", { name: "Review expense" })).toBeVisible();
   await expect(page.locator(".hexora-pdf canvas").first()).toBeVisible();
   if (info.project.name === "mobile")

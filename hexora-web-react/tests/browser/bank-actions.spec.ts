@@ -1,3 +1,4 @@
+import { autoConfirm } from './confirmation-test';
 import { test, expect } from "@playwright/test";
 for (const negative of [false, true])
   test(`bank ${negative ? "expense" : "income"} actions save notes, link documents, retain failures, mark locally and share only with eligible chats`, async ({
@@ -7,7 +8,7 @@ for (const negative of [false, true])
       fail = true;
     let ids: string[] = [];
     const writes: { path: string; body: any }[] = [];
-    page.on("dialog", (d) => void d.accept());
+    await autoConfirm(page);
     await page.route("**/api/**", async (route) => {
       const req = route.request(),
         url = new URL(req.url()),
@@ -365,6 +366,7 @@ for (const negative of [false, true])
       body: "Please review",
     });
     await actions();
+    await expect(page.getByRole("dialog", {name:"Transaction actions",exact:true})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await actions();

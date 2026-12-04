@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { TableWorkspaceLayout } from "@/components/table-workspace-layout";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import { recurrenceFrequency, recurrenceCalendarDate } from "./detail-format";
@@ -233,19 +234,19 @@ export default function RecurrencesView() {
   const form: Form | undefined = values.form
     ? (JSON.parse(values.form) as Form)
     : undefined;
-  function leaveForm() {
+  async function leaveForm() {
     if (
       draft?.busy ||
-      ((draft?.dirty || draft?.uncertain) && !window.confirm(t("docLeave")))
+      ((draft?.dirty || draft?.uncertain) && !(await confirmMessage(t("docLeave"), "discard")))
     )
       return;
     fields({ form: "" });
     patch({ dirty: false, uncertain: false, message: "" });
   }
-  function start(s?: Series) {
+  async function start(s?: Series) {
     if (
       draft?.busy ||
-      ((draft?.dirty || draft?.uncertain) && !window.confirm(t("docLeave")))
+      ((draft?.dirty || draft?.uncertain) && !(await confirmMessage(t("docLeave"), "discard")))
     )
       return;
     fields({
@@ -301,7 +302,7 @@ export default function RecurrencesView() {
       lock.current ||
       current?.busy ||
       current?.uncertain ||
-      !window.confirm(label)
+      !(await confirmMessage(label, "continue"))
     )
       return;
     lock.current = true;
@@ -575,14 +576,12 @@ export default function RecurrencesView() {
       {draft.uncertain && (
         <Button
           variant="secondary"
-          onClick={() => {
+          onClick={async () => {
             if (
-              window.confirm(
-                tr(
+              (await confirmMessage(tr(
                   "¿Has comprobado en el servidor si la operación se completó? No repitas una creación o generación que ya exista.",
                   "Have you checked the server records for completion? Do not repeat a creation or generation that already exists.",
-                ),
-              )
+                ), "continue"))
             )
               patch({ uncertain: false, message: "" });
           }}

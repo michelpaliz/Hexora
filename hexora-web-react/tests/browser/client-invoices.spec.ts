@@ -1,3 +1,4 @@
+import { answerConfirmation } from "./confirmation-test";
 import { test, expect, type Page } from "@playwright/test";
 async function setup(
   page: Page,
@@ -163,10 +164,10 @@ test("native client workspace isolates documents and retains selection across ta
   ).toBeVisible();
   await tabs.getByRole("button", { name: "Statistics", exact: true }).click();
   await expect(page.getByText("2026-12", { exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page
-    .getByRole("tab", { name: "Invoices by client", exact: true })
-    .click();
+  await page.getByLabel("Open tabs", { exact: true }).click();
+  await page.locator(".history-popover").getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByLabel("Open tabs", { exact: true }).click();
+  await page.locator(".history-popover").getByRole("button", { name: "Invoices by client", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Garden One", exact: true }),
   ).toBeVisible();
@@ -208,8 +209,8 @@ test("missing invoice filter is server-backed and create invoice preselects the 
     .getByRole("button", { name: "Create invoice", exact: true })
     .click();
   await expect(
-    page.getByText("Garden Two", { exact: true }).first(),
-  ).toBeVisible();
+    page.getByRole("combobox", { name: "Client", exact: true }),
+  ).toHaveValue("c2");
 });
 test("contracts upload requires confirmation and saved file remains scoped", async ({
   page,
@@ -227,21 +228,24 @@ test("contracts upload requires confirmation and saved file remains scoped", asy
     buffer: Buffer.from("%PDF-1.4 fixture"),
   });
   await page.getByLabel("Title", { exact: true }).fill("Annual agreement");
-  page.once("dialog", (d) => d.dismiss());
+  const confirmation8 = answerConfirmation(page, "dismiss");
   await page
     .getByRole("button", { name: "Review and save", exact: true })
     .click();
+ await confirmation8;
   expect(writes).toEqual([]);
-  page.once("dialog", (d) => d.accept());
+  const confirmation9 = answerConfirmation(page, "accept");
   await page
     .getByRole("button", { name: "Review and save", exact: true })
     .click();
+ await confirmation9;
   await expect(
     page.getByText("Annual agreement", { exact: true }),
   ).toBeVisible();
   expect(writes).toEqual(["POST /api/clients/c1/contracts"]);
-  page.once("dialog", (d) => d.accept());
+  const confirmation10 = answerConfirmation(page, "accept");
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+ await confirmation10;
   await expect(page.getByText("Annual agreement", { exact: true })).toHaveCount(
     0,
   );
@@ -297,10 +301,11 @@ test("failed contract saves retain the scoped draft and block blind retries", as
     buffer: Buffer.from("%PDF-1.4 fixture"),
   });
   await page.getByLabel("Title", { exact: true }).fill("Recoverable draft");
-  page.once("dialog", (d) => d.accept());
+  const confirmation11 = answerConfirmation(page, "accept");
   await page
     .getByRole("button", { name: "Review and save", exact: true })
     .click();
+ await confirmation11;
   await expect(page.getByRole("alert")).toContainText(
     "Save could not be confirmed",
   );

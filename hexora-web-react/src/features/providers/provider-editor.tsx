@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import "@/components/catalog-editor.css";
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -48,13 +49,13 @@ export function ProviderEditor({
       opener?.focus();
     };
   }, []);
-  function close() {
+  async function close() {
     if (draft?.busy) return;
     if (draft?.uncertain) {
       patch({ values: { ...values, open: "false" } });
       return;
     }
-    if (draft?.dirty && !confirm(t("docLeave"))) return;
+    if (draft?.dirty && !(await confirmMessage(t("docLeave"), "discard"))) return;
     patch({ values: {}, dirty: false, message: "" });
   }
   const change = (key: string, value: string) =>

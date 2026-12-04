@@ -54,3 +54,16 @@
     height: auto;
   }
 }
+.pdf-page-navigation { display: flex; align-items: center; gap: 2px; }
+.pdf-mobile-expand { display: none !important; }
+@container (max-width: 620px) {
+  .pdf-with-header > .pdf-preview-header { display: none; }
+  .hexora-pdf-toolbar { flex-wrap: nowrap; gap: 0; padding: 2px; justify-content: space-between; }
+  .pdf-mobile-expand { display: inline-flex !important; }
+  .pdf-page-navigation { gap: 0; }
+  .hexora-pdf-toolbar .pdf-page-navigation button { display: none; }
+  .hexora-pdf-overflow > div { max-width: calc(100% - 8px); flex-wrap: wrap; }
+}
+
+.pdf-overflow-navigation { display: none; }
+@container (max-width: 620px) { .pdf-overflow-navigation { display: flex; } }

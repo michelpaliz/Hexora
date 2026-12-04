@@ -1,3 +1,5 @@
+import { toast } from "@/components/toast/toast";
+import { confirmMessage } from "@/components/confirmation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBusiness } from "@/app/business-context";
 import { useSession } from "@/app/session";
@@ -116,12 +118,10 @@ export function InvoicePayment({
       return;
     }
     if (
-      !confirm(
-        tr(
+      !(await confirmMessage(tr(
           "¿Guardar el estado de pago de esta factura?",
           "Save this invoice’s payment status?",
-        ),
-      )
+        ), "save"))
     )
       return;
     patch({ busy: true, message: "" });
@@ -152,8 +152,11 @@ export function InvoicePayment({
         busy: false,
         message: tr("Pago guardado.", "Payment saved."),
       });
+      toast.success(tr("Pago guardado", "Payment saved"));
       void cache.invalidateQueries({ queryKey: ["business", scope] });
     } catch (e) {
+      if (useWorkspace.getState().scope !== scope) return;
+      toast.error(tr("No se pudo confirmar el pago. Revisa su estado antes de reintentar.", "Payment could not be confirmed. Review its status before retrying."));
       const uncertain =
         written &&
         !(e instanceof ApiError && e.status >= 400 && e.status < 500);
@@ -172,6 +175,7 @@ export function InvoicePayment({
     <EditingSurface className="invoice-payment-summary">
       <h3>{t("invoicePaymentStatus")}</h3>
       <fieldset disabled={locked}>
+        <small className="payment-save-state">{draft?.busy ? tr("Guardando…", "Saving…") : draft?.dirty ? tr("Cambios de pago sin guardar", "Unsaved payment changes") : id ? tr("Pago guardado", "Saved payment") : tr("Sin pago registrado", "No payment recorded")}</small>
         <div
           className="section-tabs"
           role="group"
@@ -267,7 +271,7 @@ export function InvoicePayment({
           type="button"
           variant="secondary"
           onClick={async () => {
-            if (!confirm(t("docReloadConfirm"))) return;
+            if (!(await confirmMessage(t("docReloadConfirm"), "discard"))) return;
             try {
               const source = parseDocument(
                 await api.request(`/invoices/${encodeURIComponent(id)}`),

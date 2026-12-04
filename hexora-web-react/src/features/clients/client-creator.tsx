@@ -1,3 +1,5 @@
+import { confirmMessage } from "@/components/confirmation";
+import { AnimatedCollapse } from "@/components/motion/animated-collapse";
 import {
   useEffect,
   useRef,
@@ -27,6 +29,7 @@ import { api, ApiError } from "@/services/api";
 import { useWorkspace } from "@/stores/workspace";
 import { Button } from "@/components/ui/button";
 import { Help } from "@/components/ui/tooltip";
+import { toast } from "@/components/toast/toast";
 import { scopedRecord } from "@/features/income/workflow-contracts";
 import type { W } from "@/features/income/income-workflows";
 import {
@@ -354,9 +357,7 @@ export default function ClientCreator({
     // their existing confirmation.
     if (
       mode !== "client" &&
-      !window.confirm(
-        tr("¿Guardar estos cambios del cliente?", "Save these client changes?"),
-      )
+      !(await confirmMessage(tr("¿Guardar estos cambios del cliente?", "Save these client changes?"), "save"))
     )
       return;
     lock.current = true;
@@ -372,6 +373,11 @@ export default function ClientCreator({
         if (!sameScope()) return;
         id = result.id;
         merge({ savedClientId: id, radiusMeters: "75" }, !!w.state?.file);
+        // Confirmed by the server; a later photo failure is reported separately.
+        toast.success(
+          tr("Cliente creado correctamente", "Client created successfully"),
+          { key: "client-create", description: v.name?.trim() || undefined },
+        );
       }
       if (!id || !sameScope()) return;
       if (mode === "location") {
@@ -394,14 +400,23 @@ export default function ClientCreator({
         if (result.id !== id) throw new Error("Client mismatch");
         if (!sameScope()) return;
         merge({ photoSaved: "true" }, false);
+        if (mode === "photo")
+          toast.success(tr("Foto del cliente guardada", "Client photo saved"), {
+            key: "client-photo",
+          });
         w.patch({ file: undefined });
       }
       if (mode === "location")
         merge({ locationDirty: "false" }, !!current()?.file);
+      if (mode === "location")
+        toast.success(tr("Ubicación guardada", "Location saved"), {
+          key: "client-location",
+        });
       w.patch({
         dirty: !!current()?.file || current()?.values.locationDirty === "true",
         uncertain: false,
-        message: tr("Cambios guardados.", "Changes saved."),
+        // Outcomes are confirmed by toasts; the inline area is for problems.
+        message: "",
       });
     } catch (error) {
       if (!sameScope()) return;
@@ -469,11 +484,7 @@ export default function ClientCreator({
       {w.state?.message && (
         <p
           className="client-create-message"
-          role={
-            w.state.message === tr("Cambios guardados.", "Changes saved.")
-              ? "status"
-              : "alert"
-          }
+          role="alert"
         >
           {w.state.message}
         </p>
@@ -526,8 +537,8 @@ export default function ClientCreator({
               type="button"
               variant="secondary"
               disabled={locked}
-              onClick={() => {
-                if (w.state?.dirty && !window.confirm(t("docLeave"))) return;
+              onClick={async () => {
+                if (w.state?.dirty && !(await confirmMessage(t("docLeave"), "discard"))) return;
                 setErrors([]);
                 w.patch({
                   values: {},
@@ -918,7 +929,7 @@ export default function ClientCreator({
           </fieldset>
         )}
 
-        <div className="client-create-actions">
+        <div className="client-create-actions" data-toast-avoid>
           {!w.canWrite && <p>{t("denied")}</p>}
           {saved && w.state?.file && (
             <Button
@@ -1082,14 +1093,13 @@ function Disclosure({
           />
         </button>
       </Heading>
-      {/* Hidden, not unmounted: values live in the scoped draft either way. */}
-      <div
+      {/* Retain fields and their local state while the shared grid closes. */}
+      <AnimatedCollapse open={open} keepMounted><div
         id={`client-panel-${id}`}
         className="client-disclosure-panel"
-        hidden={!open}
       >
         {children}
-      </div>
+      </div></AnimatedCollapse>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { answerConfirmation } from './confirmation-test';
 import { openDateRange, applyDateRange, openToolbarFilters, closeToolbarFilters } from "./toolbar-helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { fixturePdf } from "../fixtures/pdf";
@@ -175,7 +176,10 @@ for (const module of modules)
     await expect(viewer.getByText("1 / 3", { exact: true })).toBeVisible();
     await expect(viewer.locator(".hexora-pdf-thumbnails")).toHaveCount(0);
     expect(await viewer.locator(".hexora-pdf-scroll").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    const compactNavigation = await viewer.locator('.hexora-pdf-overflow').isVisible();
+    if(compactNavigation) await viewer.locator('.hexora-pdf-overflow summary').click();
     await viewer.getByRole("button", { name: "Next page", exact: true }).click();
+    if(compactNavigation) await viewer.locator('.hexora-pdf-overflow summary').click();
     await expect(viewer.getByText("2 / 3", { exact: true })).toBeVisible();
     await viewer.getByRole("button", { name: "Zoom in", exact: true }).click();
     const zoom = await viewer.locator(".hexora-pdf-toolbar > span").last().textContent();
@@ -358,16 +362,22 @@ async function setupInvoiceLink(page:Page, options:{premium?:boolean;stale?:bool
 }
 test("invoice linking manually confirms the scoped reconciliation and excludes occupied/outgoing entries",async({page})=>{
  const {panel,writes}=await setupInvoiceLink(page);await panel.getByRole("button",{name:"Link manually",exact:true}).click();await expect(panel.getByText("Customer payment",{exact:true})).toBeVisible();await expect(panel.getByText("Already linked",{exact:true})).toHaveCount(0);await expect(panel.getByText("Outgoing",{exact:true})).toHaveCount(0);await panel.getByRole("radio").check();
- page.once("dialog",d=>d.dismiss());await panel.getByRole("button",{name:"Link transaction",exact:true}).click();expect(writes).toHaveLength(0);
- page.once("dialog",d=>d.accept());await panel.getByRole("button",{name:"Link transaction",exact:true}).click();await expect(panel.getByText("Invoice linked. Payment reconciliation has been refreshed.")).toBeVisible();expect(writes).toEqual([{groupId:"g1",invoiceIds:["d0"]}]);
+ const feedbackDecision1 = answerConfirmation(page, 'dismiss');await panel.getByRole("button",{name:"Link transaction",exact:true}).click();await feedbackDecision1;
+  expect(writes).toHaveLength(0);
+ await panel.getByRole("radio").check();
+ const feedbackDecision2 = answerConfirmation(page, 'accept');await panel.getByRole("button",{name:"Link transaction",exact:true}).click();await feedbackDecision2;
+  await expect(panel.getByText("Invoice linked. Payment reconciliation has been refreshed.")).toBeVisible();expect(writes).toEqual([{groupId:"g1",invoiceIds:["d0"]}]);
 });
 test("invoice linking rejects a transaction taken after selection",async({page})=>{
- const {panel,writes}=await setupInvoiceLink(page,{stale:true});await panel.getByRole("button",{name:"Link manually",exact:true}).click();await panel.getByRole("radio").check();page.once("dialog",d=>d.accept());await panel.getByRole("button",{name:"Link transaction",exact:true}).click();await expect(panel.getByText(/This transaction is no longer available/)).toBeVisible();expect(writes).toHaveLength(0);
+ const {panel,writes}=await setupInvoiceLink(page,{stale:true});await panel.getByRole("button",{name:"Link manually",exact:true}).click();await panel.getByRole("radio").check();const feedbackDecision3 = answerConfirmation(page, 'accept');await panel.getByRole("button",{name:"Link transaction",exact:true}).click();await feedbackDecision3;
+  await expect(panel.getByText(/This transaction is no longer available/)).toBeVisible();expect(writes).toHaveLength(0);
 });
 test("invoice link uncertain response blocks repeat submissions",async({page})=>{
- const {panel,writes}=await setupInvoiceLink(page,{failure:500});await panel.getByRole("button",{name:"Link manually",exact:true}).click();await panel.getByRole("radio").check();page.once("dialog",d=>d.accept());await panel.getByRole("button",{name:"Link transaction",exact:true}).click();await expect(panel.getByRole("button",{name:"Review result",exact:true})).toBeVisible();await expect(panel.getByRole("button",{name:"Link transaction",exact:true})).toBeDisabled();expect(writes).toHaveLength(1);
+ const {panel,writes}=await setupInvoiceLink(page,{failure:500});await panel.getByRole("button",{name:"Link manually",exact:true}).click();await panel.getByRole("radio").check();const feedbackDecision4 = answerConfirmation(page, 'accept');await panel.getByRole("button",{name:"Link transaction",exact:true}).click();await feedbackDecision4;
+  await expect(panel.getByRole("button",{name:"Review result",exact:true})).toBeVisible();await expect(panel.getByRole("button",{name:"Link transaction",exact:true})).toBeDisabled();expect(writes).toHaveLength(1);
 });
 test("invoice linking reuses suggestions but excludes matches without the current invoice",async({page})=>{
- const {panel,writes}=await setupInvoiceLink(page,{suggestion:true});await expect(panel.getByRole("button",{name:"Link match",exact:true})).toBeVisible();await expect(panel.getByText("UNRELATED",{exact:false})).toHaveCount(0);await page.screenshot({path:`/tmp/hexora-link-${test.info().project.name}.png`});page.once("dialog",d=>d.accept());await panel.getByRole("button",{name:"Link match",exact:true}).click();await expect(panel.getByText("Invoice linked. Payment reconciliation has been refreshed.")).toBeVisible();expect(writes).toEqual([{groupId:"g1",invoiceIds:["d0"]}]);
+ const {panel,writes}=await setupInvoiceLink(page,{suggestion:true});await expect(panel.getByRole("button",{name:"Link match",exact:true})).toBeVisible();await expect(panel.getByText("UNRELATED",{exact:false})).toHaveCount(0);await page.screenshot({path:`/tmp/hexora-link-${test.info().project.name}.png`});const feedbackDecision5 = answerConfirmation(page, 'accept');await panel.getByRole("button",{name:"Link match",exact:true}).click();await feedbackDecision5;
+  await expect(panel.getByText("Invoice linked. Payment reconciliation has been refreshed.")).toBeVisible();expect(writes).toEqual([{groupId:"g1",invoiceIds:["d0"]}]);
 });
 test("invoice linking requires the banking entitlement",async({page})=>{const{panel,writes}=await setupInvoiceLink(page,{premium:false});await expect(panel.getByText(/Linking requires banking access/)).toBeVisible();await expect(panel.getByRole("button",{name:"Link manually",exact:true})).toHaveCount(0);expect(writes).toHaveLength(0);});

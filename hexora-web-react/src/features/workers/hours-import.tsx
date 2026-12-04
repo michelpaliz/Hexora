@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBusiness } from "@/app/business-context";
@@ -94,11 +95,9 @@ export function HoursImport({
     )
       return;
     if (
-      !confirm(
-        es
+      !(await confirmMessage(es
           ? `¿Importar ${preview.entries.length} registros para este trabajador y mes?`
-          : `Import ${preview.entries.length} entries for this worker and month?`,
-      )
+          : `Import ${preview.entries.length} entries for this worker and month?`, "import"))
     )
       return;
     patch({ busy: true, message: "" });

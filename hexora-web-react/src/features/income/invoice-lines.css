@@ -1,5 +1,5 @@
 .invoice-wizard.invoice-lines-step {
-  min-height: calc(100dvh - 150px);
+  min-height: 0;
 }
 .invoice-lines-step .invoice-step-content {
   display: flex;
@@ -232,11 +232,6 @@
   }
   .invoice-lines-step .invoice-steps .invoice-manual-mode {
     display: none;
-  }
-}
-@media (min-width: 801px) {
-  .invoice-lines-step .document-footer {
-    margin-left: -244px;
   }
 }
 @media (max-width: 800px) {

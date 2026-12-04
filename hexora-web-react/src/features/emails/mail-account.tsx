@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -50,12 +51,10 @@ export function MailAccount() {
       return;
     }
     if (
-      !window.confirm(
-        text(
+      !(await confirmMessage(text(
           "Verify these servers and save this business mailbox?",
           "¿Verificar estos servidores y guardar la cuenta de correo de la empresa?",
-        ),
-      )
+        ), "save"))
     )
       return;
     await m.run(
@@ -208,8 +207,8 @@ export function MailAccount() {
             )}
             <Button
               variant="ghost"
-              onClick={() => {
-                if (m.discard()) {
+              onClick={async () => {
+                if ((await m.discard())) {
                   m.reset();
                   setImapPassword("");
                   setSmtpPassword("");
@@ -237,8 +236,8 @@ export function MailAccount() {
       {m.draft?.busy && <p role="status">{t("loading")}</p>}
       {m.draft?.uncertain && (
         <Button
-          onClick={() => {
-            if (m.discard()) {
+          onClick={async () => {
+            if ((await m.discard())) {
               m.reset();
               void query.refetch();
             }

@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { parseDocument } from "@/features/income/document-contracts";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -103,12 +104,10 @@ export function InvoiceBankLink({
     )
       return;
     if (
-      !confirm(
-        tr(
+      !(await confirmMessage(tr(
           `Link the transaction to invoice ${number}${ids.length > 1 ? ` and ${ids.length - 1} other invoice(s)` : ""}? This replaces the transaction’s invoice links and updates payment reconciliation.`,
           `¿Vincular el movimiento a la factura ${number}${ids.length > 1 ? ` y ${ids.length - 1} factura(s) más` : ""}? Sustituye sus vínculos de facturas y actualiza la conciliación de pagos.`,
-        ),
-      )
+        ), "replace"))
     )
       return;
     const controller = new AbortController();
@@ -213,12 +212,10 @@ export function InvoiceBankLink({
             if (
               result.isSuccess &&
               (!refreshed || refreshed.isSuccess) &&
-              confirm(
-                tr(
+              (await confirmMessage(tr(
                   "I have reviewed the invoice and transaction and want to enable linking again.",
                   "He revisado la factura y el movimiento y quiero volver a habilitar la vinculación.",
-                ),
-              )
+                ), "link"))
             )
               patch({ uncertain: false });
           }}

@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useId } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBusiness } from "@/app/business-context";
@@ -65,7 +66,7 @@ export function TimeEntryEditor({
       });
       return;
     }
-    if (!confirm(es ? "¿Guardar estos cambios?" : "Save these changes?"))
+    if (!(await confirmMessage(es ? "¿Guardar estos cambios?" : "Save these changes?", "save")))
       return;
     patch({ busy: true, message: "" });
     const base = `/groups/${encodeURIComponent(entityId(business))}/time-tracking`;
@@ -188,10 +189,10 @@ export function TimeEntryEditor({
           type="button"
           variant="ghost"
           disabled={draft.busy || draft.uncertain}
-          onClick={() => {
+          onClick={async () => {
             if (
               !draft.dirty ||
-              confirm(es ? "¿Descartar los cambios?" : "Discard changes?")
+              (await confirmMessage(es ? "¿Descartar los cambios?" : "Discard changes?", "discard"))
             )
               patch({ values: {}, dirty: false, message: "" });
           }}

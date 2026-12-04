@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { api } from "@/services/api";
@@ -140,10 +141,11 @@ export default function ProposalVariables() {
             aria-label={w.tr("Propuesta", "Proposal")}
             value={id}
             disabled={w.blocked}
-            onChange={(e) => {
-              if (w.draft?.dirty && !confirm(w.t("docLeave"))) return;
+            onChange={async (e) => {
+              const selectedId = e.target.value;
+              if (w.draft?.dirty && !(await confirmMessage(w.t("docLeave"), "discard"))) return;
               w.patch({
-                values: { id: e.target.value },
+                values: { id: selectedId },
                 dirty: false,
                 message: "",
               });

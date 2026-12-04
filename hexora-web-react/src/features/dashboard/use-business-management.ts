@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { toast } from "@/components/toast/toast";
+import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCalendarAccess } from "@/features/calendar/use-calendar";
 import { useWorkspace } from "@/stores/workspace";
@@ -21,14 +22,8 @@ export function useBusinessManagement(key: string) {
   const current = () => useWorkspace.getState().incomeDrafts[key];
   const same = () => useWorkspace.getState().scope === access.scope;
   const flight = useRef<AbortController | null>(null);
-  const [notice, setNotice] = useState<{
-    message: string;
-    tone: "success" | "warning" | "error";
-  } | null>(null);
-  useEffect(() => {
-    setNotice(null);
-    return () => flight.current?.abort();
-  }, [access.scope]);
+  const feedbackKey = `business-management:${access.scope}:${key}`;
+  useEffect(() => () => flight.current?.abort(), [access.scope]);
   const patch = (data: Partial<NonNullable<typeof draft>>) => {
     if (same()) useWorkspace.getState().setIncomeDraft(key, data);
   };
@@ -49,7 +44,7 @@ export function useBusinessManagement(key: string) {
       return;
     const controller = new AbortController();
     flight.current = controller;
-    setNotice(null);
+    toast.loading(tr("Saving…", "Guardando…"), { key: feedbackKey });
     patch({ busy: true, message: "" });
     try {
       const result = await action(controller.signal);
@@ -59,13 +54,14 @@ export function useBusinessManagement(key: string) {
           dirty: retainDirty || !!(current()?.values.mode && current()?.dirty),
           message,
         });
-        setNotice({ message, tone: result?.warning ? "warning" : "success" });
+        toast[result?.warning ? "warning" : "success"](message, { key: feedbackKey });
         await cache.invalidateQueries({ queryKey: ["business", access.scope] });
       }
     } catch (e) {
       if (same()) {
         const uncertain = !(
           e instanceof ApiError &&
+          e.status !== 408 &&
           e.status >= 400 &&
           e.status < 500
         );
@@ -107,7 +103,7 @@ export function useBusinessManagement(key: string) {
                   )
                 : knownMessage || (e instanceof Error ? e.message : t("error")),
         });
-        setNotice({ message: current()?.message || t("error"), tone: "error" });
+        toast.error(current()?.message || t("error"), { key: feedbackKey });
       }
     } finally {
       flight.current = null;
@@ -125,8 +121,6 @@ export function useBusinessManagement(key: string) {
     patch,
     update,
     run,
-    notice,
-    dismissNotice: () => setNotice(null),
     locked: !!(draft?.busy || draft?.uncertain),
     base: `/groups/${encodeURIComponent(access.groupId)}`,
   };

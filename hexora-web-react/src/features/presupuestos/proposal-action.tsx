@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useWorkspace } from "@/stores/workspace";
@@ -19,11 +20,11 @@ export function ProposalAction({
     <Button
       role={menuItem ? "menuitem" : undefined}
       variant={menuItem ? "ghost" : "default"}
-      onClick={() => {
+      onClick={async () => {
         const old = useWorkspace.getState().incomeDrafts.createProposal;
         if (old?.busy || old?.uncertain) return;
         if (old?.values.id !== id || !id) {
-          if (old?.dirty && !confirm(w.t("docLeave"))) return;
+          if (old?.dirty && !(await confirmMessage(w.t("docLeave"), "discard"))) return;
           w.patch({ values: id ? { id } : {}, dirty: false, message: "" });
         }
         void navigate("/createProposal");

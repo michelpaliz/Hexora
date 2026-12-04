@@ -1,3 +1,4 @@
+import { autoConfirm } from './confirmation-test';
 import {openToolbarFilters,closeToolbarFilters} from "./toolbar-helpers";
 import { test, expect, type Page } from "@playwright/test";
 async function fixture(page: Page, denied = false) {
@@ -194,7 +195,7 @@ test("native note creation, status reasons, column limits and deletion", async (
     }
     return route.fulfill({ json: { notes, columnLimits: limits } });
   });
-  page.on("dialog", (dialog) => dialog.accept());
+  await autoConfirm(page);
   await page.goto("./quickNotes");
   await page.getByRole("button", { name: "New note", exact: true }).click();
   const modal = page.getByRole("dialog");
@@ -273,7 +274,7 @@ test("note failures retain drafts and prevent uncertain duplicate creation", asy
       },
     });
   });
-  page.on("dialog", (dialog) => dialog.accept());
+  await autoConfirm(page);
   await page.goto("./quickNotes");
   await page.getByRole("button", { name: "New note", exact: true }).click();
   const modal = page.getByRole("dialog");

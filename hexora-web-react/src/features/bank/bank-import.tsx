@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -28,12 +29,10 @@ export function BankImport({
   async function upload() {
     if (!file || flight.current || draft?.uncertain) return;
     if (
-      !confirm(
-        tr(
+      !(await confirmMessage(tr(
           "¿Importar este extracto al negocio seleccionado?",
           "Import this statement into the selected business?",
-        ),
-      )
+        ), "import"))
     )
       return;
     flight.current = true;

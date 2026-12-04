@@ -1,3 +1,4 @@
+import { reconcileDocumentEditor } from "@/features/income/document-save-state";
 import { bankDestinations, type BankDestination } from "@/features/bank/navigation";
 function localMonth() {
   const now = new Date();
@@ -182,6 +183,12 @@ type Workspace = Navigation & {
   aiDraft: string;
   setAiDraft: (value: string) => void;
   chatSelection: string;
+  /** Active Settings section and Documentos sub-view; the URL can override it. */
+  settingsView: { section: string; documents: string };
+  setSettingsView: (patch: Partial<Workspace["settingsView"]>) => void;
+  /** Novedades browsing state; survives internal Home tab switches only. */
+  newsView: { category: string; page: number; selected: string };
+  setNewsView: (patch: Partial<Workspace["newsView"]>) => void;
   chatDrafts: Record<string, { text: string; dirty?: boolean; busy?: boolean; uncertain?: boolean; error?: string }>;
   setChatDraft: (id: string, patch: Partial<Workspace["chatDrafts"][string]>) => void;
   setChatSelection: (id: string) => void;
@@ -235,7 +242,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
   incomeDrafts: {},
   setIncomeDraft: (id, patch) => set(s => ({ incomeDrafts: { ...s.incomeDrafts, [id]: { ...(s.incomeDrafts[id] ?? { values: {} }), ...patch } } })),
   setWorkerDraft: (id, patch) => set(s => ({ workerDrafts: { ...s.workerDrafts, [id]: { ...s.workerDrafts[id], values: s.workerDrafts[id]?.values || {}, ...patch } } })),
-  setDocumentEditor: (kind, state) => set(s => ({documentEditors: {...s.documentEditors, [kind]: state}})),
+  setDocumentEditor: (kind, state) => set(s => ({documentEditors: {...s.documentEditors, [kind]: reconcileDocumentEditor(s.documentEditors[kind], state)}})),
   setCollapsedCategories: (collapsedCategories) => { const s = get(); set({ collapsedCategories }); save(s.scope, { ...s, collapsedCategories }); },
   setExpandedNodes: (expandedNodes) => { const s = get(); set({ expandedNodes }); save(s.scope, { ...s, expandedNodes }); },
   toggleIncomeGroup: (id) => {
@@ -282,6 +289,11 @@ export const useWorkspace = create<Workspace>((set, get) => ({
   aiDraft: "",
   setAiDraft: (aiDraft) => set({ aiDraft }),
   chatSelection: "",
+  settingsView: { section: "preferences", documents: "design" },
+  setSettingsView: (patch) =>
+    set((s) => ({ settingsView: { ...s.settingsView, ...patch } })),
+  newsView: { category: "", page: 1, selected: "" },
+  setNewsView: (patch) => set((s) => ({ newsView: { ...s.newsView, ...patch } })),
   chatDrafts: {},
   setChatDraft: (id, patch) => set(s => ({ chatDrafts: { ...s.chatDrafts, [id]: { ...(s.chatDrafts[id] ?? { text: "" }), ...patch } } })),
   setChatSelection: (chatSelection) => set({ chatSelection }),
@@ -346,6 +358,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
         aiDraft: "",
         mailFilters: { folder: "INBOX", search: "", cursors: [], selected: "" },
         chatSelection: "",
+        newsView: { category: "", page: 1, selected: "" },
         chatDrafts: {},
         filters: { ...emptyFilters },
         bankFilters: initialBankFilters(),

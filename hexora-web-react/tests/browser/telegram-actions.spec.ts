@@ -1,3 +1,4 @@
+import { answerConfirmation } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 async function setup(page: Page, mode = "normal") {
   const writes: { path: string; body: string }[] = [];
@@ -239,15 +240,17 @@ test("export starts explicitly, retains job, cancels and downloads a verified ar
   await expect(
     dialog.getByRole("heading", { name: "Queued", exact: true }),
   ).toBeVisible();
-  page.once("dialog", (d) => d.dismiss());
+  const feedbackDecision1 = answerConfirmation(page, 'dismiss');
   await dialog
     .getByRole("button", { name: "Cancel export", exact: true })
     .click();
+  await feedbackDecision1;
   expect(writes).toHaveLength(1);
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision2 = answerConfirmation(page, 'accept');
   await dialog
     .getByRole("button", { name: "Cancel export", exact: true })
     .click();
+  await feedbackDecision2;
   await expect(
     dialog.getByRole("heading", {
       name: "Cancellation requested",

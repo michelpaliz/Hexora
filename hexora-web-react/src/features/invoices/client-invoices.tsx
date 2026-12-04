@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import {
   RefreshCw as ToolbarRefreshIcon,
@@ -33,7 +34,7 @@ import {
 } from "@/components/column-filters";
 import { formatMoney } from "./summary";
 import { invoiceLinkState } from "./presentation";
-import { clientDocuments } from "./client-invoice-contracts";
+import { fetchClientDocuments } from "./client-invoice-contracts";
 import { ClientContracts } from "./client-contracts";
 const tabs = ["invoice", "receipt", "quotation", "contracts", "stats"] as const;
 export default function ClientInvoices() {
@@ -109,12 +110,12 @@ export default function ClientInvoices() {
       return records[0];
     },
   });
-  function create(kind: DocumentKind) {
+  async function create(kind: DocumentKind) {
     const workspace = useWorkspace.getState(),
       old = workspace.documentEditors[kind];
     if (
       old?.busy ||
-      ((old?.dirty || old?.uncertain) && !window.confirm(t("docLeave")))
+      ((old?.dirty || old?.uncertain) && !(await confirmMessage(t("docLeave"), "discard")))
     )
       return;
     workspace.setDocumentEditor(kind, {
@@ -340,13 +341,13 @@ export default function ClientInvoices() {
                     </Button>
                     <Button
                       variant="ghost"
-                      onClick={() => {
+                      onClick={async () => {
                         const old =
                           useWorkspace.getState().incomeDrafts.organizeClients;
                         if (
                           old?.busy ||
                           ((old?.dirty || old?.uncertain) &&
-                            !window.confirm(t("docLeave")))
+                            !(await confirmMessage(t("docLeave"), "discard")))
                         )
                           return;
                         useWorkspace
@@ -507,23 +508,7 @@ function ClientDocumentList({
   const query = useQuery({
     queryKey: ["business", scope, "client-documents", kind, clientId],
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams({
-        groupId,
-        clientId,
-      });
-      const path =
-        kind === "invoice"
-          ? `/invoices/group/${encodeURIComponent(groupId)}`
-          : kind === "receipt"
-            ? `/receipts?${params}`
-            : `/presupuestos/group/${encodeURIComponent(groupId)}?${params}`;
-      const docs = clientDocuments(
-        await api.request(path, { signal }),
-        groupId,
-        clientId,
-      );
-      if (kind === "invoice") docs.forEach((row) => invoiceSchema.parse(row));
-      return docs;
+      return fetchClientDocuments(kind, groupId, clientId, signal);
     },
   });
   const rows = (query.data || []).filter(

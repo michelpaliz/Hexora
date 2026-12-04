@@ -38,3 +38,50 @@ describe("shared document modes retain their document contract", () => {
     });
   }
 });
+
+import { documentAiHistory } from "../src/features/income/document-lines-ai-contracts";
+import { documentAiErrorKey, reportDocumentAiError } from "../src/features/income/document-ai-errors";
+import { ApiError } from "../src/services/api";
+import { vi } from "vitest";
+import { z } from "zod";
+
+it('matches the live backend history contract while retaining full UI history', () => {
+  const messages = Array.from({length:16}, (_,index)=>({role: index % 2 ? 'assistant' as const : 'user' as const,content:'x'.repeat(2100)}));
+  const history=documentAiHistory(messages);
+  expect(history).toHaveLength(12);
+  expect(history.every(item=>typeof item.text==='string' && item.text.length<=2000 && !('content' in item))).toBe(true);
+  expect(messages).toHaveLength(16); expect(messages[0].content).toHaveLength(2100);
+});
+it('accepts a clarification without manufacturing a valid document',()=>{
+  const form={...newForm('invoice'),clientId:'c1'};
+  const result=documentAiProposal({reply:'Which service and price?',draftLines:[],invoiceNote:null},form,'invoice');
+  expect(result.lines).toEqual([]);
+  expect(result.reply).toBe('Which service and price?');
+  expect(()=>documentPayload(form,'invoice','g1')).toThrow();
+});
+it('accepts new backend line identifiers and nullable optional metadata without losing numeric validation',()=>{
+  const form={...newForm('invoice'),clientId:'c1'};
+  const line={draftId:'line-1',description:'Repair',quantity:1,unitPrice:50,taxRate:21,unit:null,unitLabel:null,sourceText:null,needsPrice:null};
+  expect(documentAiProposal({reply:'Review',draftLines:[line]},form,'invoice').lines[0].price).toBe('50');
+  for(const field of ['quantity','unitPrice','taxRate']) expect(()=>documentAiProposal({reply:'Review',draftLines:[{...line,[field]:null}]},form,'invoice')).toThrow();
+  expect(()=>documentAiProposal({reply:'Review',draftLines:[line,line]},form,'invoice')).toThrow('Repeated reference');
+});
+it('distinguishes failure categories and logs only safe technical metadata',()=>{
+  expect(documentAiErrorKey(new TypeError('secret input'))).toBe('invoiceAiConnection');
+  expect(documentAiErrorKey(new Error(),true)).toBe('invoiceAiTimeout');
+  expect(documentAiErrorKey(new ApiError(502,'secret provider response'))).toBe('invoiceAiGenerationFailed');
+  expect(documentAiErrorKey(new SyntaxError('private body'))).toBe('invoiceAiResponseInvalid');
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+  const parsed=z.object({draftLines:z.array(z.object({quantity:z.number()}))}).safeParse({draftLines:[{quantity:'private text'}]});
+  if(!parsed.success) reportDocumentAiError(parsed.error,{kind:'invoice',operation:'generate'});
+  reportDocumentAiError(new ApiError(502,'secret provider response'),{kind:'invoice',operation:'generate'});
+  const output=JSON.stringify(log.mock.calls);
+  expect(output).toContain('quantity');expect(output).toContain('invalid_type');expect(output).not.toContain('private');expect(output).not.toContain('secret');
+  log.mockRestore();
+});
+
+it("rejects empty responses while allowing useful clarification", () => {
+  for (const kind of ["invoice", "receipt", "quotation"] as const) {
+    expect(() => documentAiProposal({reply:"  ",draftLines:[]}, newForm(kind), kind)).toThrow("Empty response");
+  }
+});

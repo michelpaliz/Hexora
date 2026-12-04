@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -122,14 +123,14 @@ export default function EmailView() {
       : err instanceof ApiError && err.status === 403
         ? t("mailDenied")
         : t("error");
-  function start(mode = "new", message?: MailMessage) {
+  async function start(mode = "new", message?: MailMessage) {
     if (compose.draft?.busy) return;
     if (compose.draft?.dirty || compose.draft?.uncertain) {
       if (mode === "new") {
         update({ panel: "compose" });
         return;
       }
-      if (!compose.discard()) return;
+      if (!(await compose.discard())) return;
     }
     compose.reset({
       mode,
@@ -158,12 +159,10 @@ export default function EmailView() {
     if (!targets.length) return;
     if (
       ["archive", "trash", "spam"].includes(action) &&
-      !window.confirm(
-        text(
+      !(await confirmMessage(text(
           "Move the selected message? The other messages in the conversation stay in their folders.",
           "¿Mover el mensaje seleccionado? Los otros mensajes de la conversación permanecen en sus carpetas.",
-        ),
-      )
+        ), "continue"))
     )
       return;
     await m.run(async () => {

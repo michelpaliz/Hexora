@@ -184,15 +184,46 @@
   background: var(--surface);
   padding: 8px;
 }
+/* One scroller: header, tabs and footer stay natural; only the body scrolls
+   within the viewport-constrained dialog (no guessed chrome subtraction). */
+.business-fiscal-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.business-fiscal-dialog > :is(header, nav) {
+  flex-shrink: 0;
+}
 .business-fiscal-dialog form {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   min-height: 0;
 }
 .business-fiscal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
-  max-height: calc(100dvh - 230px);
+  overscroll-behavior: contain;
   padding: 16px;
+}
+.business-fiscal-dialog footer {
+  flex-shrink: 0;
+}
+.business-fiscal-design-link {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--selected-tab);
+}
+.business-fiscal-design-link p {
+  margin: 0;
+  font-size: 13px;
 }
 .business-fiscal-body > fieldset {
   display: block;
@@ -214,10 +245,6 @@
   padding: 12px 16px;
   background: var(--surface);
   border-top: 1px solid var(--border);
-}
-.business-design-preview {
-  height: 450px;
-  margin-top: 12px;
 }
 @media (max-width: 1150px) {
   .business-profile-card {

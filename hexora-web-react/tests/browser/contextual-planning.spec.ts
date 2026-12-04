@@ -1,3 +1,4 @@
+import { answerConfirmation } from './confirmation-test';
 import {test, expect, type Page} from '@playwright/test';
 async function setup(page: Page, role = 'owner', premium = true, locale = 'en') {
   const requests: {path:string; body: Record<string,unknown>}[] = [];
@@ -48,11 +49,13 @@ test('map planning retains a conversation and saves only after confirmation',asy
   await page.getByRole('button',{name:'Plan with AI',exact:true}).click();
   await expect(composer).toHaveValue('Keep this draft');
   await expect(page.getByRole('log')).toContainText('Plan a visit here');
-  page.once('dialog',d=>d.dismiss());
+  const feedbackDecision1 = answerConfirmation(page, 'dismiss');
   await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
+  await feedbackDecision1;
   expect(requests.filter(r=>r.path.endsWith('/confirm'))).toHaveLength(0);
-  page.once('dialog',d=>d.accept());
+  const feedbackDecision2 = answerConfirmation(page, 'accept');
   await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
+  await feedbackDecision2;
   await expect(page.getByText('Changes saved',{exact:true})).toBeVisible();
   expect(requests.filter(r=>r.path.endsWith('/confirm'))).toHaveLength(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -87,8 +90,9 @@ test('map proposals open the shared calendar editor and preserve their source ca
   await editor.getByRole('combobox',{name:'Clients',exact:true}).selectOption('c1');
   await editor.getByRole('combobox',{name:'Services',exact:true}).selectOption('s1');
   await editor.getByRole('button',{name:'Review and save',exact:true}).click();
-  page.once('dialog',d=>d.accept());
+  const feedbackDecision3 = answerConfirmation(page, 'accept');
   await editor.getByRole('button',{name:'Confirm and save',exact:true}).click();
+  await feedbackDecision3;
   await expect(editor).toHaveCount(0);
   await page.getByRole('tab',{name:'Map',exact:true}).click();
   await expect(page.getByText('Changes saved',{exact:true})).toBeVisible();
@@ -101,8 +105,9 @@ test('uncertain confirmation blocks a duplicate write across view switches',asyn
   await page.getByRole('button',{name:'Plan with AI',exact:true}).click();
   await page.locator('.hexora-chat-composer textarea').fill('Visit Garden tomorrow');
   await page.getByRole('button',{name:'Prepare proposal',exact:true}).click();
-  page.once('dialog',d=>d.accept());
+  const feedbackDecision4 = answerConfirmation(page, 'accept');
   await page.getByRole('button',{name:'Confirm and save',exact:true}).click();
+  await feedbackDecision4;
   await expect(page.getByRole('button',{name:'Confirm and save',exact:true})).toBeDisabled();
   await page.locator('.map-workspace').getByRole('button',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Plan with AI',exact:true}).click();

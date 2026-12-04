@@ -102,6 +102,17 @@ Backend boundaries inspected: `routes/insights/insightsRoutes.js`, `middleware/r
 
 Shared surfaces and presentation primitives have been adopted across the existing families; calendar planning now has a responsive contextual panel and selected-date input, and template proposals are accessible through the compact document workspace. This source implementation does not establish runtime parity. Verify each migrated consumer's desktop, tablet and mobile layout, light/dark theme, keyboard, errors, permissions and draft retention. Respect session-specific verification restrictions; do not run VM tests when the user has prohibited them.
 
+## Product rule: every data modification communicates its outcome
+
+Users must always know whether a meaningful change is processing, succeeded or
+failed. Confirm success only after the backend does; report failures clearly,
+preserve input and saved state, and offer retry only when repeating is safe.
+Use toasts for completed operations, inline validation for input problems, and
+the notification centre for persistent events; do not toast navigation, search
+or background refreshes. React implementation, rules and migration audit:
+`hexora-web-react/docs/design/feedback.md`. Flutter has not adopted this shared
+toast system yet; do not claim parity.
+
 ## Product rule: compact search and action toolbars
 
 Search screens must prioritize usable content height: tabs → flexible search →
@@ -137,3 +148,14 @@ that frontend's shared components; this task does not migrate Flutter runtime UI
   switch to natural page scrolling on touch/narrow screens. Do not copy per-page
   height offsets. See `hexora-web-react/docs/workspace-layout.md` (from the parent)
   for the audited consumers, intentional exceptions and verification boundaries.
+
+## Shared confirmation and feedback contract
+
+React application decisions must use `components/confirmation.tsx` and await the
+result, including navigation guards. Use descriptive localized actions; destructive
+colour is reserved for deletion. Pass async work through `onConfirm` when the modal
+should remain busy. Preserve scope checks, validation and uncertain-write locks;
+never blindly retry a possibly completed write. Reuse the sole toast service and
+announce success only after backend confirmation. Browser alert/confirm/prompt are
+prohibited for application flows; retain beforeunload for browser tab-close protection.
+See `hexora-web-react/docs/design/feedback.md` from the parent repository.

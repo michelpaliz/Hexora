@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { TableWorkspaceLayout } from "@/components/table-workspace-layout";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import { RefreshCw as ToolbarRefreshIcon } from "lucide-react";
@@ -36,13 +37,13 @@ export default function ServiceList() {
   const draft = useWorkspace((s) => s.incomeDrafts[serviceDraftKey]);
   const setDraft = useWorkspace((s) => s.setIncomeDraft);
   const tr = (es: string, en: string) => (locale === "es" ? es : en);
-  function openEditor(service?: Service) {
+  async function openEditor(service?: Service) {
     if (!canRead || draft?.busy) return;
     if (
       (draft?.dirty || draft?.uncertain) &&
       draft.values.id !== (service?.id || "")
     ) {
-      if (draft.uncertain || !confirm(t("docLeave"))) return;
+      if (draft.uncertain || !(await confirmMessage(t("docLeave"), "discard"))) return;
     }
     if (
       (draft?.dirty || draft?.uncertain) &&

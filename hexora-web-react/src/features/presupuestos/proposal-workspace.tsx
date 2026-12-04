@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { ProposalClientPicker } from "./proposal-client-picker";
 import { ProposalQuickPreview } from "./proposal-quick-preview";
 import { useEffect, useRef, useState } from "react";
@@ -131,13 +132,13 @@ export default function ProposalWorkspace({
       dirty: true,
       message: "",
     });
-  const choose = (
+  const choose = async (
     next: ProposalContent,
     selectedId = "",
     sourceTemplateId = "",
     preset = "",
   ) => {
-    if (w.blocked || (w.draft?.dirty && !confirm(w.t("docLeave")))) return false;
+    if (w.blocked || (w.draft?.dirty && !(await confirmMessage(w.t("docLeave"), "discard")))) return false;
     w.patch({
       values: {
         id: selectedId,
@@ -757,21 +758,19 @@ export default function ProposalWorkspace({
                     />
                     <Button
                       disabled={disabled}
-                      onClick={() => {
+                      onClick={async () => {
                         const next = proposalContentSchema.parse(
                           JSON.parse(values.aiProposal),
                         );
                         if (
-                          confirm(
-                            w.tr(
+                          (await confirmMessage(w.tr(
                               values.aiBase !== JSON.stringify(proposalPayload(content))
                                 ? "Has editado la plantilla desde esta propuesta. ¿Reemplazar esos cambios por la propuesta de IA? Aún no se guardará."
                                 : "¿Aplicar al borrador? Aún no se guardará.",
                               values.aiBase !== JSON.stringify(proposalPayload(content))
                                 ? "You edited the template since this proposal. Replace those changes with the AI proposal? It will not be saved yet."
                                 : "Apply to the draft? It will not be saved yet.",
-                            ),
-                          )
+                            ), "apply"))
                         )
                           w.patch({
                             values: {

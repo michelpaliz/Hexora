@@ -41,7 +41,7 @@ export function invoiceLineAmounts(line: EditorLine): DraftAmounts | null {
     return null;
   }
 }
-export function invoiceDraftAmounts(form: DocumentForm): DraftAmounts | null {
+export function invoiceDraftBreakdown(form: DocumentForm) {
   const buckets = new Map<number, { base: number; tax: number }>();
   for (const line of form.lines) {
     if (line.raw.isBillable === false) continue;
@@ -94,10 +94,15 @@ export function invoiceDraftAmounts(form: DocumentForm): DraftAmounts | null {
               : round(b.base * (1 - discount / base)),
           );
           running += value;
-          return { base: value, tax: round((value * b.rate) / 100) };
+          return { rate: b.rate, base: value, tax: round((value * b.rate) / 100) };
         })
       : source;
   const subtotal = round(adjusted.reduce((sum, b) => sum + b.base, 0));
   const taxTotal = round(adjusted.reduce((sum, b) => sum + b.tax, 0));
-  return { subtotal, taxTotal, total: round(subtotal + taxTotal) };
+  return { subtotal, taxTotal, total: round(subtotal + taxTotal), discount, buckets: adjusted };
+}
+
+export function invoiceDraftAmounts(form: DocumentForm): DraftAmounts | null {
+  const result = invoiceDraftBreakdown(form);
+  return result ? { subtotal: result.subtotal, taxTotal: result.taxTotal, total: result.total } : null;
 }

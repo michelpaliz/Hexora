@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useWorkspace } from "@/stores/workspace";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -90,13 +91,13 @@ export default function BusinessHours() {
         </State>
       ) : (
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             if (
               canEdit &&
               !mutation.isPending &&
               hours.start < hours.end &&
-              window.confirm(t("calReview"))
+              (await confirmMessage(t("calReview"), "continue"))
             )
               mutation.mutate();
           }}

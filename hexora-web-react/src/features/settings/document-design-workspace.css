@@ -1,0 +1,600 @@
+/* Settings → Documentos → Diseño. Blue canvas; compact white functional
+   surfaces for the controls form, the preview and the footer. Desktop with a
+   fine pointer is a bounded workspace (one scroller per pane); narrow/touch
+   layouts keep natural page scrolling with a sticky save footer. */
+.document-design {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.document-design-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.document-design-header > div {
+  flex: 1 1 0;
+  min-width: min(100%, 180px);
+}
+.document-design-header h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+}
+.document-design-header p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.document-design-shared,
+.document-design-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.document-design-shared svg,
+.document-design-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--primary);
+}
+.document-design-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.document-design-empty svg {
+  color: var(--primary);
+}
+.document-design-empty p {
+  margin: 0;
+  max-width: 56ch;
+}
+
+/* Narrow: Configuración | Vista previa */
+.document-design-views {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.document-design-views button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard);
+}
+.document-design-views button[aria-pressed="true"] {
+  background: var(--selected-tab);
+  color: var(--primary);
+}
+.document-design-views button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+/* Controls */
+.document-design-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.document-design-fields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.document-design-group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.document-design-group + .document-design-group {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.document-design-group > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.document-design-group > legend + * {
+  clear: both;
+}
+.document-design-controls input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.document-design-controls fieldset:disabled label {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Template cards */
+.document-design-templates {
+  display: grid;
+  /* Always three compact cards so the selector never dominates a phone screen. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.document-design-template {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--motion-ease-standard), border-color var(--motion-fast) var(--motion-ease-standard);
+}
+.document-design-template:hover {
+  background: var(--hover);
+}
+.document-design-template:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--selected-tab);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.document-design-template:has(input:focus-visible),
+.document-design-swatch:has(input:focus-visible),
+.document-design-segment:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.document-design-template-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.document-design-template-text strong {
+  font-size: 13px;
+}
+.document-design-template-text small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.document-design-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px;
+  border-radius: 50%;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--motion-ease-standard);
+}
+.document-design-template:has(input:checked) .document-design-check {
+  opacity: 1;
+}
+/* Miniature page: paper is always white, like the PDF itself. */
+.document-design-mini {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  aspect-ratio: 1 / 1.1;
+  padding: 9% 12%;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  overflow: hidden;
+}
+.document-design-mini i {
+  display: block;
+  height: 14%;
+  min-height: 8px;
+  border-bottom: 2px solid var(--doc-accent);
+}
+.document-design-mini b {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: #dfe3e8;
+}
+.document-design-mini b:nth-of-type(2) { width: 80%; }
+.document-design-mini b:nth-of-type(3) { width: 60%; }
+.document-design-mini[data-layout="modern"] i {
+  height: 24%;
+  margin: -10% -14% 4px;
+  border: 0;
+  background: var(--doc-accent);
+}
+.document-design-mini[data-layout="compact"] {
+  gap: 3px;
+  padding: 6% 9%;
+}
+.document-design-mini[data-layout="compact"] i {
+  height: 10%;
+  border-bottom: 0;
+  background: #eef1f4;
+}
+.document-design-mini[data-layout="compact"] b {
+  height: 3px;
+}
+
+/* Colour */
+.document-design-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.document-design-swatch {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--motion-ease-standard);
+}
+.document-design-swatch > span[aria-hidden] {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+.document-design-swatch:has(input:checked) {
+  border-color: var(--primary);
+}
+.document-design-color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.document-design-color-row input[type="color"] {
+  flex-shrink: 0;
+  width: 40px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input);
+  cursor: pointer;
+}
+.document-design-hex {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.document-design-hex input {
+  width: 10ch;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: uppercase;
+}
+.document-design-hex input[aria-invalid] {
+  border-color: var(--field-error);
+}
+.document-design-error {
+  font-size: 12px;
+  color: var(--field-error);
+}
+
+/* Segmented radios: typography and text size */
+.document-design-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--input);
+}
+.document-design-segment {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: calc(var(--radius) - 2px);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard);
+}
+.document-design-segment:hover {
+  background: var(--hover);
+}
+.document-design-segment:has(input:checked) {
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.document-design-font-sample {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Logo */
+.document-design-logo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.document-design-logo-preview {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 64px;
+  height: 48px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+}
+.document-design-logo-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.document-design-logo-preview[data-removing] {
+  opacity: 0.4;
+}
+.document-design-logo-text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.document-design-logo-text strong {
+  font-size: 13px;
+}
+.document-design-logo-text small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.document-design-logo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.document-design-logo-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Preview */
+.document-design-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.document-design-preview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.document-design-preview-header strong {
+  font-size: 14px;
+}
+.document-design-sample {
+  padding: 1px 8px;
+  border-radius: 20px;
+  background: var(--selected-tab);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.document-design-preview-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.document-design-preview-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--field-error);
+  border-bottom: 1px solid var(--border);
+}
+.document-design-pdf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.document-design-pdf > .state {
+  padding: 32px 16px;
+}
+.document-design-pdf[data-stale] .hexora-pdf-body {
+  opacity: 0.6;
+  transition: opacity var(--motion-fast) var(--motion-ease-standard);
+}
+.document-design-preview-note {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 6px 12px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+/* Footer */
+.document-design-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.document-design-status {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.document-design-status > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.document-design-status > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.document-design-status small {
+  font-size: 12px;
+}
+.document-design-footer[data-tone="dirty"] .document-design-status { color: var(--foreground); }
+.document-design-footer[data-tone="saved"] .document-design-status { color: var(--status-done); }
+.document-design-footer[data-tone="error"] .document-design-status { color: var(--field-error); }
+.document-design-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.document-design .spin {
+  animation: document-design-spin 0.9s linear infinite;
+}
+@keyframes document-design-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .document-design .spin { animation: none; }
+}
+
+/* Bounded desktop workspace: controls and preview share the remaining height;
+   each owns one scroller and the footer stays anchored below them. */
+@media (min-width: 1001px) and (pointer: fine) {
+  .workspace-fill .document-design {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .workspace-fill .document-design > :not(.document-design-layout) {
+    flex-shrink: 0;
+  }
+  .workspace-fill .document-design-layout.master-detail {
+    align-items: stretch;
+  }
+  .workspace-fill .document-design-controls {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .workspace-fill .master-detail-detail:has(> .document-design-preview) {
+    height: 100%;
+  }
+  .workspace-fill .document-design-preview {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .workspace-fill .document-design-pdf {
+    flex: 1 1 0;
+  }
+  .workspace-fill .document-design-pdf .hexora-pdf:not(:popover-open) {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* Narrow or touch: natural scrolling, compact sticky save footer. */
+@media (max-width: 1000px), (pointer: coarse) {
+  .document-design-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 12px rgb(0 0 0 / 0.06);
+  }
+}
+.document-design-reset-short {
+  display: none;
+}
+@media (max-width: 600px) {
+  .document-design-reset-long { display: none; }
+  .document-design-reset-short { display: inline; }
+  .document-design-template { padding: 6px; gap: 6px; }
+  .document-design-mini { aspect-ratio: 1 / 0.75; }
+  .document-design-template-text small { display: none; }
+}
+@media (max-width: 480px) {
+  .document-design-controls {
+    padding: 12px;
+  }
+  .document-design-footer .button {
+    min-height: 44px;
+  }
+  .document-design-actions {
+    width: 100%;
+  }
+  .document-design-actions .button {
+    flex: 1 1 auto;
+  }
+}

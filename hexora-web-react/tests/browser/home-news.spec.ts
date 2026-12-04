@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const longText =
-  "This description is intentionally long so that the compact list view must clamp it to roughly two lines while the detail dialog keeps the complete wording available to the reader. ".repeat(
+  "This description is intentionally long so that the compact list view must clamp it to roughly two lines while the reading pane keeps the complete wording available to the reader. ".repeat(
     3,
   );
 
@@ -79,7 +79,10 @@ async function setup(page: Page, theme: "light" | "dark" = "light") {
   return { writes, newsQueries };
 }
 
-test("compact news feed opens accessible details and keeps the list in place", async ({
+const noHorizontalScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+test("master-detail news browsing keeps selection, read state and focus", async ({
   page,
 }, info) => {
   const { writes } = await setup(page);
@@ -95,6 +98,8 @@ test("compact news feed opens accessible details and keeps the list in place", a
   await expect(items.nth(2)).toContainText("Aviso");
   await expect(items.nth(3).locator(".home-news-meta")).toHaveCount(0);
   await expect(page.getByText("Leer más")).toHaveCount(0);
+  // The redundant external label is gone; the selector keeps an accessible name.
+  await expect(page.locator(".home-news-toolbar label")).toHaveCount(0);
 
   // Description is clamped in the list (about two lines).
   const clamp = await items
@@ -105,70 +110,152 @@ test("compact news feed opens accessible details and keeps the list in place", a
       return el.getBoundingClientRect().height / lh;
     });
   expect(clamp).toBeLessThanOrEqual(2.2);
-  await page.screenshot({ path: info.outputPath("news-feed.png") });
 
-  // Keyboard opens the detail; full content is visible; Escape restores focus.
-  await items.nth(0).focus();
-  await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Facturas recurrentes" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("con saltos de línea.");
-  await expect(dialog).toContainText(longText.trim().slice(0, 80));
-  await expect(dialog.getByRole("link", { name: "Ver vídeo" })).toHaveAttribute(
-    "rel",
-    "noopener noreferrer",
-  );
-  await page.screenshot({ path: info.outputPath("news-detail.png") });
-  await expect.poll(() => writes).toEqual(["/api/announcements/a1/read"]);
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(items.nth(0)).toBeFocused();
-  await expect(items.nth(0)).not.toContainText("Nuevo");
+  const layout = page.locator(".home-news-workspace");
+  const article = page.locator("article.home-news-article");
+  const split = (await layout.getAttribute("data-layout")) === "split";
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // Already-read items do not write; unsafe media is never rendered.
-  await items.nth(3).click();
-  const plain = page.getByRole("dialog", { name: "Sin categoría" });
-  await expect(plain.locator("img")).toHaveCount(0);
-  await plain.getByRole("button", { name: "Cerrar" }).click();
-  expect(writes).toEqual(["/api/announcements/a1/read"]);
+  if (split) {
+    // Desktop: list ≈35–40%, reading pane ≈60–65% of the full workspace width.
+    const geometry = await page.evaluate(() => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      return {
+        panel: box('[role="tabpanel"]').width,
+        layout: box(".home-news-workspace").width,
+        list: box(".master-detail-list").width,
+        detail: box(".master-detail-detail").width,
+        articleBottom: box("article.home-news-article").bottom,
+        listBottom: box(".home-news-master").bottom,
+        viewport: innerHeight,
+      };
+    });
+    expect(geometry.layout).toBeGreaterThan(geometry.panel * 0.9);
+    const share = geometry.list / (geometry.list + geometry.detail);
+    expect(share).toBeGreaterThan(0.34);
+    expect(share).toBeLessThan(0.41);
+    expect(geometry.articleBottom).toBeLessThanOrEqual(geometry.viewport);
+    expect(geometry.listBottom).toBeLessThanOrEqual(geometry.viewport);
 
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+    // First visible item is shown without being marked as read.
+    await expect(items.nth(0)).toHaveAttribute("aria-current", "true");
+    await expect(article).toContainText("Facturas recurrentes");
+    await expect(items.nth(0)).toContainText("Nuevo");
+    expect(writes).toEqual([]);
+    await page.screenshot({ path: info.outputPath("news-split.png") });
+
+    // Explicit selection records read state and shows the complete content.
+    await items.nth(0).click();
+    await expect.poll(() => writes).toEqual(["/api/announcements/a1/read"]);
+    await expect(items.nth(0)).not.toContainText("Nuevo");
+    await expect(article).toContainText("con saltos de línea.");
+    await expect(article).toContainText(longText.trim().slice(0, 80));
+    await expect(article.getByRole("link", { name: "Ver vídeo" })).toHaveAttribute(
+      "rel",
+      "noopener noreferrer",
+    );
+
+    // Keyboard selection; already-read items do not write; unsafe media is never rendered.
+    await items.nth(3).focus();
+    await page.keyboard.press("Enter");
+    await expect(items.nth(3)).toHaveAttribute("aria-current", "true");
+    await expect(items.nth(0)).not.toHaveAttribute("aria-current", "true");
+    await expect(article.getByRole("heading", { name: "Sin categoría" })).toBeVisible();
+    await expect(article.locator("img")).toHaveCount(0);
+    await expect(items.nth(3)).toBeFocused();
+    expect(writes).toEqual(["/api/announcements/a1/read"]);
+
+    // Selection survives switching internal Home tabs.
+    await page.locator('.home-tabs [role="tab"]').first().click();
+    await page.locator("#home-tab-news").click();
+    await expect(page.locator(".home-news-item").nth(3)).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(article).toContainText("Anuncio sin categoría.");
+  } else {
+    // Narrow: the list is primary; details open as a dedicated view.
+    await expect(article).toBeHidden();
+    await items.nth(0).click();
+    await expect(page.locator(".master-detail-list")).toBeHidden();
+    await expect(article).toBeVisible();
+    await expect(
+      article.getByRole("heading", { name: "Facturas recurrentes" }),
+    ).toBeFocused();
+    await expect(article).toContainText("con saltos de línea.");
+    await expect(article.getByRole("link", { name: "Ver vídeo" })).toHaveAttribute(
+      "rel",
+      "noopener noreferrer",
+    );
+    await expect.poll(() => writes).toEqual(["/api/announcements/a1/read"]);
+    await page.screenshot({ path: info.outputPath("news-mobile-detail.png") });
+    await article.getByRole("button", { name: "Volver a novedades" }).click();
+    await expect(article).toBeHidden();
+    await expect(items.nth(0)).toBeFocused();
+    await expect(items.nth(0)).not.toContainText("Nuevo");
+
+    // Already-read items do not write; unsafe media is never rendered.
+    await items.nth(3).click();
+    await expect(
+      article.getByRole("heading", { name: "Sin categoría" }),
+    ).toBeFocused();
+    await expect(article.locator("img")).toHaveCount(0);
+    expect(writes).toEqual(["/api/announcements/a1/read"]);
+    expect(await noHorizontalScroll(page)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(items.nth(3)).toBeFocused();
+  }
+  expect(await noHorizontalScroll(page)).toBe(true);
 });
 
-test("category filter queries the server and can be cleared", async ({
+async function chooseCategory(page: Page, value: string) {
+  const toolbar = page.locator(".home-news-toolbar");
+  const trigger = toolbar.getByRole("button", { name: "Filtros", exact: true });
+  if (await trigger.isVisible()) {
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Filtros" });
+    await dialog.getByLabel("Categoría").selectOption(value);
+    await dialog.getByRole("button", { name: "Cerrar" }).last().click();
+  } else await toolbar.getByLabel("Categoría").selectOption(value);
+}
+
+test("category filter queries the server, updates selection and can be cleared", async ({
   page,
 }) => {
   const { newsQueries } = await setup(page, "dark");
   const toolbar = page.locator(".home-news-toolbar");
-  const trigger = toolbar.getByRole("button", { name: "Filtros" });
-  if (await trigger.isVisible()) {
-    await trigger.click();
-    await page
-      .getByRole("dialog", { name: "Filtros" })
-      .getByLabel("Categoría")
-      .selectOption("improvement");
-    await page
-      .getByRole("dialog", { name: "Filtros" })
-      .getByRole("button", { name: "Cerrar" })
-      .last()
-      .click();
-  } else await toolbar.getByLabel("Categoría").selectOption("improvement");
+  await chooseCategory(page, "improvement");
   await expect(page.locator(".home-news-item")).toHaveCount(1);
+  if ((await page.locator(".home-news-workspace").getAttribute("data-layout")) === "split") {
+    // The previous selection is not in the results: the first match is shown.
+    await expect(page.locator(".home-news-item").first()).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(page.locator("article.home-news-article")).toContainText(
+      "Mejor búsqueda",
+    );
+  }
   await page.screenshot({ path: test.info().outputPath("news-dark.png") });
   expect(newsQueries.at(-1)?.get("category")).toBe("improvement");
   expect(newsQueries.at(-1)?.get("page")).toBe("1");
+
+  // Intentional empty state with a recovery action.
+  await chooseCategory(page, "bug_fix");
+  await expect(page.locator(".home-news-item")).toHaveCount(0);
+  await expect(page.locator(".home-news-empty")).toContainText(
+    "No hay novedades en esta categoría.",
+  );
+  await expect(page.locator("article.home-news-article")).toHaveCount(0);
+  await page.getByRole("button", { name: "Ver todas las novedades" }).click();
+  await expect(page.locator(".home-news-item")).toHaveCount(4);
+
+  await chooseCategory(page, "improvement");
+  await expect(page.locator(".home-news-item")).toHaveCount(1);
   await toolbar.getByRole("button", { name: "Limpiar filtros" }).click();
   await expect(page.locator(".home-news-item")).toHaveCount(4);
-  for (const width of [320, 768])
+  for (const width of [320, 768, 1100])
     await page.setViewportSize({ width, height: 800 }).then(async () =>
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true),
+      expect(await noHorizontalScroll(page)).toBe(true),
     );
 });

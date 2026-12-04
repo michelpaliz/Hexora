@@ -1,3 +1,4 @@
+import { useMotionDismiss } from "./motion/motion";
 import {
   Children,
   Fragment,
@@ -132,7 +133,7 @@ export function CompactPageToolbar({
 function FilterDialog({
   title,
   children,
-  close,
+  close: dismiss,
 }: {
   title: string;
   children: ReactNode;
@@ -140,6 +141,7 @@ function FilterDialog({
 }) {
   const { t } = useLocale(),
     dialog = useRef<HTMLDialogElement>(null);
+  const close = useMotionDismiss(dialog, dismiss);
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
@@ -148,7 +150,8 @@ function FilterDialog({
       ref={dialog}
       className="compact-filter-dialog"
       aria-label={title}
-      onCancel={close}
+      onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } }}
+      onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
         const r = event.currentTarget.getBoundingClientRect();

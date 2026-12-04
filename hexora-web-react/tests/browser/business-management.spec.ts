@@ -1,3 +1,4 @@
+import { autoConfirm, answerConfirmation } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 async function setup(page: Page, role = "owner") {
   const writes: { path: string; body: unknown }[] = [];
@@ -92,7 +93,7 @@ async function setup(page: Page, role = "owner") {
         { _id: "u2", name: "Ana", email: "ana@example.com" },
       ];
     else if (path.endsWith("/members"))
-      data = { userIds: ["u1", "u2"], userRoles: { u1: role, u2: memberRole } };
+      data = { groupId: "g1", userIds: ["u1", "u2"], userRoles: { u1: role, u2: memberRole } };
     else if (path === "/api/invitations/group/g1")
       data = [
         {
@@ -132,7 +133,7 @@ test("documents filter, edit and upload with existing scoped API", async ({
     page.getByRole("button", { name: "Insurance policy", exact: true }),
   ).toBeVisible();
   await page.getByLabel("Search documents").fill("missing");
-  await expect(page.getByText("No documents found.")).toBeVisible();
+  await expect(page.getByText("No documents match these filters. Clear the filters to see all documents.")).toBeVisible();
   await page.getByLabel("Search documents").fill("annual");
   await page
     .getByRole("button", { name: "Insurance policy", exact: true })
@@ -164,10 +165,14 @@ test("member roles and invitations require explicit confirmation", async ({
 }) => {
   const f = await setup(page);
   await page.locator("#home-tab-members").click();
-  await expect(page.getByLabel("Role for Ana")).toBeVisible();
-  page.on("dialog", (d) => d.accept());
-  await page.getByLabel("Role for Ana").selectOption("co-admin");
-  await expect(page.getByLabel("Role for Ana")).toHaveValue("co-admin");
+  await expect(page.getByRole("button", { name: "More actions: Ana", exact: true })).toBeVisible();
+  await autoConfirm(page);
+  await page.getByRole("button", { name: "More actions: Ana", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit role", exact: true }).click();
+  await page.getByRole("combobox", { name: "Role", exact: true }).selectOption("co-admin");
+  expect(f.writes).toHaveLength(0);
+  await page.getByRole("button", { name: "Save role", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Ana" })).toContainText("Co-administrator");
   await page
     .getByRole("button", { name: "Invite member", exact: true })
     .click();
@@ -205,12 +210,14 @@ test("document deletion cancellation, uncertain writes and settings entry", asyn
 }) => {
   const f = await setup(page);
   await page.goto("./settings");
-  await page.getByRole("button", { name: "Documents", exact: true }).click();
+  await page.getByRole("tab", { name: "Documents", exact: true }).click();
+  await page.getByRole("tab", { name: "Files", exact: true }).click();
   await page
     .getByRole("button", { name: "Insurance policy", exact: true })
     .click();
-  page.once("dialog", (d) => d.dismiss());
+  const feedbackDecision1 = answerConfirmation(page, 'dismiss');
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await feedbackDecision1;
   expect(f.writes).toHaveLength(0);
   await page.route("**/api/groups/g1/private-documents/d1", (route) =>
     route.fulfill({ status: 500, json: { message: "Unknown outcome" } }),
@@ -218,7 +225,7 @@ test("document deletion cancellation, uncertain writes and settings entry", asyn
   await page.getByLabel("Title", { exact: true }).fill("Unconfirmed");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    page.getByText(/The result could not be confirmed/),
+    page.getByRole("tabpanel").getByText(/The result could not be confirmed/),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
@@ -255,5 +262,5 @@ test("document search survives Home section switches and fits narrow layouts", a
 });
 
 test("global Members shortcut opens the native business section",async({page})=>{
- await setup(page);await page.locator(".global-bottom-bar").getByRole("button",{name:"Members",exact:true}).click();await expect(page.locator("#home-tab-members")).toHaveAttribute("aria-selected","true");await expect(page.getByLabel("Role for Ana")).toBeVisible();
+ await setup(page);if ((page.viewportSize()?.width ?? 1200) <= 700) await page.getByRole("button", {name: "More actions", exact: true}).click();await page.locator(".global-bottom-bar").getByRole("button",{name:"Members",exact:true}).click();await expect(page.locator("#home-tab-members")).toHaveAttribute("aria-selected","true");await expect(page.getByRole("button", { name: "More actions: Ana", exact: true })).toBeVisible();
 });

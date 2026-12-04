@@ -16,36 +16,6 @@
 .business-management .business-management-form {
   flex: 0 0 auto;
 }
-.business-member-toast {
-  position: fixed;
-  z-index: 1000;
-  bottom: max(72px, env(safe-area-inset-bottom));
-  right: 16px;
-  width: min(440px, calc(100vw - 32px));
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  background: var(--surface);
-  color: var(--foreground);
-  border: 1px solid var(--border);
-  border-inline-start: 4px solid var(--primary);
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgb(0 0 0 / 15%);
-  overflow-wrap: anywhere;
-}
-.business-member-toast.error {
-  border-inline-start-color: var(--field-error);
-}
-.business-member-toast.warning {
-  border-inline-start-color: var(--status-progress);
-}
-.business-member-toast.success {
-  border-inline-start-color: var(--status-done);
-}
-.business-member-toast span {
-  flex: 1;
-}
 .business-members-feedback {
   margin: 0;
   overflow-wrap: anywhere;

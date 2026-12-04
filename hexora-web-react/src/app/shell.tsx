@@ -1,3 +1,7 @@
+import { toast } from "@/components/toast/toast";
+import { confirmMessage } from "@/components/confirmation";
+import { MobileNavigationDrawer, useMobileNavigation } from "@/components/mobile-navigation";
+import { useWorkspaceMotion } from "@/components/motion/motion";
 import { bankDestinations, isBankDestination } from "@/features/bank/navigation";
 import {
   lazy,
@@ -130,12 +134,12 @@ export function Shell() {
       <Suspense fallback={<State>{t("loading")}</State>}>
         <Welcome
           businesses={groups.data}
-          onSelect={(id) => {
+          onSelect={async (id) => {
             if (!groups.data.some((group) => entityId(group) === id)) return;
             if (id !== selected) {
               const editors = [...Object.values(useWorkspace.getState().chatDrafts), ...Object.values({ ...useWorkspace.getState().documentEditors, ...useWorkspace.getState().incomeDrafts, ...useWorkspace.getState().workerDrafts })];
-              if (editors.some(s => s.busy)) { window.alert(t("docSaving")); return; }
-              if (editors.some(s => s.dirty || s.uncertain) && !window.confirm(t("docLeave"))) return;
+              if (editors.some(s => s.busy)) { toast.info(t("docSaving"), {key:"navigation-write-pending"}); return; }
+              if (editors.some(s => s.dirty || s.uncertain) && !(await confirmMessage(t("docLeave"), "discard"))) return;
             }
             try {
               sessionStorage.setItem(`hexora.react.business.${userId}`, id);
@@ -211,6 +215,7 @@ function ScopedShell({
   );
   const navigate = useNavigate();
   const location = useLocation();
+  const motionRef = useWorkspaceMotion(`${scope}:${nav.active}`, nav.tabs, nav.active);
   const initialized = useRef(false);
   const [theme, setTheme] = useState(initialTheme);
   const quick = useQuickPreferences(entityId(user));
@@ -277,7 +282,9 @@ function ScopedShell({
           ? pathDestination(location.pathname)
           : current.active;
       current.open(target);
-      void navigate(destinationPath(target), { replace: true });
+      // Keep a direct link's own query (e.g. /settings?section=documents).
+      const path = destinationPath(target);
+      void navigate(path === location.pathname ? path + location.search : path, { replace: true });
     }
     return () => {
       void queryClient.cancelQueries({ queryKey: ["business", scope] });
@@ -291,32 +298,36 @@ function ScopedShell({
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+  const mobile = useMobileNavigation();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useEffect(() => setDrawerOpen(false), [mobile]);
   const open = (id: Destination) => {
+    setDrawerOpen(false);
     nav.open(id);
-    if (!nav.compact && matchMedia("(max-width: 700px)").matches) nav.toggle();
+
     void navigate(destinationPath(id));
   };
-  const close = (id: Destination) => {
+  const close = async (id: Destination) => {
     const editors = [...Object.values(useWorkspace.getState().chatDrafts), ...Object.values({ ...useWorkspace.getState().documentEditors, ...useWorkspace.getState().incomeDrafts, ...useWorkspace.getState().workerDrafts })];
     if ((["home", "settings", "providers", "services", "proposals", "presupuestos", "createProposal", "proposalTemplates", "proposalImages", "proposalVariables", "createInvoice", "createReceipt", "createQuotation", "businessChat", "expenses", "invoiceClients"].includes(id) || isIncomeWorkflow(id) || id === "workers" || isBankDestination(id) || id === "emails" || id === "quickNotes") && editors.some(s => s.busy || s.dirty || s.uncertain)) {
-      if (editors.some(s => s.busy) || !window.confirm(t("docLeave"))) return;
+      if (editors.some(s => s.busy) || !(await confirmMessage(t("docLeave"), "discard"))) return;
     }
     nav.close(id);
     void navigate(destinationPath(useWorkspace.getState().active));
   };
-  const changeBusiness = (id: string) => {
-    if (!allowDocumentExit()) return;
+  const changeBusiness = async (id: string) => {
+    if (!(await allowDocumentExit())) return;
     void queryClient.cancelQueries({ queryKey: ["business", scope] });
     queryClient.removeQueries({ queryKey: ["business", scope] });
     onSelect(id);
   };
-  function allowDocumentExit() {
-    if (queryClient.isMutating({ mutationKey: ["business", scope, "calendarWrite"] })) { window.alert(t("docSaving")); return false; }
+  async function allowDocumentExit() {
+    if (queryClient.isMutating({ mutationKey: ["business", scope, "calendarWrite"] })) { toast.info(t("docSaving"), {key:"navigation-write-pending"}); return false; }
     const calendarState = useWorkspace.getState();
-    if ((calendarState.calendarDraft || calendarState.calendarPrompt || calendarState.calendarFilters.hoursDraft) && !window.confirm(t("calDiscard"))) return false;
+    if ((calendarState.calendarDraft || calendarState.calendarPrompt || calendarState.calendarFilters.hoursDraft) && !(await confirmMessage(t("calDiscard"), "discard"))) return false;
     const editors = [...Object.values(useWorkspace.getState().chatDrafts), ...Object.values({ ...useWorkspace.getState().documentEditors, ...useWorkspace.getState().incomeDrafts, ...useWorkspace.getState().workerDrafts })];
-    if (editors.some(s => s.busy)) { window.alert(t("docSaving")); return false; }
-    return !editors.some(s => s.dirty || s.uncertain) || window.confirm(t("docLeave"));
+    if (editors.some(s => s.busy)) { toast.info(t("docSaving"), {key:"navigation-write-pending"}); return false; }
+    return !editors.some(s => s.dirty || s.uncertain) || (await confirmMessage(t("docLeave"), "discard"));
   }
   useEffect(() => {
     const protect = (event: BeforeUnloadEvent) => {
@@ -370,19 +381,17 @@ function ScopedShell({
   return (
     <BusinessContext.Provider value={{ business, canRead, canReadWorkers, canWriteDocuments: permissions.data?.permissions.canManageBilling === true }}>
       <div className={`app-shell ${nav.compact ? "compact" : ""}`} data-bar-position={barPosition} data-navigation-layout={layout}>
-        {!nav.compact && (
-          <button
-            className="mobile-menu-scrim"
-            aria-label={t("collapse")}
-            onClick={nav.toggle}
-          />
-        )}
-        <aside className="sidebar">
+        {mobile ? <MobileNavigationDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
+          <aside className="sidebar">
+            <SidebarHeader compact={false} onToggle={() => setDrawerOpen(false)} />
+            <NavigationTree autoCollapse={quick.autoCollapse} allowed={destinations} active={nav.active} compact={false} onSelect={open} canManage={permissions.data?.permissions.canManageBilling === true} />
+          </aside>
+        </MobileNavigationDrawer> : <aside className="sidebar">
           <SidebarHeader compact={nav.compact} onToggle={nav.toggle} />
           <NavigationTree autoCollapse={quick.autoCollapse} allowed={destinations} active={nav.active} compact={nav.compact} onSelect={open} canManage={permissions.data?.permissions.canManageBilling === true} />
-        </aside>
+        </aside>}
         <div className="workspace">
-          <WorkspaceTabStrip tabs={nav.tabs} active={nav.active} closed={nav.closed} onSelect={open}>
+          <WorkspaceTabStrip onClose={close} tabs={nav.tabs} active={nav.active} closed={nav.closed} onSelect={open}>
               {nav.tabs.map((id) => (
                 <div key={id} className="workspace-tab">
                   <button
@@ -436,7 +445,7 @@ function ScopedShell({
               ))}
           </WorkspaceTabStrip>
           <div className="workspace-body">
-          <main
+          <main ref={motionRef}
             className={nav.active === "invoices" ? "workspace-content workspace-content-invoices" : "workspace-content"}
             id="workspace-main"
             role="tabpanel"
@@ -532,8 +541,9 @@ function ScopedShell({
           </main>
           </div>
         </div>
-        <WorkspaceBottomBar key={scope} barPosition={barPosition} positionDisabled={quick.positionDisabled} onTogglePosition={() => quick.update({ globalHeaderPosition: barPosition === "top" ? "bottom" : "top" })} collapsed={quick.values?.topNavCollapsed === true} business={business} businesses={businesses} onBusiness={changeBusiness} onBusinesses={() => { if (allowDocumentExit()) onBusinesses(); }} onSignOut={() => { if (allowDocumentExit()) signOut(); }} onNotifications={() => open("notifications")} canNotify={canRead} canMembers={["owner", "admin", "co-admin"].includes(permissions.data?.currentUserRole ?? "")} onMembers={() => { if (Object.values(useWorkspace.getState().incomeDrafts).some(d => d.busy)) return; useWorkspace.getState().setHomeTab("members"); open("home"); }} preferences={<QuickSettings prefs={quick} theme={theme} locale={locale} onAll={() => open("settings")} />}/>
+        <WorkspaceBottomBar onMenu={() => setDrawerOpen(true)} key={scope} barPosition={barPosition} positionDisabled={quick.positionDisabled} onTogglePosition={() => quick.update({ globalHeaderPosition: barPosition === "top" ? "bottom" : "top" })} collapsed={quick.values?.topNavCollapsed === true} business={business} businesses={businesses} onBusiness={changeBusiness} onBusinesses={async () => { if ((await allowDocumentExit())) onBusinesses(); }} onSignOut={async () => { if ((await allowDocumentExit())) signOut(); }} onNotifications={() => open("notifications")} canNotify={canRead} canMembers={["owner", "admin", "co-admin"].includes(permissions.data?.currentUserRole ?? "")} onMembers={() => { if (Object.values(useWorkspace.getState().incomeDrafts).some(d => d.busy)) return; useWorkspace.getState().setHomeTab("members"); open("home"); }} preferences={<QuickSettings prefs={quick} theme={theme} locale={locale} onAll={() => open("settings")} />}/>
       </div>
+      {/* Single app-wide transient feedback channel (see docs/design/feedback.md). */}
     </BusinessContext.Provider>
   );
 }

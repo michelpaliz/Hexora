@@ -6,7 +6,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
-- React invoice date and note edits can save after unrelated server corrections, preserving the latest CIF and untouched fields. Competing edits still require review. (`react-web-preview`)
+- React invoice date and note edits can save after unrelated server corrections, preserving the latest CIF and untouched fields. Competing edits still require review. (`invoice-save-conflict-recovery`)
 
 - React presupuesto conversion distinguishes newly created and recovered invoice drafts, validates conversion responses, preserves searched selections and allows further conversions after confirmed success. Failed loading and uncertain timeouts block unsafe submissions. (`react-web-preview`)
 
@@ -26,11 +26,31 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Feature
 
+- Clients in the React workspace can be edited directly from their details: contact and billing information, status, document preferences, PDF names and classification. Unsaved changes are protected and failed saves retain input. Deployed to the React web app on 2026-12-04. (`react-client-editing`)
+
 - React AI chats support microphone dictation in compatible secure browsers: live text appears in the message draft for review, with explicit stop/send controls and permission/error guidance. Available in the general assistant, calendar/map planning, and invoice/receipt/quotation chats. (`react-web-preview`)
+
+- React’s Downloads button now lists your generated files (invoice ZIPs and PDFs, VAT audits, bank and analysis reports) for the selected business instead of sending you to current Hexora. Each file shows its type, status and time; ready files download directly, files still being prepared refresh automatically, and the button shows how many new files are ready. Failed downloads explain the problem and offer Retry. (`react-web-preview`)
 
 - React Calendar and Map now share contextual AI planning chats with retained follow-ups, selected-date/client context and reviewable event or route proposals. Saving still requires explicit confirmation, and map proposals can be edited in the calendar editor. Local implementation, pending deployment. (`react-web-preview`)
 
 ### Improvement
+
+- React document editing shows compact concept rows, one active editor, collapsible organisation fields and PDF notes, and one footer for draft status, saving, totals and navigation. Invoices, receipts and quotations retain their fields and validation; unchanged saved drafts stay saved when navigating backwards. Deployed on 2026-12-04. (`compact-document-editing`)
+
+- The React Clients workspace now uses compact rows, clear status badges, row actions, a resizable desktop detail panel and full-screen mobile details. Contact and billing sections support copying email/tax IDs; linked document tabs and background client counts improve navigation while editing preserves the list state. Deployed to the React web app on 2026-12-04. (`client-directory-workspace`)
+
+- Issued-invoice editing in React now supports historical invoices stored as lines, invoice-specific client/issuer billing corrections and client reassignment through the existing audited update. Invoice numbers and separate payment controls remain protected. Deployed to the React web app on 2026-12-04. (`issued-invoice-billing-editing`)
+
+- Invoice creation has more compact mobile proposals and review, aligned monetary amounts, centered confirmations and a single-row PDF toolbar. Pending deployment. (`invoice-draft-session`)
+
+- React replaces browser confirmation boxes with themed, keyboard-accessible dialogs across modules. The shared feedback host covers every React screen, including business selection outside the workspace. Continuing from invoice lines now saves the draft with visible progress before opening Review; cancellation and errors preserve entered data, and successful saves show “Borrador guardado” / “Draft saved”. Existing shared toast durations are consistent across notification types. Deployed to the React web app on 2026-12-03. (`global-confirmation-feedback`)
+
+- Continuing from invoice Lines to Review now asks to save an unsaved draft before opening its PDF preview. Cancellation and save errors keep the current step and data; confirmation never issues or sends the invoice. (`invoice-ai-live-preview`)
+
+- Invoice AI uses a split conversation/proposal workspace with reviewable lines, VAT breakdown and confirmed apply-and-review, edit or discard actions; duplicate mode tabs are removed. Pending deployment. (`invoice-ai-live-preview`)
+
+- Invoice creation has a compact connected stepper, clearer progress and nested input methods, with an accessible bottom back action. Existing validation and drafts are preserved. Pending deployment. (`invoice-creation-stepper`)
 
 - New React invoices open in AI chat mode, with manual editing still available. Invoice, receipt and quotation chats offer editable examples and attachment guidance; examples never send automatically. (`react-web-preview`)
 
@@ -39,6 +59,16 @@ Development changes are recorded here. Customer facing copy is prepared separate
 - Invoice creation separates private team notes from customer-visible PDF notes, with clear visibility labels and a character counter. Team notes are saved with drafts. (`react-web-preview`)
 
 - React Home Finance adds month navigation, invoice and expense breakdowns, document counts, averages, discrepancy notices and quick links. Missing data stays distinct from zero, and totals are clearly distinguished from cash collected or profit. Local implementation, pending deployment. (`react-web-preview`)
+
+- React on phones now uses a compact top bar, full-width workspace, overlay menu and compact open-workspace switcher. Document, expense and recurrence steps collapse to a progress summary; document actions stay accessible below scrolling fields. Desktop navigation and saved drafts are preserved. Pending deployment. (`react-web-preview`)
+
+- React Preferences now provides direct access to the current business’s shared invoice, receipt and quotation design settings, including layout, color, typography and PDF preview. Existing billing permissions and historical documents are preserved. (`react-web-preview`)
+
+- React now confirms the outcome of key changes with compact notifications. Changing the business image or billing logo shows “Updating…”, then “Imagen de empresa actualizada” / “Logo de facturación actualizado” only after the server confirms, or a clear error that keeps the previous image (with Retry when it is safe, or Reload saved data when the result is uncertain). Profile saves and client creation, photo and location also confirm success. Notifications sit bottom-right on desktop and bottom-centre on phones, stay clear of bars and chat composers, and are announced to screen readers. Other modules still use their existing inline feedback; see `hexora-web-react/docs/design/feedback.md`. (`react-web-preview`)
+
+- React now uses consistent, subtle motion for workspace and internal tabs, menus, dialogs, expandable forms and new chat messages, with immediate reduced-motion behavior and preserved drafts. Local implementation, pending deployment. (`react-web-preview`)
+
+- React sidebar categories and nested menus expand and contract smoothly together, preserving fast switching, keyboard access and reduced-motion preferences.
 
 - React Business Chat now fills the workspace as a dedicated messaging view: the separate title and capability rows are gone (details moved to an info popover), and the conversation list can be hidden. Conversations show their latest message, time and unread count. Consecutive messages are grouped under one name and avatar, outgoing and deleted messages are clearly distinguished, and the compact composer grows for multiline text. Refreshing no longer pulls readers away from older messages; a “Go to latest message” action returns to the end. On phones, the list and conversation are separate views. (`react-web-preview`)
 
@@ -62,7 +92,33 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
+- The issued-invoice editor no longer blocks Continue before Review because the change reason is empty. Saving still requires a reason and explicit confirmation. (`issued-invoice-billing-editing`)
+
+- Invoice creation retains its saved draft and PDF between Lines and Review. Unchanged drafts skip additional saves; changes update the same draft, reverted edits restore the saved indicator, and failed saves preserve input without displaying an outdated PDF as current. Pending deployment. (`invoice-draft-session`)
+
+- React invoice AI follow-ups now use the backend chat contract, accept clarification replies and compatible proposal identifiers, and preserve text/files with a single error and Retry action. The shared composer grows without clipping on narrow screens; valid manual lines remain usable after an AI failure. (`invoice-ai-generation-recovery`)
+
+- Long AI document proposals keep their apply and edit actions visible in the desktop review panel, so suggested lines can be accepted and edited without being hidden below the editor footer.
+
+- React invoice AI keeps its conversation visible after generating a proposal and its send controls accessible on mobile, including attachment-only requests. (`react-web-preview`)
+
+- React Map isolates client selection by business, waits for access, and provides clearer search/empty-state recovery. Selected markers are accessible, planning validates dates and avoids failed location-refresh context, and map styling follows system theme changes. (`react-web-preview`)
+
+- Calendar event saves validate recurrence end dates, reminder/photo limits and local times before confirmation. Saved client/service references missing from current lists remain visibly identified instead of appearing empty. (`react-web-preview`)
+
+- React Calendar waits for confirmed permissions, provides access-error recovery, and keeps agenda/task pagination within available results. Event saves with uncertain outcomes are locked against resubmission, and save callbacks respect business switches. (`react-web-preview`)
+
+- Company documents cancel outdated previews when changing files or businesses, retain the correct download filename, and give clearer upload, replacement and deletion feedback. Validation, permission loading, accent-insensitive search and empty-state guidance improve recovery. (`react-web-preview`)
+
+- Document AI requests omit the untouched initial blank row. Locked editors reject form submission, pending proposals disable manual save, and outdated PDF responses are ignored after content changes. (`react-web-preview`)
+
+- React invoice, receipt and quotation editors require pending AI proposals to be applied or discarded before continuing. Apply-and-edit preserves the proposal, PDF previews are invalidated after edits, and issued-document edits can reach Review to enter their required change reason. (`react-web-preview`)
+
 - React member management separates member and invitation load errors, adds reviewed role editing, compact actions, searchable fallback profiles and action feedback. Saved invitations with failed email delivery remain available for resend; expired invitations can be resent or revoked. (`react-web-preview`)
+
+- React quotation conversion distinguishes newly created and recovered invoice drafts, validates returned documents and blocks unsafe retries after timeouts. (`react-web-preview`)
+
+- React template previews recover after loading; cancelled selections stay open and AI proposals warn before replacing newer edits. Template AI includes optional dictation in supported browsers. (`react-web-preview`)
 
 - Banking navigation avoids repeated selection updates and transaction grouping in React and Flutter. React briefly reuses scoped analytics queries; Flutter starts activity data alongside summaries. (`bank-navigation-responsiveness`)
 
@@ -124,7 +180,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
-- React’s Home → What’s new tab is now a compact product-updates feed: each update shows a category icon and label (New feature, Improvement, Fix, Security or Notice, when the announcement has one), its date, title and a two-line summary. Selecting an update opens its full content, image and video link in a dialog and returns to the same place in the list. A category filter and compact pagination sit beside the title. Opening an unread update marks it as read, as in the app. (`react-web-preview`)
+- React’s Home → What’s new tab is now a product-updates centre: each update shows a category icon and label (New feature, Improvement, Fix, Security or Notice, when the announcement has one), its date, title and a two-line summary. On wider screens the list and a reading pane sit side by side using the full workspace, so selecting an update shows its full content, image and video link immediately, without a dialog; on phones the update opens as its own view with a Back action that returns to the same place in the list. The selected update, category and page are kept when switching Home sections. A category filter and compact pagination sit beside the title, with a clear empty state and “Show all updates” when a category has none. Opening an unread update marks it as read, as in the app; the first update shown automatically is not marked as read. Pending deployment. (`react-web-preview`)
 
 - Bank starts directly with its toolbar, removing repeated business/module headings and the banking-connections text to leave more room for transactions. (`react-web-preview`)
 

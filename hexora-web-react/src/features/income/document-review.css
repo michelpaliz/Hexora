@@ -295,3 +295,36 @@
   }
 }
 .review-concept[data-member="true"] { margin-inline-start: 12px; border-inline-start: 2px solid var(--border); padding-inline-start: 12px; }
+
+/* Shared financial values stay together, even inside narrow proposal panes. */
+:is(.review-financial, .review-total, .invoice-footer-amounts) :is(b, strong),
+.invoice-proposal-breakdown dd {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  text-align: end;
+}
+.review-financial > span, .invoice-proposal-breakdown > div { min-width: 0; }
+.review-financial > span:last-child strong { font-size: 20px; }
+.invoice-proposal-breakdown dt { min-width: 0; }
+.document-save-status { display: inline-flex; align-items: center; gap: 5px; }
+.document-save-status svg { flex-shrink: 0; }
+@media (max-width: 700px) {
+  .review-panel-tabs { margin-bottom: 8px; padding: 2px; }
+  .review-panel-tabs button { min-height: 44px; padding: 6px 12px; flex: 1; }
+  .review-information, .review-financial { padding: 10px 12px; }
+  .review-concepts { margin: 10px 0; }
+  .document-review-footer { padding: 8px 12px max(8px, env(safe-area-inset-bottom)); margin-top: 0; }
+  .document-review-footer .button { min-height: 44px; }
+  .document-review-footer .review-save-state { grid-column: auto; order: -2; }
+  .document-review-footer > .review-total { order: -1; }
+  .document-review-footer > .button { width: 100%; }
+  .invoice-wizard .document-footer { padding-inline: 12px; gap: 8px; }
+}
+.invoice-footer-amounts > span { display: inline-flex; gap: 4px; align-items: baseline; }
+.review-concept-amount > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  :root .workspace-content:has(> .invoice-wizard) { padding-inline: 12px; }
+  .invoice-wizard .document-footer:has(.actions > .button:only-child) .review-save-state { order: 0; flex-basis: auto; }
+}

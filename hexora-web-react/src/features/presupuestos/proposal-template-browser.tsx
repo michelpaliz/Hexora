@@ -33,8 +33,8 @@ export function ProposalTemplateBrowser({
   libraryDisabled: boolean;
   disabled: boolean;
   selectedId: string;
-  onSelectLibrary: (id: string) => boolean;
-  onSelectRecommended: (key: string) => boolean;
+  onSelectLibrary: (id: string) => boolean | Promise<boolean>;
+  onSelectRecommended: (key: string) => boolean | Promise<boolean>;
   onClose: () => void;
 }) {
   const { locale } = useLocale();
@@ -97,10 +97,10 @@ export function ProposalTemplateBrowser({
                 variant={option === preview ? "default" : "secondary"}
                 disabled={blocked}
                 aria-label={`${tr("Usar", "Use")} · ${option.content.name}`}
-                onClick={() => {
+                onClick={async () => {
                   const selected = kind === "library"
-                    ? onSelectLibrary(option.id)
-                    : onSelectRecommended(option.id);
+                    ? await onSelectLibrary(option.id)
+                    : await onSelectRecommended(option.id);
                   if (selected) onClose();
                 }}
               >

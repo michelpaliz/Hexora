@@ -27,7 +27,8 @@ const aiLine = z.object({
   conceptItems: z.array(z.string()).nullish(),
   serviceDate: z.string().nullish(),
   isCompositeConcept: z.boolean().nullish(),
-  needsPrice: z.boolean().optional(),
+  needsPrice: z.boolean().nullish(),
+  customGroup: z.string().nullish(),
   // The invoice normalizer returns null when no source excerpt is supplied.
   sourceText: z.string().nullish(),
   priceReference: z.record(z.string(), z.unknown()).nullish(),
@@ -72,17 +73,21 @@ export function invoiceAiProposal(
   const originals = new Map(
     form.lines.filter((l) => l.raw.type === "item" && (kind !== "quotation" || l.raw.isBillable !== false)).map((l) => [l.key, l]),
   );
+  const hasExistingContent = [...originals.values()].some(line => line.description.trim() || line.raw.parentGroupId != null || line.raw.conceptTitle);
   const seen = new Set<string>();
   const replacements = data.draftLines.map((raw) => {
     if (raw.draftId && seen.has(raw.draftId))
       throw new Error("Repeated reference");
     if (raw.draftId) seen.add(raw.draftId);
-    // Existing references are UUIDs supplied in the request. Unrecognized references
-    // must not silently turn existing grouped items into independent items.
+    // Preserve supplied identities. The document service allocates line-N for new rows;
+    // a first proposal can also introduce its own IDs. Never reinterpret an unknown
+    // existing reference when editing content or grouped items.
     if (
       raw.draftId &&
       !originals.has(raw.draftId) &&
-      !raw.draftId.startsWith("new-")
+      !raw.draftId.startsWith("new-") &&
+      !/^line-\d+$/.test(raw.draftId) &&
+      (hasExistingContent || raw.draftId.startsWith("existing-"))
     )
       throw new Error("Unknown reference");
     const prior = raw.draftId ? originals.get(raw.draftId) : undefined;
@@ -98,6 +103,8 @@ export function invoiceAiProposal(
       numericDirty: true,
       raw: {
         ...base.raw,
+        needsPrice: raw.needsPrice === true,
+        customGroup: raw.customGroup ?? base.raw.customGroup ?? null,
         conceptTitle: raw.conceptTitle ?? null,
         conceptItems: raw.conceptItems ?? [],
         serviceDate: raw.serviceDate ?? null,

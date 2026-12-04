@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { newEventDraft } from "./new-event-draft";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import {
@@ -162,8 +163,8 @@ function CalendarWorkspace() {
   const shownPage = Math.max(0, Math.min(filters.page, Math.max(0, Math.ceil(rows.length / 50) - 1)));
   if (access.accessLoading) return <State>{t("loading")}</State>;
   if (access.accessError) return <State error>{t("error")}<Button onClick={() => void access.retryAccess()}>{t("retry")}</Button></State>;
-  function create(task = false, selectedDate = date, hour = 9) {
-    if (!access.canEdit || mutation.isPending || (draft && !window.confirm(t("calDiscard"))))
+  async function create(task = false, selectedDate = date, hour = 9) {
+    if (!access.canEdit || mutation.isPending || (draft && !(await confirmMessage(t("calDiscard"), "discard"))))
       return;
     setDraft(newEventDraft(selectedDate, task, hour));
   }
@@ -172,10 +173,10 @@ function CalendarWorkspace() {
       key={event.id}
       className="calendar-event"
       aria-pressed={selected?.id === event.id}
-      onClick={(e) => {
+      onClick={async (e) => {
         eventTrigger.current = e.currentTarget;
         if (draft) {
-          if (mutation.isPending || !window.confirm(t("calDiscard"))) return;
+          if (mutation.isPending || !(await confirmMessage(t("calDiscard"), "discard"))) return;
           setDraft(null);
         }
         setSelected(event);
@@ -654,8 +655,8 @@ function CalendarWorkspace() {
                         {access.canEdit && (
                           <div className="calendar-actions">
                             <Button
-                              onClick={() => {
-                                if (draft && !window.confirm(t("calDiscard")))
+                              onClick={async () => {
+                                if (draft && !(await confirmMessage(t("calDiscard"), "discard")))
                                   return;
                                 setDraft({
                                   id: selected._id || selected.id,
@@ -679,8 +680,8 @@ function CalendarWorkspace() {
                                 <Button
                                   variant="secondary"
                                   disabled={mutation.isPending}
-                                  onClick={() => {
-                                    if (window.confirm(t("calReview")))
+                                  onClick={async () => {
+                                    if ((await confirmMessage(t("calReview"), "continue")))
                                       mutation.mutate(
                                         {
                                           path: `/events/${encodeURIComponent(selected._id || selected.id)}/done`,
@@ -703,11 +704,9 @@ function CalendarWorkspace() {
                             <Button
                               variant="ghost"
                               disabled={mutation.isPending}
-                              onClick={() => {
+                              onClick={async () => {
                                 if (
-                                  window.confirm(
-                                    `${selected.recurrenceRule ? t("calSeries") + "\n" : ""}${t("calConfirmDelete")}`,
-                                  )
+                                  (await confirmMessage(`${selected.recurrenceRule ? t("calSeries") + "\n" : ""}${t("calConfirmDelete")}`, "delete"))
                                 )
                                   mutation.mutate(
                                     {

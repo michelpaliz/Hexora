@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { ProposalSeasons, seasonKeys } from "./proposal-seasons";
 import { RowActions } from "@/components/row-actions";
 import {
@@ -329,14 +330,12 @@ function ContentFields({
                       label: tr("Eliminar sección", "Remove section"),
                       destructive: true,
                       disabled,
-                      onSelect: () => {
+                      onSelect: async () => {
                         if (
-                          confirm(
-                            tr(
+                          (await confirmMessage(tr(
                               "¿Eliminar esta sección del borrador?",
                               "Remove this section from the draft?",
-                            ),
-                          )
+                            ), "delete"))
                         )
                           patch({
                             sections: content.sections.filter(

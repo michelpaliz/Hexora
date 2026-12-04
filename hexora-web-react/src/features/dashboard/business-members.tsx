@@ -1,6 +1,7 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { RefreshCw, UserPlus, X } from "lucide-react";
+import { RefreshCw, UserPlus } from "lucide-react";
 import { useBusiness } from "@/app/business-context";
 import { api } from "@/services/api";
 import { entityId } from "@/services/contracts";
@@ -121,11 +122,11 @@ export function BusinessMembers() {
     "Invitation saved, but email delivery failed. Review it and use Resend; do not create another invitation.",
     "Invitación guardada, pero falló el correo. Revísala y utiliza Reenviar; no crees otra invitación.",
   );
-  function editRole(id: string, role: string, name: string, mode: string) {
-    if (m.locked || (m.draft?.dirty && !confirm(t("docLeave")))) return;
+  async function editRole(id: string, role: string, name: string, mode: string) {
+    if (m.locked || (m.draft?.dirty && !(await confirmMessage(t("docLeave"), "discard")))) return;
     m.patch({ values: { mode, id, role, name }, dirty: false, message: "" });
   }
-  function action(
+  async function action(
     path: string,
     method: string,
     body: unknown,
@@ -133,7 +134,7 @@ export function BusinessMembers() {
     success: string,
   ) {
     if (m.locked) return;
-    if (!confirm(question)) return;
+    if (!(await confirmMessage(question, "continue"))) return;
     void m.run(
       async (signal) => {
         const result = await api.request(path, { method, body, signal });
@@ -240,8 +241,8 @@ export function BusinessMembers() {
         primary={
           <Button
             disabled={m.locked || !roles.length}
-            onClick={() => {
-              if (!m.draft?.dirty || confirm(t("docLeave")))
+            onClick={async () => {
+              if (!m.draft?.dirty || (await confirmMessage(t("docLeave"), "discard")))
                 m.patch({
                   values: { mode: "invite", email: "", role: roles[0] },
                   dirty: false,
@@ -254,27 +255,11 @@ export function BusinessMembers() {
           </Button>
         }
       />
-      {m.notice && (
-        <div
-          className={`business-member-toast ${m.notice.tone}`}
-          role={m.notice.tone === "error" ? "alert" : "status"}
-        >
-          <span>{m.notice.message}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={tr("Dismiss notification", "Cerrar notificación")}
-            onClick={m.dismissNotice}
-          >
-            <X size={18} />
-          </Button>
-        </div>
-      )}
+
       {m.draft?.message && (
         <p
           className="business-members-feedback"
-          role={m.notice ? undefined : "status"}
+          role="status"
         >
           {m.draft.message}
         </p>
@@ -282,7 +267,7 @@ export function BusinessMembers() {
       {(v.mode === "memberRole" || v.mode === "invitationRole") && (
         <form
           className="business-management-form table-workspace-editor"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             if (m.locked || !roles.includes(v.role)) return;
             const targetRole =
@@ -308,12 +293,10 @@ export function BusinessMembers() {
               return;
             }
             if (
-              !confirm(
-                tr(
+              !(await confirmMessage(tr(
                   `Change the role for ${v.name} to ${roleLabel(v.role)}?`,
                   `¿Cambiar el rol de ${v.name} a ${roleLabel(v.role)}?`,
-                ),
-              )
+                ), "continue"))
             )
               return;
             void m.run(
@@ -360,8 +343,8 @@ export function BusinessMembers() {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => {
-                  if (!m.draft?.dirty || confirm(t("docLeave")))
+                onClick={async () => {
+                  if (!m.draft?.dirty || (await confirmMessage(t("docLeave"), "discard")))
                     m.patch({ values: {}, dirty: false });
                 }}
               >
@@ -377,12 +360,10 @@ export function BusinessMembers() {
             const results = await refresh();
             if (
               results.every((result) => result.isSuccess) &&
-              confirm(
-                tr(
+              (await confirmMessage(tr(
                   "I have reviewed the members and invitations. Enable changes again?",
                   "He revisado los miembros e invitaciones. ¿Volver a habilitar los cambios?",
-                ),
-              )
+                ), "continue"))
             )
               m.patch({ uncertain: false });
           }}
@@ -393,7 +374,7 @@ export function BusinessMembers() {
       {v.mode === "invite" && (
         <form
           className="business-management-form table-workspace-editor"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             if (m.locked) return;
             const email = String(v.email || "")
@@ -428,12 +409,10 @@ export function BusinessMembers() {
             }
             if (
               !roles.includes(v.role) ||
-              !confirm(
-                tr(
+              !(await confirmMessage(tr(
                   `Send an invitation to ${v.email}?`,
                   `¿Enviar una invitación a ${v.email}?`,
-                ),
-              )
+                ), "send"))
             )
               return;
             void m.run(
@@ -511,8 +490,8 @@ export function BusinessMembers() {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => {
-                  if (!m.draft?.dirty || confirm(t("docLeave")))
+                onClick={async () => {
+                  if (!m.draft?.dirty || (await confirmMessage(t("docLeave"), "discard")))
                     m.patch({ values: {}, dirty: false });
                 }}
               >

@@ -118,6 +118,19 @@ export function useQuickPreferences(userId: string) {
       }
     },
   });
+  // A position left pending by an earlier session is confirmed only by the
+  // account: equal saved data clears it, otherwise one automatic sync is tried.
+  // The hook lives in the shell, so switching Settings tabs sends nothing.
+  const reconciled = useRef("");
+  useEffect(() => {
+    if (!query.isSuccess || !localPosition || reconciled.current === userId) return;
+    reconciled.current = userId;
+    if (query.data.globalHeaderPosition === localPosition) {
+      storePendingPosition(userId);
+      setLocal({ userId, position: undefined });
+    } else if (!mutation.isPending)
+      mutation.mutate({ owner: userId, changes: { globalHeaderPosition: localPosition } });
+  }, [query.isSuccess, query.data, localPosition, userId]); // eslint-disable-line react-hooks/exhaustive-deps
   const update = (changes: Partial<Preferences>) => {
     if (changes.globalHeaderPosition) {
       setLocal({ userId, position: changes.globalHeaderPosition });
@@ -141,6 +154,15 @@ export function useQuickPreferences(userId: string) {
     positionDisabled: mutation.isPending,
     localPositionPending: !!localPosition && !mutation.isPending,
     failed: mutation.isError || query.isError,
+    loadFailed: query.isError,
+    /** Account fields of the last failed write, excluding the separately
+     *  tracked bar position, so the failure is shown beside that setting. */
+    failedKeys:
+      mutation.isError && mutation.variables?.owner === userId
+        ? Object.keys(mutation.variables.changes).filter(
+            (key) => key !== "globalHeaderPosition",
+          )
+        : [],
     saving: mutation.isPending,
     update,
     retry: () =>
@@ -168,6 +190,38 @@ export function QuickSettings({
   const { t } = useLocale();
   const es = locale === "es";
   const p = prefs.values;
+  // One failure notice, beside the setting whose account write failed.
+  const fieldKeys: Record<string, string[]> = {
+    display: ["navigationDisplayMode"],
+    bar: ["topNavCollapsed"],
+    appearance: ["themeMode", "lightThemeVariant"],
+    language: ["locale"],
+  };
+  const failedField = prefs.saving
+    ? undefined
+    : Object.keys(fieldKeys).find((field) =>
+        fieldKeys[field].some((key) => prefs.failedKeys.includes(key)),
+      ) ?? (prefs.failedKeys.length ? "other" : undefined);
+  const notice = (title: string, text: string) => (
+    <div role="alert" className="quick-sync-notice">
+      <CloudOff size={18} aria-hidden="true" />
+      <div>
+        <strong>{title}</strong>
+        <p>{text}</p>
+      </div>
+      <Button variant="ghost" disabled={prefs.saving} onClick={prefs.retry}>
+        {t("retry")}
+      </Button>
+    </div>
+  );
+  const fieldFailure = (field: string) =>
+    failedField === field &&
+    notice(
+      es ? "No se pudo guardar" : "Couldn’t save",
+      es
+        ? "Este ajuste no se ha guardado en tu cuenta."
+        : "This setting wasn’t saved to your account.",
+    );
   const segments = (
     label: string,
     value: string,
@@ -193,6 +247,14 @@ export function QuickSettings({
   );
   return (
     <div className={`quick-settings${expanded ? " settings-expanded" : ""}`}>
+      {/* A pending bar position has its own notice whose Retry also reloads. */}
+      {prefs.loadFailed && !prefs.localPositionPending &&
+        notice(
+          es ? "Preferencias no disponibles" : "Preferences unavailable",
+          es
+            ? "No se pudieron cargar tus preferencias de cuenta."
+            : "Your account preferences could not be loaded.",
+        )}
       <section className="quick-group">
         {expanded && (
           <header>
@@ -202,8 +264,8 @@ export function QuickSettings({
             </h2>
             <p>
               {es
-                ? "Elige cómo moverte por tu espacio de trabajo."
-                : "Choose how you move around your workspace."}
+                ? "Elige cómo moverte por tu espacio de trabajo. Se sincroniza con tu cuenta, salvo «Contraer automáticamente»."
+                : "Choose how you move around your workspace. Synced to your account, except “Automatically collapse”."}
             </p>
           </header>
         )}
@@ -220,6 +282,7 @@ export function QuickSettings({
               navigationDisplayMode: v as Preferences["navigationDisplayMode"],
             }),
         )}
+        {fieldFailure("display")}
         <fieldset className="quick-field quick-divider">
           <legend>{es ? "Comportamiento del menú" : "Menu behaviour"}</legend>
           <label className="quick-switch">
@@ -241,6 +304,13 @@ export function QuickSettings({
             }),
           prefs.positionDisabled,
         )}
+        {prefs.localPositionPending &&
+          notice(
+            es ? "Sincronización pendiente" : "Sync pending",
+            es
+              ? "La posición de la barra se ha aplicado aquí. Falta sincronizarla con tu cuenta."
+              : "The bar position is applied here. Account sync is still pending.",
+          )}
         <label className="quick-switch">
           {es ? "Mostrar barra principal" : "Show main bar"}
           <input
@@ -253,6 +323,7 @@ export function QuickSettings({
             }
           />
         </label>
+        {fieldFailure("bar")}
       </section>
       <section className="quick-group">
         {expanded && (
@@ -263,8 +334,8 @@ export function QuickSettings({
             </h2>
             <p>
               {es
-                ? "Adapta Hexora a tu forma de trabajar."
-                : "Make Hexora feel right for you."}
+                ? "Adapta Hexora a tu forma de trabajar. Se sincroniza con tu cuenta."
+                : "Make Hexora feel right for you. Synced to your account."}
             </p>
           </header>
         )}
@@ -303,6 +374,7 @@ export function QuickSettings({
             })}
           </div>
         </fieldset>
+        {fieldFailure("appearance")}
         <div className="quick-divider quick-language">
           {!expanded && <Languages size={18} aria-hidden="true" />}
           {segments(
@@ -315,36 +387,10 @@ export function QuickSettings({
             (v) => prefs.update({ locale: v as "es" | "en" }),
           )}
         </div>
+        {fieldFailure("language")}
       </section>
       {prefs.saving && <small role="status">{t("loading")}</small>}
-      {(prefs.failed || prefs.localPositionPending) && (
-        <div role="alert" className="quick-sync-notice">
-          <CloudOff size={20} aria-hidden="true" />
-          <div>
-            <strong>
-              {prefs.localPositionPending
-                ? es
-                  ? "Sincronización pendiente"
-                  : "Sync pending"
-                : es
-                  ? "Revisa tus ajustes"
-                  : "Settings need attention"}
-            </strong>
-            <p>
-              {prefs.localPositionPending
-                ? es
-                  ? "La posición de la barra se ha aplicado aquí. Falta sincronizarla con tu cuenta."
-                  : "The bar position is applied here. Account sync is still pending."
-                : es
-                  ? "No se pudieron guardar o cargar los ajustes."
-                  : "Settings could not be saved or loaded."}
-            </p>
-          </div>
-          <Button variant="ghost" disabled={prefs.saving} onClick={prefs.retry}>
-            {t("retry")}
-          </Button>
-        </div>
-      )}
+      {fieldFailure("other")}
       {!expanded && (
         <Button className="quick-all" variant="ghost" onClick={onAll}>
           {es ? "Todas las preferencias" : "All preferences"}

@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { TableWorkspaceLayout } from "@/components/table-workspace-layout";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import { RecurringSeriesPanel } from "./recurring-series-panel";
@@ -72,7 +73,7 @@ function useWorkflow(id: string) {
       !canWriteDocuments ||
       current?.busy ||
       current?.uncertain ||
-      !window.confirm(label)
+      !(await confirmMessage(label, "continue"))
     )
       return;
     patch({ busy: true, message: "" });
@@ -453,8 +454,8 @@ function CreateClientService() {
       <select
         disabled={!!w.state?.busy || !!w.state?.uncertain}
         value={service ? "service" : "client"}
-        onChange={(e) => {
-          if (w.state?.dirty && !window.confirm(w.t("docLeave"))) return;
+        onChange={async (e) => {
+          if (w.state?.dirty && !(await confirmMessage(w.t("docLeave"), "discard"))) return;
           w.patch({
             values: { kind: e.target.value },
             file: undefined,

@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBusiness } from "@/app/business-context";
 import { useSession } from "@/app/session";
@@ -60,7 +61,7 @@ export function WorkerEditor({
       patch({ message: t("workersInvalid") });
       return;
     }
-    if (!window.confirm(t("workersConfirm"))) return;
+    if (!(await confirmMessage(t("workersConfirm"), "continue"))) return;
     patch({ busy: true, message: "" });
     try {
       const [saved] = parseWorkers(
@@ -198,8 +199,8 @@ export function WorkerEditor({
           <Button
             type="button"
             variant="ghost"
-            onClick={() => {
-              if (window.confirm(t("docLeave")))
+            onClick={async () => {
+              if ((await confirmMessage(t("docLeave"), "discard")))
                 patch({ values: initial, dirty: false, message: "" });
             }}
           >

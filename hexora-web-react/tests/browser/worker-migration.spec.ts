@@ -1,3 +1,4 @@
+import { answerConfirmation } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 async function setup(page: Page, readOnly = false, uncertain = false) {
   const writes: unknown[] = [],
@@ -184,15 +185,17 @@ test("creates and edits workers with confirmation; drafts survive tabs", async (
   await page.getByRole("tab", { name: "Home", exact: true }).click();
   await page.getByRole("tab", { name: /^Workers(?: Unsaved)?$/ }).click();
   await expect(panel.getByLabel("Name", { exact: true })).toHaveValue("Trejo");
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision1 = answerConfirmation(page, 'accept');
   await panel.getByRole("button", { name: "Save worker", exact: true }).click();
+  await feedbackDecision1;
   await expect(
     page.getByRole("button", { name: "Trejo", exact: true }),
   ).toBeVisible();
   expect(writes).toHaveLength(1);
   await panel.getByLabel("Name", { exact: true }).fill("Trejo updated");
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision2 = answerConfirmation(page, 'accept');
   await panel.getByRole("button", { name: "Save worker", exact: true }).click();
+  await feedbackDecision2;
   await expect(
     page.getByRole("button", { name: "Trejo updated", exact: true }),
   ).toBeVisible();
@@ -222,8 +225,9 @@ test("ambiguous worker creation retains input and blocks duplicate submissions",
     .getByRole("button", { name: "Add worker", exact: true })
     .click();
   await panel.getByLabel("Name", { exact: true }).fill("Samir");
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedbackDecision3 = answerConfirmation(page, 'accept');
   await panel.getByRole("button", { name: "Save worker", exact: true }).click();
+  await feedbackDecision3;
   await expect(panel.getByRole("status")).toContainText("Could not confirm");
   await expect(panel.getByLabel("Name", { exact: true })).toHaveValue("Samir");
   await expect(
@@ -236,8 +240,9 @@ test("dirty worker drafts guard business switching", async ({ page }) => {
   await setup(page);
   await page.getByRole("button", { name: "Amir", exact: true }).click();
   await page.locator(".worker-editor").getByLabel("Name", { exact: true }).fill("Unsaved name");
-  page.once("dialog", dialog => dialog.dismiss());
+  const feedbackDecision4 = answerConfirmation(page, 'dismiss');
   await page.getByLabel("Business", { exact: true }).selectOption("g2");
+  await feedbackDecision4;
   await expect(page.getByLabel("Business", { exact: true })).toHaveValue("g1");
   await expect(page.locator(".worker-editor").getByLabel("Name", { exact: true })).toHaveValue("Unsaved name");
 });

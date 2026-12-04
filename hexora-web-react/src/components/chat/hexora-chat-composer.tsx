@@ -1,6 +1,7 @@
+import { useAutosizeTextarea } from "./use-autosize-textarea";
 import { useVoiceInput } from "./use-voice-input";
 import { VoiceInputControl, VoiceInputStatus } from "./voice-input-control";
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import "./hexora-chat.css";
@@ -28,15 +29,12 @@ export function HexoraChatComposer({value, onChange, onSend, disabled, label, se
   const dictation = useVoiceInput(value, onChange, disabled || !voice, maxLength, voiceContext);
   const input = useRef<HTMLTextAreaElement>(null);
   const hintId = useId();
-  useLayoutEffect(() => {
-    const el = input.current;
-    if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`; }
-  }, [value, maxHeight]);
+  useAutosizeTextarea(input, value, maxHeight);
   const blocked = disabled || sendDisabled || dictation.recording || !value.trim();
   // All submit paths honour disabled, empty and active-dictation states.
   const submit = () => { if (!blocked) onSend(); };
   const send = <Button type="submit" size="icon" title={sendLabel} aria-label={sendLabel} disabled={blocked}>{sendIcon ?? <ArrowUp size={20} aria-hidden="true"/>}</Button>;
-  return <form className="hexora-chat-composer" data-inline={inline || undefined} onSubmit={e => {e.preventDefault(); submit();}}>
+  return <form className="hexora-chat-composer" data-toast-avoid data-inline={inline || undefined} onSubmit={e => {e.preventDefault(); submit();}}>
     <textarea ref={input} rows={1} maxLength={maxLength ?? undefined} value={value} aria-label={label} placeholder={label} disabled={disabled}
       aria-describedby={hint ? hintId : undefined}
       onChange={e => voice ? dictation.edit(e.target.value) : onChange(e.target.value)} onKeyDown={e => {if(e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !e.repeat) {e.preventDefault(); submit();}}}/>

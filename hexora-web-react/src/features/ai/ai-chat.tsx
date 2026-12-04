@@ -1,3 +1,5 @@
+import { confirmMessage } from "@/components/confirmation";
+import { useAppendMotion } from "@/components/motion/motion";
 import { guidedMessageText } from "./guided-message";
 import { AssistantText } from "@/components/chat/assistant-text";
 import { HexoraChatComposer } from "@/components/chat/hexora-chat-composer";
@@ -52,6 +54,8 @@ export default function AiChat() {
     gcTime: Infinity,
   });
   const turns = conversation.data ?? [];
+  const messageList = useRef<HTMLOListElement>(null);
+  useAppendMotion(messageList, turns.map((_,i) => String(i)), `${entityId(user)}:${entityId(business)}:${conversationId}:${mode}`);
   const flight = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
@@ -130,9 +134,9 @@ export default function AiChat() {
     }
   }
   const active = turns.length > 0 || pending;
-  function newConversation() {
+  async function newConversation() {
     const hasMessages = ["guided", "openQuestions"].some(m => (client.getQueryData<Turn[]>([...key.slice(0, -1), m])?.length || 0) > 0);
-    if (pending || ((hasMessages || draft.trim()) && !confirm(tr("¿Iniciar una nueva conversación? Se borrarán los mensajes temporales y el texto pendiente.", "Start a new conversation? Temporary messages and unsent text will be cleared.")))) return;
+    if (pending || ((hasMessages || draft.trim()) && !(await confirmMessage(tr("¿Iniciar una nueva conversación? Se borrarán los mensajes temporales y el texto pendiente.", "Start a new conversation? Temporary messages and unsent text will be cleared."), "newConversation")))) return;
     for (const m of ["guided", "openQuestions"]) client.setQueryData([...key.slice(0, -1), m], []);
     client.setQueryData(sessionKey, {mode, id:crypto.randomUUID()});
     setDraft(""); setError(false); setSubmitted("");
@@ -155,8 +159,8 @@ export default function AiChat() {
           <span className="assistant-business">{business.name}</span>
         </div>}
         {active && <div className="assistant-scroll" tabIndex={0} role="region" aria-label={tr("Conversación", "Conversation")}>
-          <ol className="assistant-messages">
-            {turns.map((turn, index) => <li className="assistant-message" data-own={turn.role === "user" || undefined} key={index}>
+          <ol ref={messageList} className="assistant-messages">
+            {turns.map((turn, index) => <li data-motion-message={String(index)} className="assistant-message" data-own={turn.role === "user" || undefined} key={index}>
               <div className="assistant-message-heading">{turn.role === "assistant" && <Sparkles size={18} aria-hidden="true"/>}<strong>{turn.role === "user" ? t("aiYou") : t("aiChat")}</strong></div>
               {turn.role === "assistant" ? <AssistantText text={mode === "guided" && index === turns.length - 1 ? guidedMessageText(turn.content, turn.reply?.menu) : turn.content}/> : <p>{turn.content}</p>}
               {turn.structured && <div className="editing-surface"><p>{t("aiReview")}</p><a href={flutterUrl}>{t("legacy")} ↗</a></div>}

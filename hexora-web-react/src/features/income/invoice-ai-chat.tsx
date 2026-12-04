@@ -1,3 +1,8 @@
+import { useAutosizeTextarea } from "@/components/chat/use-autosize-textarea";
+import { DOCUMENT_AI_TIMEOUT_MS, documentAiErrorKey, reportDocumentAiError } from "./document-ai-errors";
+import { confirmMessage } from "@/components/confirmation";
+import { InvoiceProposalLines, InvoiceProposalBreakdown } from "./invoice-proposal-preview";
+import { useAppendMotion } from "@/components/motion/motion";
 import { useVoiceInput } from "@/components/chat/use-voice-input";
 import { VoiceInputControl, VoiceInputStatus } from "@/components/chat/voice-input-control";
 import { DocumentFinancialSummary } from "./document-review";
@@ -7,9 +12,9 @@ import "@/components/chat/hexora-chat.css";
 import "./invoice-ai-layout.css";
 import { HexoraPdfViewer } from "@/components/hexora-pdf-viewer";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Info, Paperclip, Sparkles, FileText, ListChecks, LockKeyhole } from "lucide-react";
+import { ArrowUp, Info, Paperclip, Sparkles, FileText, ListChecks, LockKeyhole, LoaderCircle } from "lucide-react";
 import { useLocale } from "@/i18n";
-import { api, ApiError } from "@/services/api";
+import { api } from "@/services/api";
 import { Button } from "@/components/ui/button";
 import { EditingSurface } from "@/components/surfaces";
 import {
@@ -23,7 +28,7 @@ import {
   invoiceAiBaseline,
   invoiceAiDraftLines,
 } from "./invoice-ai-contracts";
-import { documentAiLines, documentAiProposal, documentAiPreview } from "./document-lines-ai-contracts";
+import { documentAiHistory, documentAiLines, documentAiProposal, documentAiPreview } from "./document-lines-ai-contracts";
 const emptyChat = { input: "", messages: [] };
 export function InvoiceAiChat({
   kind = "invoice",
@@ -37,6 +42,8 @@ export function InvoiceAiChat({
   saving,
   onBusyChange,
   onEditLines,
+  onDiscard,
+  onContinue,
 }: {
   kind?: DocumentKind;
   onPrepareDraft?: () => void;
@@ -49,8 +56,13 @@ export function InvoiceAiChat({
   saving: boolean;
   onBusyChange: (busy: boolean) => void;
   onEditLines: () => void;
+  onDiscard?: () => void;
+  onContinue?: () => void;
 }) {
   const { t, locale } = useLocale();
+  const messageList = useRef<HTMLDivElement>(null);
+  const proposalHeader = useRef<HTMLElement>(null);
+  useAppendMotion(messageList, chat.messages.map((_,i) => String(i)), `${groupId}:${kind}:${id ?? "new"}`);
   const tr = (es: string, en: string) => (locale === "es" ? es : en);
   const documentName = kind === "receipt" ? tr("recibo", "receipt") : kind === "quotation" ? tr("presupuesto", "quotation") : tr("factura", "invoice");
   const needsDraft = kind !== "invoice" && !id;
@@ -81,10 +93,12 @@ export function InvoiceAiChat({
       locale,
     );
   const [busy, setBusy] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const voice = useVoiceInput(chat.input, input => setChat({ ...current.current.chat, input }), saving || busy || needsDraft, 2000, `${kind}:${id || "new"}`);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  useAutosizeTextarea(inputRef, chat.input);
   const fileRef = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
   const [pdf, setPdf] = useState<string>();
@@ -109,7 +123,7 @@ export function InvoiceAiChat({
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
   }, [chat.messages.length]);
-  const send = async () => {
+  const send = async (retry = false) => {
     if (needsDraft || voice.recording || saving || busy || request.current || (!chat.input.trim() && !chat.file))
       return;
     if (!id && (!groupId || !form.clientId)) {
@@ -123,8 +137,11 @@ export function InvoiceAiChat({
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
+    setRetrying(retry);
     onBusyChange(true);
     setPdf(undefined);
+    let timedOut = false;
+    const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, DOCUMENT_AI_TIMEOUT_MS);
     const baseline = invoiceAiBaseline(form),
       input = chat.input;
     const body = new FormData();
@@ -143,7 +160,7 @@ export function InvoiceAiChat({
         : form;
     body.set(kind === "invoice" ? "draftLines" : "currentLines", JSON.stringify(documentAiLines(proposedForm, kind)));
     body.set("invoiceNote", proposedForm.notes);
-    const history = kind === "invoice" ? chat.messages : chat.messages.map(message => ({ role: message.role, text: message.content }));
+    const history = documentAiHistory(chat.messages);
     body.set("history", JSON.stringify(history));
     setChat({ ...chat, error: undefined, errorDetail: undefined });
     try {
@@ -174,40 +191,42 @@ export function InvoiceAiChat({
           { role: "user", content: input },
           { role: "assistant", content: data.reply },
         ],
-        proposal: {
+        proposal: lines.length ? {
           lines,
           notes: data.notes,
           baseline,
-        },
+        } : current.current.chat.proposal,
         error: undefined,
         errorDetail: undefined,
-        applied: false,
+        applied: lines.length ? false : current.current.chat.applied,
       });
     } catch (error) {
-      if (!controller.signal.aborted)
-        setChat({
-          ...current.current.chat,
-          errorDetail: error instanceof ApiError ? error.message : undefined,
-          error:
-            error instanceof Error && error.message === "blocked"
-              ? "invoiceAiBlocked"
-              : "invoiceAiFailed",
-        });
+      if (!controller.signal.aborted || timedOut) {
+        reportDocumentAiError(error, {kind, operation: "generate", timedOut});
+        setChat({ ...current.current.chat, errorDetail: undefined, error: documentAiErrorKey(error, timedOut) });
+      }
     } finally {
-      if (!controller.signal.aborted) setBusy(false);
-      onBusyChange(false);
-      request.current = null;
+      clearTimeout(timeout);
+      if (request.current === controller) {
+        setBusy(false);
+        setRetrying(false);
+        onBusyChange(false);
+        request.current = null;
+      }
     }
   };
   const proposal = chat.proposal;
   const stale = !!proposal && proposal.baseline !== invoiceAiBaseline(form);
-  const applyProposal = (edit = false) => {
+  const applyProposal = async (edit = false) => {
     if (!proposal || saving || busy || stale || chat.applied) return;
-    if (!window.confirm(kind === "invoice" ? t("invoiceAiConfirm") : tr("¿Aplicar estas líneas al editor? Después debes guardar el documento.", "Apply these lines to the editor? You must then save the document."))) return;
+    const replacesContent = kind !== "invoice" || documentAiLines(form, kind).length > 0 || (!!form.notes.trim() && proposal.notes !== form.notes);
+    if (replacesContent && !(await confirmMessage(kind === "invoice" ? t("invoiceAiConfirm") : tr("¿Aplicar estas líneas al editor? Después debes guardar el documento.", "Apply these lines to the editor? You must then save the document."), "apply"))) return;
+    if (current.current.form !== form || current.current.chat.proposal !== proposal) return;
     const next = { ...form, lines: proposal.lines, notes: proposal.notes };
     change({ lines: proposal.lines, notes: proposal.notes });
     setChat({ ...chat, applied: true, proposal: { ...proposal, baseline: invoiceAiBaseline(next) } });
     if (edit) onEditLines();
+    else onContinue?.();
   };
   const preview = async () => {
     if (!id || !proposal || stale || saving || busy || request.current) return;
@@ -216,6 +235,7 @@ export function InvoiceAiChat({
     setBusy(true);
     onBusyChange(true);
     setPreviewing(true);
+    setChat({ ...current.current.chat, error: undefined, errorDetail: undefined });
     try {
       const blob = await api.request<Blob>(
         `${documentRoutes[kind].api}/${encodeURIComponent(id)}/lines/ai-preview`,
@@ -247,9 +267,11 @@ export function InvoiceAiChat({
       if (!controller.signal.aborted && invoiceAiBaseline(current.current.form) === formBaseline) {
         setPdf(URL.createObjectURL(blob));
       }
-    } catch {
-      if (!controller.signal.aborted)
-        setChat({ ...current.current.chat, error: "invoiceAiFailed" });
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        reportDocumentAiError(error, {kind, operation: "preview"});
+        setChat({ ...current.current.chat, error: "invoiceAiPreviewFailed", errorDetail: undefined });
+      }
     } finally {
       if (!controller.signal.aborted) {
         setBusy(false);
@@ -260,7 +282,7 @@ export function InvoiceAiChat({
     }
   };
   return (
-    <div className="invoice-ai-workspace" data-proposal={!!proposal}>
+    <div className="invoice-ai-workspace" data-kind={kind} data-proposal={!!proposal} data-state={busy && !previewing ? retrying ? "retrying" : "generating" : chat.error ? "error" : proposal || chat.messages.length ? "successful" : "idle"}>
       <div className="invoice-ai-conversation">
         <header className="invoice-ai-panel-heading">
           <Sparkles size={18} aria-hidden="true" />
@@ -268,6 +290,7 @@ export function InvoiceAiChat({
           <span>
             {tr("Prepara y revisa las líneas", "Prepare and review line items")}
           </span>
+          {kind === "invoice" && proposal && <Button type="button" variant="ghost" className="invoice-mobile-review" onClick={() => proposalHeader.current?.scrollIntoView({block:"start"})}>{tr("Revisar propuesta", "Review proposal")} · {proposal.lines.filter(line => line.raw.type === "item").length}</Button>}
         </header>
         {chat.messages.length === 0 && (
           <div className="invoice-ai-welcome">
@@ -280,7 +303,6 @@ export function InvoiceAiChat({
             </span>
             <h3>{tr(`Prepara tu ${documentName} con IA`, `Prepare your ${documentName} with AI`)}</h3>
             <p>{t("invoiceAiWelcomeHint")}</p>
-            {guidance}
             <p className="invoice-ai-example-hint">{tr("Ejemplos editables: elige uno y adapta los datos antes de enviarlo.", "Editable examples: choose one and adjust the details before sending.")}</p>
             <div className="invoice-ai-suggestions">
               {suggestions.map((suggestion) => (
@@ -305,9 +327,9 @@ export function InvoiceAiChat({
             </div>
           </div>
         )}
-        <div role="log" aria-live="polite" className="invoice-ai-messages">
+        <div ref={messageList} role="log" aria-live="polite" className="invoice-ai-messages">
           {chat.messages.map((message, index) => (
-            <div key={index} className={`invoice-ai-message ${message.role}`}>
+            <div key={index} data-motion-message={String(index)} className={`invoice-ai-message ${message.role}`}>
               <strong>
                 {message.role === "assistant" && (
                   <Sparkles size={16} aria-hidden="true" />
@@ -324,15 +346,17 @@ export function InvoiceAiChat({
           <div ref={end} />
         </div>
         {busy && (
-          <p role="status">
-            {t(previewing ? "invoiceAiPreviewing" : "invoiceAiGenerate")}
+          <p role="status" className="invoice-ai-progress">
+            <LoaderCircle size={16} aria-hidden="true" />
+            {t(previewing ? "invoiceAiPreviewing" : retrying ? "invoiceAiRetrying" : "invoiceAiGenerate")}
           </p>
         )}
         {chat.error && (
-          <p role="alert">
-            {t(chat.error as "invoiceAiFailed")}
-            {chat.errorDetail && <> {chat.errorDetail}</>}
-          </p>
+          <div className="invoice-ai-error">
+            <p role="alert">{t(chat.error as "invoiceAiFailed")}</p>
+            <Button type="button" variant="secondary" disabled={saving || busy || needsDraft || (chat.error !== "invoiceAiPreviewFailed" && !chat.input.trim() && !chat.file)} onClick={() => chat.error === "invoiceAiPreviewFailed" ? void preview() : void send(true)}>{t("retry")}</Button>
+            <Button type="button" variant="ghost" disabled={saving || busy} onClick={onEditLines}>{tr("Crear líneas manualmente", "Create lines manually")}</Button>
+          </div>
         )}
         <EditingSurface className="invoice-ai-composer hexora-chat-composer">
           {needsDraft && <div id="document-ai-draft-required" className="invoice-ai-help" role="status">
@@ -344,7 +368,7 @@ export function InvoiceAiChat({
               {t("invoiceAiClientRequired")}
             </p>
           )}
-          <p className="invoice-ai-example-hint">{tr("Referencia opcional: imagen o PDF · máximo 10 MB. Revisa los datos extraídos antes de aplicarlos.", "Optional reference: image or PDF · maximum 10 MB. Review extracted details before applying them.")}</p>
+          <span className="invoice-ai-attachment-hint">{tr("Imagen o PDF · máx. 10 MB", "Image or PDF · max. 10 MB")}</span>
           <textarea
             ref={inputRef}
             maxLength={2000}
@@ -449,7 +473,7 @@ export function InvoiceAiChat({
               }
               onClick={() => void send()}
             >
-              <ArrowUp size={20} aria-hidden="true" />
+              {busy ? <LoaderCircle size={20} aria-hidden="true" /> : <ArrowUp size={20} aria-hidden="true" />}
             </Button>
           </div>
           {showHelp && (
@@ -465,15 +489,15 @@ export function InvoiceAiChat({
       </div>
       {proposal && (
         <EditingSurface className="document-section invoice-ai-proposal">
-          <header className="invoice-ai-proposal-heading">
+          <header ref={proposalHeader} className="invoice-ai-proposal-heading">
             <div>
-              <span className="invoice-ai-state">
-                {chat.applied
+              <span className="invoice-ai-state" role="status">
+                {busy && !previewing ? tr("Generando propuesta…", "Generating proposal…") : chat.applied
                   ? tr("Aplicada al editor", "Applied to editor")
-                  : tr("Revisa antes de aplicar", "Review before applying")}
+                  : tr("Pendiente de revisión", "Pending review")}
               </span>
               <h3>
-                {t(chat.applied ? "invoiceAiApplied" : "invoiceAiProposal")}
+                {kind === "invoice" ? tr("Propuesta de factura", "Invoice proposal") : t(chat.applied ? "invoiceAiApplied" : "invoiceAiProposal")}
               </h3>
             </div>
             <span className="status-badge">
@@ -481,7 +505,8 @@ export function InvoiceAiChat({
               {proposal.lines.filter(line=>line.raw.type === "item").length === 1 ? tr("partida", "item") : tr("partidas", "items")}
             </span>
           </header>
-          <div className="invoice-ai-proposed-lines">
+          <div className="invoice-ai-proposal-body" tabIndex={0} role="region" aria-label={tr("Revisar propuesta", "Review proposal")}>
+          {kind === "invoice" ? <InvoiceProposalLines lines={proposal.lines} money={money} number={number} /> : <div className="invoice-ai-proposed-lines">
             {proposal.lines.map((line) => {
               const type = String(line.raw.type || "item");
               const concepts = Array.isArray(line.raw.conceptItems)
@@ -551,14 +576,16 @@ export function InvoiceAiChat({
               );
             })}
           </div>
+          }
           {proposal.notes && (
             <div className="invoice-ai-proposal-note"><strong>{tr("Nota para el cliente · visible en el PDF", "Customer note · visible in PDF")}</strong><p>{proposal.notes}</p></div>
           )}
-          <DocumentFinancialSummary
+          {kind !== "invoice" && <DocumentFinancialSummary
             form={{ ...form, lines: proposal.lines, notes: proposal.notes }}
             kind={kind}
             dirty
-          />
+          />}
+          {kind === "invoice" && <InvoiceProposalBreakdown form={{ ...form, lines: proposal.lines }} />}
           {!id && (
             <details className="invoice-ai-preview-info">
               <summary>
@@ -573,7 +600,9 @@ export function InvoiceAiChat({
           )}
           {stale && <p role="status">{t("invoiceAiStale")}</p>}
           {chat.applied && !stale && <p role="status">{tr("Propuesta aplicada. Puedes editar los conceptos o pulsar Continuar para revisar y guardar.", "Proposal applied. Edit the items or select Continue to review and save.")}</p>}
-          <div className="actions">
+          {pdf && <HexoraPdfViewer url={pdf} />}
+          </div>
+          <div className="actions invoice-ai-proposal-actions" data-toast-avoid>
             {chat.applied && (
               <Button
                 type="button"
@@ -589,10 +618,11 @@ export function InvoiceAiChat({
                 disabled={saving || busy || stale || chat.applied}
                 onClick={() => applyProposal()}
               >
-                {t("invoiceAiApply")}
+                {onContinue ? tr("Aplicar y continuar", "Apply and continue") : t("invoiceAiApply")}
               </Button>
             )}
             {!chat.applied && <Button type="button" variant="secondary" disabled={saving || busy || stale} onClick={() => applyProposal(true)}>{tr("Aplicar y editar", "Apply and edit")}</Button>}
+            {kind === "invoice" && !chat.applied && <Button type="button" variant="ghost" disabled={saving || busy} onClick={onDiscard}>{tr("Descartar propuesta", "Discard proposal")}</Button>}
             {id && (
               <Button
                 type="button"
@@ -604,7 +634,6 @@ export function InvoiceAiChat({
               </Button>
             )}
           </div>
-          {pdf && <HexoraPdfViewer url={pdf} />}
         </EditingSurface>
       )}
     </div>

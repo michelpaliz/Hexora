@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBusiness } from "@/app/business-context";
@@ -51,9 +52,9 @@ export function useMailDraft(name: string) {
       uncertain: false,
       message: undefined,
     });
-  const discard = () =>
+  const discard = async () =>
     !draft?.busy &&
-    (!(draft?.dirty || draft?.uncertain) || window.confirm(ctx.t("docLeave")));
+    (!(draft?.dirty || draft?.uncertain) || (await confirmMessage(ctx.t("docLeave"), "discard")));
   async function run(
     work: () => Promise<void>,
     success?: string,

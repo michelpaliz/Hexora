@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { InformationChip } from "@/components/information-chip";
 import { checkedPayload, planningKey, type Plan } from "./planning-contracts";
 import {
@@ -299,7 +300,7 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
       setReview(true);
       return;
     }
-    if (!window.confirm(t("calReview"))) return;
+    if (!(await confirmMessage(t("calReview"), "continue"))) return;
     const body: Record<string, unknown> = {
       groupId,
       title: draft.title.trim(),
@@ -413,8 +414,8 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
   const title = t(
     draft.id ? "calEdit" : draft.task === "true" ? "calNewTask" : "calNew",
   );
-  const close = () => {
-    if (!mutation.isPending && window.confirm(t("calDiscard"))) setDraft(null);
+  const close = async () => {
+    if (!mutation.isPending && (await confirmMessage(t("calDiscard"), "discard"))) setDraft(null);
   };
   const duration = Math.round(
     (Date.parse(draft.endDate) - Date.parse(draft.startDate)) / 60000,
@@ -494,6 +495,7 @@ export default function EventEditor({ onSaved }: { onSaved: () => void }) {
       aria-label={title}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          e.preventDefault();
           e.stopPropagation();
           close();
         }

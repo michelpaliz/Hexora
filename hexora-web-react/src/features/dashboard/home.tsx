@@ -223,7 +223,7 @@ export default function Home({
     onOpen("clients");
   };
   return (
-    <section className={`business-home${["members", "documents"].includes(activeTab) ? " table-workspace-host" : ""}`}>
+    <section className={`business-home${["members", "documents"].includes(activeTab) ? " table-workspace-host" : ""}${activeTab === "news" ? " workspace-fill" : ""}`}>
       <div
         ref={tabList}
         className="home-tabs"

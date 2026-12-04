@@ -1,3 +1,5 @@
+import { confirmMessage } from "@/components/confirmation";
+import { useAppendMotion } from "@/components/motion/motion";
 import { useNavigate } from "react-router-dom";
 import { Sparkles, Plus } from "lucide-react";
 import { HexoraChatComposer } from "@/components/chat/hexora-chat-composer";
@@ -37,6 +39,8 @@ export default function CalendarPlanning({ date, context = "calendar", location 
     initialData:emptyPlanningSession, enabled:false, gcTime:Infinity});
   const { plan, applied, uncertain } = saved.data;
   const turns = saved.data.turns ?? [];
+  const messageList = useRef<HTMLDivElement>(null);
+  useAppendMotion(messageList, turns.map((_, i) => String(i)), `${scope}:${context}:${date}`);
   const bottom = useRef<HTMLDivElement>(null);
   const assistant = plan.eventAssistant;
   const items = assistant?.items ?? (assistant ? [assistant] : []);
@@ -49,10 +53,10 @@ export default function CalendarPlanning({ date, context = "calendar", location 
     return () => { flight.current?.abort(); flight.current = null; };
   }, [scope, date, context]);
   useEffect(() => { bottom.current?.scrollIntoView({block:"nearest"}); }, [turns.length]);
-  function reset() {
+  async function reset() {
     if (pending || editorOpen) return;
-    if (uncertain && !window.confirm(tr("El guardado anterior puede haberse completado. Revisa primero el calendario para evitar duplicados. ¿Ya lo has revisado y quieres iniciar otra conversación?", "The previous save may have completed. Check the calendar first to avoid duplicates. Have you checked it and want to start another conversation?"))) return;
-    if (!uncertain && (turns.length || prompt.trim()) && !window.confirm(tr("¿Iniciar una nueva conversación? Se borrarán los mensajes temporales y la propuesta sin guardar.", "Start a new conversation? Temporary messages and the unsaved proposal will be cleared."))) return;
+    if (uncertain && !(await confirmMessage(tr("El guardado anterior puede haberse completado. Revisa primero el calendario para evitar duplicados. ¿Ya lo has revisado y quieres iniciar otra conversación?", "The previous save may have completed. Check the calendar first to avoid duplicates. Have you checked it and want to start another conversation?"), "save"))) return;
+    if (!uncertain && (turns.length || prompt.trim()) && !(await confirmMessage(tr("¿Iniciar una nueva conversación? Se borrarán los mensajes temporales y la propuesta sin guardar.", "Start a new conversation? Temporary messages and the unsaved proposal will be cleared."), "save"))) return;
     client.setQueryData(key, emptyPlanningSession()); setPrompt(""); setError(false);
   }
   async function generate() {
@@ -93,11 +97,11 @@ export default function CalendarPlanning({ date, context = "calendar", location 
       if (flight.current === controller) { flight.current = null; setPending(false); }
     }
   }
-  function editProposal(index: number) {
+  async function editProposal(index: number) {
     if (!canPlan || pending || uncertain || applied.includes(index)) return;
     if (
       useWorkspace.getState().calendarDraft &&
-      !window.confirm(t("calDiscard"))
+      !(await confirmMessage(t("calDiscard"), "discard"))
     )
       return;
     try {
@@ -156,7 +160,7 @@ export default function CalendarPlanning({ date, context = "calendar", location 
       return;
     const entry = items[index];
     if (!entry || !entry.canCreate) return;
-    if (!window.confirm(t("calReview"))) return;
+    if (!(await confirmMessage(t("calReview"), "continue"))) return;
     const controller = new AbortController();
     flight.current = controller;
     setPending(true);
@@ -194,7 +198,7 @@ export default function CalendarPlanning({ date, context = "calendar", location 
   async function routeAction(confirm: boolean, nextItems = items) {
     if (!canPlan || flight.current || !assistant?.routeProposal || uncertain || editorOpen || applied.length > 0)
       return;
-    if (confirm && !window.confirm(t("calReview"))) return;
+    if (confirm && !(await confirmMessage(t("calReview"), "continue"))) return;
     const controller = new AbortController();
     flight.current = controller;
     setPending(true);
@@ -255,11 +259,11 @@ export default function CalendarPlanning({ date, context = "calendar", location 
       </header>
       <div className="contextual-planning-layout">
         <div className="contextual-planning-conversation">
-          <div className="contextual-planning-messages" role="log" aria-label={tr("Conversación de planificación", "Planning conversation")} aria-live="polite">
+          <div ref={messageList} className="contextual-planning-messages" role="log" aria-label={tr("Conversación de planificación", "Planning conversation")} aria-live="polite">
             {!turns.length && <div className="contextual-planning-empty"><Sparkles size={24} aria-hidden="true"/><h3>{tr(context === "map" ? "Planifica visitas y rutas" : "Planifica tu calendario", context === "map" ? "Plan visits and routes" : "Plan your calendar")}</h3><p>{t("calPlanningIntro")}</p>
               <Button variant="secondary" onClick={() => setPrompt(tr(context === "map" ? "Organiza las visitas de los clientes para la fecha seleccionada y prepara una ruta." : "Planifica las visitas pendientes para la fecha seleccionada.", context === "map" ? "Organize client visits for the selected date and prepare a route." : "Plan pending visits for the selected date."))}>{tr("Empezar una planificación", "Start planning")}</Button>
             </div>}
-            {turns.map((turn,index) => <div key={index} className="chat-message" data-own={turn.role === "user" || undefined}><strong>{turn.role === "user" ? tr("Tú", "You") : t("aiChat")}</strong><AssistantText text={turn.content}/></div>)}
+            {turns.map((turn,index) => <div key={index} data-motion-message={String(index)} className="chat-message" data-own={turn.role === "user" || undefined}><strong>{turn.role === "user" ? tr("Tú", "You") : t("aiChat")}</strong><AssistantText text={turn.content}/></div>)}
             {pending && <p role="status">{t("aiThinking")}</p>}
             {error && <p role="alert">{t("error")}</p>}
             {uncertain && <p role="alert">{t("calFailed")} {t("calRetryPreview")}</p>}

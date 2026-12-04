@@ -1,3 +1,4 @@
+import { answerConfirmation } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 async function setup(page: Page, es=false) {
  const calls: any[]=[];
@@ -32,12 +33,14 @@ test("welcome, mode retention and confirmed new session",async({page})=>{
  await page.getByLabel("Change mode").selectOption("openQuestions");
  await expect(page.getByRole("heading",{name:"Business report"})).toBeVisible();
  await page.screenshot({path:test.info().outputPath("conversation.png")});
- page.once("dialog",d=>d.dismiss());
+ const feedbackDecision1 = answerConfirmation(page, 'dismiss');
  await page.getByRole("button",{name:"New conversation",exact:true}).click();
- await expect(page.getByRole("heading",{name:"Business report"})).toBeVisible();
- page.once("dialog",d=>d.accept());
+ await feedbackDecision1;
+  await expect(page.getByRole("heading",{name:"Business report"})).toBeVisible();
+ const feedbackDecision2 = answerConfirmation(page, 'accept');
  await page.getByRole("button",{name:"New conversation",exact:true}).click();
- await expect(page.getByRole("heading",{name:"How can I help you?"})).toBeVisible();
+ await feedbackDecision2;
+  await expect(page.getByRole("heading",{name:"How can I help you?"})).toBeVisible();
  await input.fill("Another question");await input.press("Enter");
  await expect(page.getByRole("heading",{name:"Business report"})).toBeVisible();
  expect(calls[1].history).toEqual([]);expect(calls[1].conversationId).not.toBe(calls[0].conversationId);

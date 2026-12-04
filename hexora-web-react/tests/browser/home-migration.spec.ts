@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+const financeSummary = (total: number, groupId = "g1") => ({ groupId, count: 3, subtotal: total / 1.21, taxTotal: total - total / 1.21, total, mismatchCount: 0 });
 async function setup(page: Page, member = false, es = false, role?: string) {
   const requests: string[] = [];
   const writes: string[] = [];
@@ -72,8 +73,8 @@ async function setup(page: Page, member = false, es = false, role?: string) {
     else if (path === "/api/clients") data = [];
     else if (path.startsWith("/api/billing-profiles/group/"))
       data = { groupId: path.split("/").at(-1), legalName: "Garden SL" };
-    else if (path === "/api/invoices/summary") data = { total: 1500 };
-    else if (path === "/api/expenses/summary-totals") data = { total: 300 };
+    else if (path === "/api/invoices/summary") data = financeSummary(1500, url.searchParams.get("groupId") || "g1");
+    else if (path === "/api/expenses/summary-totals") data = financeSummary(300, url.searchParams.get("groupId") || "g1");
     else if (path === "/api/agenda/work")
       data = {
         items: [
@@ -448,14 +449,14 @@ test("monthly figures use this business and exclusive month bounds; failures nev
   await page.route("**/api/expenses/summary-totals?**", (route) => {
     queries.push(new URL(route.request().url()).searchParams);
     return route.fulfill(
-      fail ? { status: 503, json: {} } : { json: { total: 300 } },
+      fail ? { status: 503, json: {} } : { json: financeSummary(300) },
     );
   });
   await page.reload();
   await section(page, "finance");
   const finance = page.locator("#home-finance");
   await expect(finance.getByRole("alert")).toBeVisible();
-  await expect(finance.getByRole("button", { name: /^Net/ })).toContainText(
+  await expect(finance.getByRole("button", { name: /^Difference/ })).toContainText(
     "—",
   );
   const today = new Date();
@@ -470,7 +471,7 @@ test("monthly figures use this business and exclusive month bounds; failures nev
   fail = false;
   await finance.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(finance.getByRole("alert")).toHaveCount(0);
-  await expect(finance.getByRole("button", { name: /^Net/ })).toContainText(
+  await expect(finance.getByRole("button", { name: /^Difference/ })).toContainText(
     "€1,200",
   );
 });

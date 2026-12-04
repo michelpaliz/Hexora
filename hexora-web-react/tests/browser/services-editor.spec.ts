@@ -1,3 +1,4 @@
+import { answerConfirmation } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 async function setup(page: Page, opts: {denied?: boolean; fail?: string; es?: boolean} = {}) {
   const writes: any[] = [];
@@ -71,8 +72,9 @@ test("Spanish dark editor fits mobile and cancellation preserves unsaved input",
   await page.getByRole("button",{name:"Añadir servicio",exact:true}).click();
   const dialog=page.getByRole("dialog");
   await dialog.getByLabel("Nombre del servicio",{exact:true}).fill("Piscina");
-  page.once("dialog",d=>d.dismiss());
+  const feedbackDecision1 = answerConfirmation(page, 'dismiss');
   await dialog.getByRole("button",{name:"Cancelar",exact:true}).click();
+  await feedbackDecision1;
   await expect(dialog.getByLabel("Nombre del servicio",{exact:true})).toHaveValue("Piscina");
   const box=await dialog.boundingBox();expect(box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.screenshot({path:test.info().outputPath("services-editor.png")});
@@ -110,9 +112,10 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 320 }
     const cancel = dialog.getByRole("button", { name: "Cancelar", exact: true });
     await cancel.scrollIntoViewIfNeeded();
     await expect(cancel).toBeInViewport();
-    page.once("dialog", d => d.dismiss());
+    const feedbackDecision2 = answerConfirmation(page, 'dismiss');
     await cancel.click();
-    await expect(name).toHaveValue("Mantenimiento de jardines y piscinas — prueba móvil");
+    await feedbackDecision2;
+  await expect(name).toHaveValue("Mantenimiento de jardines y piscinas — prueba móvil");
     await page.setViewportSize({ width: 390, height: 480 });
     await expect(name).toHaveValue("Mantenimiento de jardines y piscinas — prueba móvil");
     expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);

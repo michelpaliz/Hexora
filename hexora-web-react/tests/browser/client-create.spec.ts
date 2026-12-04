@@ -1,3 +1,4 @@
+import { answerConfirmation } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 async function setup(page: Page, readOnly = false) {
   const writes: { path: string; body: any }[] = [];
@@ -122,8 +123,10 @@ test("unified form keeps values across sections and modes, reviews, creates, the
   await page.screenshot({ path: info.outputPath("client-expanded.png"), fullPage: true });
 
   // Draft and expansion survive leaving the workspace tab.
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("tab", { name: /^Create client or services/ }).click();
+  await page.getByLabel("Open tabs", { exact: true }).click();
+  await page.locator(".history-popover").getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByLabel("Open tabs", { exact: true }).click();
+  await page.locator(".history-popover").getByRole("button", { name: /^Create client or services/ }).click();
   await expect(page.getByLabel("Billing name", { exact: true })).toHaveValue(
     "Alondras S.L.",
   );
@@ -141,7 +144,7 @@ test("unified form keeps values across sections and modes, reviews, creates, the
 
   dialog = await reviewAndCreate(page);
   await dialog.getByRole("button", { name: "Create client", exact: true }).click();
-  await expect(page.getByText("Changes saved.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Notifications" }).getByText("Client created successfully", { exact: true })).toBeVisible();
   expect(writes[0].body).toMatchObject({
     groupId: "g",
     name: "Las Alondras",
@@ -169,9 +172,10 @@ test("unified form keeps values across sections and modes, reviews, creates, the
   await page.getByLabel("Latitude", { exact: true }).fill("38.8");
   await page.getByLabel("Longitude", { exact: true }).fill("-0.1");
   await page.getByLabel("Radius (10–1,000 metres)", { exact: true }).fill("75");
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision1 = answerConfirmation(page, 'accept');
   await page.getByRole("button", { name: "Save location", exact: true }).click();
-  await expect(page.getByText("Changes saved.", { exact: true })).toBeVisible();
+  await feedbackDecision1;
+  await expect(page.getByRole("region", { name: "Notifications" }).getByText("Location saved", { exact: true })).toBeVisible();
   expect(writes.filter((w) => w.path === "/api/clients")).toHaveLength(1);
   expect(writes[1].body).toMatchObject({
     latitude: 38.8,
@@ -212,8 +216,9 @@ test("photo retry retains created ID and never creates a duplicate", async ({
   await dialog.getByRole("button", { name: "Create client", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("already created");
   flags.failPhoto = false;
-  page.once("dialog", (d) => d.accept());
+  const feedbackDecision2 = answerConfirmation(page, 'accept');
   await page.getByRole("button", { name: "Retry photo", exact: true }).click();
+  await feedbackDecision2;
   await expect(page.getByText("Photo saved", { exact: true })).toBeVisible();
   expect(writes.map((w) => w.path)).toEqual([
     "/api/clients",
@@ -291,6 +296,8 @@ test("sections and document options work by keyboard, in Spanish dark mode and a
   await page.getByRole("radio", { name: "Both" }).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("radio", { name: "Receipts" })).toBeChecked();
+  if (!(await page.locator("#bottom-preferences").isVisible()))
+    await page.getByRole("button", { name: "More actions", exact: true }).click();
   await page.locator("#bottom-preferences").click();
   await page
     .getByRole("dialog", { name: "Quick preferences" })

@@ -1,3 +1,4 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBusiness } from "@/app/business-context";
 import { useSession } from "@/app/session";
@@ -45,7 +46,7 @@ export function useProposal(key: string) {
   const tr = (es: string, en: string) => (locale === "es" ? es : en);
   async function mutate(action: () => Promise<void>, label: string) {
     const current = useWorkspace.getState().incomeDrafts[key];
-    if (useWorkspace.getState().scope !== scope || !allowed || current?.busy || current?.uncertain || !confirm(label))
+    if (useWorkspace.getState().scope !== scope || !allowed || current?.busy || current?.uncertain || !(await confirmMessage(label, "continue")))
       return;
     patch({ busy: true, message: "" });
     try {

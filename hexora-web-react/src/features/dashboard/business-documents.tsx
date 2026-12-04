@@ -1,7 +1,8 @@
+import { confirmMessage } from "@/components/confirmation";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { RefreshCw, Upload, X } from "lucide-react";
+import { RefreshCw, Upload } from "lucide-react";
 import { api } from "@/services/api";
 import { entityId } from "@/services/contracts";
 import { Button } from "@/components/ui/button";
@@ -94,8 +95,8 @@ export function BusinessDocuments() {
     page,
     Math.max(1, Math.ceil(filtered.length / 25)),
   );
-  function start(d?: PrivateDocument) {
-    if (m.locked || (m.draft?.dirty && !confirm(t("docLeave")))) return;
+  async function start(d?: PrivateDocument) {
+    if (m.locked || (m.draft?.dirty && !(await confirmMessage(t("docLeave"), "discard")))) return;
     resetPreview();
     setFileInputKey((key) => key + 1);
     m.patch({
@@ -115,8 +116,8 @@ export function BusinessDocuments() {
       message: "",
     });
   }
-  function close() {
-    if (m.locked || (m.draft?.dirty && !confirm(t("docLeave")))) return;
+  async function close() {
+    if (m.locked || (m.draft?.dirty && !(await confirmMessage(t("docLeave"), "discard")))) return;
     m.patch({ values: {}, dirty: false, file: undefined });
     resetPreview();
   }
@@ -294,23 +295,7 @@ export function BusinessDocuments() {
           </Button>
         }
       />
-      {m.notice && (
-        <div
-          className={`business-member-toast ${m.notice.tone}`}
-          role={m.notice.tone === "error" ? "alert" : "status"}
-        >
-          <span>{m.notice.message}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={tr("Dismiss notification", "Cerrar notificación")}
-            onClick={m.dismissNotice}
-          >
-            <X size={18} />
-          </Button>
-        </div>
-      )}
+
       {m.draft?.message && <p role="status">{m.draft.message}</p>}
       {m.draft?.uncertain && (
         <Button
@@ -318,12 +303,10 @@ export function BusinessDocuments() {
             const result = await query.refetch();
             if (
               result.isSuccess &&
-              confirm(
-                tr(
+              (await confirmMessage(tr(
                   "I have reviewed the documents and want to enable changes again.",
                   "He revisado los documentos y quiero volver a habilitar los cambios.",
-                ),
-              )
+                ), "continue"))
             )
               m.patch({ uncertain: false });
           }}
@@ -556,15 +539,13 @@ export function BusinessDocuments() {
                     type="button"
                     variant="secondary"
                     disabled={!m.draft?.file}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
                         !m.draft?.file ||
-                        !confirm(
-                          tr(
+                        !(await confirmMessage(tr(
                             "Replace the stored file?",
                             "¿Reemplazar el archivo guardado?",
-                          ),
-                        )
+                          ), "replace"))
                       )
                         return;
                       void m.run(
@@ -596,14 +577,12 @@ export function BusinessDocuments() {
                   <Button
                     variant="secondary"
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        confirm(
-                          tr(
+                        (await confirmMessage(tr(
                             "Permanently delete this document?",
                             "¿Eliminar este documento permanentemente?",
-                          ),
-                        )
+                          ), "delete"))
                       )
                         void m.run(
                           async (signal) => {

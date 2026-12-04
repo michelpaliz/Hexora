@@ -62,11 +62,11 @@
   margin-inline-start: 7px;
   padding-inline-start: 4px;
   border-inline-start: 1px solid var(--border);
-  animation: tree-open 140ms ease-out;
+
 }
 .tree-chevron {
   flex-shrink: 0;
-  transition: transform 140ms ease;
+  transition: transform var(--motion-normal) var(--motion-easing);
 }
 .tree-children .navigation-icon { width: 16px; height: 16px; }
 .tree-row > svg { flex-shrink: 0; }
@@ -103,35 +103,6 @@
   justify-content: center;
   min-height: 40px;
 }
-@keyframes tree-open {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .navigation-tree .tree-children,
-  .tree-flyout .tree-children {
-    animation: none;
-  }
-  .tree-chevron {
-    transition: none;
-  }
-}
-.navigation-tree .tree-children[data-closing="true"],
-.tree-flyout .tree-children[data-closing="true"] {
-  animation: tree-close 140ms ease-in forwards;
-}
-@keyframes tree-close {
-  to {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
 .app-shell[data-navigation-layout="tree"] .menu-control {
   background: transparent;
   color: var(--foreground);
@@ -139,12 +110,6 @@
 .app-shell[data-navigation-layout="tree"] .menu-control > strong {
   display: block;
   padding: 8px 12px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .navigation-tree .tree-children[data-closing],
-  .tree-flyout .tree-children[data-closing] {
-    animation: none;
-  }
 }
 @media (max-width: 700px) { .navigation-tree .tree-row, .tree-flyout .tree-row { min-height: 44px; } }
 
@@ -208,13 +173,10 @@
 .navigation-tree .tree-row, .tree-flyout .tree-row { min-height: 34px; padding-block: 5px; margin-block: 0; }
 .navigation-tree .tree-icon { min-height: 36px; }
 .tree-children .navigation-icon { width: 18px; height: 18px; }
-.tree-category-items { animation: tree-open 140ms ease-out; }
-.tree-category-items[data-closing="true"] { animation: tree-close 140ms ease-in forwards; }
 @media (max-width: 700px), (pointer: coarse) {
   .navigation-tree .tree-row, .tree-flyout .tree-row, .navigation-tree .tree-category { min-height: 44px; }
   .app-shell[data-navigation-layout="tree"] .sidebar-header { flex-basis: 44px; min-height: 44px; height: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { .tree-category-items, .tree-category-items[data-closing] { animation: none; } }
 
 /* Hierarchy density is shared by the tree and its compact-mode flyouts. */
 .tree-children .tree-children { margin-inline-start: 5px; }
@@ -249,4 +211,26 @@
 :root[data-theme="lightBlue"] .navigation-tree .tree-category[data-active-category="true"] { color: var(--navigation-accent); }
 @media (max-width: 700px), (pointer: coarse) {
   .navigation-tree .tree-category { min-height: 44px; }
+}
+
+/* Intrinsic-height transitions move siblings together, including on reversal. */
+.tree-disclosure, .tree-active-label {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--motion-collapse) var(--motion-easing), opacity var(--motion-collapse) var(--motion-easing);
+}
+.tree-disclosure[data-open="true"], .tree-active-label[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition-duration: var(--motion-normal);
+}
+.tree-disclosure-content, .tree-active-label > small { min-height: 0; overflow: hidden; }
+.tree-active-label > small { margin: 0; }
+.tree-scroll, .tree-flyout { scrollbar-gutter: stable; overflow-anchor: none; }
+.tree-category {
+  transition: background-color var(--motion-fast) var(--motion-easing), color var(--motion-fast) var(--motion-easing);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tree-disclosure, .tree-active-label, .tree-chevron, .tree-row, .tree-category { transition: none; }
 }
