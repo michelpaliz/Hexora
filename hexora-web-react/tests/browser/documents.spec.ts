@@ -1533,6 +1533,11 @@ for (const competingDate of [false, true]) test(`invoice date edit ${competingDa
     expect(writes[0].body).toEqual({ issueDate: "2026-10-27" });
     await expect(editor.getByRole("button", { name: "Issue invoice", exact: true })).toBeEnabled();
     expect(documents.get("invoices")).toMatchObject({ issueDate: "2026-10-27", notes: "Remote note", clientSnapshot: { taxId: "H05377963" } });
+    const confirmIssue = answerConfirmation(page, "accept");
+    await editor.getByRole("button", { name: "Issue invoice", exact: true }).click();
+    await confirmIssue;
+    await expect.poll(() => documents.get("invoices")?.status).toBe("issued");
+    expect(writes.filter(write => write.path.endsWith("/issue"))).toHaveLength(1);
   }
   expect(errors).toEqual([]);
 });
