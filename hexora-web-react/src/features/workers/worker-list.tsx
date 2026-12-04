@@ -1,14 +1,26 @@
 import { TableWorkspaceLayout } from "@/components/table-workspace-layout";
-import { RefreshCw as ToolbarRefreshIcon } from "lucide-react";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import { RowActions } from "@/components/row-actions";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowLeft,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
+  Eye,
+  Handshake,
+  Pencil,
   Plus,
+  RefreshCw,
   Search,
   Users,
 } from "lucide-react";
@@ -29,6 +41,7 @@ import {
 } from "./contracts";
 import { WorkerEditor } from "./worker-editor";
 import { WorkerHoursOverview } from "./worker-hours-overview";
+import "./worker-list.css";
 
 const pageSize = 8;
 export default function WorkerList() {
@@ -142,19 +155,46 @@ export default function WorkerList() {
     workers.data?.find((worker) => worker.id === filters.selected);
   const update = (patch: Partial<typeof filters>) =>
     setFilters({ ...patch, page: patch.page ?? 0 });
+  const narrow = useNarrowLayout();
+  const listScroll = useRef(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const detailOpen = narrow && !!filters.detail && (panel === "create" ? canManage : !!selected);
   const showPanel = (next: "edit" | "create" | "hours", id?: string) => {
-    setFilters({ panel: next, ...(id ? { selected: id } : {}) });
-    if (matchMedia("(max-width: 1000px)").matches)
+    if (narrow && !filters.detail) listScroll.current = scrollOwner(listRef.current)?.scrollTop ?? 0;
+    setFilters({ panel: next, detail: true, ...(id ? { selected: id } : {}) });
+    if (narrow)
       requestAnimationFrame(() => {
-        panelRef.current?.scrollIntoView({ block: "start" });
-        panelRef.current?.focus();
+        scrollOwner(panelRef.current)?.scrollTo({ top: 0 });
+        panelRef.current?.focus({ preventScroll: true });
       });
   };
+  const backToList = () => setFilters({ detail: false, panel: "edit" });
+  // Returning from a narrow detail view restores the list's scroll position.
+  useLayoutEffect(() => {
+    if (!narrow || detailOpen || !listScroll.current) return;
+    const owner = scrollOwner(listRef.current);
+    owner?.scrollTo({ top: listScroll.current });
+    listScroll.current = 0;
+  }, [narrow, detailOpen]);
   const moveMonth = (delta: number) => {
     const [y, m] = month.split("-").map(Number);
     const date = new Date(Date.UTC(y, m - 1 + delta, 1));
     update({ month: date.toISOString().slice(0, 7) });
   };
+  const rate = (worker: Worker) => {
+    const value = worker.defaultHourlyRate;
+    if (value == null) return null;
+    let amount: string;
+    try {
+      amount = worker.currency
+        ? new Intl.NumberFormat(locale, { style: "currency", currency: worker.currency }).format(value)
+        : new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    } catch {
+      amount = `${value.toLocaleString(locale)} ${worker.currency ?? ""}`.trim();
+    }
+    return `${amount}/h`;
+  };
+  const tr = (en: string, es: string) => (locale === "es" ? es : en);
   if (!canReadWorkers) return <State>{t("denied")}</State>;
   if (panel === "hours" && selected)
     return (
@@ -162,61 +202,116 @@ export default function WorkerList() {
         worker={selected}
         month={month}
         onMonth={(value) => update({ month: value })}
-        onBack={() => setFilters({ panel: "edit" })}
+        onBack={() => setFilters({ panel: "edit", detail: false })}
         canManage={canManage}
         canExport={canManage && !user.workerAccount?.companyId}
       />
     );
+  const title = t(filters.partners ? "workersPartners" : "workers");
+  const editor =
+    panel === "create" && canManage ? (
+      <WorkerEditor
+        allowed={canManage}
+        onSaved={(worker) =>
+          setFilters({
+            selected: worker.id,
+            panel: "edit",
+            status: "active",
+            partners: false,
+          })
+        }
+      />
+    ) : selected ? (
+      <WorkerEditor
+        key={selected.id}
+        worker={selected}
+        allowed={canManage}
+        onSaved={(worker) => setFilters({ status: worker.status })}
+      />
+    ) : null;
+  if (detailOpen)
+    return (
+      <TableWorkspaceLayout
+        className="workers-workspace workers-mobile-detail"
+        fullHeight={false}
+        aria-label={t("workers")}
+      >
+        <section
+          ref={panelRef}
+          tabIndex={-1}
+          className="workers-panel"
+          aria-label={panel === "create" ? t("workersAdd") : workerName(selected as Worker)}
+        >
+          <header className="workers-detail-header">
+            <Button variant="ghost" onClick={backToList}>
+              <ArrowLeft size={18} aria-hidden="true" />
+              {title}
+            </Button>
+          </header>
+          {editor}
+        </section>
+      </TableWorkspaceLayout>
+    );
+  const searching = !!filters.search.trim();
   return (
     <TableWorkspaceLayout
       className="workers-workspace"
-      fullHeight={panel !== "hours"}
-      data-hours={panel === "hours" || undefined}
+      fullHeight
       aria-label={t("workers")}
     >
-      <h1 className="sr-only">{t("workers")}</h1>
-      <div className="workers-directory table-workspace-body">
+      <div ref={listRef} className="workers-directory table-workspace-body">
+        <header className="workers-heading">
+          <h1>{title}</h1>
+          {canManage &&
+            (filters.partners ? (
+              <a className="workers-partner-link" href={flutterUrl}>
+                {t("workersAddPartner")} ↗
+              </a>
+            ) : (
+              <Button onClick={() => showPanel("create")}>
+                <Plus size={16} aria-hidden="true" />
+                {t("workersAdd")}
+              </Button>
+            ))}
+        </header>
         <CompactPageToolbar
+          className="workers-toolbar"
           tabs={
-            <>
-              <div
-                className="workers-tabs"
-                role="group"
-                aria-label={t("workersDirectory")}
+            <div
+              className="workers-tabs"
+              role="group"
+              aria-label={t("workersDirectory")}
+            >
+              <button
+                aria-pressed={!filters.partners}
+                onClick={() => update({ partners: false, selected: "", detail: false })}
               >
-                <button
-                  aria-pressed={!filters.partners}
-                  onClick={() => update({ partners: false, selected: "" })}
-                >
-                  <Users size={18} />
-                  {t("workers")}{" "}
-                  <span>
-                    {workers.data ? workers.data.length - partnerCount : "—"}
-                  </span>
-                </button>
-                <button
-                  aria-pressed={!!filters.partners}
-                  onClick={() => update({ partners: true, selected: "" })}
-                >
-                  <Users size={18} />
-                  {t("workersPartners")}{" "}
-                  <span>{workers.data ? partnerCount : "—"}</span>
-                </button>
-              </div>
-            </>
+                <Users size={16} aria-hidden="true" />
+                {t("workers")}{" "}
+                <span>
+                  {workers.data ? workers.data.length - partnerCount : "—"}
+                </span>
+              </button>
+              <button
+                aria-pressed={!!filters.partners}
+                onClick={() => update({ partners: true, selected: "", detail: false })}
+              >
+                <Handshake size={16} aria-hidden="true" />
+                {t("workersPartners")}{" "}
+                <span>{workers.data ? partnerCount : "—"}</span>
+              </button>
+            </div>
           }
           search={
-            <>
-              <label className="search">
-                <Search size={18} />
-                <input
-                  aria-label={t("workerSearch")}
-                  placeholder={t("workerSearch")}
-                  value={filters.search}
-                  onChange={(event) => update({ search: event.target.value })}
-                />
-              </label>
-            </>
+            <label className="search">
+              <Search size={16} aria-hidden="true" />
+              <input
+                aria-label={t("workerSearch")}
+                placeholder={t("workerSearch")}
+                value={filters.search}
+                onChange={(event) => update({ search: event.target.value })}
+              />
+            </label>
           }
           filters={
             <>
@@ -230,7 +325,6 @@ export default function WorkerList() {
                     update({ month: event.target.value });
                 }}
               />
-
               <label>
                 {t("status")}
                 <select
@@ -249,7 +343,6 @@ export default function WorkerList() {
                   <option value="archived">{t("archived")}</option>
                 </select>
               </label>
-
               <label>
                 {t("workersSort")}
                 <select
@@ -294,31 +387,6 @@ export default function WorkerList() {
               >
                 <ChevronRight size={18} />
               </Button>
-              <Button
-                size="icon"
-                aria-label={t("refresh")}
-                title={t("refresh")}
-                variant="ghost"
-                disabled={workers.isFetching}
-                onClick={() => void workers.refetch()}
-              >
-                <ToolbarRefreshIcon size={17} />
-              </Button>
-            </>
-          }
-          primary={
-            <>
-              {canManage &&
-                (filters.partners ? (
-                  <a className="workers-partner-link" href={flutterUrl}>
-                    {t("workersAddPartner")} ↗
-                  </a>
-                ) : (
-                  <Button onClick={() => showPanel("create")}>
-                    <Plus size={16} />
-                    {t("workersAdd")}
-                  </Button>
-                ))}
             </>
           }
           activeFilterCount={
@@ -351,81 +419,78 @@ export default function WorkerList() {
             data-layout={filters.grid ? "grid" : "rows"}
             className={`record-list table-workspace-records workers-rows ${filters.grid ? "workers-grid" : ""}`}
           >
-            {rows.map((worker) => (
-              <li
-                key={worker.id}
-                data-selected={filters.selected === worker.id || undefined}
-              >
-                <button
-                  className="worker-identity"
-                  aria-label={workerName(worker)}
-                  onClick={() => showPanel("edit", worker.id)}
+            {rows.map((worker) => {
+              const role = partnerRole(worker, business);
+              const kind = role
+                ? t(role === "owner" ? "workersOwner" : role === "admin" ? "workersAdmin" : "workersCoAdmin")
+                : t(worker.userId ? "workersLinked" : "workersExternal");
+              const hourly = rate(worker);
+              return (
+                <li
+                  key={worker.id}
+                  data-selected={(!narrow && filters.selected === worker.id) || undefined}
                 >
-                  <span className="worker-avatar" aria-hidden="true">
-                    {workerName(worker).slice(0, 1).toLocaleUpperCase(locale)}
-                  </span>
-                  <span>
-                    <strong>{workerName(worker)}</strong>
-                    <span className="worker-description">
-                      <span
-                        className="status-badge"
-                        data-status={worker.status}
-                      >
-                        {t(worker.status)}
-                      </span>{" "}
-                      {(partnerRole(worker, business)
-                        ? t(
-                            partnerRole(worker, business) === "owner"
-                              ? "workersOwner"
-                              : partnerRole(worker, business) === "admin"
-                                ? "workersAdmin"
-                                : "workersCoAdmin",
-                          )
-                        : null) ||
-                        t(worker.userId ? "workersLinked" : "workersExternal")}
-                      {worker.roleTag ? ` · ${worker.roleTag}` : ""}
-                    </span>
-                  </span>
-                </button>
-                {worker.defaultHourlyRate != null && (
-                  <span className="worker-rate">
-                    {worker.defaultHourlyRate.toLocaleString(locale)}{" "}
-                    {worker.currency || "—"}/h
-                  </span>
-                )}
-                <RowActions name={workerName(worker)}>
-                  <Button
-                    role="menuitem"
-                    variant="ghost"
-                    onClick={() => showPanel("hours", worker.id)}
-                  >
-                    <CalendarClock size={17} />
-                    {t("workersViewHours")}
-                  </Button>
-
-                  <Button
-                    role="menuitem"
-                    variant="ghost"
+                  <button
+                    className="worker-identity"
+                    aria-label={workerName(worker)}
                     onClick={() => showPanel("edit", worker.id)}
                   >
-                    {t("workersEdit")}
-                  </Button>
-                  <a role="menuitem" href={flutterUrl}>
-                    {t("workersAdvanced")} ↗
-                  </a>
-                </RowActions>
-              </li>
-            ))}
+                    <span className="worker-avatar" aria-hidden="true">
+                      {workerName(worker).slice(0, 1).toLocaleUpperCase(locale)}
+                    </span>
+                    <span className="worker-copy">
+                      <span className="worker-name">
+                        <strong>{workerName(worker)}</strong>
+                        <span
+                          className="worker-status"
+                          data-status={worker.status}
+                        >
+                          {t(worker.status)}
+                        </span>
+                      </span>
+                      <span className="worker-description">
+                        <span>{kind}</span>
+                        {worker.roleTag && <span>{worker.roleTag}</span>}
+                      </span>
+                    </span>
+                  </button>
+                  {hourly && <span className="worker-rate">{hourly}</span>}
+                  <RowActions name={workerName(worker)} sheet>
+                    <Button
+                      role="menuitem"
+                      variant="ghost"
+                      onClick={() => showPanel("edit", worker.id)}
+                    >
+                      {canManage ? <Pencil size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                      {canManage ? t("workersEdit") : tr("View details", "Ver detalles")}
+                    </Button>
+                    <Button
+                      role="menuitem"
+                      variant="ghost"
+                      onClick={() => showPanel("hours", worker.id)}
+                    >
+                      <CalendarClock size={17} aria-hidden="true" />
+                      {t("workersViewHours")}
+                    </Button>
+                    <a role="menuitem" href={flutterUrl}>
+                      <ExternalLink size={17} aria-hidden="true" />
+                      {t("workersAdvanced")}
+                    </a>
+                  </RowActions>
+                </li>
+              );
+            })}
           </ul>
         )}
         {!workers.isError && !workers.isPending && (
-          <div className="pagination">
-            <span>
-              {matching.length}{" "}
-              {t(filters.partners ? "workersPartners" : "workers")}
-            </span>
+          <footer className="pagination workers-footer">
+            {searching && (
+              <span role="status">
+                {matching.length} / {filters.partners ? partnerCount : (workers.data?.length ?? 0) - partnerCount}
+              </span>
+            )}
             {pageCount > 1 && (
-              <>
+              <span className="workers-pages">
                 <Button
                   variant="ghost"
                   disabled={!page}
@@ -443,63 +508,52 @@ export default function WorkerList() {
                 >
                   {t("next")}
                 </Button>
-              </>
+              </span>
             )}
-          </div>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="workers-refresh"
+              aria-label={t("refresh")}
+              title={t("refresh")}
+              disabled={workers.isFetching}
+              onClick={() => void workers.refetch()}
+            >
+              <RefreshCw size={17} aria-hidden="true" />
+            </Button>
+          </footer>
         )}
       </div>
-      <aside
-        ref={panelRef}
-        tabIndex={-1}
-        className="workers-panel"
-        aria-label={t("workersEdit")}
-      >
-        <div className="workers-tabs">
-          <button
-            aria-pressed={panel === "edit"}
-            onClick={() => showPanel("edit")}
-          >
-            {t("workersEdit")}
-          </button>
-          {canManage && (
-            <button
-              aria-pressed={panel === "create"}
-              onClick={() => showPanel("create")}
-            >
-              {t("workersAdd")}
-            </button>
-          )}
-          {panel === "hours" && (
-            <button aria-pressed>{t("workersViewHours")}</button>
-          )}
-        </div>
-        {panel === "create" && canManage ? (
-          <WorkerEditor
-            allowed={canManage}
-            onSaved={(worker) =>
-              setFilters({
-                selected: worker.id,
-                panel: "edit",
-                status: "active",
-                partners: false,
-              })
-            }
-          />
-        ) : selected ? (
-          panel === "hours" ? (
-            <State>{t("loading")}</State>
-          ) : (
-            <WorkerEditor
-              key={selected.id}
-              worker={selected}
-              allowed={canManage}
-              onSaved={(worker) => setFilters({ status: worker.status })}
-            />
-          )
-        ) : (
-          <div className="workers-placeholder">{t("workersSelect")}</div>
-        )}
-      </aside>
+      {!narrow && (
+        <aside
+          ref={panelRef}
+          tabIndex={-1}
+          className="workers-panel"
+          aria-label={panel === "create" ? t("workersAdd") : t("workersEdit")}
+        >
+          {editor ?? <div className="workers-placeholder">{t("workersSelect")}</div>}
+        </aside>
+      )}
     </TableWorkspaceLayout>
   );
+}
+
+const NARROW = "(max-width: 1000px)";
+function useNarrowLayout() {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = matchMedia(NARROW);
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => matchMedia(NARROW).matches,
+  );
+}
+/** Nearest scrolling ancestor, so list position survives the detail view. */
+function scrollOwner(node: HTMLElement | null) {
+  for (let el = node?.parentElement; el; el = el.parentElement) {
+    const overflow = getComputedStyle(el).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && el.scrollHeight > el.clientHeight) return el;
+  }
+  return document.scrollingElement as HTMLElement | null;
 }

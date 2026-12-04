@@ -1,5 +1,12 @@
 import { answerConfirmation, autoConfirm } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
+import { leaveAndReturn, toastText } from "./workspace-switch";
+
+/** Recipients render as chips once committed; an uncommitted entry stays in the textbox. */
+async function expectRecipients(page: Page, field: string, address: string) {
+  const row = page.locator(".recipient-field").filter({ has: page.locator(".recipient-label", { hasText: new RegExp(`^${field}$`) }) });
+  await expect(row.locator(".recipient-chip", { hasText: address }).or(row.getByRole("textbox", { name: field, exact: true }).and(page.locator(`[value="${address}"]`)))).toBeVisible();
+}
 
 for (const stale of [false, true]) test(`compose customer invoice PDFs with review and stale check (${stale})`, async ({ page }, info) => {
   const writes = await setup(page);
@@ -11,11 +18,11 @@ for (const stale of [false, true]) test(`compose customer invoice PDFs with revi
   await page.getByRole("button", { name: "Selective", exact: true }).click();
   await page.getByRole("button", { name: /Customer One.*customer@example.com/ }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "To", exact: true })).toHaveValue("customer@example.com");
   await expect(page.getByLabel(/DRAFT-1/)).toHaveCount(0);
   await page.getByRole("checkbox", { name: /INV-1 · Customer One/ }).check();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("button", { name: "Preview PDF INV-1", exact: true })).toBeVisible();
+  await expectRecipients(page, "To", "customer@example.com");
   if (!stale) await page.screenshot({ path: info.outputPath("invoice-email-compose.png") });
   await page.getByRole("textbox", { name: "Subject", exact: true }).fill("Your invoice");
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("Please find your invoice attached.");
@@ -23,8 +30,7 @@ for (const stale of [false, true]) test(`compose customer invoice PDFs with revi
   await expect(page.getByRole("button", { name: "Review invoice PDFs", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Selective", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Please find your invoice attached.");
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("tab", { name: /^Emails(?: Unsaved)?$/ }).click();
+  await leaveAndReturn(page, /^Emails(?: Unsaved)?$/);
   await expect(page.getByRole("button", { name: "Remove invoice INV-1", exact: true })).toBeVisible();
   const feedbackDecision1 = answerConfirmation(page, 'dismiss', "INV-1 (Customer One)");
   await page.getByRole("button", { name: "Review and send", exact: true }).click();
@@ -39,7 +45,8 @@ for (const stale of [false, true]) test(`compose customer invoice PDFs with revi
     expect(writes.filter(row => row.path === "/api/mail/send")).toHaveLength(0);
     await expect(page.getByRole("button", { name: "Remove invoice INV-1", exact: true })).toBeVisible();
   } else {
-    await expect(page.getByRole("status")).toContainText("accepted for sending");
+    await expect(toastText(page, "accepted for sending")).toBeVisible();
+    await expect(page.locator(".mail-console")).toBeVisible();
     expect(writes.find(row => row.path === "/api/mail/send")?.body).toMatchObject({ groupId: "g1", to: ["customer@example.com"], invoiceIds: ["inv1"], attachInvoicePdf: true, includeInvoiceLinks: false });
   }
 });
@@ -281,10 +288,23 @@ const openThread = async (page: Page) =>
   page
     .getByRole("button", { name: /customer@example.com.*Invoice question/ })
     .click();
-const nav = (page: Page, name: string) =>
-  page
-    .locator(".mail-workspace > .toolbar")
-    .getByRole("button", { name, exact: true });
+/** Desktop uses section tabs; phones use the email menu and a Mailbox back action. */
+const nav = (page: Page, name: string) => ({
+  click: async () => {
+    await expect(page.locator(".mail-workspace > .toolbar").first()).toBeVisible();
+    const tab = page.locator(".mail-workspace > .toolbar").getByRole("button", { name, exact: true });
+    if (await tab.isVisible()) return tab.click();
+    if (name === "Mailbox") {
+      const back = page.locator(".mail-navigation").getByRole("button", { name: "Mailbox", exact: true });
+      if (await back.isVisible()) await back.click();
+      return;
+    }
+    const back = page.locator(".mail-navigation").getByRole("button", { name: "Mailbox", exact: true });
+    if (await back.isVisible()) await back.click();
+    await page.getByRole("button", { name: "Email settings", exact: true }).click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  },
+});
 
 test("mail message actions, reply, forward, attachment download and isolated HTML", async ({
   page,
@@ -324,9 +344,7 @@ test("mail message actions, reply, forward, attachment download and isolated HTM
     .first()
     .getByRole("button", { name: "Reply", exact: true })
     .click();
-  await expect(
-    page.getByRole("textbox", { name: "To", exact: true }),
-  ).toHaveValue("replies@example.com");
+  await expectRecipients(page, "To", "replies@example.com");
   await page
     .getByRole("textbox", { name: "Message", exact: true })
     .fill("Thanks for checking");
@@ -334,13 +352,12 @@ test("mail message actions, reply, forward, attachment download and isolated HTM
   await page
     .getByRole("button", { name: "Review and send", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("accepted for sending");
+  await expect(toastText(page, "accepted for sending")).toBeVisible();
+  await expect(page.locator(".mail-console")).toBeVisible();
   expect(writes.at(-1)).toMatchObject({
     path: "/api/mail/messages/m1/reply",
     body: { groupId: "g1", text: "Thanks for checking", attachments: ["a1"] },
   });
-  await page.getByRole("button", { name: "Close details", exact: true }).click();
-  await nav(page, "Mailbox").click();
   await page
     .locator(".mail-message")
     .last()
@@ -355,13 +372,11 @@ test("mail message actions, reply, forward, attachment download and isolated HTM
   await page
     .getByRole("button", { name: "Review and send", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("accepted for sending");
+  await expect(page.locator(".mail-console")).toBeVisible();
   expect(writes.at(-1)).toMatchObject({
     path: "/api/mail/messages/m2/forward",
     body: { to: ["finance@example.com"], includeOriginalAttachments: true },
   });
-  await page.getByRole("button", { name: "Close details", exact: true }).click();
-  await nav(page, "Mailbox").click();
   await page
     .getByRole("button", { name: "Archive latest message", exact: true })
     .click();
@@ -381,22 +396,19 @@ test("compose validates, applies templates, uploads attachments, retains failed 
   await page
     .getByRole("textbox", { name: "To", exact: true })
     .fill("customer@example.com");
-  await page.getByRole("button", { name: "Add CC", exact: true }).click();
-  await page.getByRole("button", { name: "Add BCC", exact: true }).click();
+  await page.getByRole("button", { name: "Cc/Bcc", exact: true }).click();
   await page
     .getByRole("textbox", { name: "CC", exact: true })
     .fill("copy@example.com");
   await page
     .getByRole("textbox", { name: "BCC", exact: true })
     .fill("private@example.com");
-  await page
-    .getByRole("combobox", { name: "Use template", exact: true })
-    .selectOption("tpl1");
+  await page.getByRole("button", { name: "Use template", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Payment reminder", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "Subject", exact: true }),
   ).toHaveValue("Reminder");
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("tab", { name: /^Emails(?: Unsaved)?$/ }).click();
+  await leaveAndReturn(page, /^Emails(?: Unsaved)?$/);
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toHaveValue("Please review your account.");
@@ -405,18 +417,18 @@ test("compose validates, applies templates, uploads attachments, retains failed 
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF memo"),
   });
-  await expect(page.getByText("Attachment uploaded.")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Attachment uploaded.");
+  await expect(toastText(page, "Attachment uploaded.")).toBeVisible();
   await page
     .getByRole("button", { name: "Review and send", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("request failed");
-  await expect(
-    page.getByRole("textbox", { name: "To", exact: true }),
-  ).toHaveValue("customer@example.com");
+  await expectRecipients(page, "To", "customer@example.com");
   await page
     .getByRole("button", { name: "Review and send", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("accepted for sending");
+  await expect(toastText(page, "accepted for sending")).toBeVisible();
+  await expect(page.locator(".mail-console")).toBeVisible();
   expect(writes.at(-1)).toMatchObject({
     path: "/api/mail/send",
     body: {
@@ -454,8 +466,7 @@ test("uncertain send blocks duplicates and preserves draft across tab changes", 
   await expect(
     page.getByRole("button", { name: "Review and send", exact: true }),
   ).toBeDisabled();
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("tab", { name: /^Emails(?: Unsaved)?$/ }).click();
+  await leaveAndReturn(page, /^Emails(?: Unsaved)?$/);
   await expect(
     page.getByRole("button", { name: "Review and send", exact: true }),
   ).toBeDisabled();
@@ -574,7 +585,7 @@ test("Spanish dark email and compose layouts fit the viewport", async ({
   });
   await page.getByRole("button", { name: "Redactar", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Redactar correo" }),
+    page.getByRole("heading", { name: "Nuevo correo" }),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -661,4 +672,168 @@ test("template library has readable categories, recoverable search and guarded r
   await expect(search).toHaveValue("Invoice");
   expect(writes).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+for (const width of [320, 360, 390, 430, 768, 1440]) test(`compact inbox and composer fit ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: width < 700 ? 760 : 900 });
+  await setup(page);
+  await autoConfirm(page);
+  await page.route("**/api/invoices/group/g1", route => route.fulfill({ json: [{ _id: "inv1", groupId: "g1", clientId: "c1", clientName: "Customer One", invoiceNumber: "INV-1", status: "issued", total: 121, currency: "EUR", updatedAt: "v1", issueDate: "2026-12-01" }] }));
+  await page.route("**/api/clients?**", route => route.fulfill({ json: [
+    { _id: "c1", groupId: "g1", name: "Customer One", email: "customer@example.com" },
+    { _id: "c2", groupId: "g1", name: "Missing email customer" },
+  ] }));
+  const phone = width <= 700;
+  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  // Inbox: no duplicated visible heading, compact rows, secondary actions in one menu.
+  await expect(page.locator(".mail-workspace > .page-heading")).toHaveCount(0);
+  const row = page.locator(".mail-row").first();
+  await expect(row).toBeVisible();
+  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(72);
+  await expect(page.locator(".compact-page-toolbar").getByRole("button", { name: "Refresh", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "More actions: Email", exact: true }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Refresh", exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Templates", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // Phones: account, signatures and templates live in a dedicated settings menu.
+  await expect(page.getByRole("button", { name: "Email settings", exact: true })).toHaveCount(phone ? 1 : 0);
+  if (phone) {
+    await page.getByRole("button", { name: "Email settings", exact: true }).click();
+    for (const name of ["Email account", "Signatures", "Templates"])
+      await expect(page.getByRole("menu").getByRole("menuitem", { name, exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  if (phone) await expect(page.locator(".mail-compose-fab")).toBeVisible();
+  else {
+    const tabs = page.locator(".mail-tabs");
+    expect(await tabs.evaluate(el => el.scrollHeight <= 60)).toBe(true);
+  }
+  expect(await noOverflow()).toBe(true);
+  await page.screenshot({ path: info.outputPath(`inbox-${width}.png`) });
+  // Composer: contextual header keeps Send reachable; Cc/Bcc collapsed; chips validate.
+  await page.getByRole("button", { name: "Compose", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "New email", exact: true })).toBeVisible();
+  const header = page.locator(".mail-compose-header");
+  await expect(header.getByRole("button", { name: "Review and send", exact: true })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Attach file", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "CC", exact: true })).toHaveCount(0);
+  const to = page.getByRole("textbox", { name: "To", exact: true });
+  await to.fill("not-an-email");
+  await to.press("Enter");
+  await expect(page.locator(".recipient-chip[data-invalid]")).toHaveText("not-an-email");
+  await expect(page.locator(".recipient-error")).toBeVisible();
+  await page.getByRole("button", { name: "Remove not-an-email", exact: true }).click();
+  await to.fill("ok@example.com");
+  await to.press("Enter");
+  await expect(page.locator(".recipient-chip")).toHaveText("ok@example.com");
+  // Duplicate attachments are refused.
+  const file = { name: "memo.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF memo") };
+  await page.getByLabel("Add attachment (up to 10 MB)").setInputFiles(file);
+  await expect(page.locator(".attachment-chip")).toHaveCount(1);
+  await page.getByLabel("Add attachment (up to 10 MB)").setInputFiles(file);
+  await expect(page.getByText("This file is already attached.")).toBeVisible();
+  await expect(page.locator(".attachment-chip")).toHaveCount(1);
+  await expect.poll(noOverflow).toBe(true); // toasts slide in from the edge
+  await page.screenshot({ path: info.outputPath(`compose-${width}.png`) });
+  // Selective flow: compact stepper, full-width steps on phones, no nested scrolling.
+  await page.getByRole("button", { name: "Selective", exact: true }).click();
+  await expect(page.locator(".compact-stepper")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Missing email customer/ })).toContainText("No registered email");
+  if (phone) {
+    const selection = (await page.locator(".mail-compose-selection").boundingBox())!;
+    expect(selection.width).toBeGreaterThan(width - 60);
+    expect(await page.locator(".mail-customer-list").evaluate(el => getComputedStyle(el).overflowY)).toBe("visible");
+  }
+  await page.getByRole("button", { name: /Customer One.*customer@example.com/ }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("checkbox", { name: /INV-1 · Customer One/ }).check();
+  await expect(page.locator(".mail-picker-count")).toHaveText("1 of 25 selected");
+  // Phones: the Documents step owns the screen; message fields return on Review.
+  if (phone) {
+    await expect(page.locator(".mail-compose-main")).toBeHidden();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.locator(".mail-review-summary")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Subject", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+  }
+  // Going back keeps the customer and documents.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Customer One.*customer@example.com/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: /INV-1 · Customer One/ })).toBeChecked();
+  expect(await noOverflow()).toBe(true);
+  await page.screenshot({ path: info.outputPath(`selective-${width}.png`), fullPage: true });
+});
+
+test("changing customer asks before removing other invoices; review summarises the email", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  const writes = await setup(page);
+  const invoice = { groupId: "g1", status: "issued", total: 121, currency: "EUR", updatedAt: "v1", issueDate: "2026-12-01" };
+  await page.route("**/api/invoices/group/g1", route => route.fulfill({ json: [
+    { ...invoice, _id: "inv1", clientId: "c1", clientName: "Customer One", invoiceNumber: "INV-1" },
+    { ...invoice, _id: "inv2", clientId: "c2", clientName: "Customer Two", invoiceNumber: "INV-2" },
+  ] }));
+  await page.route("**/api/clients?**", route => route.fulfill({ json: Array.from({ length: 30 }, (_, i) => ({
+    _id: `c${i + 1}`, groupId: "g1", name: i === 0 ? "Customer One" : i === 1 ? "Customer Two" : `Customer ${i + 1}`, email: `c${i + 1}@example.com`,
+  })) }));
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
+  await page.getByRole("button", { name: "Selective", exact: true }).click();
+  // Short desktop viewport: the step footer stays reachable inside the workspace.
+  const footer = page.locator(".mail-picker-footer");
+  await expect(footer).toBeInViewport();
+  await page.getByRole("button", { name: /Customer One.*c1@example.com/ }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("checkbox", { name: /INV-1 · Customer One/ }).check();
+  await expect(page.locator(".status-badge[data-status='issued']").first()).toHaveText("Issued");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  // Cancelling keeps the customer, recipient and invoice.
+  const cancel = answerConfirmation(page, "dismiss", "INV-1");
+  await page.getByRole("button", { name: /Customer Two.*c2@example.com/ }).click();
+  await cancel;
+  await expect(page.getByRole("button", { name: /Customer One.*c1@example.com/ })).toHaveAttribute("aria-pressed", "true");
+  await expectRecipients(page, "To", "c1@example.com");
+  const accept = answerConfirmation(page, "accept", "INV-1");
+  await page.getByRole("button", { name: /Customer Two.*c2@example.com/ }).click();
+  await accept;
+  await expectRecipients(page, "To", "c2@example.com");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.locator(".mail-picker-count")).toHaveText("0 of 25 selected");
+  await page.getByRole("checkbox", { name: /INV-2 · Customer Two/ }).check();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const summary = page.locator(".mail-review-summary");
+  await expect(summary).toContainText("c2@example.com");
+  await expect(summary).toContainText("No subject yet");
+  await expect(summary).toContainText("1 invoice PDF(s)");
+  await expect(page.locator(".mail-review-documents > li")).toHaveCount(1);
+  expect(writes).toEqual([]);
+});
+
+test("returning from the composer restores the inbox scroll position", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await setup(page);
+  await page.route("**/api/mail/threads?**", route => route.fulfill({ json: { nextCursor: null, results: Array.from({ length: 25 }, (_, i) => ({
+    threadKey: `t${i}`, latestMessageId: `m${i}`, latestDate: "2026-12-02T10:00:00Z", subject: `Subject ${i}`, participants: [`p${i}@example.com`], messageCount: 1, unreadCount: 0,
+  })) } }));
+  await page.reload();
+  await expect(page.locator(".mail-row")).toHaveCount(25);
+  // Desktop scrolls the list; touch/narrow layouts scroll the page (workspace content or window).
+  const position = () => page.evaluate(() => {
+    const list = document.querySelector(".mail-list")!;
+    const host = document.querySelector(".workspace-content")!;
+    return list.scrollHeight > list.clientHeight ? list.scrollTop : host.scrollHeight > host.clientHeight ? host.scrollTop : scrollY;
+  });
+  await page.evaluate(() => {
+    const list = document.querySelector(".mail-list")!;
+    const host = document.querySelector(".workspace-content")!;
+    if (list.scrollHeight > list.clientHeight) list.scrollTop = 600;
+    else if (host.scrollHeight > host.clientHeight) host.scrollTop = 600;
+    else scrollTo(0, 600);
+  });
+  await expect.poll(position).toBeGreaterThan(0);
+  const scrolled = await position();
+  await page.locator(".mail-compose-fab, .compact-page-toolbar button:has-text('Compose')").first().click();
+  await page.getByRole("button", { name: "Close composer", exact: true }).click();
+  await expect(page.locator(".mail-row")).toHaveCount(25);
+  await expect.poll(position).toBe(scrolled);
 });

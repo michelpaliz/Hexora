@@ -8,6 +8,10 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - Invoice sending reviews now display HTTPS logos and icons in business footers and templates while preserving sandbox protections, explicit send confirmation and incoming-mail image blocking. Deployed to the React web app on 2026-12-04. (`sending-preview-images`)
 
+- Worker hours now opens the selected month when clicking anywhere in its annual-summary row, including hours and amount cells; keyboard and mobile month selection remain available. Deployed on 2026-12-04. (`worker-month-row-selection`)
+
+- Issuing React invoice drafts no longer reports a false conflict when a backend read updates only the technical timestamp. Changes to reviewed invoice data and totals still block issuance. (`invoice-register-issue-action`)
+
 - React invoice date and note edits can save after unrelated server corrections, preserving the latest CIF and untouched fields. Competing edits still require review. (`invoice-save-conflict-recovery`)
 
 - React presupuesto conversion distinguishes newly created and recovered invoice drafts, validates conversion responses, preserves searched selections and allows further conversions after confirmed success. Failed loading and uncertain timeouts block unsafe submissions. (`react-web-preview`)
@@ -38,9 +42,68 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Improvement
 
+- React banking graphs open with a clearer financial summary:
+  - **Navigation and filters:** Movements, Statements and Graphs stay on one row under a single Banco heading. Statement, year, month and ranking size are edited as pending changes and only load on **Apply**; applied filters appear as removable chips with a Clear action. Phones use a bottom sheet with 44px targets; the report selector stays visible.
+  - **Summary:** net cash flow (“Flujo neto”, explicitly not profit) leads, with incoming, outgoing and transaction count. Amounts keep the statement’s units without a symbol, and a notice explains that statements don’t specify a currency and how to avoid mixing currencies.
+  - **Charts:** grouped incoming/outgoing bars by year or month, diverging net bars around zero with signed values and icons, an incoming/outgoing share bar with exact amounts, and a monthly analysis. The running year and partially covered years are flagged, and gaps between periods show as “no data” instead of zero. Tap or use the keyboard to inspect a period. Selecting a year can drill into its months, and selecting a month can filter to it, using the existing filters. A data table remains available.
+  - **Presentation:** CVD-validated blue/purple series colours with dark-mode steps; green/red only for sign. Skeleton loading, dimmed previous results while refreshing, and a toast when a manual refresh fails. Reusable KPI, chart, legend and formatting components live in `components/analytics`.
+  - Endpoints, server aggregation, partial-failure protection, permissions and business isolation are unchanged. Local implementation, pending deployment. Release note draft: `release-notes/bank-financial-summary.md`. (`bank-financial-summary`)
+
+- The React main bar is more compact and consistent on every screen:
+  - **Phones:** a single ~56px row with menu, company selector, notifications and a “more” button. The company selector takes the remaining width and shows a 32px logo, the business name in semibold and its business type below. The full name stays in the selection menu.
+  - **Secondary actions:** “more” turns into an upward chevron and opens one evenly spaced row with short labels: weather, downloads, team (when permitted), settings, profile and businesses. Actions that don’t fit go into an overflow menu rather than wrapping. When collapsed the row takes no space and is hidden from screen readers; the transition is about 200ms and respects reduced motion. The choice is kept while moving between modules. Escape closes an open panel before collapsing the row.
+  - **Consistency:** 20px icons with one stroke width, a neutral colour and the blue accent for open actions. The company selector has no frame. The profile picture is 28–32px without a thick ring, and 44px touch targets are kept. Bar tooltips no longer block taps on neighbouring controls.
+  - **Navigation:** on tablet and desktop the duplicate “Back to businesses” arrow is gone (the Hexora logo does the same); phones keep it in the secondary row.
+  - Business switching, permissions, bar placement and quick preferences are unchanged. Local implementation, pending deployment. Release note draft: `release-notes/compact-global-top-bar.md`. (`compact-global-top-bar`)
+
+- Improved the business chooser with a unified search/favourites/create toolbar, readable business names, clearer expanded news and more recognizable quick links, while retaining the centered desktop layout and mobile navigation.
+
+- Restored the business chooser’s centered Flutter desktop layout, with quick actions below businesses and news. Existing search, favourites, creation, profile controls and mobile navigation remain available. (`react-web-preview`)
+
+- React email is more compact and works like a native mail app on phones:
+  - **Inbox:** one toolbar without the duplicated heading. Refresh is in a “more” menu; on phones Cuenta de correo, Firmas and Plantillas have their own settings menu. Desktop tabs no longer wrap. Redactar becomes a floating button on phones. Returning from the composer or settings restores the previous scroll position, search, folder, filter and selected conversation.
+  - **Conversation rows:** single rows with initials, sender, message count, time or date, subject, an unread dot and blue edge, and an important marker.
+  - **Filters:** Todos / No leídos / Importantes are a segmented control with a “this page” hint.
+  - **Composer:** a contextual header holds close, title, attach and send, with a full-width Manual / Selectivo switch and an info hint. To/Cc/Cco use removable recipient chips with inline validation, and Cc and Cco sit behind one toggle. Subject and a large message area follow, with compact template and signature pickers. Attachments appear as chips with type and size, and duplicate files are refused.
+  - **Selectivo:** a compact Cliente / Documentos / Revisar progress bar. Customer rows show a selection check and flag missing emails. Invoices use the shared document rows with a selected count. Each step takes the full width on phones without nested scrolling.
+  - **Customer changes:** choosing a different customer asks before replacing the To recipients or removing invoices from the previous customer. Cancelling keeps everything. The Revisar step summarises recipients, Cc/Cco, subject and attachment count, and flags invoices that belong to another customer. Invoice rows show their status.
+  - **Sending feedback:** the send button shows a distinct “Enviando…” state. Mail operations report through the shared toasts. A confirmed send returns to the inbox; failed or unconfirmed sends keep the draft open, and repeat sending stays blocked as before.
+  - **Layout:** removed guessed viewport heights. On desktop the composer, selective panel and settings fill the workspace and scroll within their own pane, so the step footer is no longer cut off on short screens. Touch and narrow layouts use natural page scrolling. On phones, Cliente and Documentos take the whole screen and the message fields return on Revisar. The focused field stays visible when the on-screen keyboard opens.
+  - Sending, confirmation, validation, attachment limits and company isolation are unchanged. Draft persistence uses the existing scoped workspace drafts; the backend has no saved-draft or “important” toggle endpoint, so neither was added.
+  - Local implementation, pending deployment. Release note draft: `release-notes/compact-email-workspace.md`. (`compact-email-workspace`)
+
+- The React Calendar gives the calendar itself most of the screen:
+  - **Toolbar:** one compact toolbar holds the tools toggle, a clearly labelled Día / Semana / Mes / Agenda selector, search, filters, a “more actions” menu and the primary create button. The menu holds new task, refresh and advanced tools. The duplicated heading is gone. The selector no longer appears empty on phones: icons and labels were both being hidden.
+  - **Date row:** a single row holds previous, a tappable locale-formatted period label (for example “diciembre de 2026” or “30 nov – 6 dic”), next and Hoy. Today is filled and the selected date is ringed.
+  - **Narrow screens:** the week fits all seven days with short weekday names and a slim hour column, and its headers stay sticky. On phones the calendar fills the remaining height with a single scroller.
+  - **Behaviour:** the chosen view is remembered per user, with Day as the default on phones and Week elsewhere. Navigation keeps the previous events visible instead of flashing a loading state. View changes animate subtly and respect reduced motion.
+  - No API, permission, recurrence or task changes.
+  - Local implementation, pending deployment. (`react-web-preview`)
+
+- React invoices now fit phones and tablets:
+  - When the register has less than 900 px of width, it shows document rows instead of a wide table: number and recurrence icon, client (long names wrap), date, payment, sending and bank-link status, and the total formatted for the locale. Rows are grouped by month, and filtered totals appear per currency.
+  - Tapping a row opens the existing full-screen details. Draft rows have a checkbox so the selected-draft “Emitir factura” / “Issue invoice” action remains available on touch devices, and row actions open as a bottom sheet.
+  - Desktop keeps the full table.
+  - Zoomed PDF previews can be dragged with a mouse to pan.
+  - Detail tabs get 44 px touch targets and subtle transitions, and the PDF uses the full width on phones.
+  - Numbering, totals, PDFs, permissions and confirmations are unchanged.
+  - Local implementation, pending deployment. (`react-web-preview`)
+
+- React Workers and Partners are more compact:
+  - The Add button sits next to the page title, and tabs, search and filters share one compact white toolbar. On small screens Filters is an icon-only button with an active-filter count.
+  - Workers appear as single-line rows showing initials, name, a green status only for active workers, account type and job title, plus a neutral hourly rate formatted for the language and currency (for example “6,00 €/h”). The whole row opens the worker; the three-dot menu stays separate.
+  - Pagination appears only when there is more than one page, and Refresh moves to the list footer.
+  - On phones and tablets the list is the main screen. Workers open in a full-width detail view with Back, which keeps search, filters, the active tab and scroll position. Row actions open as a bottom sheet, and an empty editing panel is never shown.
+  - Desktop keeps the split view with the editor on the right.
+  - Local implementation, pending deployment. (`react-web-preview`; Flutter counterpart: `responsive-workers-mobile`)
+
 - The React welcome screen prioritizes business selection with compact navigation and actions, removes duplicate shortcuts and the oversized promotion, and uses “Mi perfil” / “My profile”. Responsive spacing, touch targets, theme-aware surfaces and reduced-motion transitions preserve the existing workflows. Deployed on 2026-12-04. (`react-web-preview`)
 
+- The React business selection screen is more compact. A slim header with a profile menu holds profile, language, help and sign out. A short greeting and date lead into “Tus negocios” / “Your businesses”, which has a Create button, single-line business rows where the whole row opens the business, and a “Demo” label on demonstration businesses. Below it are the latest announcement with “Ver todas” / “View all” history and two-column quick actions. Mobile adds an Inicio / Negocios / Novedades / Perfil bottom bar, and the Spanish filter now reads “Todos”. Local implementation, pending deployment. (`react-web-preview`)
+
 - React invoice sending now shows Flutter-style live progress and a lasting completion summary with history/error actions, instead of asking for a new selection after sending. Unconfirmed outcomes stay distinct from successful sends. Deployed to the React web app on 2026-12-04. (`invoice-sending-center`)
+
+- Selected React invoice drafts now offer an **Issue invoice** action with explicit confirmation, permission checks and protection against duplicate or uncertain submissions. One invoice is issued at a time; retained edits offer Review and issue without losing changes, while saving and uncertain outcomes explain their own blocking state. Deployed on 2026-12-04. (`invoice-register-issue-action`)
 
 - React document editing shows compact concept rows, one active editor, collapsible organisation fields and PDF notes, and one footer for draft status, saving, totals and navigation. Invoices, receipts and quotations retain their fields and validation; unchanged saved drafts stay saved when navigating backwards. Deployed on 2026-12-04. (`compact-document-editing`)
 
@@ -68,7 +131,9 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 - React on phones now uses a compact top bar, full-width workspace, overlay menu and compact open-workspace switcher. Document, expense and recurrence steps collapse to a progress summary; document actions stay accessible below scrolling fields. Desktop navigation and saved drafts are preserved. Pending deployment. (`react-web-preview`)
 
-- React Preferences now provides direct access to the current business’s shared invoice, receipt and quotation design settings, including layout, color, typography and PDF preview. Existing billing permissions and historical documents are preserved. (`react-web-preview`)
+- React Settings now has a dedicated Documents → Design workspace for the business’s invoice, receipt and quotation appearance, separate from fiscal details. Choose a template from visual cards, a brand colour (presets, picker or HEX with validation), typography, text size and billing logo, and see a sample invoice PDF update beside the controls before saving; nothing is saved or numbered until you select Save changes. A footer shows unsaved, saving, saved and failed states, Discard restores saved values, and leaving with unsaved changes asks first. On phones, Settings and Preview are separate views that keep your edits. The fiscal dialog keeps tax, address, contact, IBAN, VAT and region details and now opens centred, with a link to Document design; Documents also keeps the business file library under Files. Billing permissions and historical documents are unchanged. Receipts and quotations use the same design, but only an invoice sample can be previewed. (`react-web-preview`)
+
+- React Preferences shows sync problems next to the affected setting, says which preferences are saved to your account or only in this browser, and confirms a pending main-bar position automatically once your account preferences load. (`react-web-preview`)
 
 - React now confirms the outcome of key changes with compact notifications. Changing the business image or billing logo shows “Updating…”, then “Imagen de empresa actualizada” / “Logo de facturación actualizado” only after the server confirms, or a clear error that keeps the previous image (with Retry when it is safe, or Reload saved data when the result is uncertain). Profile saves and client creation, photo and location also confirm success. Notifications sit bottom-right on desktop and bottom-centre on phones, stay clear of bars and chat composers, and are announced to screen readers. Other modules still use their existing inline feedback; see `hexora-web-react/docs/design/feedback.md`. (`react-web-preview`)
 

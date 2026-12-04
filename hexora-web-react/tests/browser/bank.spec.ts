@@ -1,5 +1,6 @@
 import {openDateRange,applyDateRange,openToolbarFilters,closeToolbarFilters} from "./toolbar-helpers";
 import { test, expect } from "@playwright/test";
+import { openAnalyticsFilters, applyAnalyticsFilters, closeAnalyticsFilters } from "./bank-analytics-helpers";
 
 test("banking loads scoped transactions and imports; restricted businesses never fetch banking data", async ({ page, isMobile }) => {
   const bankRequests: string[] = [];
@@ -38,7 +39,6 @@ test("banking loads scoped transactions and imports; restricted businesses never
   await expect(page.getByRole("tabpanel",{name:"Home",exact:true})).toBeVisible();
   expect(bankRequests).toEqual([]);
   await page.goto("./bank");
-  if (isMobile) await page.locator(".sidebar > .sidebar-header").click();
   await expect(page.getByRole("button",{name:"Garden payment",exact:true})).toBeVisible();
   await expect(page.getByRole("cell", {name:"Cabo del sol",exact:true})).toBeVisible();
   await expect(page.getByRole("cell", {name:"417-26",exact:true})).toBeVisible();
@@ -58,26 +58,34 @@ test("banking loads scoped transactions and imports; restricted businesses never
   await page.getByRole("combobox",{name:"Transaction type",exact:true}).selectOption("income");
   await closeToolbarFilters(page);
   await expect.poll(() => bankRequests.some(query => query.includes("amountType=income"))).toBe(true);
-  await page.getByRole("button",{name:"Statement history",exact:true}).click();
+  await page.getByRole("button",{name:"Statements",exact:true}).click();
   await expect(page.getByRole("cell",{name:"statement.xlsx"})).toBeVisible();
   expect(graphRequests).toEqual([]);
   await page.getByRole("button",{name:"Graphs",exact:true}).click();
   const graphs = page.getByRole("region",{name:"Bank graphs",exact:true});
   await expect(graphs.getByRole("heading",{name:"Overview",exact:true})).toBeVisible();
   await expect(graphs.locator(".bank-graph-metrics")).toContainText("1,200.00");
+  await openAnalyticsFilters(page);
   await graphs.getByLabel("Year",{exact:true}).fill("2026");
   await graphs.getByLabel("Month",{exact:true}).selectOption("12");
+  expect(graphRequests.some(q=>new URLSearchParams(q).get("month")==="12")).toBe(false);
+  await applyAnalyticsFilters(page);
+  await expect(graphs.getByRole("list",{name:"Applied filters"})).toContainText("Year: 2026");
   await expect.poll(()=>graphRequests.some(q=>new URLSearchParams(q).get("month")==="12")).toBe(true);
   for(const report of ["trends","split","volume","averages","ticket","linked","activity","merchants"]) {
     await graphs.getByLabel("Report",{exact:true}).selectOption(report);
     await expect(graphs.locator(".bank-graph").first()).toBeVisible();
   }
   await expect(graphs).toContainText("Garden customer");
+  await openAnalyticsFilters(page);
   await graphs.getByLabel("Statement",{exact:true}).selectOption("i1");
+  await applyAnalyticsFilters(page);
   await expect(graphs.locator(".bank-graph").first()).toBeVisible();
-  await page.getByRole("button",{name:"Statement history",exact:true}).click();
+  await page.getByRole("button",{name:"Statements",exact:true}).click();
   await page.getByRole("button",{name:"Graphs",exact:true}).click();
+  await openAnalyticsFilters(page);
   await expect(graphs.getByLabel("Year",{exact:true})).toHaveValue("2026");
+  await closeAnalyticsFilters(page);
   await expect(graphs.getByLabel("Report",{exact:true})).toHaveValue("merchants");
   await page.screenshot({path:test.info().outputPath("bank-graphs-dark.png"),fullPage:true});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -90,11 +98,11 @@ test("banking loads scoped transactions and imports; restricted businesses never
   await expect(graphs.locator(".bank-graph").first()).toBeVisible();
   await page.getByRole("combobox",{name:"Business",exact:true}).selectOption("b2");
   await page.goto("./bank");
-  if (isMobile) await page.locator(".sidebar > .sidebar-header").click();
   await expect(page.getByRole("heading",{name:"Banking access restricted",exact:true})).toBeVisible();
   expect(bankRequests.every(query => new URLSearchParams(query).get("groupId") === "b1")).toBe(true);
   await expect(page.getByRole("button",{name:"Garden payment",exact:true})).toHaveCount(0);
-  await expect(page.getByRole("tab",{name:"Bank",exact:true})).toBeVisible();
+  // Phones show the active workspace as a title instead of a tab strip.
+  await expect(isMobile ? page.locator(".mobile-workspace-title") : page.getByRole("tab",{name:"Bank",exact:true})).toHaveText("Bank");
   await expect(page.getByRole("contentinfo",{name:"Workspace bar"})).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading",{name:"Banking access restricted",exact:true})).toBeVisible();

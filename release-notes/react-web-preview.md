@@ -2581,25 +2581,42 @@ client creation are migrated; other modules keep their inline feedback (audit in
 validation pending.
 
 
-### Document design in React Preferences — draft, pending deployment
+### Document design workspace in Settings — draft, 2026-12-03
 
-EN: Preferences now links directly to the shared document-design editor for the
-current business’s invoices, receipts and quotations. Authorized users can adjust
-layout, accent color, font and text size, preview the design and save defaults.
-Historical PDFs are unchanged; these are business settings, not personal overrides.
+EN: Settings → Documents → Design is now a dedicated workspace for how your
+business's invoices, receipts and quotations look. Pick a template from visual
+cards, choose a brand colour from presets, a colour picker or a HEX value, set the
+typography, text size and billing logo, and watch a sample invoice update beside
+your settings before you save. Nothing is saved or numbered until you select Save
+changes, and you can discard your edits at any time. On phones, switch between
+Settings and Preview without losing changes. Fiscal and payment details stay in the
+business profile. Changes apply to new documents; issued documents keep their
+original design. Only the invoice sample can be previewed for now.
 
-ES: Preferencias permite acceder directamente al editor de diseño compartido para
-las facturas, recibos y presupuestos del negocio actual. Los usuarios autorizados
-pueden ajustar el formato, color, tipografía y tamaño, previsualizar y guardar los
-valores predeterminados. Los PDF históricos no cambian; son ajustes del negocio,
-no preferencias personales independientes.
+ES: Ajustes → Documentos → Diseño es ahora un espacio dedicado a la apariencia de
+las facturas, recibos y presupuestos de tu empresa. Elige una plantilla con tarjetas
+visuales, un color principal entre los predefinidos, con el selector o en HEX, la
+tipografía, el tamaño del texto y el logo de facturación, y observa cómo se
+actualiza una factura de ejemplo junto a la configuración antes de guardar. No se
+guarda ni se numera nada hasta que pulses Guardar cambios, y puedes descartar tus
+cambios en cualquier momento. En el móvil, cambia entre Configuración y Vista previa
+sin perder los cambios. Los datos fiscales y de pago siguen en el perfil de empresa.
+Los cambios se aplican a los nuevos documentos; los emitidos conservan su diseño
+original. Por ahora solo se puede previsualizar la factura de ejemplo.
 
-Verification: TypeScript, production build and 271 unit checks passed (one skip).
-All six document-design browser checks passed on desktop/mobile, covering saving
-and reloading business defaults, preview failure without saving, billing access
-and Spanish dark mode at 320px. The broader profile run passed 35/38; image-upload
-failures passed on isolated rerun, while the separate toast-injection check still
-fails on both viewports. Live authenticated validation and deployment pending.
+Internal status: implemented in the React app. The code is part of commit
+`3df2f1ca`, which `hexora-web-react/docs/web-deployment.md` records as deployed on
+2026-12-03 21:46 UTC; this feature was not separately verified in production.
+Preview uses the existing `invoice-design/preview` endpoint with unsaved overrides
+(no backend change); receipts/quotations have no server sample yet. Verification:
+TypeScript passed; `tests/browser/document-design.spec.ts` 12/12 desktop/mobile
+(unsaved preview, design-only save preserving fiscal fields, persistence after
+reload, invalid HEX, stale-response ordering, failed save, discard, leave
+confirmation, browser history, billing permission, centred fiscal dialog, Spanish
+dark 320–1440px). Business-profile, business-management and preference suites pass
+on desktop; mobile cases stalling on the bottom-bar/workspace-tab shell, and the
+documents.spec editor failures (45, identical on a baseline without these changes)
+are pre-existing. Live authenticated validation pending.
 
 ### Downloads panel — local draft, 2026-12-03
 
@@ -2870,3 +2887,134 @@ EN: Business selection now leads the welcome screen, with compact navigation, se
 ES: La selección de negocio pasa a ser la tarea principal de la bienvenida, con navegación, búsqueda y favoritos compactos. Se eliminan la tarjeta promocional grande y los accesos duplicados a Inicio y negocios. Mi perfil y Crear grupo siguen accesibles. Se mantienen las novedades y la ayuda. Las superficies compartidas, los iconos coherentes, las transiciones de color de 200 ms, el movimiento reducido y los márgenes seguros móviles mantienen la coherencia sin cambiar autenticación, permisos, selección ni API.
 
 Verification: production build and 24 desktop/mobile browser fixture checks passed. Coverage includes search, favourites, explicit selection and return, photos/fallbacks, group creation safeguards, English/Spanish, dark mode, reduced motion and widths 320/360/375/390/414/430/768/1024/1440 px. No live business writes. Deployed on 2026-12-04 from commit `a12108af`; 296 unit tests passed (one existing skip), and the same 24 browser checks passed against the public release using fixture APIs. The public businesses route matches the isolated production artifact. Announcement remains draft. Physical-device/keyboard verification remains outside this browser-emulation scope. Release: `/var/www/hexora-react-20261204T162816Z-AX8DZxWs`; rollback configuration: `/etc/nginx/hexora.before-hexora-react-20261204T162816Z-AX8DZxWs.conf`.
+
+### Compact business selection dashboard — draft, 2026-12-04
+
+Status: draft. Local implementation, not deployed and not verified on the public release.
+
+EN: Choosing a business takes less scrolling. A slim header keeps the Hexora logo and your avatar, and its profile menu holds My profile, language, help and sign out. A one-line greeting and date are followed straight away by “Your businesses”, with a Create button, search and favourites. Each business is now one compact row showing the logo, name, a one-line description and the favourite star, and you can tap anywhere on the row to open it. Demonstration businesses carry a “Demo” label. The latest Hexora announcement appears below, with “View all” for earlier ones, and quick actions sit in a two-column grid. On phones, a bottom bar links to Home, Businesses, News and Profile.
+
+ES: Elegir un negocio requiere menos desplazamiento. Una cabecera más fina mantiene el logotipo de Hexora y tu avatar, y su menú de perfil reúne Mi perfil, idioma, ayuda y cerrar sesión. Tras un saludo breve con la fecha aparece directamente «Tus negocios», con el botón Crear, la búsqueda y los favoritos. Cada negocio ocupa ahora una fila compacta con su logotipo, nombre, una descripción de una línea y la estrella de favorito, y basta con tocar cualquier parte de la fila para abrirlo. Los negocios de demostración llevan la etiqueta «Demo». Debajo aparece la última novedad de Hexora, con «Ver todas» para consultar las anteriores, y los accesos rápidos se muestran en dos columnas. En el móvil, una barra inferior enlaza con Inicio, Negocios, Novedades y Perfil. El filtro ahora dice «Todos».
+
+Internal notes: demonstration businesses are recognised only by the existing “(Demo)” name suffix, because the API has no demo flag. The welcome header has no notification bell, because notifications are scoped to a business and no business is selected on this screen. The desktop section links (Businesses, Hexora news) are preserved. No backend, permission or selection-flow changes.
+
+Verification: TypeScript and the production build passed. All 12 welcome browser checks (desktop and mobile projects) and the create-group checks passed against the Vite dev server with fixture APIs. They cover demo labelling, whole-row selection, single-line descriptions, latest-news default with history and pagination, the two-column quick actions, the profile menu (Escape and outside-click close), the mobile bottom bar, English/Spanish, dark mode, reduced motion and widths of 320–1440 px. Verification against a production build and the live site is pending.
+
+### Compact workers and partners — draft, 2026-12-04
+
+Status: draft. Local implementation, not deployed and not verified on the public release. Flutter counterpart: `responsive-workers-mobile`.
+
+EN: The Workers and Partners lists take up less space. Add worker sits next to the title. Tabs, search and filters share one compact toolbar, and on small screens Filters becomes an icon that shows how many filters are on. Each worker is one row with initials, name, account type and job title. A green “Active” label appears only for active workers, and the hourly rate is formatted for your language and currency, for example “6,00 €/h”. Tap anywhere on a row to open the worker; the three-dot menu still opens actions such as editing and hours. Pagination appears only when there is more than one page. On phones and tablets, workers open in a full-width view with a Back button that returns you to the same search, filters, tab and position in the list, and row actions open as a bottom sheet. On desktop the editor stays beside the list.
+
+ES: Las listas de Trabajadores y Socios ocupan menos espacio. «Añadir trabajador» está junto al título. Las pestañas, la búsqueda y los filtros comparten una barra compacta, y en pantallas pequeñas Filtros pasa a ser un icono que indica cuántos filtros hay activos. Cada trabajador ocupa una fila con sus iniciales, nombre, tipo de cuenta y puesto. La etiqueta verde «Activo» solo aparece en los trabajadores activos, y la tarifa por hora se muestra según tu idioma y moneda, por ejemplo «6,00 €/h». Basta con tocar cualquier parte de la fila para abrir el trabajador; el menú de tres puntos sigue ofreciendo acciones como editar y ver horas. La paginación solo aparece cuando hay más de una página. En móviles y tabletas, los trabajadores se abren en una vista a pantalla completa con un botón Volver que te devuelve a la misma búsqueda, filtros, pestaña y posición de la lista, y las acciones de la fila se abren en una hoja inferior. En el ordenador, el editor sigue junto a la lista.
+
+Internal notes:
+- No worker API changes.
+- Employment type uses the existing linked/external or partner-role classification, and profession uses the job title. No new fields were invented.
+- Advances stay inside the existing hours view, reached from “View hours”.
+- The opt-in bottom sheet was added to the shared `RowActions` component. Other screens keep the floating menu.
+- Permissions, confirmations, draft retention and uncertain-save locks are unchanged.
+
+Verification:
+- TypeScript and the production build passed.
+- 40 of 42 browser checks passed across the workers, worker-migration and worker-hours suites on desktop and mobile. They cover locale rate formatting, neutral rate colour, single-page pagination hiding, footer refresh, whole-row selection without menu interference, the mobile detail view and Back, the bottom sheet, the icon-only filter trigger and absence of horizontal overflow.
+- The 2 mobile failures click the desktop “Home” workspace tab, which the mobile shell does not show. They also fail without this change.
+- Seven worker tests were already out of date before this change and have been updated.
+- Production-build browser runs and live verification are pending.
+
+### Invoices on phones and tablets — draft, 2026-12-04
+
+Status: draft. Local implementation, not deployed and not verified on the public release.
+
+EN: Invoices are easier to read on a phone or tablet. Instead of a wide table that you have to scroll sideways, each invoice now appears as a compact row with its number, client, date, payment and sending status, and the total in your local currency format. Rows are grouped by month, and the filtered totals appear at the end. Tap an invoice to open its details and PDF preview full screen; a checkbox on drafts lets you select one and issue it. On a computer, the full table is unchanged, and zoomed PDF previews can now be dragged with the mouse.
+
+ES: Las facturas se leen mejor en el móvil y la tableta. En lugar de una tabla ancha que obligaba a desplazarse de lado, cada factura aparece ahora como una fila compacta con su número, cliente, fecha, estado de pago y de envío, y el total en el formato de tu moneda. Las filas se agrupan por mes y los totales filtrados aparecen al final. Toca una factura para abrir sus detalles y la vista previa del PDF a pantalla completa; una casilla en los borradores permite seleccionar uno y emitirlo. En el ordenador la tabla completa no cambia, y la vista previa ampliada del PDF ahora se puede arrastrar con el ratón.
+
+Internal notes:
+- New reusable presentation component `components/document-list.tsx`, intended for receipts, quotations and expenses next. Data, selection rules, permissions and actions stay with the owning module.
+- The shared `DocumentDetail` (8 consumers) was refined in place rather than duplicated.
+- Column header filters and sorting remain table-only; toolbar search and filters apply in both layouts.
+- Mouse drag-to-pan takes precedence over text selection only while a page is zoomed wider than the viewer.
+- No backend, API, numbering, fiscal-calculation, PDF-generation or permission changes.
+
+Verification:
+- TypeScript and the production build passed.
+- The new responsive suite passed. It covers 320/360/390/430 px, tablet at 768 px and desktop at 1440 px, the PDF preview, drag-to-pan and reduced motion.
+- `invoice-issue` passed 16/16 in both layouts. `document-detail` passed fully.
+- In `invoice-register`, the 10 remaining failures are identical to a baseline without this change.
+- Live verification is pending.
+
+### Calendar built for the screen you are using — draft, 2026-12-04
+
+Status: draft. Local implementation, not deployed and not verified on the public release.
+
+EN: The calendar now gets most of the screen. One compact bar holds the Day, Week, Month and Agenda views, search, filters and the button to create an event. New task, refresh and advanced tools sit in the “more” menu. A single row below lets you move back and forward, tap the period label (for example “December 2026”) to jump to a date, and return to Today. Today is filled in blue and the date you selected is outlined. On a phone the week fits all seven days, with short day names and headers that stay in view while you scroll. The calendar remembers the view you prefer. Moving between weeks or months no longer shows a loading flash.
+
+ES: El calendario ocupa ahora la mayor parte de la pantalla. Una barra compacta reúne las vistas Día, Semana, Mes y Agenda, la búsqueda, los filtros y el botón para crear un evento. Nueva tarea, actualizar y las herramientas avanzadas están en el menú «más». Una sola fila debajo permite avanzar y retroceder, tocar el periodo (por ejemplo «diciembre de 2026») para ir a una fecha y volver a Hoy. Hoy aparece en azul y la fecha seleccionada, rodeada. En el móvil la semana muestra los siete días, con nombres abreviados y cabeceras que permanecen visibles al desplazarse. El calendario recuerda la vista que prefieres. Al pasar de una semana o un mes a otro ya no aparece un parpadeo de carga.
+
+Internal notes:
+- **Empty selector cause:** a toolbar rule hid labels in containers ≤1200 px, and a calendar rule hid icons at ≤600 px.
+- **View preference:** stored in browser storage per user (`hexora.react.calendarView.<userId>`). It is not synced to the account preferences API.
+- **Period label:** opens the native date picker, which also lets users change month and year. There is no custom month/year popover.
+- **Missing sections:** sections 5–9 of the brief were not provided, so the Day/Month/Agenda layouts, event details and the creation flow keep their existing designs.
+- **No changes to:** backend, permissions, recurrence or task logic.
+
+Verification:
+- TypeScript and the production build passed.
+- The new `calendar-responsive` suite passed 16/16. It covers 320/360/390/430/768/1440 px:
+  - Visible view labels and no duplicated heading.
+  - The one-row date bar and the locale label.
+  - Seven fitting weekdays and sticky headers.
+  - A single scroller with the grid filling the workspace.
+  - Today/selected distinction, the menu contents, view persistence across reload and reduced motion.
+- `calendar-features` passed 51/54. The 3 mobile failures wait for the mobile shell's “Quick preferences” button and are unrelated to this change.
+- The related `compact-toolbars`, `workspace` calendar and `contextual-planning` failures are identical on a baseline without this change.
+- Live verification is pending.
+
+### Email made for every screen — draft, 2026-12-04
+
+Status: draft. Local implementation, not deployed and not verified on the public release.
+
+EN: Email is cleaner and faster to use, especially on phones. Your inbox shows one compact row per conversation, with the sender, subject, time and message count. Unread conversations stand out in bold with a blue marker. Writing a new email opens a full screen with Send always in reach at the top. Recipients appear as chips you can remove, and mistyped addresses are flagged straight away. Cc and Bcc are one tap away. Templates, signatures and attachments use compact controls, and the same file can't be attached twice by accident. Sending invoices to a customer follows a clear three-step progress bar: Customer, Documents, Review. Your selections are kept when you move back and forth. On a phone, account, signatures and templates are in the menu, and a floating button lets you start a new email from anywhere in the inbox.
+
+ES: El correo es más claro y rápido de usar, sobre todo en el móvil. La bandeja muestra una fila compacta por conversación, con el remitente, el asunto, la hora y el número de mensajes. Las conversaciones sin leer destacan en negrita con una marca azul. Al redactar se abre una pantalla completa con Enviar siempre a mano arriba. Los destinatarios aparecen como etiquetas que puedes quitar, y las direcciones mal escritas se señalan al momento. Cc y Cco están a un toque. Las plantillas, firmas y adjuntos usan controles compactos, y no se puede adjuntar el mismo archivo dos veces por error. Enviar facturas a un cliente sigue una barra de progreso clara de tres pasos: Cliente, Documentos y Revisar. Tus selecciones se conservan al avanzar y retroceder. En el móvil, la cuenta, las firmas y las plantillas están en el menú, y un botón flotante permite redactar desde cualquier punto de la bandeja.
+
+Internal notes:
+- **New reusable components:** `components/recipient-input.tsx`, `components/attachment-list.tsx` and `components/compact-stepper.tsx`. The shared `DocumentList` gained per-row `disabled`.
+- **Recipients:** still stored as the existing comma-separated string, so validation and sending are unchanged. A typed address only becomes a chip after the tap that blurred the field completes, so the layout does not move under the finger.
+- **Important marker:** shown as an indicator only; no toggle endpoint was found.
+- **Drafts:** stay in the existing workspace draft. There is no server draft API to reuse.
+- **Switching modes:** Manual/Selectivo switching discards nothing. Selected invoices stay listed as attachments in both modes, so no confirmation is required.
+- **Not done:**
+  - Rich-text formatting controls (the composer has plain text plus the existing HTML field).
+  - Restoring the inbox scroll position after composing.
+- **No changes to:** email API, provider/SMTP, permissions or company isolation.
+
+Verification:
+- TypeScript and the production build passed.
+- `emails` and `mail-functions` passed 27/32 plus the new responsive test at 320/360/390/430/768/1440 px on both projects. The test covers:
+  - No duplicated heading and the Refresh/settings menu.
+  - Compact rows and non-wrapping tabs.
+  - The floating compose button, the composer header with send and attach, and the collapsed Cc/Cco.
+  - Invalid-chip errors and duplicate-attachment refusal.
+  - The selective stepper, full-width steps with no nested scroll, the selected count and kept selections when going back.
+  - No horizontal overflow.
+- The 5 remaining mobile failures wait for a desktop “Home” workspace tab that the mobile shell does not show. They fail identically on the baseline.
+- Live verification is pending.
+
+
+### Desktop business chooser layout restored — draft, 2026-12-04
+
+EN: The local React business chooser matches the supplied Flutter desktop layout:
+a centered content column with quick actions below businesses and news. Search,
+favourites, profile controls, business creation and mobile navigation retain their
+existing behavior. Not deployed.
+
+ES: El selector de negocios local de React recupera el diseño de escritorio de
+Flutter mostrado: una columna centrada con accesos rápidos debajo de negocios y
+novedades. Se mantienen la búsqueda, favoritos, perfil, creación de negocios y
+navegación móvil. Sin desplegar.
+
+Validation: production build/typecheck and all 12 desktop/mobile welcome browser
+fixtures passed. Responsive checks cover 320–1440px, English/Spanish, dark mode,
+keyboard selection and reduced motion. Fixture APIs only; live verification pending.

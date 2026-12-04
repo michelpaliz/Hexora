@@ -1,0 +1,6 @@
+# Local development data
+.local/
+
+# macOS and editor state
+.DS_Store
+

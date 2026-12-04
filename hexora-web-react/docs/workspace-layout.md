@@ -121,6 +121,30 @@ step, not a saved document. Method disclosure follows the active Lines step;
 collapsing it must not clear draft data. The header/back action remain outside the
 step scroll region, with natural mobile navigation and 44px touch targets.
 
+### Settings → Documentos → Diseño — 2026-12-03
+
+`features/settings/document-design-workspace.tsx` edits the business's shared
+document appearance (layout, accent colour, font, scale, billing logo) as its own
+retained draft (`useBusinessProfile("documentDesign")`, design fields only), so it
+never collides with the profile/fiscal draft. Saves use the existing
+conflict-checked `POST /billing-profiles` with the latest saved fiscal values; the
+logo keeps its immediate upload flow. The live preview posts unsaved values to the
+existing `invoice-design/preview` endpoint (debounced, aborts superseded requests,
+ignores stale responses, keeps the last PDF visible while updating). Only an invoice
+sample exists server-side; receipts/quotations are not previewed.
+
+Layout reuses `MasterDetailLayout` (controls ≈38%, preview ≈62%, split at 760px
+container width; stacked Configuración | Vista previa below). Settings opts into
+`workspace-fill` only for this view; Members and Documentos → Archivos keep the
+table-workspace chain. Settings sections use `?section=` / `?view=` (direct links and
+history) with the last section remembered in the workspace store; the shell's first
+navigation now preserves a deep link's query.
+
+Shared fixes: Tailwind preflight removed the UA `margin: auto` from modal dialogs,
+pinning those without their own margin (the fiscal dialog) to the top-left;
+`theme.css` restores it with zero specificity. `HexoraPdfViewer` gains an opt-in
+`viewKey` (keeps zoom/fit across regenerated previews) and a Fit to page action.
+
 Document editing now combines manual concept controls and uses a single footer
 for saving, status, financial totals and step navigation. Optional organisation
 and PDF-note fields collapse without altering document data; receipt fields retain

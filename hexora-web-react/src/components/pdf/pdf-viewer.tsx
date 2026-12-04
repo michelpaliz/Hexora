@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist";
 // Bundle the module worker as JavaScript so static hosts serve a script MIME type.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?worker&url";
@@ -139,6 +139,28 @@ export default function PdfViewer({ url, filename, header, viewKey }: { url: str
     const frame = requestAnimationFrame(() => { scroll?.querySelector<HTMLElement>(`[data-page="${n}"]`)?.scrollIntoView({ block: "start", inline: "nearest" }); });
     return () => cancelAnimationFrame(frame);
   }, [expanded, pageWidth, scroll]);
+  // Mouse drag pans a zoomed page; touch keeps native scrolling and keyboard
+  // users scroll the focusable region with the arrow keys.
+  const startPan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const el = event.currentTarget;
+    if (event.pointerType !== "mouse" || event.button !== 0 || el.scrollWidth <= el.clientWidth + 1) return;
+    const origin = { x: event.clientX, y: event.clientY, left: el.scrollLeft, top: el.scrollTop };
+    el.setPointerCapture(event.pointerId);
+    el.dataset.panning = "true";
+    const move = (e: PointerEvent) => {
+      el.scrollLeft = origin.left - (e.clientX - origin.x);
+      el.scrollTop = origin.top - (e.clientY - origin.y);
+    };
+    const end = () => {
+      delete el.dataset.panning;
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  };
   const toggleExpanded = () => {
     if (!host.current) return;
     if (!expanded) { setZoomState(scale); host.current.showPopover(); } else host.current.hidePopover();
@@ -201,7 +223,7 @@ export default function PdfViewer({ url, filename, header, viewKey }: { url: str
     {error ? <div role="alert">{tr("No se pudo mostrar el PDF.", "The PDF could not be displayed.")} <button type="button" onClick={() => { setPdf(undefined); setAttempt(attempt + 1); }}>{tr("Reintentar", "Retry")}</button></div> : !pdf ? <p role="status">{tr("Cargando PDF…", "Loading PDF…")}</p> : null}
     <div className="hexora-pdf-body">
       {showThumbs && pdf && <nav ref={setThumbRoot} className="hexora-pdf-thumbnails" aria-label={tr("Páginas PDF", "PDF pages")}>{Array.from({ length: pdf.numPages }, (_, i) => <button key={i} type="button" aria-label={`${tr("Página", "Page")} ${i + 1}`} aria-current={page === i + 1 ? "page" : undefined} onClick={() => go(i + 1)}><Page pdf={pdf} number={i + 1} width={90} root={thumbRoot} label={`${tr("Página", "Page")} ${i + 1}`}/><span>{i + 1}</span></button>)}</nav>}
-      <div ref={setScroll} className="hexora-pdf-scroll" tabIndex={0} role="region" aria-label={tr("Documento PDF", "PDF document")}>
+      <div ref={setScroll} className="hexora-pdf-scroll" data-pannable={pageWidth > viewportWidth + 1 || undefined} tabIndex={0} role="region" aria-label={tr("Documento PDF", "PDF document")} onPointerDown={startPan}>
         {pdf && Array.from({ length: pdf.numPages }, (_, i) => <Page key={i} pdf={pdf} number={i + 1} width={pageWidth} root={scroll} label={`${tr("Página", "Page")} ${i + 1}`}/>)}
       </div>
     </div>

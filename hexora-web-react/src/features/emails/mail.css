@@ -11,7 +11,6 @@
 .mail-console {
   display: grid;
   grid-template-columns: minmax(300px, 34%) minmax(0, 1fr);
-  height: max(440px, calc(100dvh - 290px));
   min-height: 0;
   gap: 20px;
 }
@@ -250,9 +249,6 @@
   padding: 8px;
 }
 @media (max-width: 850px) {
-  .mail-console {
-    height: max(420px, calc(100dvh - 330px));
-  }
   .mail-message {
     padding-inline: 8px;
   }
@@ -506,7 +502,6 @@
 .mail-console {
   grid-template-columns: minmax(280px, 32%) minmax(0, 1fr);
   gap: 16px;
-  height: max(440px, calc(100dvh - 260px));
 }
 .mail-conversations .mail-row {
   padding: 12px 10px;
@@ -708,4 +703,179 @@
   .mail-message .mail-controls .button {
     min-height: 44px;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Compact email experience (2026-12-04)
+   --------------------------------------------------------------------------- */
+.mail-workspace .section-tabs.mail-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.mail-workspace .section-tabs.mail-tabs button { white-space: nowrap; }
+.mail-workspace > .mail-navigation { display: flex; align-items: center; gap: 8px; padding: 4px 8px; margin-bottom: 8px; }
+.mail-navigation-title { font-size: 15px; }
+.mail-navigation-compose { margin-inline-start: auto; }
+
+/* Inbox filters: one compact segmented control with an accurate page hint. */
+.mail-filter-segments { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--input); }
+.mail-filter-segments button { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; transition: background-color var(--motion-fast, 150ms) var(--motion-easing, ease-out), color var(--motion-fast, 150ms) var(--motion-easing, ease-out); }
+.mail-filter-segments button[aria-pressed="true"] { background: var(--surface); color: var(--primary); font-weight: 600; box-shadow: 0 1px 2px rgb(15 30 60 / 0.08); }
+.mail-conversations > .mail-page-hint { display: inline-flex; align-items: center; gap: 4px; margin: 4px 2px; color: var(--muted); font-size: 11px; }
+
+/* Conversation rows: separators, not cards; sender and subject first. */
+.mail-conversations .mail-list { margin: 0; padding: 0; list-style: none; }
+.mail-conversations .mail-list > li { border-bottom: 1px solid var(--border); }
+.mail-conversations .mail-row { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 60px; padding: 8px 8px 8px 10px; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: start; transition: background-color var(--motion-fast, 150ms) var(--motion-easing, ease-out); }
+.mail-conversations .mail-row:hover { background: var(--hover); }
+.mail-conversations .mail-row[aria-pressed="true"] { background: var(--surface); box-shadow: inset 3px 0 var(--primary); }
+.mail-conversations .mail-row[data-unread] { box-shadow: inset 3px 0 color-mix(in srgb, var(--primary) 55%, transparent); }
+.mail-conversations .mail-row[data-unread][aria-pressed="true"] { box-shadow: inset 3px 0 var(--primary); }
+.mail-thread-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mail-conversations .mail-row-header { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.mail-conversations .mail-row-header strong { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.mail-conversations .mail-row[data-unread] .mail-row-header strong { font-weight: 700; }
+.mail-row-count { flex-shrink: 0; padding: 0 6px; border-radius: 999px; background: var(--input); color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.mail-conversations .mail-row-header time { flex-shrink: 0; margin-inline-start: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mail-conversations .mail-row[data-unread] .mail-row-header time { color: var(--primary); font-weight: 600; }
+.mail-conversations .mail-row-subject { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 13px; }
+.mail-row-subject-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-conversations .mail-row[data-unread] .mail-row-subject { color: var(--foreground); font-weight: 600; }
+.mail-conversations .mail-unread { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.mail-row-important { flex-shrink: 0; margin-inline-start: auto; color: var(--status-progress); }
+
+/* Floating compose action on phones. */
+.mail-compose-fab { position: fixed; z-index: 30; right: max(16px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); min-height: 52px; padding-inline: 18px; border-radius: 16px; box-shadow: 0 8px 24px rgb(15 30 60 / 0.25); animation: mail-fab-in var(--motion-normal, 200ms) var(--motion-easing, ease-out); }
+@keyframes mail-fab-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+
+/* Composer: compact contextual header, full-width mode switch, writing surface. */
+.mail-editor.mail-compose-workspace { display: flex; flex-direction: column; gap: 8px; min-width: 0; animation: mail-compose-in var(--motion-normal, 200ms) var(--motion-easing, ease-out); }
+@keyframes mail-compose-in { from { opacity: 0; transform: translateY(6px); } }
+.mail-compose-header { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 6px; background: var(--surface); border-radius: var(--radius); }
+.mail-compose-header h2 { flex: 1; min-width: 0; margin: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.mail-compose-send { flex-shrink: 0; }
+.mail-compose-workspace > .mail-compose-modes { display: flex; align-items: center; gap: 2px; margin: 0; padding: 2px; border-radius: 10px; background: var(--input); }
+.mail-compose-workspace > .mail-compose-modes > .button { flex: 1 1 0; min-height: 36px; border-radius: 8px; transition: background-color var(--motion-fast, 150ms) var(--motion-easing, ease-out), color var(--motion-fast, 150ms) var(--motion-easing, ease-out); }
+.mail-compose-workspace > .mail-compose-modes > [aria-pressed="true"] { background: var(--surface); color: var(--primary); box-shadow: 0 1px 2px rgb(15 30 60 / 0.08); }
+.mail-mode-hint { position: relative; flex-shrink: 0; }
+.mail-mode-hint summary { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; color: var(--muted); cursor: pointer; list-style: none; }
+.mail-mode-hint summary::-webkit-details-marker { display: none; }
+.mail-mode-hint[open] summary { color: var(--primary); background: var(--surface); }
+.mail-mode-hint p { position: absolute; z-index: 20; right: 0; top: calc(100% + 6px); width: min(320px, calc(100vw - 32px)); margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--foreground); font-size: 13px; box-shadow: 0 8px 24px rgb(15 30 60 / 0.15); }
+.mail-compose-grid { gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.mail-compose-main { display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 4px 14px 14px; background: var(--surface); border-radius: var(--radius); }
+.mail-copies { animation: mail-compose-in var(--motion-fast, 150ms) var(--motion-easing, ease-out); }
+.mail-copies-toggle.button { flex-shrink: 0; min-height: 32px; padding: 4px 8px; color: var(--muted); font-size: 13px; }
+.mail-compose-main > .mail-manual-hint { margin: 6px 0 0; padding: 0; background: none; color: var(--muted); font-size: 12px; }
+.mail-compose-subject { display: block; border-bottom: 1px solid var(--border); }
+.mail-compose-subject:focus-within { border-bottom-color: var(--primary); }
+.mail-editor .mail-compose-subject input { width: 100%; min-height: 44px; padding: 8px 0; border: 0; background: transparent; box-shadow: none; font: inherit; font-size: 15px; font-weight: 600; outline: none; }
+.mail-compose-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0; }
+.mail-compose-tools .mail-compose-template { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; min-width: 0; color: var(--muted); }
+.mail-compose-tools select { min-height: 34px; max-width: 200px; padding-block: 2px; font-size: 13px; }
+.mail-compose-tools .button { min-height: 34px; padding: 4px 8px; font-size: 13px; }
+.mail-compose-main .mail-attachment-summary { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; padding: 0; color: var(--muted); font-size: 12px; }
+.mail-compose-main > .attachment-list { padding-bottom: 6px; }
+.mail-compose-main > .mail-compose-body { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.mail-editor .mail-compose-body textarea { flex: 1; min-height: max(240px, 38dvh); margin: 0; padding: 12px 0; border: 0; background: transparent; box-shadow: none; resize: vertical; font: inherit; font-size: 15px; line-height: 1.55; outline: none; }
+/* Keep the visually hidden file input truly 1px; `.mail-editor input` would widen it. */
+.mail-editor input.sr-only { width: 1px; min-width: 0; height: 1px; padding: 0; border: 0; }
+.mail-compose-main { position: relative; }
+.mail-html-source summary { min-height: 36px; display: flex; align-items: center; color: var(--muted); font-size: 12px; cursor: pointer; }
+.mail-compose-alert { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--destructive, #c62828); font-size: 13px; }
+
+/* Selective workflow: compact progress, rows instead of cards, single scroller. */
+.mail-compose-selection { padding: 12px; background: var(--canvas); border: 1px solid var(--border); }
+.mail-compose-selection .compact-stepper { margin-bottom: 8px; }
+.mail-customer-row { min-height: 56px; padding: 8px; border-bottom: 1px solid var(--border); border-radius: 0; }
+.mail-customer-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mail-customer-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-customer-copy small[data-missing] { color: var(--status-progress); }
+.mail-customer-check { display: grid; place-items: center; flex-shrink: 0; width: 24px; color: var(--primary); }
+.mail-picker-count { margin: 4px 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mail-invoice-options.document-list { max-height: none; overflow: visible; }
+.mail-picker-footer { position: sticky; bottom: 0; z-index: 2; gap: 8px; margin-top: 8px; background: var(--canvas); padding-bottom: env(safe-area-inset-bottom); }
+
+@media (max-width: 900px) {
+  /* Each selective step takes the full width, below the composer header. */
+  .mail-compose-grid[data-selective="true"] { display: flex; flex-direction: column; }
+  .mail-compose-selection { order: -1; padding: 8px 0; border: 0; background: transparent; }
+  .mail-customer-list, .mail-invoice-options { max-height: none; overflow: visible; }
+}
+@media (max-width: 700px) {
+  .mail-compose-send-label { display: none; }
+  .mail-compose-send { width: 44px; padding: 0; }
+  .mail-compose-header { margin-inline: -4px; border-radius: 0; }
+  .mail-compose-main { padding-inline: 10px; border-radius: 10px; }
+  .mail-conversations .mail-list, .mail-conversation { padding-bottom: 80px; }
+  .mail-filter-segments button { min-height: 40px; }
+  .attachment-name { max-width: 150px; }
+  .mail-compose-tools .mail-compose-template { flex: 1 1 calc(50% - 8px); }
+  .mail-compose-tools .mail-compose-template > svg { display: none; }
+  .mail-compose-tools select { width: 100%; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mail-editor.mail-compose-workspace, .mail-copies, .mail-compose-fab { animation: none; }
+  .mail-filter-segments button, .mail-conversations .mail-row, .mail-compose-workspace > .mail-compose-modes > .button { transition: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   Workspace sizing (2026-12-04): no guessed viewport offsets. Desktop panes
+   fill the shell (workspace-layout.css) with one scroll owner each; touch and
+   narrow layouts use natural page scrolling instead of nested scrollers.
+   --------------------------------------------------------------------------- */
+@media (min-width: 1001px) and (pointer: fine) {
+  .mail-workspace.workspace-fill > :is(.mail-compose-workspace, .mail-editor, .mail-stationery) { flex: 1 1 0; min-height: 0; }
+  .mail-workspace.workspace-fill > :is(.mail-editor:not(.mail-compose-workspace), .mail-stationery) { overflow: auto; overscroll-behavior: contain; }
+  .mail-workspace.workspace-fill .mail-compose-grid { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .mail-workspace.workspace-fill .mail-compose-grid[data-selective="true"] { overflow: hidden; align-items: stretch; }
+  .mail-workspace.workspace-fill .mail-compose-grid[data-selective="true"] > :is(.mail-compose-main, .mail-compose-selection) { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .mail-workspace.workspace-fill .mail-compose-selection .mail-customer-list { max-height: none; overflow: visible; }
+}
+@media (max-width: 1000px), (pointer: coarse) {
+  .mail-console { height: auto; }
+  .mail-conversations .mail-list, .mail-conversation { overflow: visible; }
+  .mail-customer-list, .mail-invoice-options { max-height: none; overflow: visible; }
+}
+
+/* Phones/tablets: Customer and Documents steps own the full width; the message
+   fields return on Review (and in Manual mode). */
+@media (max-width: 900px) {
+  .mail-compose-grid[data-step="0"] > .mail-compose-main,
+  .mail-compose-grid[data-step="1"] > .mail-compose-main { display: none; }
+}
+
+/* Selective workflow details. */
+.mail-picker-progress { display: flex; align-items: center; gap: 4px; }
+.mail-picker-progress .compact-stepper { flex: 1; min-width: 0; margin: 0; }
+.mail-picker-refresh.button { flex-shrink: 0; color: var(--muted); }
+.mail-invoice-picker > .mail-picker-step { margin-top: 8px; }
+.mail-picker-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 4px; }
+.mail-picker-filters .mail-check { margin: 0; font-size: 13px; }
+.mail-picker-filters .mail-picker-count { margin-inline-start: auto; }
+.mail-editor .mail-picker-search { display: flex; flex-direction: row; align-items: center; gap: 6px; flex: 1 1 200px; min-width: 0; margin: 0; }
+.mail-picker-search input { min-height: 38px; }
+.mail-picker-hint, .mail-picker-status, .mail-picker-empty { margin: 4px 0; color: var(--muted); font-size: 12px; }
+.mail-picker-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; color: var(--destructive, #c62828); font-size: 13px; }
+.mail-invoice-options .status-badge[data-status="issued"] { color: var(--primary); }
+.mail-review-summary { display: grid; gap: 0; margin: 0; }
+.mail-review-summary > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.mail-review-summary dt { color: var(--muted); font-size: 13px; }
+.mail-review-summary dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.mail-review-summary dd[data-missing] { color: var(--status-progress); }
+.mail-review-heading { margin: 14px 0 4px; font-size: 14px; }
+.mail-review-documents { margin: 0; padding: 0; list-style: none; }
+.mail-review-documents > li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.mail-review-documents > li > small { color: var(--muted); font-size: 12px; }
+.mail-review-documents > li > .button { margin-inline-start: auto; }
+.mail-review-documents > li[data-foreign] { box-shadow: inset 3px 0 var(--status-progress); padding-inline-start: 8px; }
+.mail-review-warning { display: inline-flex; align-items: center; gap: 4px; color: var(--status-progress) !important; }
+.mail-compose-tools .table-action-trigger, .mail-compose-tools > .button { min-height: 34px; }
+.mail-spin, .mail-picker-refresh [data-spinning] { animation: mail-spin 0.9s linear infinite; }
+@keyframes mail-spin { to { transform: rotate(360deg); } }
+.mail-compose-send[data-state="sending"] { opacity: 1; }
+.mail-compose-workspace :is(input, textarea) { scroll-margin-top: 64px; scroll-margin-bottom: 16px; }
+@media (max-width: 700px) {
+  .mail-review-summary > div { grid-template-columns: 72px minmax(0, 1fr); }
+  .mail-picker-search input { min-height: 44px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mail-spin, .mail-picker-refresh [data-spinning] { animation: none; }
 }

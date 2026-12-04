@@ -7,15 +7,9 @@
 @media (max-width: 700px) {
   :root .app-shell, :root .app-shell.compact { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
   :root .app-shell > .workspace { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; }
-  :root .app-shell > .global-bottom-bar { grid-column: 1; grid-row: 1; flex-wrap: wrap; gap: 4px; min-height: 52px; padding: max(4px, env(safe-area-inset-top)) 6px 4px; }
-  :root .global-bottom-bar .mobile-chrome-control { display: inline-flex; flex: 0 0 44px; min-height: 44px; }
+  :root .app-shell > .global-bottom-bar { grid-column: 1; grid-row: 1; }
+  /* Global top bar geometry lives in global-bar.css. */
   :root .global-bottom-bar :is(.bottom-brand, .bottom-context-separator) { display: none; }
-  :root .global-bottom-bar .bottom-business { display: flex; flex: 1; width: auto; min-width: 0; max-width: none; height: 44px; }
-  :root .global-bottom-bar .bottom-business-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  :root .global-bottom-bar .bottom-actions, :root .global-bottom-bar .bottom-weather { display: none; }
-  :root .global-bottom-bar.mobile-actions-open .bottom-actions { display: flex; width: 100%; justify-content: flex-end; flex-wrap: wrap; }
-  :root .global-bottom-bar.mobile-actions-open .bottom-weather { display: flex; }
-  :root .global-bottom-bar .bottom-actions > .button { width: 44px; height: 44px; }
   :root .global-bottom-bar .bottom-popover { top: calc(100% + 4px); bottom: auto; }
   .mobile-navigation-drawer { margin: 0; padding: 0; width: min(300px, 90vw); max-width: 90vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; background: var(--nav); color: var(--nav-text); overflow: hidden; }
   .mobile-navigation-drawer::backdrop { background: rgb(0 0 0 / .4); }
@@ -44,7 +38,6 @@
   :root .invoice-wizard :is(.document-actions, .invoice-wizard-footer), :root .expense-wizard-footer { padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 }
 @media (max-width: 700px) {
-  :root .app-shell > .global-bottom-bar:not(.mobile-actions-open) { height: calc(52px + env(safe-area-inset-top)); min-height: calc(52px + env(safe-area-inset-top)); padding-block: max(3px, env(safe-area-inset-top)) 3px; flex-wrap: nowrap; }
   :root .mobile-navigation-drawer .sidebar-header { justify-content: space-between; padding-inline: 14px; }
   :root .workspace-fill .document-footer { margin-block: 0; padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 }

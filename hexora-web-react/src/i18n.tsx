@@ -683,7 +683,7 @@ const es = {
     "Esta sección está disponible en Hexora actual. Abre la aplicación y selecciona la misma empresa y sección para continuar.",
 
   chooseBusiness: "Negocios",
-  selectBusiness: "Selecciona un negocio",
+  selectBusiness: "Tus negocios",
   selectBusinessHint: "Elige el negocio con el que quieras trabajar.",
   businessSearch: "Buscar negocio por nombre…",
   businessNoMatch: "No hay negocios que coincidan.",
@@ -1699,7 +1699,7 @@ const en: typeof es = {
     "This section is available in current Hexora. Open the application and select the same business and section to continue.",
 
   chooseBusiness: "Businesses",
-  selectBusiness: "Select a business",
+  selectBusiness: "Your businesses",
   selectBusinessHint: "Choose the business you want to work with.",
   businessSearch: "Search businesses by name…",
   businessNoMatch: "No matching businesses.",

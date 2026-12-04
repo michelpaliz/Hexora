@@ -32,6 +32,15 @@ function fixturePdf() {
   );
 }
 
+async function switchWorkspace(page: Page, name: string | RegExp) {
+  const tab = page.getByRole("tab", {name, exact:true});
+  if (await tab.isVisible()) await tab.click();
+  else {
+    await page.getByLabel("Open tabs", {exact:true}).click();
+    await page.locator('.workspace-switcher-row').getByRole('button', {name, exact:true}).click();
+  }
+}
+
 async function setup(
   page: Page,
   options: {
@@ -193,7 +202,12 @@ async function setup(
     await route.fulfill({ json: data });
   });
   await page.goto("./workers");
+  await expect(page.locator(".workers-directory")).toBeVisible();
+  const mobileFilters = page.getByRole("button", {name:"Filters", exact:true});
+  if (await mobileFilters.isVisible()) await mobileFilters.click();
   await page.getByLabel("Month", { exact: true }).fill("2026-12");
+  const filterDialog = page.getByRole("dialog");
+  if (await filterDialog.isVisible()) await filterDialog.getByRole("button", {name:"Close", exact:true}).last().click();
   await page
     .locator(".workers-directory")
     .getByRole("button", { name: /^More actions:/ })
@@ -276,8 +290,8 @@ test("creates, edits, deletes, saves monthly advance and exports only this worke
   await panel
     .getByRole("textbox", { name: "Notes", exact: true })
     .fill("New shift");
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("tab", { name: /^Workers(?: Unsaved)?$/ }).click();
+  await switchWorkspace(page, "Home");
+  await switchWorkspace(page, /^Workers(?: Unsaved)?$/);
   await expect(
     panel.getByRole("textbox", { name: "Notes", exact: true }),
   ).toHaveValue("New shift");
@@ -373,8 +387,8 @@ test("uncertain creates retain draft and block duplicate submission across tabs"
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await feedbackDecision5;
   await expect(panel.getByRole("status")).toContainText("Could not confirm");
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("tab", { name: /^Workers(?: Unsaved)?$/ }).click();
+  await switchWorkspace(page, "Home");
+  await switchWorkspace(page, /^Workers(?: Unsaved)?$/);
   await expect(
     panel.getByRole("textbox", { name: "Notes", exact: true }),
   ).toHaveValue("Preserve me");
@@ -608,3 +622,32 @@ for (const theme of ["light", "dark"]) {
     await expect(panel.getByLabel("Start", { exact: true })).toBeVisible();
   });
 }
+
+
+test("month row hours, amounts and keyboard selection update the detail pane", async ({page, isMobile}) => {
+  const {requests, writes} = await setup(page);
+  const overview = page.locator('.worker-hours-overview');
+  const reveal = async () => {
+    if (isMobile) await overview.getByRole('button', {name:'View all 12 months'}).click();
+  };
+  const row = (name: string) => overview.locator('.hours-month-table tbody tr').filter({has:page.getByRole('button', {name, exact:true})});
+  await reveal();
+  await row('May').locator('td[data-numeric]').first().click();
+  await expect(overview.getByRole('heading', {name:'May 2026'})).toBeVisible();
+  await expect(overview.getByText('No hours recorded for this month.')).toBeVisible();
+  await expect.poll(() => requests.some(path => path.includes('/time-entries?') && path.includes('month=2026-05'))).toBe(true);
+  await reveal();
+  await row('December').locator('td[data-numeric]').last().click();
+  await expect(overview.getByRole('heading', {name:'December 2026'})).toBeVisible();
+  await expect(overview.getByText('Legacy shift')).toBeVisible();
+  await reveal();
+  const june = overview.getByRole('button', {name:'June', exact:true});
+  await june.focus();
+  await june.press('Enter');
+  await expect(overview.getByRole('heading', {name:'June 2026'})).toBeVisible();
+  await reveal();
+  await expect(june).toHaveAttribute('aria-current', 'date');
+  await row('July').locator('td').first().click({position:{x:2,y:2}});
+  await expect(overview.getByRole('heading', {name:'July 2026'})).toBeVisible();
+  expect(writes).toHaveLength(0);
+});

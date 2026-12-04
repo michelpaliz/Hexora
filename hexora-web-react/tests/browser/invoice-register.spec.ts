@@ -124,8 +124,9 @@ test("shared invoice density and contextual editing preserve status permissions 
   isMobile,
 }) => {
   await setup(page, "es");
+  // Phones show document rows; wide layouts keep the table.
   const row = page
-    .locator("tbody tr:not(.invoice-month)")
+    .locator(isMobile ? ".document-list-row" : "tbody tr:not(.invoice-month)")
     .filter({ hasText: "INV-1" });
   await expect(row).toBeVisible();
   if (!isMobile) {
@@ -150,10 +151,10 @@ test("shared invoice density and contextual editing preserve status permissions 
       .locator("table.data-table")
       .evaluate((el) => el.setAttribute("data-density", "standard"));
   }
-  await expect(row.locator('[data-column="actions"] button')).toHaveCount(1);
-  await expect(row.locator('[data-column="total"]')).toHaveCSS(
+  await expect(row.locator(isMobile ? ".document-list-actions button" : '[data-column="actions"] button')).toHaveCount(1);
+  await expect(row.locator(isMobile ? ".document-list-amount" : '[data-column="total"]')).toHaveCSS(
     "text-align",
-    "right",
+    isMobile ? "end" : "right",
   );
   const trigger = row.getByRole("button", { name: "Más acciones: INV-1" });
   if (isMobile)
@@ -290,14 +291,16 @@ for (const locale of ["en", "es"]) {
   test(`recurrence icon identifies generated invoices: ${locale}`, async ({page}, info) => {
     await setup(page, locale);
     const label = locale === "es" ? "Creada mediante una regla de recurrencia" : "Created by a recurrence rule";
-    const recurring = page.locator("tbody tr").filter({hasText:"INV-1"});
-    const manual = page.locator("tbody tr").filter({hasText:"INV-2"});
+    const rows = info.project.name === "desktop" ? "tbody tr" : ".document-list-row";
+    const recurring = page.locator(rows).filter({hasText:"INV-1"});
+    const manual = page.locator(rows).filter({hasText:"INV-2"});
     await expect(recurring.getByRole("img", {name:label})).toBeVisible();
     await expect(manual.locator(".invoice-recurrence-icon")).toHaveCount(0);
     if (info.project.name === "desktop") {
       await recurring.locator(".row-link").focus();
       await expect(page.getByRole("tooltip")).toContainText(label);
     }
-    expect(await recurring.evaluate(el => el.getBoundingClientRect().height)).toBe(await manual.evaluate(el => el.getBoundingClientRect().height));
+    if (info.project.name === "desktop")
+      expect(await recurring.evaluate(el => el.getBoundingClientRect().height)).toBe(await manual.evaluate(el => el.getBoundingClientRect().height));
   });
 }

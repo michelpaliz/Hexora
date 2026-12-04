@@ -5035,9 +5035,124 @@ multi-width PDF cases hitting the 30-second budget. After correcting that fixtur
 all four passed with two workers and a 60-second budget (actual 5–14 seconds per
 case). Total: 85 active browser cases verified. No live data mutations or deployment.
 
+### Invoice register issuing action — 2026-12-04
+
+The selected draft toolbar exposes single-invoice issuance using the existing
+`POST /invoices/:id/issue` endpoint, document parsing/form validation and shared
+confirmation/toast services. Multiple selection is preserved; issuance requires
+exactly one selected draft and billing write permission. Unsaved/busy/uncertain
+editor state blocks issuance. A fresh scoped read checks the reviewed revision
+before POST; uncertain writes remain locked in scoped workspace state and cannot
+be blindly retried. Like the editor, this preflight is not atomic server locking.
+No API, numbering or financial calculation changes. Local browser fixtures cover
+success, cancellation, multiple selection, read-only access, validation rejection,
+revision conflicts and interrupted writes on desktop/mobile. No live invoice was
+issued and deployment is pending.
+
+Follow-up: the toolbar no longer leaves retained edits behind a disabled button
+and generic message. **Review and issue / Revisar y emitir** reuses DocumentAction
+to reopen the same editor without resetting its form. Busy saves stay blocked;
+uncertain saves explicitly require verification. Desktop/mobile browser coverage
+includes editing a saved draft, returning to the register and reopening it with
+the edited concept preserved and no issuance request.
+
+Issuance conflict follow-up: deployed backend source `getInvoiceById` normalizes
+amounts and may call `Invoice.updateOne` during GET, while returning the earlier
+record timestamp. Timestamp-based issuance preflight can therefore conflict with
+its own reads. Both invoice editor and register now use `invoiceIssuanceRevision`,
+comparing canonical reviewed identity, status, version, client/issuer data, lines,
+totals, discounts, settlement and document settings. Only technical timestamp and
+presentation metadata are excluded; non-invoice checks are unchanged. This source
+finding does not identify a particular customer's failed request; no live invoice
+was issued for verification. The existing API still has no atomic If-Match guard.
+
+Validation/release: 57 production-build browser cases passed, 1 skipped; 297 unit
+cases passed, 1 skipped. The earlier dev-server run produced preview request-count
+failures; production-build review/PDF regressions passed. Deployment activated
+`/var/www/hexora-react-20261204T105039Z-3gseOeJI` on 2026-12-04, with nginx and HTTP
+health checks passing. Issuance tests use mocked API writes, not customer invoices.
+
+### Worker hours month-row selection — 2026-12-04
+
+The annual summary previously attached month selection only to the name button;
+hours, amounts and cell padding had no click handler. The full row now invokes
+the existing month transition, with a pointer cursor. The native month button
+retains keyboard activation and current-month semantics; its click does not bubble
+into a second transition. Month-scoped queries, worker scope, mobile selection and
+retained monthly drafts are unchanged. Browser coverage clicks numeric cells and
+padding, uses Enter, verifies matching entries/empty states, and makes no writes.
+
 
 ### Welcome workspace refinement — 2026-12-04
 
 The business chooser precedes news, navigation and unique account actions are compact, the duplicate business/Home links and oversized promotional card are removed, and the shared profile label is Mi perfil / My profile. Existing search, favourites persistence, explicit business selection, group creation, profile handoff, news and help remain intact. Presentation uses existing semantic tokens, 200 ms colour transitions and reduced motion; phone safe areas and 44 px favourite targets are preserved.
 
 Deployed revision `a12108af`. Production build and 296 unit tests passed (one existing skip); 24 welcome/group-creation browser fixtures passed locally and against the public app. Checked EN/ES, dark mode, keyboard selection, reduced motion and 320/360/375/390/414/430/768/1024/1440 px. No live business writes or physical-device checks. Scope is presentation; backend/authentication/permissions/business-selection semantics are unchanged.
+
+
+## Desktop business chooser restoration — 2026-12-04
+
+Matches the supplied Flutter business chooser screenshot with a centered 920px
+outer column, natural-height greeting/business/news sections and two quick actions
+below news. Removes the wide main/right-sidebar override. Existing React DOM,
+handlers, queries, creation flow, profile menu and mobile navigation are retained.
+This migrates the supplied desktop reference, not the separate legacy HomeOverview
+promotional-card layout. Updated browser checks assert centered bounds and shortcut
+placement alongside existing functionality coverage. Production build/typecheck and
+all 12 desktop/mobile welcome browser fixtures passed, including 320–1440px, EN/ES,
+dark mode, keyboard and reduced motion. Fixture APIs only; no live writes or deployment.
+
+
+### Welcome readability and toolbar polish — 2026-12-04
+
+The centered chooser now uses CompactPageToolbar for favourites, search and creation.
+Business rows use 40px avatars, natural wrapping names and 72px minimum height;
+news details use readable line spacing, bounded prose width and a labelled region.
+Quick links retain their destinations with a trailing navigation affordance.
+Existing state, queries, creation flow, localisation and profile controls remain.
+Build/typecheck and all 26 desktop/mobile welcome and group-creation browser fixtures
+passed. Checked 320–1440px, EN/ES, dark mode, keyboard and reduced motion; visually
+reviewed desktop and 320px dark screenshots. Fixture APIs only, not live verification.
+This is presentation polish; no new public announcement draft or deployment.
+
+
+### Email workspace UX — 2026-12-04
+
+Compact inbox, full-screen mobile composer and the Cliente → Documentos → Revisar
+selective workflow reuse `RecipientInput`, `AttachmentList`, `CompactStepper`,
+`DocumentList`, `RowActions` and `CompactPageToolbar`. Changes in this pass:
+- Changing customer confirms before replacing To or removing the previous customer's invoices.
+- Revisar summarises recipients, subject and attachments, and flags invoices for another customer.
+- Mail writes report through the shared toast service, with an explicit sending state.
+- A confirmed send returns to the inbox.
+- Inbox scroll is restored per user/business scope.
+- Mobile has a dedicated settings menu.
+- Removed the guessed `100dvh` offsets. This fixes desktop clipping of the selective footer and lists at short heights.
+
+Backend boundaries are unchanged: `/mail/send` still validates company scope
+(issued, same `groupId`) but not customer ownership. The frontend now confirms
+customer changes, and the backend contract does not enforce it. There is no
+saved-draft or important/flag endpoint. Drafts remain scoped `incomeDrafts`, and
+the important marker is display-only. Verification: typecheck/build, 298 unit
+tests and 48 desktop/mobile mail fixture tests. The fixture tests cover 320/360/390/430/768/1440px,
+ES dark, customer-switch confirmation and scroll restoration. Fixture APIs only:
+no live mail was sent, and physical-device keyboard behaviour still needs manual validation.
+
+### Banking analytics financial summary (2026-12-04)
+
+`BankAnalytics` keeps `fetchBankAnalytics`/`fetchAnalyticsEntries`, their query
+keys (shared with Home), complete-statement aggregation and partial-failure
+rejection. Presentation moved to reusable `components/analytics` (KPI cards,
+chart cards, legends, SVG grouped/diverging bars, share bar, ranked bars,
+formatting, skeletons) plus `features/bank/analytics-filters.tsx` (pending vs
+applied filters, chips, narrow-container bottom sheet) and `analytics-periods.ts`
+(gap slots and coverage flags derived from returned months only). No chart
+dependency was added. Statements carry no currency field, so amounts stay
+symbol-free; the UI cannot detect mixed currencies and tells users to select a
+single statement instead. The Statements tab label is shortened to fit one row.
+Verification: typecheck/build, 302 unit tests, and fixture browser tests for
+bank, bank-navigation and the new bank-analytics spec (320/360/390/430/768/1024/1440px,
+keyboard, drill-down, dark theme). The mobile-sections audit also passed. Fixture APIs only:
+live statement data and physical devices remain unvalidated. Two older mobile
+bank steps that clicked the hidden sidebar header now use the drawer's Menu
+button and workspace switcher.

@@ -1,9 +1,13 @@
 import { confirmMessage } from "@/components/confirmation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Eye, FileText, Info, Loader2, Paperclip, PenLine, Send } from "lucide-react";
+import { RowActions } from "@/components/row-actions";
+import { RecipientInput } from "@/components/recipient-input";
+import { AttachmentList, type AttachmentItem } from "@/components/attachment-list";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { EditingSurface, State } from "@/components/surfaces";
+import { State } from "@/components/surfaces";
 import { useWorkspace } from "@/stores/workspace";
 import { sendOutcome, parseSendingInvoices, inProgress } from "@/features/income/sending-contracts";
 import { ApiError } from "@/services/api";
@@ -23,8 +27,23 @@ export function MailCompose() {
     { values: v, text, t } = m;
   const [validation, setValidation] = useState("");
   const [preview, setPreview] = useState(false);
-  const [showCc, setShowCc] = useState(false);
-  const [showBcc, setShowBcc] = useState(false);
+  const [showCopies, setShowCopies] = useState(false);
+  const [sending, setSending] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLElement>(null);
+  // When the on-screen keyboard shrinks the visual viewport, keep the focused
+  // field (recipient, subject or message) visible below the sticky header.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const reveal = () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && root.current?.contains(active) && active.matches("input, textarea"))
+        active.scrollIntoView({ block: "nearest" });
+    };
+    viewport.addEventListener("resize", reveal);
+    return () => viewport.removeEventListener("resize", reveal);
+  }, []);
   const mode = v.mode || "new";
   const documents = useComposeInvoices(m, mode === "new");
   const attachments = z
@@ -90,7 +109,8 @@ export function MailCompose() {
         ), "send"))
     )
       return;
-    await m.run(
+    setSending(true);
+    const sent = await m.run(
       async () => {
         if (mode === "new" && documents.ids.length) {
           const fresh = parseSendingInvoices(await m.api.request(`/invoices/group/${encodeURIComponent(m.groupId)}`), m.groupId);
@@ -138,13 +158,40 @@ export function MailCompose() {
         "Email accepted for sending. This does not confirm delivery.",
         "Correo aceptado para envío. Esto no confirma la entrega.",
       ),
+      false,
+      true,
+      text("Sending email…", "Enviando correo…"),
     );
+    setSending(false);
+    // Only a backend-confirmed send returns to the mailbox; failures keep the draft open.
+    if (sent && useWorkspace.getState().scope === m.scope)
+      useWorkspace.getState().setMailFilters({ panel: "mail" });
+  }
+  async function applyTemplate(id: string) {
+    const template = templates.data?.items.find((i) => i.id === id);
+    if (
+      template &&
+      (!(v.text || v.html) ||
+        (await confirmMessage(text(
+            "Replace the current message with this template?",
+            "¿Sustituir el mensaje por esta plantilla?",
+          ), "replace")))
+    )
+      m.change({
+        text: template.text || "",
+        html: template.html || "",
+        ...(mode === "new" ? { subject: template.subject || "" } : {}),
+      });
   }
   async function upload(file: File) {
     if (file.size > 10 * 1024 * 1024) {
       setValidation(
         text("Choose a file up to 10 MB.", "Elige un archivo de hasta 10 MB."),
       );
+      return;
+    }
+    if (attachments.some((a) => a.filename === file.name && a.size === file.size)) {
+      setValidation(text("This file is already attached.", "Este archivo ya está adjunto."));
       return;
     }
     setValidation("");
@@ -186,269 +233,308 @@ export function MailCompose() {
       text("Attachment uploaded.", "Archivo adjunto cargado."),
       true,
       false,
+      text("Uploading attachment…", "Subiendo adjunto…"),
     );
   }
+  const busy = m.draft?.busy || m.draft?.uncertain;
+  const copies = showCopies || !!v.cc || !!v.bcc;
+  const sendDisabled = !v.to?.trim() || (mode === "new" && !documents.valid);
+  const title =
+    mode === "reply"
+      ? text("Reply", "Responder")
+      : mode === "forward"
+        ? text("Forward", "Reenviar")
+        : text("New email", "Nuevo correo");
+  const attachmentItems: AttachmentItem[] = [
+    ...attachments.map((a, i) => ({
+      key: a.storageKey,
+      name: a.filename,
+      type: (a.filename.split(".").pop() || "").toUpperCase() || undefined,
+      size: a.size,
+      removeLabel: `${text("Remove", "Quitar")} ${a.filename}`,
+      onRemove: () =>
+        m.change({ attachments: JSON.stringify(attachments.filter((_, index) => index !== i)) }),
+    })),
+    ...(mode === "new"
+      ? documents.ids.map((id) => {
+          const row = documents.selected.find((item) => item.id === id);
+          return {
+            key: `invoice-${id}`,
+            name: `${row?.invoiceNumber || id}.pdf`,
+            type: text("Invoice", "Factura"),
+            document: true,
+            removeLabel: `${text("Remove invoice", "Quitar factura")} ${row?.invoiceNumber || id}`,
+            // In selective mode the Review step owns removal (no duplicate controls).
+            onRemove: documents.open
+              ? undefined
+              : () => m.change({ invoiceIds: JSON.stringify(documents.ids.filter((value) => value !== id)) }),
+          };
+        })
+      : []),
+  ];
   return (
-    <section className="mail-editor mail-compose-workspace">
-      <div className="page-heading">
-        <h2>
-          {mode === "reply"
-            ? text("Reply", "Responder")
-            : mode === "forward"
-              ? text("Forward", "Reenviar")
-              : text("Compose email", "Redactar correo")}
-        </h2>
-        {mode === "new" && documents.allowed && <div className="mail-compose-modes" role="group" aria-label={text("Recipient mode", "Modo de destinatarios")}>
-          <Button variant="ghost" aria-pressed={!documents.open} disabled={m.draft?.busy || m.draft?.uncertain} onClick={() => documents.setOpen(false)}>{text("Manual", "Manual")}</Button>
-          <Button variant="ghost" aria-pressed={documents.open} disabled={m.draft?.busy || m.draft?.uncertain} onClick={() => documents.setOpen(true)}>{text("Selective", "Selectivo")}</Button>
-        </div>}
-        <Button variant="ghost" disabled={m.draft?.busy} onClick={close}>
-          {t("closeDetail")}
+    <section ref={root} className="mail-editor mail-compose-workspace" aria-busy={m.draft?.busy || undefined}>
+      <header className="mail-compose-header">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={text("Close composer", "Cerrar redacción")}
+          title={text("Close composer", "Cerrar redacción")}
+          disabled={m.draft?.busy}
+          onClick={close}
+        >
+          <ArrowLeft size={18} aria-hidden="true" />
         </Button>
-      </div>
-      <fieldset className="mail-compose-grid" data-selective={mode === "new" && documents.open} disabled={m.draft?.busy || m.draft?.uncertain}>
-        <EditingSurface className="mail-compose-main">
-        <label className="mail-compose-row">
-          {t("mailTo")}
-          <input
-            aria-label={t("mailTo")}
+        <h2>{title}</h2>
+        {mode !== "reply" && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={text("Attach file", "Adjuntar archivo")}
+            title={text("Attach file (up to 10 MB)", "Adjuntar archivo (hasta 10 MB)")}
+            disabled={!!busy}
+            onClick={() => fileInput.current?.click()}
+          >
+            <Paperclip size={18} aria-hidden="true" />
+          </Button>
+        )}
+        <Button
+          className="mail-compose-send"
+          data-state={sending ? "sending" : undefined}
+          aria-label={sending ? text("Sending…", "Enviando…") : text("Review and send", "Revisar y enviar")}
+          title={sending ? text("Sending…", "Enviando…") : text("Review and send", "Revisar y enviar")}
+          disabled={sendDisabled || !!busy}
+          onClick={() => void send()}
+        >
+          {sending ? <Loader2 size={16} className="mail-spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
+          <span className="mail-compose-send-label">{sending ? text("Sending…", "Enviando…") : text("Review and send", "Revisar y enviar")}</span>
+        </Button>
+      </header>
+      {mode === "new" && documents.allowed && (
+        <div className="mail-compose-modes" role="group" aria-label={text("Recipient mode", "Modo de destinatarios")}>
+          <Button variant="ghost" aria-pressed={!documents.open} disabled={!!busy} onClick={() => documents.setOpen(false)}>
+            {text("Manual", "Manual")}
+          </Button>
+          <Button variant="ghost" aria-pressed={documents.open} disabled={!!busy} onClick={() => documents.setOpen(true)}>
+            {text("Selective", "Selectivo")}
+          </Button>
+          <details className="mail-mode-hint">
+            <summary aria-label={text("About sending modes", "Sobre los modos de envío")} title={text("About sending modes", "Sobre los modos de envío")}>
+              <Info size={16} aria-hidden="true" />
+            </summary>
+            <p>
+              {text(
+                "Manual: type any addresses. Selective: choose a customer and attach their issued invoices as PDFs. Switching keeps recipients, text and attachments.",
+                "Manual: escribe cualquier dirección. Selectivo: elige un cliente y adjunta sus facturas emitidas en PDF. Al cambiar se conservan destinatarios, texto y adjuntos.",
+              )}
+            </p>
+          </details>
+        </div>
+      )}
+      <fieldset
+        className="mail-compose-grid"
+        data-selective={mode === "new" && documents.open}
+        data-step={mode === "new" && documents.open ? v.invoicePickerStep || "0" : undefined}
+        disabled={!!busy}
+      >
+        <div className="mail-compose-main">
+          <RecipientInput
+            label={t("mailTo")}
             value={v.to || ""}
             readOnly={mode === "reply"}
-            onChange={(e) => m.change({ to: e.target.value })}
+            onChange={(to) => m.change({ to })}
+            action={
+              mode !== "reply" && !copies ? (
+                <Button
+                  variant="ghost"
+                  className="mail-copies-toggle"
+                  aria-expanded={false}
+                  // Keep focus (and the recipient row's layout) stable until the tap completes.
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => setShowCopies(true)}
+                >
+                  {text("Cc/Bcc", "Cc/Cco")}
+                </Button>
+              ) : undefined
+            }
           />
-        </label>
-        {mode !== "reply" && (
-          <div className="mail-form-grid">
-            {showCc || v.cc ? <label>
-              CC
-              <input
-                value={v.cc || ""}
-                onChange={(e) => m.change({ cc: e.target.value })}
-              />
-            </label> : <Button variant="ghost" onClick={() => setShowCc(true)}>{text("Add CC", "Añadir Cc")}</Button>}
-            {showBcc || v.bcc ? <label>
-              {text("BCC", "CCO")}
-              <input
-                value={v.bcc || ""}
-                onChange={(e) => m.change({ bcc: e.target.value })}
-              />
-            </label> : <Button variant="ghost" onClick={() => setShowBcc(true)}>{text("Add BCC", "Añadir Cco")}</Button>}
-          </div>
-        )}
-        {mode === "new" && !documents.open && documents.allowed && <div className="mail-manual-hint">
-          <strong>{text("Manual recipients", "Destinatarios manuales")}</strong>
-          <p>{text("Enter email addresses directly, or select a customer and attach their invoices.", "Escribe los correos directamente o selecciona un cliente y adjunta sus facturas.")}</p>
-          <Button variant="ghost" onClick={() => documents.setOpen(true)}>{text("Select customers", "Seleccionar clientes")} →</Button>
-        </div>}
-        <label className="mail-compose-row">
-          {t("mailSubject")}
-          <input
-            value={v.subject || ""}
-            readOnly={mode !== "new"}
-            onChange={(e) => m.change({ subject: e.target.value })}
-          />
-        </label>
-        <div className="mail-attachment-summary"><span>{text("Attachments", "Adjuntos")} · {attachments.length + documents.ids.length + replyAttachmentIds.length}</span>
-          {mode === "new" && documents.ids.length > 0 && <Button variant="ghost" onClick={() => m.change({ composeMode: "selective", invoicePickerStep: "2" })}>{text("Review invoice PDFs", "Revisar PDF de facturas")}</Button>}
-        </div>
-        <label className="mail-compose-template">
-          {text("Use template", "Usar plantilla")}
-          <select
-            aria-label={text("Use template", "Usar plantilla")}
-            value=""
-            disabled={!templates.isSuccess}
-            onChange={async (e) => {
-              const template = templates.data?.items.find(
-                (i) => i.id === e.target.value,
-              );
-              if (
-                template &&
-                (!(v.text || v.html) ||
-                  (await confirmMessage(text(
-                      "Replace the current message with this template?",
-                      "¿Sustituir el mensaje por esta plantilla?",
-                    ), "replace")))
-              )
-                m.change({
-                  text: template.text || "",
-                  html: template.html || "",
-                  ...(mode === "new"
-                    ? { subject: template.subject || "" }
-                    : {}),
-                });
-            }}
-          >
-            <option value="">{text("Choose…", "Seleccionar…")}</option>
-            {templates.data?.items.map((i) => (
-              <option value={i.id} key={i.id}>
-                {i.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {templates.isError && (
-          <p role="alert">
-            {text(
-              "Templates could not be loaded.",
-              "No se pudieron cargar las plantillas.",
-            )}
-            <Button variant="ghost" onClick={() => void templates.refetch()}>
-              {t("retry")}
-            </Button>
-          </p>
-        )}
-        <label className="mail-compose-body">
-          {text("Message", "Mensaje")}
-          <textarea
-            placeholder={text("Write your message", "Escribe tu mensaje")}
-            rows={9}
-            value={v.text || ""}
-            onChange={(e) => m.change({ text: e.target.value })}
-          />
-        </label>
-        <details>
-          <summary>{text("HTML message", "Mensaje HTML")}</summary>
-          <label>
-            HTML
-            <textarea
-              value={v.html || ""}
-              onChange={(e) => m.change({ html: e.target.value })}
-            />
-          </label>
-        </details>
-        <label>
-          {text("Signature", "Firma")}
-          <select
-            aria-label={text("Signature", "Firma")}
-            value={v.footer || "default"}
-            onChange={(e) => m.change({ footer: e.target.value })}
-          >
-            <option value="default">
-              {text("Default signature", "Firma predeterminada")}
-            </option>
-            <option value="none">{text("No signature", "Sin firma")}</option>
-            {footers.data?.items.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {footers.isError && (
-          <p role="alert">
-            {text(
-              "Custom signatures could not be loaded.",
-              "No se pudieron cargar las firmas personalizadas.",
-            )}
-            <Button variant="ghost" onClick={() => void footers.refetch()}>
-              {t("retry")}
-            </Button>
-          </p>
-        )}
-        {mode === "reply" && originalAttachments.length > 0 && (
-          <fieldset>
-            <legend>
-              {text(
-                "Include original attachments",
-                "Incluir archivos adjuntos originales",
-              )}
-            </legend>
-            {originalAttachments.map((a) => (
-              <label className="mail-check" key={a.id}>
-                <input
-                  type="checkbox"
-                  checked={replyAttachmentIds.includes(a.id)}
-                  onChange={(e) =>
-                    m.change({
-                      replyAttachments: JSON.stringify(
-                        e.target.checked
-                          ? [...replyAttachmentIds, a.id]
-                          : replyAttachmentIds.filter((id) => id !== a.id),
-                      ),
-                    })
-                  }
-                />
-                {a.filename}
-              </label>
-            ))}
-          </fieldset>
-        )}
-        {mode === "forward" && (
-          <label className="mail-check">
+          {mode !== "reply" && copies && (
+            <div className="mail-copies">
+              <RecipientInput label="CC" value={v.cc || ""} onChange={(cc) => m.change({ cc })} />
+              <RecipientInput label={text("BCC", "CCO")} value={v.bcc || ""} onChange={(bcc) => m.change({ bcc })} />
+            </div>
+          )}
+          {mode === "new" && !documents.open && documents.allowed && (
+            <p className="mail-manual-hint">
+              <strong>{text("Manual recipients", "Destinatarios manuales")}</strong>
+              {" · "}
+              {text("Type addresses, or use Selective to attach a customer's invoices.", "Escribe direcciones o usa Selectivo para adjuntar facturas de un cliente.")}
+            </p>
+          )}
+          <label className="mail-compose-subject">
+            <span className="sr-only">{t("mailSubject")}</span>
             <input
-              type="checkbox"
-              checked={v.originalAttachments === "true"}
-              onChange={(e) =>
-                m.change({ originalAttachments: String(e.target.checked) })
-              }
+              placeholder={t("mailSubject")}
+              value={v.subject || ""}
+              readOnly={mode !== "new"}
+              onChange={(e) => m.change({ subject: e.target.value })}
             />
-            {text(
-              "Include original attachments",
-              "Incluir archivos adjuntos originales",
-            )}
           </label>
-        )}
-        {mode !== "reply" && (
-          <>
-            <label>
-              {text(
-                "Add attachment (up to 10 MB)",
-                "Añadir archivo adjunto (hasta 10 MB)",
+          <div className="mail-compose-tools">
+            <RowActions
+              name={text("Use template", "Usar plantilla")}
+              triggerContent={
+                <>
+                  <FileText size={16} aria-hidden="true" />
+                  <span>{text("Template", "Plantilla")}</span>
+                </>
+              }
+            >
+              {templates.isSuccess && templates.data.items.length ? (
+                templates.data.items.map((i) => (
+                  <Button key={i.id} role="menuitem" variant="ghost" onClick={() => void applyTemplate(i.id)}>
+                    {i.name}
+                  </Button>
+                ))
+              ) : (
+                <Button role="menuitem" variant="ghost" disabled>
+                  {templates.isPending
+                    ? text("Loading templates…", "Cargando plantillas…")
+                    : text("No templates yet", "Aún no hay plantillas")}
+                </Button>
               )}
-              <input
-                type="file"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) void upload(file);
-                }}
-              />
+            </RowActions>
+            <label className="mail-compose-template">
+              <PenLine size={16} aria-hidden="true" />
+              <span className="sr-only">{text("Signature", "Firma")}</span>
+              <select
+                aria-label={text("Signature", "Firma")}
+                value={v.footer || "default"}
+                onChange={(e) => m.change({ footer: e.target.value })}
+              >
+                <option value="default">{text("Default signature", "Firma predeterminada")}</option>
+                <option value="none">{text("No signature", "Sin firma")}</option>
+                {footers.data?.items.map((i) => (
+                  <option key={i.id} value={i.id}>{i.name}</option>
+                ))}
+              </select>
             </label>
-            <ul>
-              {attachments.map((a, i) => (
-                <li key={a.storageKey}>
-                  {a.filename}{" "}
-                  <Button
-                    variant="ghost"
-                    onClick={() =>
+            <Button variant="ghost" aria-pressed={preview} onClick={() => setPreview(!preview)}>
+              <Eye size={16} aria-hidden="true" />
+              {text("Preview", "Vista previa")}
+            </Button>
+            {mode === "new" && documents.allowed && !documents.open && (
+              <Button variant="ghost" onClick={() => documents.setOpen(true)}>
+                <FileText size={16} aria-hidden="true" />
+                {text("Attach invoices", "Adjuntar facturas")}
+              </Button>
+            )}
+          </div>
+          {(templates.isError || footers.isError) && (
+            <p role="alert" className="mail-compose-alert">
+              {templates.isError
+                ? text("Templates could not be loaded.", "No se pudieron cargar las plantillas.")
+                : text("Custom signatures could not be loaded.", "No se pudieron cargar las firmas personalizadas.")}
+              <Button variant="ghost" onClick={() => { void templates.refetch(); void footers.refetch(); }}>
+                {t("retry")}
+              </Button>
+            </p>
+          )}
+          <AttachmentList
+            label={text("Attachments", "Adjuntos")}
+            items={attachmentItems}
+            footer={
+              attachmentItems.length + replyAttachmentIds.length > 0 ? (
+                <p className="mail-attachment-summary">
+                  {text("Attachments", "Adjuntos")} · {attachmentItems.length + replyAttachmentIds.length}
+                  {mode === "new" && documents.ids.length > 0 && (
+                    <Button variant="ghost" onClick={() => m.change({ composeMode: "selective", invoicePickerStep: "2" })}>
+                      {text("Review invoice PDFs", "Revisar PDF de facturas")}
+                    </Button>
+                  )}
+                </p>
+              ) : undefined
+            }
+          />
+          {mode === "reply" && originalAttachments.length > 0 && (
+            <fieldset className="mail-original-attachments">
+              <legend>{text("Include original attachments", "Incluir archivos adjuntos originales")}</legend>
+              {originalAttachments.map((a) => (
+                <label className="mail-check" key={a.id}>
+                  <input
+                    type="checkbox"
+                    checked={replyAttachmentIds.includes(a.id)}
+                    onChange={(e) =>
                       m.change({
-                        attachments: JSON.stringify(
-                          attachments.filter((_, index) => index !== i),
+                        replyAttachments: JSON.stringify(
+                          e.target.checked
+                            ? [...replyAttachmentIds, a.id]
+                            : replyAttachmentIds.filter((id) => id !== a.id),
                         ),
                       })
                     }
-                  >
-                    {text("Remove", "Quitar")}
-                  </Button>
-                </li>
+                  />
+                  {a.filename}
+                </label>
               ))}
-            </ul>
-          </>
-        )}
-        </EditingSurface>
-        {mode === "new" && documents.open && <aside className="mail-compose-selection" aria-label={text("Attach invoices", "Adjuntar facturas")}><ComposeInvoices m={m} control={documents} /></aside>}
-        <div className="mail-controls mail-compose-footer">
-          <span>{v.to?.trim() ? text("Review recipients and attachments before sending.", "Revisa destinatarios y adjuntos antes de enviar.") : text("Select a recipient to send.", "Selecciona un destinatario para enviar.")}</span>
-          <Button variant="secondary" onClick={() => setPreview(!preview)}>
-            {text("Preview message", "Vista previa del mensaje")}
-          </Button>
-          <Button disabled={!v.to?.trim() || (mode === "new" && !documents.valid)} onClick={() => void send()}>
-            {text("Review and send", "Revisar y enviar")}
-          </Button>
+            </fieldset>
+          )}
+          {mode === "forward" && (
+            <label className="mail-check">
+              <input
+                type="checkbox"
+                checked={v.originalAttachments === "true"}
+                onChange={(e) => m.change({ originalAttachments: String(e.target.checked) })}
+              />
+              {text("Include original attachments", "Incluir archivos adjuntos originales")}
+            </label>
+          )}
+          <label className="mail-compose-body">
+            <span className="sr-only">{text("Message", "Mensaje")}</span>
+            <textarea
+              placeholder={text("Write your message", "Escribe tu mensaje")}
+              rows={9}
+              value={v.text || ""}
+              onChange={(e) => m.change({ text: e.target.value })}
+            />
+          </label>
+          <details className="mail-html-source">
+            <summary>{text("HTML message", "Mensaje HTML")}</summary>
+            <label>
+              HTML
+              <textarea value={v.html || ""} onChange={(e) => m.change({ html: e.target.value })} />
+            </label>
+          </details>
+          {mode !== "reply" && (
+            <input
+              ref={fileInput}
+              className="sr-only"
+              type="file"
+              tabIndex={-1}
+              aria-label={text("Add attachment (up to 10 MB)", "Añadir archivo adjunto (hasta 10 MB)")}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void upload(file);
+              }}
+            />
+          )}
         </div>
+        {mode === "new" && documents.open && (
+          <aside className="mail-compose-selection" aria-label={text("Attach invoices", "Adjuntar facturas")}>
+            <ComposeInvoices m={m} control={documents} attachmentCount={attachments.length} />
+          </aside>
+        )}
       </fieldset>
       {preview &&
         (v.html ? (
-          <MailHtml
-            html={v.html}
-            title={text("Message preview", "Vista previa del mensaje")}
-          />
+          <MailHtml html={v.html} title={text("Message preview", "Vista previa del mensaje")} />
         ) : (
           <pre className="mail-body">{v.text}</pre>
         ))}
       {validation && <State error>{validation}</State>}
       {m.draft?.message && <p role="status">{m.draft.message}</p>}
-      {m.draft?.busy && <p role="status">{text("Working…", "Procesando…")}</p>}
+      {m.draft?.busy && !sending && <p role="status">{text("Uploading attachment…", "Subiendo adjunto…")}</p>}
     </section>
   );
 }

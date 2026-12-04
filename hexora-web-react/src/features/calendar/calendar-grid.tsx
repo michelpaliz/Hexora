@@ -53,6 +53,7 @@ export default function CalendarGrid({
     <div
       className="calendar-day-heading"
       data-today={localDate(day) === localDate(now) || undefined}
+      data-selected={(view !== "day" && localDate(day) === date) || undefined}
     >
       <button
         className="calendar-day-label"
@@ -60,6 +61,7 @@ export default function CalendarGrid({
         aria-label={new Intl.DateTimeFormat(locale, {
           dateStyle: "full",
         }).format(day)}
+        aria-current={localDate(day) === localDate(now) ? "date" : undefined}
       >
         <span>
           {new Intl.DateTimeFormat(locale, { weekday: "short" }).format(day)}
@@ -111,7 +113,8 @@ export default function CalendarGrid({
       <div
         className={`calendar-time-grid calendar-${view}`}
         style={{
-          gridTemplateColumns: `64px repeat(${days.length}, minmax(${view === "day" ? "180" : "100"}px, 1fr))`,
+          // Narrow containers shrink the gutter and let all seven days fit (CSS variables).
+          gridTemplateColumns: `var(--cal-gutter, 64px) repeat(${days.length}, minmax(var(--cal-col-min, ${view === "day" ? "180" : "100"}px), 1fr))`,
         }}
       >
         <div className="calendar-time-corner" />
@@ -136,7 +139,8 @@ export default function CalendarGrid({
         <div className="calendar-time-gutter">
           {Array.from({ length: 24 }, (_, hour) => (
             <span key={hour} style={{ top: hour * 60 * minuteHeight }}>
-              {String(hour).padStart(2, "0")}:00
+              {String(hour).padStart(2, "0")}
+              <span className="calendar-gutter-minutes">:00</span>
             </span>
           ))}
         </div>

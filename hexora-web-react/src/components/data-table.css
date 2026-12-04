@@ -218,3 +218,11 @@ table.data-table .table-value { padding: 1px var(--table-cell-padding-x); line-h
     line-height: 18px;
     vertical-align: middle;
   }
+/* Opt-in bottom sheet for short row actions on phone widths. */
+.row-actions-backdrop { position: fixed; inset: 0; z-index: 99; background: rgb(0 0 0 / 0.3); animation: row-sheet-fade var(--motion-fast, 120ms) ease-out; }
+.table-context-menu.row-actions-sheet { inset: auto 0 0 0; width: auto; max-height: 70dvh; padding: 8px max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-radius: 16px 16px 0 0; animation: row-sheet-in var(--motion-normal, 180ms) var(--motion-easing, ease-out); }
+.row-actions-sheet [role="menuitem"] { min-height: 48px; gap: 12px; align-items: center; font-size: 15px; }
+.row-actions-sheet-title { margin: 4px 10px 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+@keyframes row-sheet-in { from { transform: translateY(100%); } }
+@keyframes row-sheet-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .row-actions-backdrop, .table-context-menu.row-actions-sheet { animation: none; } }

@@ -1,0 +1,18 @@
+/* Recipient chips: a single compact row per field, wrapping naturally. */
+.recipient-field { min-width: 0; border-bottom: 1px solid var(--border); }
+.recipient-row { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; cursor: text; }
+.recipient-label { flex-shrink: 0; min-width: 40px; color: var(--muted); font-size: 14px; }
+.recipient-chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-block: 6px; }
+.recipient-chips input { flex: 1 1 120px; min-width: 80px; min-height: 32px; padding: 4px 2px; border: 0; background: transparent; color: var(--foreground); font: inherit; outline: none; box-shadow: none; }
+/* After blur the typed address becomes a chip; the empty input shrinks so the
+   row does not wrap and shift the controls below while the user taps them. */
+.recipient-chips[data-has-chips]:not(:focus-within) input { flex: 0 1 24px; min-width: 24px; padding-inline: 0; }
+.recipient-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--selected-tab); color: var(--foreground); font-size: 13px; overflow-wrap: anywhere; animation: recipient-chip-in var(--motion-fast, 150ms) var(--motion-easing, ease-out); }
+.recipient-chip[data-invalid] { background: color-mix(in srgb, var(--destructive, #c62828) 14%, transparent); color: var(--destructive, #c62828); box-shadow: inset 0 0 0 1px currentColor; }
+.recipient-chip button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.recipient-chip button:hover { background: var(--hover); }
+.recipient-field:focus-within { border-bottom-color: var(--primary); }
+.recipient-error { margin: 0 0 6px; color: var(--destructive, #c62828); font-size: 12px; overflow-wrap: anywhere; }
+@keyframes recipient-chip-in { from { opacity: 0; transform: scale(0.96); } }
+@media (pointer: coarse) { .recipient-chip button { width: 32px; height: 32px; } }
+@media (prefers-reduced-motion: reduce) { .recipient-chip { animation: none; } }

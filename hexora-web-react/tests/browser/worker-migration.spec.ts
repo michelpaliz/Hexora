@@ -1,3 +1,4 @@
+import { openToolbarFilters, closeToolbarFilters } from "./toolbar-helpers";
 import { answerConfirmation } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
 async function setup(page: Page, readOnly = false, uncertain = false) {
@@ -122,7 +123,9 @@ test("Flutter worker layout, partner classification, monthly hours and retained 
   const { writes, months } = await setup(page);
   const workspace = page.locator(".workers-workspace"),
     panel = page.locator(".workers-panel");
-  await expect(page.getByText("Select a worker.")).toBeVisible();
+  const mobile = testInfo.project.name === "mobile";
+  // Desktop keeps the split view's hint; narrow layouts never show an empty panel.
+  await expect(page.getByText("Select a worker.")).toHaveCount(mobile ? 0 : 1);
   await workspace.getByRole("button", {name:"More actions: Amir",exact:true}).click();
   await expect(page.getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("Escape");
@@ -142,11 +145,15 @@ test("Flutter worker layout, partner classification, monthly hours and retained 
   await workspace
     .getByRole("button", { name: "Workers 1", exact: true })
     .click();
+  await openToolbarFilters(page);
   await page.getByLabel("Month", { exact: true }).fill("2026-12");
+  await closeToolbarFilters(page);
   await page.getByRole("button", { name: "Next month", exact: true }).click();
+  await openToolbarFilters(page);
   await expect(page.getByLabel("Month", { exact: true })).toHaveValue(
     "2027-01",
   );
+  await closeToolbarFilters(page);
   await page
     .getByRole("button", { name: "Previous month", exact: true })
     .click();
@@ -155,8 +162,9 @@ test("Flutter worker layout, partner classification, monthly hours and retained 
   });
   await page.locator(".workers-directory").getByRole("button", { name: /^More actions:/ }).first().click();
   await page.getByRole("menuitem", { name: "View hours", exact: true }).click();
-  await expect(panel.getByText("Garden work")).toBeVisible();
+  await expect(page.getByText("Garden work")).toBeVisible();
   expect(months).toContain("2026-12");
+  await page.getByRole("button", { name: "Back to workers", exact: true }).click();
   await workspace.getByRole("button", { name: "Amir", exact: true }).click();
   await panel.getByLabel("Name", { exact: true }).fill("Amir updated");
   await page.evaluate(() => {
@@ -170,13 +178,22 @@ test("Flutter worker layout, partner classification, monthly hours and retained 
   ).toBe(true);
   expect(writes).toEqual([]);
 });
+/** Narrow layouts show the saved worker's detail view; Back returns to the list. */
+async function expectListed(page: Page, name: string) {
+  const back = page.locator(".workers-detail-header").getByRole("button");
+  if (await back.isVisible()) {
+    await back.click();
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await page.getByRole("button", { name, exact: true }).click();
+  } else await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+}
 test("creates and edits workers with confirmation; drafts survive tabs", async ({
   page,
 }) => {
   const { writes } = await setup(page);
   const panel = page.locator(".workers-panel");
   await page
-    .locator(".workers-toolbar")
+    .locator(".workers-heading")
     .getByRole("button", { name: "Add worker", exact: true })
     .click();
   await panel.getByLabel("Name", { exact: true }).fill("Trejo");
@@ -188,17 +205,13 @@ test("creates and edits workers with confirmation; drafts survive tabs", async (
   const feedbackDecision1 = answerConfirmation(page, 'accept');
   await panel.getByRole("button", { name: "Save worker", exact: true }).click();
   await feedbackDecision1;
-  await expect(
-    page.getByRole("button", { name: "Trejo", exact: true }),
-  ).toBeVisible();
+  await expectListed(page, "Trejo");
   expect(writes).toHaveLength(1);
   await panel.getByLabel("Name", { exact: true }).fill("Trejo updated");
   const feedbackDecision2 = answerConfirmation(page, 'accept');
   await panel.getByRole("button", { name: "Save worker", exact: true }).click();
   await feedbackDecision2;
-  await expect(
-    page.getByRole("button", { name: "Trejo updated", exact: true }),
-  ).toBeVisible();
+  await expectListed(page, "Trejo updated");
   expect(writes).toHaveLength(2);
 });
 test("read-only worker permission does not expose writes", async ({ page }) => {
@@ -221,7 +234,7 @@ test("ambiguous worker creation retains input and blocks duplicate submissions",
   const { writes } = await setup(page, false, true);
   const panel = page.locator(".workers-panel");
   await page
-    .locator(".workers-toolbar")
+    .locator(".workers-heading")
     .getByRole("button", { name: "Add worker", exact: true })
     .click();
   await panel.getByLabel("Name", { exact: true }).fill("Samir");
@@ -245,4 +258,51 @@ test("dirty worker drafts guard business switching", async ({ page }) => {
   await feedbackDecision4;
   await expect(page.getByLabel("Business", { exact: true })).toHaveValue("g1");
   await expect(page.locator(".worker-editor").getByLabel("Name", { exact: true })).toHaveValue("Unsaved name");
+});
+
+test("compact worker rows, locale rates, row selection and mobile detail navigation", async ({ page }, testInfo) => {
+  await setup(page);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const row = page.locator(".workers-rows > li").filter({ hasText: "Amir" });
+  // Neutral, locale-formatted hourly rate; green reserved for the active status.
+  await expect(row.locator(".worker-rate")).toHaveText("€6.00/h");
+  const rateColor = await row.locator(".worker-rate").evaluate((el) => getComputedStyle(el).color);
+  const activeColor = await row.locator(".worker-status").evaluate((el) => getComputedStyle(el).color);
+  expect(rateColor).not.toBe(activeColor);
+  await expect(row.locator(".worker-description")).toContainText("Gardener");
+  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(64);
+  // One page only: no pagination controls; refresh lives in the footer.
+  await expect(page.getByRole("button", { name: "Next", exact: true })).toHaveCount(0);
+  await expect(page.locator(".workers-footer").getByRole("button", { name: "Refresh", exact: true })).toBeVisible();
+  await expect(page.locator(".workers-toolbar").getByRole("button", { name: "Refresh", exact: true })).toHaveCount(0);
+  // Opening the actions menu does not select the row.
+  await row.getByRole("button", { name: "More actions: Amir", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Edit worker", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".worker-editor")).toHaveCount(0);
+  if (testInfo.project.name === "mobile") {
+    await expect(page.locator(".compact-filter-trigger")).toHaveAccessibleName("Filters");
+    expect((await page.locator(".compact-filter-trigger").boundingBox())!.width).toBeLessThan(48);
+    await row.getByRole("button", { name: "More actions: Amir", exact: true }).click();
+    await expect(page.locator(".row-actions-sheet")).toBeVisible();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: testInfo.outputPath("worker-actions-sheet.png") });
+    await page.keyboard.press("Escape");
+    // Clicking the rate area (not the name) still opens the full-width detail.
+    await row.locator(".worker-rate").click({ force: true });
+    await expect(page.locator(".workers-mobile-detail .worker-editor")).toBeVisible();
+    await expect(page.locator(".workers-directory")).toHaveCount(0);
+    await page.waitForTimeout(300); // let the entry transition finish
+    await page.screenshot({ path: testInfo.outputPath("worker-detail-mobile.png") });
+    await page.locator(".workers-detail-header").getByRole("button").click();
+    await expect(page.locator(".workers-directory")).toBeVisible();
+  } else {
+    await row.locator(".worker-avatar").click();
+    await expect(page.locator(".workers-panel .worker-editor")).toBeVisible();
+    await expect(row).toHaveAttribute("data-selected", "true");
+  }
+  await page.screenshot({ path: testInfo.outputPath("workers-list.png"), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
 });

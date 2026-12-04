@@ -1,0 +1,14 @@
+.compact-stepper ol { display: flex; align-items: center; gap: 0; margin: 0; padding: 0; list-style: none; }
+.compact-stepper li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+.compact-stepper li + li::before { content: ""; flex: 0 0 12px; height: 2px; margin-inline: 2px; border-radius: 2px; background: var(--border); }
+.compact-stepper li[data-state="done"] + li::before,
+.compact-stepper li[data-state="current"]::before { background: var(--primary); }
+.compact-stepper button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; transition: background-color var(--motion-fast, 150ms) var(--motion-easing, ease-out), color var(--motion-fast, 150ms) var(--motion-easing, ease-out); }
+.compact-stepper button:disabled { cursor: default; opacity: 0.6; }
+.compact-stepper button:not(:disabled):hover { background: var(--hover); }
+.compact-stepper-marker { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--input); font-size: 12px; font-weight: 700; }
+.compact-stepper-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compact-stepper [aria-current="step"] { color: var(--primary); font-weight: 600; }
+.compact-stepper [aria-current="step"] .compact-stepper-marker { background: var(--primary); color: var(--primary-foreground); }
+.compact-stepper li[data-state="done"] .compact-stepper-marker { background: var(--selected-tab); color: var(--primary); }
+@media (prefers-reduced-motion: reduce) { .compact-stepper button { transition: none; } }

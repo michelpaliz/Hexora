@@ -7,14 +7,19 @@ import {
 } from "lucide-react";
 import {
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   PanelLeft,
   Columns3,
   List,
+  ListTodo,
   Rows3,
   Infinity as AllUsers,
+  type LucideIcon,
 } from "lucide-react";
+import { RowActions } from "@/components/row-actions";
 import { lazy, Suspense, useState, useRef, useEffect } from "react";
 import { useBusiness } from "@/app/business-context";
 import { useLocale } from "@/i18n";
@@ -61,6 +66,24 @@ const views = {
   planning: "calPlan",
   hours: "calHours",
 } as const;
+const primaryViews = ["day", "week", "month", "agenda"] as const;
+type PrimaryView = (typeof primaryViews)[number];
+const viewIcons: Record<PrimaryView, LucideIcon> = {
+  day: Rows3,
+  week: Columns3,
+  month: CalendarDays,
+  agenda: List,
+};
+/** Saved per user; new users start on Day on phones and Week elsewhere. */
+function preferredView(key: string): string {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved && (primaryViews as readonly string[]).includes(saved)) return saved;
+  } catch {
+    /* Storage unavailable: fall back to the responsive default. */
+  }
+  return matchMedia("(max-width: 600px)").matches ? "day" : "week";
+}
 export default function CalendarView() {
   const { canRead } = useBusiness();
   const { t } = useLocale();
@@ -91,7 +114,8 @@ function CalendarWorkspace() {
     staleTime: 600000,
   });
   const members = useCalendarMembers();
-  const view = filters.view ?? "week",
+  const viewKey = `hexora.react.calendarView.${access.userId}`;
+  const view = filters.view ?? preferredView(viewKey),
     date =
       filters.date ??
       (filters.month === localDate().slice(0, 7)
@@ -130,6 +154,12 @@ function CalendarWorkspace() {
     }).format(new Date(value));
   const update = (patch: Partial<typeof filters>) => {
     setSelected(null);
+    if (patch.view && primaryViews.includes(patch.view as PrimaryView))
+      try {
+        localStorage.setItem(viewKey, patch.view);
+      } catch {
+        /* The preference then lasts for this session only. */
+      }
     setFilters({ ...patch, page: 0 });
   };
   const chooseDate = (value: string) => {
@@ -194,23 +224,27 @@ function CalendarWorkspace() {
       {event.isDone ? " ✓" : ""}
     </button>
   );
+  const anchor = new Date(`${date}T12:00:00`);
+  // The year is shown only when it is not the current one, keeping labels short.
+  const thisYear = String(new Date().getFullYear());
+  const periodLabel = (() => {
+    if (view === "day")
+      return new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", ...(date.startsWith(thisYear) ? {} : { year: "numeric" as const }) }).format(anchor);
+    if (view === "week") {
+      const days = calendarDays(date, "week");
+      const sameYear = localDate(days[0]).startsWith(thisYear) && localDate(days[days.length - 1]).startsWith(thisYear);
+      const formatter = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" as const }) });
+      return formatter.formatRange(days[0], days[days.length - 1]);
+    }
+    return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(anchor);
+  })();
+  const timedView = ["day", "week", "month"].includes(view);
   return (
-    <section className="workspace-fill calendar-workspace">
-      <div className="page-heading">
-        <div className="calendar-heading-title">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("calTools")}
-            title={t("calTools")}
-            aria-expanded={filters.toolsOpen ?? false}
-            onClick={() => setFilters({ toolsOpen: !filters.toolsOpen })}
-          >
-            <PanelLeft size={20} />
-          </Button>
-          <h1>{t("calendar")}</h1>
-        </div>
-      </div>
+    <section
+      className={`workspace-fill calendar-workspace${timedView && !draft && !selected ? " calendar-fill" : ""}`}
+      data-view={view}
+    >
+      <h1 className="sr-only">{t("calendar")}</h1>
       <div
         className={`calendar-layout ${filters.toolsOpen ? "calendar-tools-open" : ""}`}
       >
@@ -271,6 +305,7 @@ function CalendarWorkspace() {
         </aside>
         <div className="calendar-main">
           <CompactPageToolbar
+            className="calendar-toolbar"
             activeFilterCount={
               Number(!!filters.search) +
               Number(!!filters.mine || !!filters.assignee) +
@@ -282,32 +317,33 @@ function CalendarWorkspace() {
             filterMode="menu"
             tabs={
               <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="calendar-tools-toggle"
+                  aria-label={t("calTools")}
+                  title={t("calTools")}
+                  aria-expanded={filters.toolsOpen ?? false}
+                  onClick={() => setFilters({ toolsOpen: !filters.toolsOpen })}
+                >
+                  <PanelLeft size={18} aria-hidden="true" />
+                </Button>
                 <nav className="calendar-tabs" aria-label={t("calendar")}>
-                  {Object.entries(views)
-                    .filter(([id]) =>
-                      ["day", "week", "month", "agenda"].includes(id),
-                    )
-                    .map(([id, label]) => (
+                  {primaryViews.map((id) => {
+                    const Icon = viewIcons[id];
+                    return (
                       <Button
                         variant="ghost"
                         key={id}
-                        aria-label={t(label)}
-                        title={t(label)}
+                        aria-label={t(views[id])}
                         aria-pressed={view === id}
                         onClick={() => update({ view: id })}
                       >
-                        {id === "day" ? (
-                          <Rows3 size={17} />
-                        ) : id === "week" ? (
-                          <Columns3 size={17} />
-                        ) : id === "month" ? (
-                          <CalendarDays size={17} />
-                        ) : (
-                          <List size={17} />
-                        )}
-                        <span className="toolbar-action-label">{t(label)}</span>
+                        <Icon size={16} aria-hidden="true" />
+                        <span className="calendar-view-label">{t(views[id])}</span>
                       </Button>
-                    ))}
+                    );
+                  })}
                 </nav>
               </>
             }
@@ -427,84 +463,93 @@ function CalendarWorkspace() {
               </>
             }
             actions={
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("previous")}
-                  title={t("previous")}
-                  onClick={() => move(-1)}
-                >
-                  <ChevronLeft size={18} aria-hidden="true" />
-                </Button>
-                <label className="calendar-date-picker">
-                  <strong>
-                    {new Intl.DateTimeFormat(locale, {
-                      month: "long",
-                      year: "numeric",
-                    }).format(new Date(`${date}T12:00:00`))}
-                  </strong>
-                  <input
-                    type="date"
-                    aria-label={t("calDate")}
-                    value={date}
-                    onChange={(e) => chooseDate(e.target.value)}
-                  />
-                </label>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("next")}
-                  title={t("next")}
-                  onClick={() => move(1)}
-                >
-                  <ChevronRight size={18} aria-hidden="true" />
-                </Button>
-                {view === "week" && (
-                  <span className="calendar-week-number">
-                    {t("calWeek")} {isoWeek(date)}
-                  </span>
+              <RowActions name={t("calendar")} sheet>
+                {access.canEdit && view !== "tasks" && (
+                  <Button role="menuitem" variant="ghost" onClick={() => create(true)}>
+                    <ListTodo size={17} aria-hidden="true" />
+                    {t("calNewTask")}
+                  </Button>
                 )}
-                <Button
-                  className="calendar-today-button"
-                  variant="secondary"
-                  onClick={() => chooseDate(localDate())}
-                >
-                  {t("calToday")}
-                </Button>
                 {!["hours", "planning"].includes(view) && (
                   <Button
-                    size="icon"
-                    aria-label={t("refresh")}
-                    title={t("refresh")}
+                    role="menuitem"
                     variant="ghost"
                     disabled={query.isFetching}
                     onClick={() => void query.refetch()}
                   >
-                    <ToolbarRefreshIcon size={17} />
+                    <ToolbarRefreshIcon size={17} aria-hidden="true" />
+                    {t("refresh")}
                   </Button>
                 )}
-              </>
+                <a role="menuitem" href={flutterUrl}>
+                  <ExternalLink size={17} aria-hidden="true" />
+                  {t("calAdvanced")}
+                </a>
+              </RowActions>
             }
             primary={
-              <>
-                {access.canEdit && (
-                  <>
-                    <Button onClick={() => create(view === "tasks")}>
-                      <ToolbarPlusIcon size={17} aria-hidden="true" />
-                      {t(view === "tasks" ? "calNewTask" : "calNew")}
-                    </Button>
-                    {view !== "tasks" && (
-                      <Button variant="secondary" onClick={() => create(true)}>
-                        {t("calNewTask")}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </>
+              access.canEdit && (
+                <Button
+                  className="calendar-create"
+                  aria-label={t(view === "tasks" ? "calNewTask" : "calNew")}
+                  onClick={() => create(view === "tasks")}
+                >
+                  <ToolbarPlusIcon size={17} aria-hidden="true" />
+                  <span className="calendar-create-label">
+                    {t(view === "tasks" ? "calNewTask" : "calNew")}
+                  </span>
+                </Button>
+              )
             }
           />
-
+          {!["hours", "planning", "tasks"].includes(view) && (
+            <div className="calendar-date-nav" role="group" aria-label={locale === "es" ? "Navegación por fechas" : "Date navigation"}>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("previous")}
+                title={t("previous")}
+                onClick={() => move(-1)}
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </Button>
+              <label className="calendar-date-picker">
+                <strong aria-live="polite">{periodLabel}</strong>
+                <ChevronDown size={14} aria-hidden="true" />
+                <input
+                  type="date"
+                  aria-label={t("calDate")}
+                  value={date}
+                  onChange={(e) => chooseDate(e.target.value)}
+                />
+              </label>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("next")}
+                title={t("next")}
+                onClick={() => move(1)}
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </Button>
+              {view === "week" && (
+                <span className="calendar-week-number">
+                  {t("calWeek")} {isoWeek(date)}
+                </span>
+              )}
+              {query.isFetching && query.isPlaceholderData && (
+                <span className="calendar-updating" role="status">{t("loading")}</span>
+              )}
+              <Button
+                className="calendar-today-button"
+                variant="secondary"
+                aria-current={date === localDate() ? "date" : undefined}
+                onClick={() => chooseDate(localDate())}
+              >
+                {t("calToday")}
+              </Button>
+            </div>
+          )}
           <div
             className={`calendar-editor-layout ${draft ? "has-event-editor" : ""}`}
           >
@@ -542,6 +587,7 @@ function CalendarWorkspace() {
                       </State>
                     ) : ["month", "week", "day"].includes(view) ? (
                       <CalendarGrid
+                        key={`${view}:${range.from}`}
                         date={date}
                         view={view as "month" | "week" | "day"}
                         events={rows}
@@ -742,10 +788,6 @@ function CalendarWorkspace() {
               </Suspense>
             )}
           </div>
-          <details className="calendar-advanced">
-            <summary>{t("calAdvanced")}</summary>
-            <a href={flutterUrl}>{t("legacy")} ↗</a>
-          </details>
         </div>
       </div>
     </section>

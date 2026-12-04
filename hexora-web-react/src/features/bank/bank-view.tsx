@@ -222,11 +222,11 @@ function BankData({ destination }: { destination: BankDestination }) {
                       ? locale.startsWith("es")
                         ? "Gráficos"
                         : "Graphs"
-                      : t(
-                          view === "transactions"
-                            ? "bankTransactions"
-                            : "bankImports",
-                        )}
+                      : view === "imports"
+                        ? locale.startsWith("es")
+                          ? "Extractos"
+                          : "Statements"
+                        : t("bankTransactions")}
                   </button>
                 ),
               )}

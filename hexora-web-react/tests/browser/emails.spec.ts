@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { leaveAndReturn } from "./workspace-switch";
 
 async function fixture(page: Page, allowed = true) {
   await page.addInitScript(
@@ -99,8 +100,7 @@ test("mail browse, detail, cursor search, retention and tenant isolation", async
   await expect(
     page.getByRole("button", { name: /g1 INBOX invoice/ }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("tab", { name: "Emails", exact: true }).click();
+  await leaveAndReturn(page, /^Emails(?: Unsaved)?$/);
   await expect(page.getByLabel("Search emails…")).toHaveValue("invoice");
   await page.getByLabel("Business", { exact: true }).selectOption("g2");
   await expect(page.getByLabel("Business", { exact: true })).toHaveValue("g2");

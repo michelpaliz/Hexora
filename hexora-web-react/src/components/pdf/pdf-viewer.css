@@ -67,3 +67,6 @@
 
 .pdf-overflow-navigation { display: none; }
 @container (max-width: 620px) { .pdf-overflow-navigation { display: flex; } }
+/* Zoomed pages can be dragged with a mouse; touch keeps native panning. */
+.hexora-pdf-scroll[data-pannable] { cursor: grab; }
+.hexora-pdf-scroll[data-panning] { cursor: grabbing; user-select: none; }

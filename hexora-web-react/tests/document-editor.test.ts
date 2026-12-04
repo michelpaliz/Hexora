@@ -7,6 +7,7 @@ import {
   supportedDocument,
   savePath,
   documentRevision,
+  invoiceIssuanceRevision,
   reconcileInvoicePayload,
   validInvoiceTerms,
 } from "../src/features/income/document-contracts";
@@ -328,5 +329,20 @@ describe("invoice field-level save reconciliation", () => {
   it("preserves issued edit reasons and treats object key order as insignificant", () => {
     const base = { ...source(), status: "issued" as const, grouping: { mode: "none", offsetDays: 0 } };
     expect(reconcileInvoicePayload(base, { ...base, grouping: { offsetDays: 0, mode: "none" }, currentVersion: 2 }, { notes: "Correction", grouping: base.grouping, reason: "User correction" })).toEqual({ notes: "Correction", reason: "User correction" });
+  });
+});
+
+
+describe("invoice issuing preflight", () => {
+  it("ignores read-side timestamp updates and object ordering", () => {
+    const source = invoice();
+    const fresh = {...source, updatedAt: "2030-01-01", blocks: source.blocks?.map(block => Object.fromEntries(Object.entries(block).reverse()))};
+    expect(invoiceIssuanceRevision(fresh)).toBe(invoiceIssuanceRevision(source));
+  });
+  it("retains conflicts for reviewed content, scope, status and financial changes", () => {
+    const source = invoice();
+    for (const patch of [{groupId:"other"}, {clientId:"other"}, {notes:"changed"}, {status:"issued" as const}, {total:999}, {discountPercent:10}, {currentVersion:99}, {blocks:[]}]) {
+      expect(invoiceIssuanceRevision({...source, ...patch})).not.toBe(invoiceIssuanceRevision(source));
+    }
   });
 });

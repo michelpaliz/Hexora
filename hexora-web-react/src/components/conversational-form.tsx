@@ -6,6 +6,7 @@ import "./conversational-form.css";
 export type ConversationStep<T> = {
   id: string;
   question: string;
+  description?: string;
   when?: (values: T) => boolean;
   validate: (values: T) => string | undefined;
   summary: (values: T) => ReactNode;
@@ -98,11 +99,14 @@ export function ConversationalForm<T>({
   }
   return (
     <div className="conversational-form">
-      <div className="conversation-progress">
+      <div className="conversation-progress" aria-live="polite">
         <span>
           {review
             ? tr("Revisión final", "Final review")
-            : `${Math.min(index + 1, active.length)} / ${active.length}`}
+            : tr(
+                `Paso ${Math.min(index + 1, active.length)} de ${active.length}`,
+                `Step ${Math.min(index + 1, active.length)} of ${active.length}`,
+              )}
         </span>
         <Button
           type="button"
@@ -121,7 +125,7 @@ export function ConversationalForm<T>({
       </div>
       <progress
         aria-label={tr("Progreso", "Progress")}
-        value={review ? active.length : index}
+        value={review ? active.length : Math.min(index + 1, active.length)}
         max={active.length}
       />
       <form
@@ -162,6 +166,11 @@ export function ConversationalForm<T>({
                 ? tr("Configura tu grupo", "Set up your group")
                 : current.question}
           </h2>
+          {!review && !formMode && current.description && (
+            <p className="conversation-step-description">
+              {current.description}
+            </p>
+          )}
           {review ? (
             <p>
               {tr(
@@ -176,7 +185,16 @@ export function ConversationalForm<T>({
                 key={step.id}
                 data-step={step.id}
               >
-                {formMode && <h3>{step.question}</h3>}
+                {formMode && (
+                  <>
+                    <h3>{step.question}</h3>
+                    {step.description && (
+                      <p className="conversation-step-description">
+                        {step.description}
+                      </p>
+                    )}
+                  </>
+                )}
                 {step.render(values, change)}
               </section>
             ))

@@ -1,0 +1,125 @@
+import { flowSchema } from "../schema.js";
+import { viewports } from "../../config/viewports.js";
+const button = (name: string, scope?: "editor" | "detail" | "footer") => ({
+  role: "button",
+  name,
+  ...(scope ? { scope } : {}),
+});
+export const invoices = flowSchema.parse({
+  id: "invoices",
+  moduleId: "invoices",
+  name: "Invoice navigation audit",
+  enabled: true,
+  description:
+    "Inspect the register, synthetic issued invoice, preview and unsaved creation steps without saving or issuing.",
+  startRoute: "invoices",
+  environments: ["local", "staging"],
+  viewports: Object.keys(viewports),
+  risk: "read-only-with-local-editor-state",
+  requiredData: [
+    "Dedicated account with English locale and billing access",
+    "Only the configured synthetic business",
+    "Issued invoice with configured number and PDF",
+    "Draft invoice",
+    "Active synthetic client",
+  ],
+  steps: [
+    { id: "register", action: "navigate", route: "invoices" },
+    {
+      id: "register-shot",
+      action: "screenshot",
+      state: "Invoice register",
+      ready: button("Create invoice"),
+    },
+    { id: "issued", action: "click", target: button("Issued") },
+    {
+      id: "issued-shot",
+      action: "screenshot",
+      state: "Issued invoices",
+      ready: { role: "button", nameIncludes: "{{invoiceNumber}}" },
+    },
+    {
+      id: "detail",
+      action: "open-dialog",
+      target: { role: "button", nameIncludes: "{{invoiceNumber}}" },
+    },
+    {
+      id: "detail-shot",
+      action: "screenshot",
+      state: "Synthetic invoice detail",
+      ready: button("Close details", "detail"),
+    },
+    { id: "preview", action: "open-tab", target: button("Preview", "detail") },
+    {
+      id: "preview-shot",
+      action: "screenshot",
+      state: "Saved document preview",
+      ready: { component: "pdf-page", scope: "detail" },
+    },
+    { id: "summary", action: "open-tab", target: button("Summary", "detail") },
+    { id: "edit", action: "click", target: button("Edit document", "detail") },
+    {
+      id: "edit-shot",
+      action: "screenshot",
+      state: "Existing synthetic invoice editor",
+      ready: button("Previous", "editor"),
+    },
+    { id: "back-to-register", action: "navigate", route: "invoices" },
+    { id: "drafts", action: "click", target: button("Drafts") },
+    {
+      id: "drafts-shot",
+      action: "screenshot",
+      state: "Draft invoices",
+      ready: button("Create invoice"),
+    },
+    { id: "create", action: "navigate", route: "createInvoice" },
+    {
+      id: "client-shot",
+      action: "screenshot",
+      state: "Customer selection",
+      ready: { label: "Client", scope: "editor" },
+    },
+    {
+      id: "client",
+      action: "select",
+      target: { label: "Client", scope: "editor" },
+      value: "{{clientId}}",
+    },
+    { id: "dates", action: "click", target: button("Continue", "editor") },
+    {
+      id: "dates-shot",
+      action: "screenshot",
+      state: "Dates and currency",
+      ready: button("Continue", "editor"),
+    },
+    { id: "lines", action: "click", target: button("Continue", "editor") },
+    {
+      id: "expand-methods",
+      action: "click",
+      target: { component: "mobile-steps" },
+      optional: true,
+      reason: "Compact step navigation exists only at narrow widths",
+    },
+    { id: "manual", action: "click", target: { component: "manual-mode" } },
+    {
+      id: "lines-shot",
+      action: "screenshot",
+      state: "Invoice line editor",
+      ready: button("Previous", "editor"),
+    },
+    {
+      id: "concept-menu",
+      action: "open-dialog",
+      target: { label: "Concept actions 1", scope: "editor" },
+    },
+    {
+      id: "menu-shot",
+      action: "screenshot",
+      state: "Line actions menu",
+      ready: button("Duplicate", "editor"),
+    },
+    // Reload deliberately discards only this run's unsaved synthetic form state.
+    { id: "return", action: "navigate", route: "invoices" },
+    { id: "return-ready", action: "verify", target: button("Create invoice") },
+  ],
+});

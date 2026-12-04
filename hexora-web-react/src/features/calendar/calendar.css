@@ -103,7 +103,6 @@
   cursor: pointer;
 }
 .calendar-date-picker strong {
-  text-transform: capitalize;
   white-space: nowrap;
   font-size: 17px;
   color: var(--foreground);
@@ -550,9 +549,6 @@
     padding: 8px;
     font-size: 13px;
   }
-  .calendar-tabs .button svg {
-    display: none;
-  }
   .calendar-date-toolbar {
     width: 100%;
     justify-content: space-between;
@@ -572,9 +568,6 @@
   }
   .calendar-timezone {
     font-size: 10px;
-  }
-  .calendar-time-scroll {
-    max-height: 65dvh;
   }
   .calendar-form {
     grid-template-columns: minmax(0, 1fr);
@@ -893,4 +886,87 @@
 
 .calendar-event-editor::backdrop {
   background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+   Compact calendar chrome (2026-12-04): one toolbar, one date row, calendar first.
+   --------------------------------------------------------------------------- */
+.calendar-toolbar.compact-page-toolbar.toolbar { margin-bottom: 6px; }
+.calendar-toolbar .compact-toolbar-tabs { flex-wrap: nowrap; gap: 4px; }
+.calendar-tabs { flex-wrap: nowrap; padding: 2px; gap: 2px; }
+.calendar-tabs .button { gap: 6px; padding: 4px 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.calendar-tabs .button[aria-pressed="true"] { background: var(--surface); color: var(--primary); font-weight: 600; box-shadow: 0 1px 2px rgb(15 30 60 / 0.1); }
+.calendar-tabs .button,
+.calendar-tabs .button[aria-pressed="true"] { transition: background-color var(--motion-fast, 150ms) var(--motion-easing, ease-out), color var(--motion-fast, 150ms) var(--motion-easing, ease-out); }
+.calendar-toolbar .compact-toolbar-search { flex: 1 1 160px; }
+.calendar-search { width: 100%; }
+
+/* Date navigation: one row on the canvas, not a white card. */
+.calendar-date-nav { display: flex; align-items: center; gap: 4px; min-width: 0; margin: 0 0 6px; }
+.calendar-date-nav .calendar-date-picker { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; flex: 0 1 auto; min-width: 0; gap: 4px; min-height: 40px; padding: 4px 8px; border-radius: 8px; }
+.calendar-date-nav > .button { flex-shrink: 0; }
+.calendar-date-nav .calendar-date-picker:hover { background: var(--hover); }
+.calendar-date-nav .calendar-date-picker strong { overflow: hidden; text-overflow: ellipsis; font-size: 16px; font-weight: 650; }
+.calendar-date-nav .calendar-date-picker svg { flex-shrink: 0; color: var(--muted); }
+.calendar-date-nav .calendar-today-button { margin-inline-start: auto; white-space: nowrap; }
+.calendar-date-nav .calendar-today-button[aria-current] { color: var(--muted); }
+.calendar-updating { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+/* Today is filled blue; the selected date is ringed, so both stay distinguishable. */
+.calendar-day-heading[data-selected]:not([data-today]) strong { box-shadow: inset 0 0 0 2px var(--primary); color: var(--primary); }
+
+/* Subtle grid and view/period transitions. */
+.calendar-grid-scroll { animation: calendar-view-in var(--motion-normal, 180ms) var(--motion-easing, ease-out); }
+@keyframes calendar-view-in { from { opacity: 0.4; transform: translateY(4px); } }
+.calendar-event { transition: background-color var(--motion-fast, 150ms) var(--motion-easing, ease-out), box-shadow var(--motion-fast, 150ms) var(--motion-easing, ease-out); }
+
+/* Narrow containers: seven equal columns, slim hour gutter, compact headings. */
+@container (max-width: 700px) {
+  .calendar-time-grid { --cal-gutter: 34px; --cal-col-min: 0px; width: 100%; }
+  .calendar-time-gutter > span { right: 4px; font-size: 10px; }
+  .calendar-gutter-minutes { display: none; }
+  .calendar-week .calendar-day-label { gap: 2px; padding: 4px 0; }
+  .calendar-week .calendar-day-label span { font-size: 11px; font-weight: 500; }
+  .calendar-week .calendar-day-label strong { width: 28px; height: 28px; font-size: 14px; }
+  .calendar-week .calendar-weather { display: none; }
+  .calendar-week .calendar-event { padding: 2px 3px; font-size: 10px; line-height: 1.2; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: auto; }
+  .calendar-week .calendar-event > span:first-child { display: none; }
+  .calendar-grid.calendar-month { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .calendar-month .calendar-cell { min-height: 72px; padding: 2px; }
+  .calendar-month .calendar-day-label span { display: none; }
+  .calendar-month .calendar-day-label strong { width: 26px; height: 26px; font-size: 13px; }
+  .calendar-month .calendar-event { padding: 1px 3px; font-size: 10px; }
+  .calendar-month .calendar-event > span:first-child { display: none; }
+  .calendar-tabs .button svg { display: none; }
+  .calendar-tabs .button { padding: 4px 8px; }
+  .calendar-toolbar .calendar-create-label { display: none; }
+  .calendar-toolbar .calendar-create { width: var(--toolbar-control-height); padding: 0; }
+  .calendar-date-nav .calendar-week-number { display: none; }
+  .calendar-date-nav .calendar-date-picker { padding-inline: 4px; }
+  .calendar-date-nav .calendar-date-picker strong { font-size: 15px; }
+  .calendar-date-nav .calendar-today-button { padding-inline: 10px; }
+  /* Search, filters, more and create share one row; filters become an icon with a count. */
+  .calendar-toolbar .compact-toolbar-search { flex: 1 1 0; min-width: 96px; }
+  .calendar-toolbar[data-narrow] .compact-filter-trigger,
+  .calendar-toolbar .compact-filter-trigger { position: relative; width: var(--toolbar-control-height); padding: 0; font-size: 0; gap: 0; }
+  .calendar-toolbar .compact-filter-count { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 11px; font-weight: 700; }
+}
+@container (max-width: 360px) {
+  .calendar-tabs .button { padding: 4px 6px; font-size: 12px; }
+  .calendar-date-nav .calendar-date-picker strong { font-size: 14px; }
+}
+
+/* Phones/touch: the calendar fills the space left by the shell and toolbar,
+   with the time grid as the single vertical scroller (no nested page scroll). */
+@media (max-width: 1000px), (pointer: coarse) {
+  .workspace-content:has(> .calendar-workspace.calendar-fill) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  :root .workspace-content > .calendar-workspace.calendar-fill { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .calendar-fill :is(.calendar-layout, .calendar-main, .calendar-editor-layout, .calendar-editor-main, .calendar-body, .calendar-results) { display: flex; flex-direction: column; align-items: stretch; flex: 1 1 0; min-height: 0; min-width: 0; }
+  .calendar-fill .calendar-layout > .calendar-navigation { flex: 0 0 auto; }
+  .calendar-fill .calendar-grid-scroll { flex: 1 1 0; min-height: 0; max-height: none; }
+  .calendar-fill .calendar-time-scroll { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-grid-scroll { animation: none; }
+  .calendar-tabs .button, .calendar-event { transition: none; }
 }

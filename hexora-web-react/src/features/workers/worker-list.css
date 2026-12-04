@@ -1,0 +1,65 @@
+/* Workers and partners directory: compact heading, white toolbar, transparent
+   rows with subtle separators. Editor/hours styles stay in their own files. */
+.workers-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.workers-heading h1 { margin: 0; font-size: 18px; font-weight: 650; }
+.workers-heading .button { min-height: 36px; }
+
+/* Compact segmented tabs inside the toolbar */
+.workers-workspace .workers-tabs { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--input); flex-wrap: nowrap; }
+.workers-workspace .workers-tabs button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.workers-workspace .workers-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--primary); font-weight: 600; box-shadow: 0 1px 2px rgb(15 30 60 / 0.08); }
+.workers-workspace .workers-tabs span { font-variant-numeric: tabular-nums; }
+.workers-toolbar.compact-page-toolbar.toolbar { margin-bottom: 4px; }
+.workers-toolbar .compact-toolbar-filters > label { display: flex; flex-direction: row; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.workers-toolbar .compact-toolbar-filters .workers-month { width: 150px; }
+
+/* Smaller screens: icon-only filter trigger with an active-filter badge. */
+.workers-toolbar[data-narrow] .compact-filter-trigger { position: relative; width: var(--toolbar-control-height); padding: 0; font-size: 0; gap: 0; }
+.workers-toolbar[data-narrow] .compact-filter-count { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 11px; font-weight: 700; }
+
+/* Rows */
+.workers-workspace .workers-rows { margin: 0; padding: 0; list-style: none; }
+.workers-workspace .workers-rows:not(.workers-grid) > li { position: relative; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 4px 4px 8px; border-bottom: 1px solid var(--border); border-radius: 0; }
+.workers-workspace .workers-rows:not(.workers-grid) > li:hover { background: var(--hover); }
+.workers-workspace .workers-rows > li[data-selected] { background: var(--surface); box-shadow: inset 3px 0 var(--primary); }
+.workers-workspace .worker-identity { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 4px 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+/* The whole row selects the worker; rate and actions stay independent. */
+.workers-workspace .workers-rows:not(.workers-grid) .worker-identity::after { content: ""; position: absolute; inset: 0; }
+.workers-workspace .workers-rows .table-action-trigger { position: relative; z-index: 1; }
+.workers-workspace .worker-avatar { width: 36px; height: 36px; background: var(--selected-tab); color: var(--primary); font-size: 14px; }
+.workers-workspace .worker-copy { min-width: 0; display: grid; gap: 2px; }
+.workers-workspace .worker-identity strong { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.workers-workspace .worker-description { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+.workers-workspace .worker-description > span + span::before { content: "·"; margin-inline: 6px; color: var(--muted); }
+.workers-workspace .worker-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* Green is reserved for active workers; archived stays neutral. */
+.workers-workspace .worker-status { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.workers-workspace .worker-status[data-status="active"] { color: var(--status-done); }
+.workers-workspace .worker-status[data-status="active"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.workers-workspace .worker-rate { flex-shrink: 0; padding: 0; background: none; color: var(--foreground); font-size: 13px; font-weight: 500; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Footer: pagination only when needed; refresh as a secondary action. */
+.workers-workspace .workers-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 40px; margin: 0; color: var(--muted); font-size: 13px; }
+.workers-workspace .workers-footer > [role="status"] { margin-right: auto; font-variant-numeric: tabular-nums; }
+.workers-workspace .workers-pages { display: flex; align-items: center; gap: 4px; }
+
+/* Desktop editing panel without the old tab strip. */
+.workers-workspace .workers-panel > .worker-editor { padding-top: 4px; }
+
+/* Narrow layouts: dedicated full-width detail/editor view. */
+.workers-mobile-detail { display: block; }
+.workers-mobile-detail .workers-panel { outline: none; animation: workers-detail-in var(--motion-normal, 180ms) var(--motion-easing, ease-out); }
+.workers-detail-header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; min-height: 48px; margin: 0 -4px; background: var(--canvas); }
+.workers-detail-header .button { min-height: 44px; padding-inline: 8px; color: var(--primary); }
+@keyframes workers-detail-in { from { opacity: 0; transform: translateX(12px); } }
+@media (max-width: 600px) {
+  .workers-workspace .workers-rows:not(.workers-grid) > li { flex-wrap: nowrap; }
+  .workers-workspace .worker-identity { flex-basis: auto; }
+  .workers-workspace .worker-rate { font-size: 12px; }
+  .workers-heading .button { padding-inline: 10px; }
+}
+@media (pointer: coarse) {
+  .workers-workspace .workers-tabs button { min-height: 40px; }
+  .workers-workspace .workers-rows .table-action-trigger { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .workers-mobile-detail .workers-panel { animation: none; } }

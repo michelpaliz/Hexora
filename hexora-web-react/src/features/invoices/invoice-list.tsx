@@ -1,8 +1,11 @@
+import { IssueInvoiceAction } from "./issue-invoice-action";
 import { TableWorkspaceLayout } from "@/components/table-workspace-layout";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
 import { DateRangeFilter } from "@/components/date-range-filter";
 import { FinancialTableFooter } from "@/components/financial-table-footer";
 import { DataTable } from "@/components/data-table";
+import { DocumentList, type DocumentListItem } from "@/components/document-list";
+import { useMasterDetail } from "@/components/master-detail-layout";
 import { RowActions } from "@/components/row-actions";
 import {
   nextRowSelection,
@@ -383,6 +386,77 @@ export default function InvoiceList({ tools }: { tools?: ReactNode }) {
     );
     setSelectedId(additive || range ? null : id);
   }
+  // Narrow containers (phones, tablets, split windows) get document rows instead
+  // of the wide table; the same rows, pagination, selection and totals apply.
+  const { ref: bodyRef, split: wide } = useMasterDetail(900);
+  const monthLabel = (month: string) =>
+    month
+      ? new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`))
+      : t("invoiceNoDate");
+  const grouped = !columnFilters.view.sort || columnFilters.view.sort.id === "issueDate";
+  const listItems: DocumentListItem[] = table.getRowModel().rows.map(({ original: invoice }) => {
+    const number = invoice.invoiceNumber || t("draft");
+    const recurring = isRecurringInvoice(invoice);
+    const linked = invoiceLinkState(invoice) === "linked";
+    return {
+      id: invoice.id,
+      label: `${number}, ${invoice.clientName || "—"}, ${formatMoney(invoice.total, invoice.currency, locale)}`,
+      title: <>
+        <FileText size={16} aria-hidden="true" />
+        {number}
+        {recurring && <Repeat2 className="invoice-recurrence-icon" size={14} role="img" aria-label={t("invoiceFromRecurrence")} />}
+      </>,
+      subtitle: invoice.clientName || "—",
+      meta: dateLabel(invoice.issueDate),
+      amount: formatMoney(invoice.total, invoice.currency, locale),
+      group: grouped ? invoiceMonth(invoice) || "" : undefined,
+      badges: <>
+        {invoice.status === "issued" && (
+          <span className="status-badge invoice-state" data-positive={invoice.paymentStatus === "paid" || undefined}>
+            {paymentLabel(invoice)}
+          </span>
+        )}
+        {invoice.deliveryStatus === "sent" && (
+          <span className="status-badge invoice-state" data-positive>
+            <CheckCheck size={12} aria-hidden="true" />
+            {deliveryLabel(invoice)}
+          </span>
+        )}
+        {linked && (
+          <span className="status-badge invoice-state" data-linked>
+            <Link2 size={12} aria-hidden="true" />
+            {linkLabel(invoice)}
+          </span>
+        )}
+      </>,
+      actions: (
+        <RowActions name={number} sheet>
+          {(invoice.status === "draft" || invoice.status === "issued") && (
+            <DocumentAction kind="invoice" id={invoice.id} menuItem />
+          )}
+          <Button role="menuitem" variant="ghost" onClick={() => setSelectedId(invoice.id)}>
+            {t("invoiceRowActions")}
+          </Button>
+        </RowActions>
+      ),
+    };
+  });
+  const totalsSummary = (
+    <>
+      <strong>{t("filtered")}</strong>
+      {Array.from(totals.currencies, ([currency, values]) => (
+        <dl key={currency}>
+          <dt>{t("base")}</dt>
+          <dd>{formatMoney(values.subtotal.toString(), currency, locale)}</dd>
+          <dt>{t("tax")}</dt>
+          <dd>{formatMoney(values.taxTotal.toString(), currency, locale)}</dd>
+          <dt>{t("total")}</dt>
+          <dd>{formatMoney(values.total.toString(), currency, locale)}</dd>
+        </dl>
+      ))}
+      {totals.incomplete && <p>{t("missing")}</p>}
+    </>
+  );
   const activeFilterCount =
     Number(!!filters.search.trim()) +
     Number(filters.payment !== "all") +
@@ -469,7 +543,7 @@ export default function InvoiceList({ tools }: { tools?: ReactNode }) {
           columnFilters.clear();
         }}
       />
-      <div className={`invoice-body ${selected ? "with-details" : ""}`}>
+      <div ref={bodyRef} className={`invoice-body ${selected ? "with-details" : ""}`} data-layout={wide ? "table" : "list"}>
         <div className="invoice-results">
           <ColumnFilterStatus control={columnFilters} />
           {selection.ids.length > 0 && (
@@ -477,6 +551,7 @@ export default function InvoiceList({ tools }: { tools?: ReactNode }) {
               <span>
                 {selection.ids.length} {t("invoiceRowsSelected")}
               </span>
+              {statusFilter === "draft" && <IssueInvoiceAction id={selection.ids.length === 1 ? selection.ids[0] : undefined}/>}
               <Button
                 variant="ghost"
                 onClick={() => {
@@ -502,6 +577,28 @@ export default function InvoiceList({ tools }: { tools?: ReactNode }) {
             </State>
           ) : columnFilters.source.length === 0 ? (
             <State>{t("empty")}</State>
+          ) : !wide ? (
+            filtered.length ? (
+              <DocumentList
+                label={t("invoices")}
+                items={listItems}
+                selectedIds={selection.ids}
+                groupLabel={monthLabel}
+                onOpen={(id, event) => selectRow(event, id)}
+                onToggle={
+                  statusFilter === "draft"
+                    ? (id) => {
+                        setSelection((current) => nextRowSelection(current, filtered.map((invoice) => invoice.id), id, { additive: true, range: false }));
+                        setSelectedId(null);
+                      }
+                    : undefined
+                }
+                toggleLabel={(item) => `${locale === "es" ? "Seleccionar" : "Select"}: ${item.label}`}
+                summary={totalsSummary}
+              />
+            ) : (
+              <State>{t("empty")}</State>
+            )
           ) : (
             <div className="table-scroll">
               <DataTable>

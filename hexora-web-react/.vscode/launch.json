@@ -3,7 +3,7 @@
     "configurations": [
         {
             "name": "Hexora React (Chrome debug)",
-            "type": "chrome",
+            "type": "pwa-chrome",
             "request": "launch",
             "url": "http://127.0.0.1:5173/hexora-react/",
             "webRoot": "${workspaceFolder}",

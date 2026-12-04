@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { expandBarActions } from "./workspace-switch";
 
 test("quick preferences preserve the tree and persist bar, appearance and language with recoverable errors", async ({ page }) => {
   let preferences: Record<string, unknown> = { locale: "en", themeMode: "light", navigationDisplayMode: "iconsAndText", navigationLayout: "split" };
@@ -27,6 +28,7 @@ test("quick preferences preserve the tree and persist bar, appearance and langua
   await page.getByLabel("Password", { exact: true }).fill("password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("button", { name: "One", exact: true }).click();
+  await expandBarActions(page);
   await page.getByRole("button", { name: "Quick preferences", exact: true }).click();
   const panel = page.locator(".quick-popover");
   await expect(panel).toHaveAttribute("role", "dialog");

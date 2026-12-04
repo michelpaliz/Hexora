@@ -62,6 +62,9 @@ test("workers search beyond page one, retain filters and isolate businesses", as
   await expect(
     page.locator(".worker-editor").getByRole("textbox", { name: "Notes", exact: true }),
   ).toHaveValue("g1 notes");
+  // Narrow layouts open details full-width; Back restores the list.
+  const back = page.locator(".workers-detail-header").getByRole("button");
+  if (await back.isVisible()) await back.click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "g1 active worker 16", exact: true }),

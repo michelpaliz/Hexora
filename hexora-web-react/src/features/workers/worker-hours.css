@@ -115,6 +115,7 @@
 .hours-month-button svg { flex-shrink: 0; }
 .hours-month-button[aria-current] { color: var(--primary); font-weight: 600; }
 .hours-month-button:focus-visible { outline: 2px solid var(--primary); border-radius: var(--radius); }
+.hours-month-table tbody tr { cursor: pointer; }
 .hours-month-table td[data-numeric] { white-space: nowrap; }
 .hours-month-error { color: var(--muted); font-size: 13px; }
 .hours-mobile-month { display: none; }

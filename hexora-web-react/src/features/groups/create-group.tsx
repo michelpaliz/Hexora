@@ -150,6 +150,10 @@ export default function CreateGroup({
         "¿Cómo quieres llamar a tu grupo?",
         "What would you like to call your group?",
       ),
+      description: tr(
+        "Usa un nombre fácil de reconocer. Podrás completar el resto de la configuración a continuación.",
+        "Choose a name that is easy to recognize. You can complete the rest of the setup below.",
+      ),
       validate: required(["name"]),
       summary: (v) => v.name,
       render: (v, c) =>
@@ -160,6 +164,10 @@ export default function CreateGroup({
       question: tr(
         "¿A qué se dedica tu negocio?",
         "What does your business do?",
+      ),
+      description: tr(
+        "Esto nos ayuda a adaptar algunas opciones y textos de tu espacio de trabajo.",
+        "This helps us tailor some options and wording in your workspace.",
       ),
       validate: (v) =>
         v.sector && !sectors.some((s) => s[0] === v.sector)
@@ -189,6 +197,10 @@ export default function CreateGroup({
       id: "activities",
       when: (v) => !!v.sector,
       question: tr("¿Qué servicios ofreces?", "Which services do you offer?"),
+      description: tr(
+        "Escribe los servicios principales separados por comas. Este dato es opcional.",
+        "Enter your main services separated by commas. This is optional.",
+      ),
       validate: (v) => {
         const a = v.activities
           .split(",")
@@ -220,6 +232,10 @@ export default function CreateGroup({
         "¿Quieres añadir una descripción?",
         "Would you like to add a description?",
       ),
+      description: tr(
+        "Añade una breve presentación para que tu equipo entienda el propósito del grupo.",
+        "Add a short introduction so your team understands the purpose of this group.",
+      ),
       validate: (v) =>
         v.description.length > 4000
           ? tr("Máximo 4000 caracteres.", "Use up to 4000 characters.")
@@ -242,6 +258,10 @@ export default function CreateGroup({
       question: tr(
         "¿Cuáles son tus datos fiscales?",
         "What are your legal details?",
+      ),
+      description: tr(
+        "Los usaremos en tus facturas y documentos. Comprueba que coincidan con tus datos oficiales.",
+        "We will use these details on invoices and documents. Make sure they match your official records.",
       ),
       validate: required(["legalName", "taxId"]),
       summary: (v) => `${v.legalName}\n${v.taxId}`,
@@ -278,6 +298,10 @@ export default function CreateGroup({
       question: tr(
         "¿En qué país está tu negocio?",
         "Which country is your business in?",
+      ),
+      description: tr(
+        "El país determina parte del formato de la dirección y de tus documentos.",
+        "The country determines parts of your address and document formats.",
       ),
       validate: required(["addressCountry"]),
       summary: (v) => v.addressCountry,
@@ -319,6 +343,10 @@ export default function CreateGroup({
         "¿Cuál es la dirección fiscal?",
         "What is your billing address?",
       ),
+      description: tr(
+        "Introduce la dirección asociada a tu actividad fiscal.",
+        "Enter the address associated with your business registration.",
+      ),
       validate: required(["addressStreet", "addressCity", "addressPostalCode"]),
       summary: (v) =>
         `${v.addressStreet}\n${v.addressPostalCode} ${v.addressCity} ${v.addressProvince}`,
@@ -358,6 +386,10 @@ export default function CreateGroup({
         "¿Cómo pueden contactar con tu negocio?",
         "How can people contact your business?",
       ),
+      description: tr(
+        "Estos datos son opcionales, pero facilitan que clientes y proveedores se pongan en contacto contigo.",
+        "These details are optional, but make it easier for customers and suppliers to contact you.",
+      ),
       validate: (v) =>
         v.email && !z.email().safeParse(v.email.trim()).success
           ? tr("Introduce un correo válido.", "Enter a valid email address.")
@@ -382,6 +414,10 @@ export default function CreateGroup({
       question: tr(
         "¿Qué valores usarán tus facturas?",
         "Which defaults should invoices use?",
+      ),
+      description: tr(
+        "Serán los valores iniciales al crear una factura. Podrás cambiarlos en cada documento.",
+        "These will be the starting values for new invoices. You can change them on each document.",
       ),
       validate: () => undefined,
       summary: (v) =>
@@ -439,6 +475,10 @@ export default function CreateGroup({
       question: tr(
         "¿Quieres añadir un logotipo?",
         "Would you like to add a logo?",
+      ),
+      description: tr(
+        "El logotipo aparecerá en tus documentos. Puedes añadirlo ahora o hacerlo más tarde.",
+        "Your logo will appear on your documents. You can add it now or later.",
       ),
       validate: () =>
         picking
@@ -504,6 +544,10 @@ export default function CreateGroup({
       question: tr(
         "¿Quieres invitar a tu equipo?",
         "Would you like to invite your team?",
+      ),
+      description: tr(
+        "Añade personas ahora o continúa sin invitaciones. Podrás gestionarlas después.",
+        "Invite people now or continue without invitations. You can manage them later.",
       ),
       validate: (v) =>
         validInvitations(v)

@@ -17,6 +17,8 @@ export const businessSchema = identity.safeExtend({
   userRoles: z.record(z.string(), z.string()).nullish(),
   name: id,
   description: z.string().nullish(),
+  /** Existing free-text group field (required at creation); display only. */
+  businessType: z.string().nullish(),
   photoUrl: z.string().nullish(),
   subscription: z.unknown().optional(),
   features: z.object({ premiumBanking: z.boolean().optional(), premiumRoutes: z.boolean().optional(), premiumEmail: z.boolean().optional(), premiumAiChat: z.boolean().optional() }).nullish(),

@@ -36,15 +36,19 @@ export function RowActions({
   children,
   name,
   triggerContent,
+  sheet = false,
 }: {
   children: ReactNode;
   name: string;
   triggerContent?: ReactNode;
+  /** Opt-in: on phone widths the menu opens as a bottom sheet. */
+  sheet?: boolean;
 }) {
   const { locale } = useLocale();
   const label = locale === "es" ? "Más acciones" : "More actions";
   const menuId = useId();
   const [open, setOpen] = useState(false);
+  const [asSheet, setAsSheet] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const close = (focus = false) => {
@@ -54,7 +58,7 @@ export function RowActions({
   useLayoutEffect(() => {
     if (!open || !trigger.current || !menu.current) return;
     const position = () => {
-      if (!trigger.current || !menu.current) return;
+      if (!trigger.current || !menu.current || asSheet) return;
       const anchor = trigger.current.getBoundingClientRect(),
         box = menu.current.getBoundingClientRect();
       menu.current.style.left = `${Math.max(8, Math.min(anchor.right - box.width, innerWidth - box.width - 8))}px`;
@@ -70,7 +74,7 @@ export function RowActions({
       window.removeEventListener("resize", position);
       document.removeEventListener("scroll", position, true);
     };
-  }, [open]);
+  }, [open, asSheet]);
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {
@@ -102,17 +106,24 @@ export function RowActions({
         }}
         onClick={(event) => {
           event.stopPropagation();
+          if (!open) setAsSheet(sheet && matchMedia("(max-width: 700px)").matches);
           setOpen(!open);
         }}
       >
         {triggerContent}
       </Trigger>
       {open &&
+        asSheet &&
+        createPortal(
+          <div className="row-actions-backdrop" aria-hidden="true" />,
+          trigger.current?.closest("dialog") ?? document.body,
+        )}
+      {open &&
         createPortal(
           <div
             id={menuId}
             ref={menu}
-            className="table-context-menu"
+            className={`table-context-menu${asSheet ? " row-actions-sheet" : ""}`}
             role="menu"
             aria-label={triggerContent ? name : `${label}: ${name}`}
             onClick={(event) => {
@@ -154,6 +165,7 @@ export function RowActions({
               }
             }}
           >
+            {asSheet && <p className="row-actions-sheet-title">{name}</p>}
             {children}
           </div>,
           // Keep the menu in the modal top layer and outside the inert background.

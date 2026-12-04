@@ -71,6 +71,10 @@ export function WorkerHoursOverview({
     new Intl.DateTimeFormat(locale, { month: "long" }).format(
       new Date(`${value}-01T12:00:00`),
     );
+  const selectMonth = (value: string) => {
+    onMonth(value);
+    setShowMonths(false);
+  };
   const changeYear = (delta: number) =>
     onMonth(`${year + delta}-${month.slice(5)}`);
   return (
@@ -149,14 +153,15 @@ export function WorkerHoursOverview({
             </thead>
             <tbody>
               {months.map((value, i) => (
-                <tr key={value} data-selected={value === month || undefined}>
+                <tr key={value} data-selected={value === month || undefined} onClick={() => selectMonth(value)}>
                   <td>
                     <button
                       className="hours-month-button"
                       aria-current={value === month ? "date" : undefined}
-                      onClick={() => {
-                        onMonth(value);
-                        setShowMonths(false);
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        selectMonth(value);
                       }}
                     >
                       <CalendarDays size={16} aria-hidden="true" />

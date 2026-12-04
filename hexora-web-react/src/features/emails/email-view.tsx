@@ -1,6 +1,6 @@
 import { confirmMessage } from "@/components/confirmation";
 import { CompactPageToolbar } from "@/components/compact-page-toolbar";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Archive,
@@ -16,7 +16,14 @@ import {
   Download,
   ArrowLeft,
   X,
+  Info,
+  Settings,
+  Star,
+  UserCog,
+  FileText,
 } from "lucide-react";
+import { RowActions } from "@/components/row-actions";
+import { useMobileNavigation } from "@/components/mobile-navigation";
 import { z } from "zod";
 import { ApiError } from "@/services/api";
 import { useWorkspace } from "@/stores/workspace";
@@ -34,6 +41,13 @@ import {
 } from "./mail-presentation";
 import { MailHtml } from "./mail-html";
 import "./mail.css";
+/**
+ * Inbox scroll positions per user/business scope. Presentation state only: it
+ * lets the mailbox reopen where the user left it after composing or settings.
+ */
+const inboxScroll = new Map<string, { list: number; page: number }>();
+const scrollHost = (node: Element | null) =>
+  (node?.closest(".workspace-content") as HTMLElement | null) ?? null;
 const folders = [
   ["INBOX", "mailInbox"],
   ["Sent", "mailSent"],
@@ -42,6 +56,7 @@ const folders = [
   ["Spam", "mailSpam"],
 ] as const;
 export default function EmailView() {
+  const mobile = useMobileNavigation();
   const m = useMailDraft("actions"),
     compose = useMailDraft("compose"),
     { t, text } = m;
@@ -54,6 +69,9 @@ export default function EmailView() {
   const [downloadError, setDownloadError] = useState(false),
     [downloading, setDownloading] = useState("");
   const download = useRef<AbortController | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const consoleRef = useRef<HTMLDivElement>(null);
+  const restored = useRef(false);
   useEffect(() => () => download.current?.abort(), []);
   useEffect(() => {
     const timer = setTimeout(() => setSearch(filters.search.trim()), 250);
@@ -100,6 +118,45 @@ export default function EmailView() {
         m.groupId,
         filters.selected,
       ),
+  });
+  // Remember the inbox position as the user scrolls (list on desktop, page on
+  // touch/narrow layouts); restore it once rows render again.
+  useEffect(() => {
+    if (panel !== "mail") return;
+    const host = scrollHost(consoleRef.current);
+    const save = () =>
+      inboxScroll.set(m.scope, {
+        list: list.current?.scrollTop ?? inboxScroll.get(m.scope)?.list ?? 0,
+        page: host && host.scrollHeight > host.clientHeight ? host.scrollTop : window.scrollY,
+      });
+    const target: EventTarget = host ?? window;
+    target.addEventListener("scroll", save, { passive: true });
+    if (host) window.addEventListener("scroll", save, { passive: true });
+    const node = list.current;
+    node?.addEventListener("scroll", save, { passive: true });
+    return () => {
+      target.removeEventListener("scroll", save);
+      window.removeEventListener("scroll", save);
+      node?.removeEventListener("scroll", save);
+      restored.current = false;
+    };
+  }, [panel, m.scope, threads.isSuccess]);
+  useLayoutEffect(() => {
+    if (
+      panel !== "mail" ||
+      restored.current ||
+      !threads.isSuccess ||
+      !list.current
+    )
+      return;
+    restored.current = true;
+    const saved = inboxScroll.get(m.scope);
+    if (!saved) return;
+    list.current.scrollTop = saved.list;
+    const host = scrollHost(consoleRef.current);
+    if (host && host.scrollHeight > host.clientHeight)
+      host.scrollTop = saved.page;
+    else window.scrollTo({ top: saved.page });
   });
   const messages = detail.isSuccess ? detail.data : [],
     latest = messages.at(-1);
@@ -159,10 +216,13 @@ export default function EmailView() {
     if (!targets.length) return;
     if (
       ["archive", "trash", "spam"].includes(action) &&
-      !(await confirmMessage(text(
+      !(await confirmMessage(
+        text(
           "Move the selected message? The other messages in the conversation stay in their folders.",
           "¿Mover el mensaje seleccionado? Los otros mensajes de la conversación permanecen en sus carpetas.",
-        ), "continue"))
+        ),
+        "continue",
+      ))
     )
       return;
     await m.run(async () => {
@@ -204,46 +264,68 @@ export default function EmailView() {
     }
   }
   const busy = m.draft?.busy || m.draft?.uncertain;
+  const composeLabel = text(
+    compose.draft?.dirty ? "Resume draft" : "Compose",
+    compose.draft?.dirty ? "Continuar borrador" : "Redactar",
+  );
+  const panelLabel = (p: string) =>
+    p === "mail"
+      ? text("Mailbox", "Buzón")
+      : p === "account"
+        ? text("Email account", "Cuenta de correo")
+        : p === "footers"
+          ? text("Signatures", "Firmas")
+          : text("Templates", "Plantillas");
+  const sectionTabs = (
+    <div className="section-tabs mail-tabs">
+      {(["mail", "account", "footers", "templates"] as const).map((p) => (
+        <button
+          key={p}
+          aria-pressed={panel === p}
+          onClick={() => update({ panel: p })}
+        >
+          {panelLabel(p)}
+        </button>
+      ))}
+    </div>
+  );
+  // Rows show the time for today's mail and a short date otherwise.
+  const rowDate = (value?: string | null) => {
+    if (!value || !Number.isFinite(Date.parse(value))) return "—";
+    const d = new Date(value);
+    return d.toDateString() === new Date().toDateString()
+      ? new Intl.DateTimeFormat(m.locale, {
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(d)
+      : new Intl.DateTimeFormat(m.locale, {
+          day: "numeric",
+          month: "short",
+        }).format(d);
+  };
   return (
     <section className="workspace-fill mail-workspace">
-      {panel !== "compose" && (
-        <>
-          <div className="page-heading">
-            <h1>{t("emails")}</h1>
-            {panel !== "mail" && (
-              <Button onClick={() => start()}>
-                <PenLine size={17} />
-                {text(
-                  compose.draft?.dirty ? "Resume draft" : "Compose",
-                  compose.draft?.dirty ? "Continuar borrador" : "Redactar",
-                )}
+      <h1 className="sr-only">{t("emails")}</h1>
+      {panel !== "compose" && panel !== "mail" && (
+        <Toolbar className="mail-navigation">
+          {mobile ? (
+            <>
+              <Button variant="ghost" onClick={() => update({ panel: "mail" })}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                {text("Mailbox", "Buzón")}
               </Button>
-            )}
-          </div>
-          {panel !== "mail" && (
-            <Toolbar className="mail-navigation">
-              <div className="section-tabs">
-                {(["mail", "account", "footers", "templates"] as const).map(
-                  (p) => (
-                    <button
-                      key={p}
-                      aria-pressed={panel === p}
-                      onClick={() => update({ panel: p })}
-                    >
-                      {p === "mail"
-                        ? text("Mailbox", "Buzón")
-                        : p === "account"
-                          ? text("Email account", "Cuenta de correo")
-                          : p === "footers"
-                            ? text("Signatures", "Firmas")
-                            : text("Templates", "Plantillas")}
-                    </button>
-                  ),
-                )}
-              </div>
-            </Toolbar>
+              <strong className="mail-navigation-title">
+                {panelLabel(panel)}
+              </strong>
+            </>
+          ) : (
+            sectionTabs
           )}
-        </>
+          <Button className="mail-navigation-compose" onClick={() => start()}>
+            <PenLine size={17} aria-hidden="true" />
+            {composeLabel}
+          </Button>
+        </Toolbar>
       )}
       {panel === "compose" ? (
         <MailCompose />
@@ -257,29 +339,7 @@ export default function EmailView() {
             activeFilterCount={
               Number(!!filters.search) + Number(filters.folder !== "INBOX")
             }
-            tabs={
-              <>
-                <div className="section-tabs">
-                  {(["mail", "account", "footers", "templates"] as const).map(
-                    (p) => (
-                      <button
-                        key={p}
-                        aria-pressed={panel === p}
-                        onClick={() => update({ panel: p })}
-                      >
-                        {p === "mail"
-                          ? text("Mailbox", "Buzón")
-                          : p === "account"
-                            ? text("Email account", "Cuenta de correo")
-                            : p === "footers"
-                              ? text("Signatures", "Firmas")
-                              : text("Templates", "Plantillas")}
-                      </button>
-                    ),
-                  )}
-                </div>
-              </>
-            }
+            tabs={mobile ? undefined : sectionTabs}
             search={
               <>
                 <label className="search">
@@ -338,44 +398,76 @@ export default function EmailView() {
             }
             actions={
               <>
-                <Button
-                  variant="ghost"
-                  title={t("refresh")}
-                  aria-label={t("refresh")}
-                  disabled={
-                    threads.isFetching || waiting || short || m.draft?.busy
-                  }
-                  onClick={() => {
-                    m.reset();
-                    void threads.refetch();
-                    if (filters.selected) void detail.refetch();
-                  }}
-                >
-                  <RefreshCw size={18} />
-                </Button>
+                {mobile && (
+                  <RowActions
+                    sheet
+                    name={text("Email settings", "Ajustes de correo")}
+                    triggerContent={<Settings size={18} aria-hidden="true" />}
+                  >
+                    {(["account", "footers", "templates"] as const).map((p) => {
+                      const Icon =
+                        p === "account"
+                          ? UserCog
+                          : p === "footers"
+                            ? PenLine
+                            : FileText;
+                      return (
+                        <Button
+                          key={p}
+                          role="menuitem"
+                          variant="ghost"
+                          onClick={() => update({ panel: p })}
+                        >
+                          <Icon size={17} aria-hidden="true" />
+                          {panelLabel(p)}
+                        </Button>
+                      );
+                    })}
+                  </RowActions>
+                )}
+                <RowActions name={text("Email", "Correo")} sheet>
+                  <Button
+                    role="menuitem"
+                    variant="ghost"
+                    disabled={
+                      threads.isFetching || waiting || short || m.draft?.busy
+                    }
+                    onClick={() => {
+                      m.reset();
+                      void threads.refetch();
+                      if (filters.selected) void detail.refetch();
+                    }}
+                  >
+                    <RefreshCw size={17} aria-hidden="true" />
+                    {t("refresh")}
+                  </Button>
+                </RowActions>
               </>
             }
             primary={
-              <>
+              mobile ? undefined : (
                 <Button onClick={() => start()}>
-                  <PenLine size={17} />
-                  {text(
-                    compose.draft?.dirty ? "Resume draft" : "Compose",
-                    compose.draft?.dirty ? "Continuar borrador" : "Redactar",
-                  )}
+                  <PenLine size={17} aria-hidden="true" />
+                  {composeLabel}
                 </Button>
-              </>
+              )
             }
           />
           {m.draft?.message && <p role="status">{m.draft.message}</p>}
           <div
+            ref={consoleRef}
             className="mail-console"
             data-selected={!!filters.selected || undefined}
           >
             <div className="mail-conversations">
-              <div className="section-tabs">
+              <div
+                className="mail-filter-segments"
+                role="group"
+                aria-label={text("Show", "Mostrar")}
+              >
                 {(["all", "unread", "important"] as const).map((v) => (
                   <button
+                    type="button"
                     key={v}
                     aria-pressed={view === v}
                     onClick={() => update({ view: v })}
@@ -398,7 +490,8 @@ export default function EmailView() {
                   </button>
                 ))}
               </div>
-              <small>
+              <small className="mail-page-hint">
+                <Info size={12} aria-hidden="true" />
                 {text(
                   "Counts and filters apply to this page.",
                   "Recuentos y filtros de esta página.",
@@ -418,7 +511,7 @@ export default function EmailView() {
               ) : !shown.length ? (
                 <State>{t("mailEmpty")}</State>
               ) : (
-                <ul className="mail-list">
+                <ul className="mail-list" ref={list}>
                   {shown.map((thread) => (
                     <li key={thread.threadKey}>
                       <button
@@ -439,25 +532,38 @@ export default function EmailView() {
                               {thread.participants.map(senderName).join(", ") ||
                                 "—"}
                             </strong>
-                            <time>{date(thread.latestDate)}</time>
+                            {thread.messageCount > 1 && (
+                              <span
+                                className="mail-row-count"
+                                aria-label={`${thread.messageCount} ${text("messages", "mensajes")}`}
+                              >
+                                {thread.messageCount}
+                              </span>
+                            )}
+                            <time dateTime={thread.latestDate || undefined}>
+                              {rowDate(thread.latestDate)}
+                            </time>
                           </span>
                           <span className="mail-row-subject">
                             {thread.unreadCount > 0 && (
                               <span
                                 className="mail-unread"
                                 aria-label={t("mailUnread")}
-                              >
-                                ●{" "}
-                              </span>
+                              />
                             )}
-                            {thread.subject || t("mailNoSubject")}
+                            <span className="mail-row-subject-text">
+                              {thread.subject || t("mailNoSubject")}
+                            </span>
+                            {thread.important && (
+                              <Star
+                                className="mail-row-important"
+                                size={14}
+                                fill="currentColor"
+                                role="img"
+                                aria-label={text("Important", "Importante")}
+                              />
+                            )}
                           </span>
-                          <small>
-                            {thread.messageCount}{" "}
-                            {thread.messageCount === 1
-                              ? text("message", "mensaje")
-                              : text("messages", "mensajes")}
-                          </small>
                         </span>
                       </button>
                     </li>
@@ -719,6 +825,12 @@ export default function EmailView() {
               )}
             </div>
           </div>
+          {mobile && (
+            <Button className="mail-compose-fab" onClick={() => start()}>
+              <PenLine size={18} aria-hidden="true" />
+              {composeLabel}
+            </Button>
+          )}
         </>
       )}
     </section>

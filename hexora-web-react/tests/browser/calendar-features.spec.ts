@@ -1,6 +1,18 @@
 import { answerConfirmation, autoConfirm, stopAutoConfirm } from "./confirmation-test";
 import {openToolbarFilters,closeToolbarFilters} from "./toolbar-helpers";
 import { test, expect, type Page } from "@playwright/test";
+
+/** Secondary calendar actions (refresh, new task, advanced tools) live in one menu. */
+async function calendarMenu(page: Page, item: string) {
+  await page.getByRole("button", { name: /^(More actions|Más acciones): (Calendar|Calendario)$/ }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+}
+/** Task views keep a primary "New task" button; other views offer it in the menu. */
+async function newTask(page: Page) {
+  const primary = page.getByRole("button", { name: "New task", exact: true });
+  if (await primary.isVisible()) await primary.click();
+  else await calendarMenu(page, "New task");
+}
 const event = {
   id: "e1",
   groupId: "g1",
@@ -368,7 +380,7 @@ test("event failures retain draft and drafts survive switching calendar views", 
   await page.route("**/api/events/tasks", (route) =>
     route.fulfill({ status: 500, json: { message: "Failure" } }),
   );
-  await page.getByRole("button", { name: "New task", exact: true }).click();
+  await newTask(page);
   await page.getByLabel("Title", { exact: true }).fill("Keep this draft");
   await page
     .getByRole("button", { name: "Review and save", exact: true })
@@ -413,7 +425,7 @@ test("recurring occurrences edit the parent series and delete only after confirm
       },
     }),
   );
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await calendarMenu(page, "Refresh");
   await page.getByRole("button", { name: /Window cleaning/ }).click();
   await page.getByRole("button", { name: "Edit series", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue(
@@ -448,10 +460,10 @@ test("all agenda pages are loaded and business changes clear drafts and details"
       },
     });
   });
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await calendarMenu(page, "Refresh");
   await expect(page.getByRole("button", { name: /Second page/ })).toBeVisible();
   expect(pages).toBe(2);
-  await page.getByRole("button", { name: "New task", exact: true }).click();
+  await newTask(page);
   await page.getByLabel("Title", { exact: true }).fill("Private draft");
   await autoConfirm(page);
   await page
@@ -572,7 +584,7 @@ test("required photos are uploaded without auth headers to storage before comple
       },
     });
   });
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await calendarMenu(page, "Refresh");
   await page.getByRole("button", { name: /Window cleaning/ }).click();
   await expect(
     page.getByRole("button", { name: "Mark done", exact: true }),
@@ -645,7 +657,7 @@ test("week uses a shared time gutter, a current-time marker and full width until
     .evaluate((n) => parseFloat((n as HTMLElement).style.top));
   expect(after - before).toBeCloseTo(1.25);
   await page
-    .locator(".compact-toolbar-actions")
+    .locator(".calendar-date-nav")
     .getByRole("button", { name: "Next", exact: true })
     .click();
   await expect(page.getByLabel("Selected date", { exact: true })).toHaveValue(
@@ -701,7 +713,7 @@ test("calendar filters combine search, member selection, completed and upcoming 
       },
     }),
   );
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await calendarMenu(page, "Refresh");
   await expect(page.getByRole("button", { name: /Other team/ })).toBeVisible();
   await openToolbarFilters(page);
   await page.getByRole("button", { name: "Test owner", exact: true }).click();
@@ -784,9 +796,9 @@ test("all-day events align above equal-width timed columns without duplicate hou
       },
     }),
   );
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await calendarMenu(page, "Refresh");
   await page.getByRole("button", { name: "Week", exact: true }).click();
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await calendarMenu(page, "Refresh");
   await expect(page.locator(".calendar-all-day")).toHaveCount(7);
   await expect(
     page
@@ -856,7 +868,7 @@ test("failed agenda requests recover without showing stale details", async ({
   await page.route("**/api/agenda/work?**", (route) =>
     route.fulfill({ status: 403, json: {} }),
   );
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await calendarMenu(page, "Refresh");
   await expect(page.locator(".calendar-results [role=alert]")).toBeVisible({
     timeout: 15000,
   });

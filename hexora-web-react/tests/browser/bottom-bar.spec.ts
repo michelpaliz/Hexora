@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { expandBarActions } from "./workspace-switch";
 
 test("workspace bottom bar preserves business scope and provides responsive controls", async ({
   page,
@@ -66,6 +67,7 @@ test("workspace bottom bar preserves business scope and provides responsive cont
   await expect(
     bar.getByRole("combobox", { name: "Business", exact: true }),
   ).toHaveValue("b1");
+  await expandBarActions(page);
   await bar
     .getByRole("button", { name: "Quick preferences", exact: true })
     .click();
@@ -99,11 +101,13 @@ test("workspace bottom bar preserves business scope and provides responsive cont
   await page.screenshot({path: `/tmp/hexora-bottom-bar-${test.info().project.name}.png`});
   await bar.getByRole("button", {name: "Notifications", exact: true}).click();
   await expect(page.getByRole("heading", {name: "Notifications", exact: true})).toBeVisible();
-  await bar
-    .getByRole("button", { name: "Back to businesses", exact: true })
-    .click();
+  // Phones return through the secondary row; desktop through the brand logo.
+  if (await bar.locator(".bar-more-toggle").isVisible()) {
+    if ((await bar.locator(".bar-more-toggle").getAttribute("aria-expanded")) !== "true") await bar.locator(".bar-more-toggle").click();
+    await bar.getByRole("button", { name: "Back to businesses", exact: true }).click();
+  } else await bar.getByRole("button", { name: "Businesses", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Select a business", exact: true }),
+    page.getByRole("heading", { name: "Your businesses", exact: true }),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });

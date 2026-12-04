@@ -198,16 +198,6 @@ section:has(> .compact-page-toolbar) > .page-heading h1 {
   max-width: none;
   width: 100%;
 }
-@container (max-width:1200px) {
-  .compact-toolbar-tabs .calendar-tabs .toolbar-action-label {
-    display: none;
-  }
-  .compact-toolbar-tabs .calendar-tabs .button {
-    width: var(--toolbar-control-height);
-    padding: 0;
-    justify-content: center;
-  }
-}
 
 .compact-page-toolbar[data-filtered] > .icon-button {
   color: var(--primary);

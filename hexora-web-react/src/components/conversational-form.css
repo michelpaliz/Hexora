@@ -52,10 +52,36 @@
   flex-wrap: wrap;
   justify-content: space-between;
 }
+.conversation-progress {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.conversation-progress .button {
+  color: var(--primary);
+  font-weight: 600;
+}
 .conversational-form progress {
   width: 100%;
-  height: 5px;
+  height: 7px;
   accent-color: var(--primary);
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--border);
+}
+.conversational-form progress::-webkit-progress-bar {
+  background: var(--border);
+  border-radius: 999px;
+}
+.conversational-form progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 999px;
+}
+.conversation-step-description {
+  margin: -8px 0 16px;
+  color: var(--muted);
+  line-height: 1.5;
 }
 .conversation-answers {
   list-style: none;
@@ -94,6 +120,13 @@
   border-radius: var(--radius);
   margin-bottom: 16px;
   animation: conversation-appear var(--motion-screen) var(--motion-ease-enter);
+}
+.conversation-input h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.conversation-input h3 + .conversation-step-description {
+  margin-top: 0;
 }
 .conversation-input label {
   display: grid;
@@ -146,6 +179,16 @@
   border-bottom: 1px solid var(--border);
   padding-block: 8px;
 }
+.conversation-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 20px -16px -16px;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--canvas) 94%, transparent);
+  border-top: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+}
 @keyframes conversation-appear {
   from {
     opacity: 0;
@@ -182,5 +225,8 @@
   .conversation-fields,
   .conversation-cards {
     grid-template-columns: 1fr;
+  }
+  .conversation-actions {
+    margin-inline: -16px;
   }
 }

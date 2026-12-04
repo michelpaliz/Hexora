@@ -1,0 +1,34 @@
+/* Responsive document register rows (narrow containers). Canvas background;
+   only the selected row and the totals summary paint a white surface. */
+.document-list { min-width: 0; }
+.document-list > ul { margin: 0; padding: 0; list-style: none; }
+.document-list-group { position: sticky; top: 0; z-index: 1; margin: 0; padding: 10px 8px 4px; background: var(--canvas); color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.document-list-row { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; border-bottom: 1px solid var(--border); transition: background-color var(--motion-fast, 150ms) var(--motion-easing, ease-out), box-shadow var(--motion-fast, 150ms) var(--motion-easing, ease-out); }
+.document-list-row:hover { background: var(--hover); }
+.document-list-row[data-selected] { background: var(--surface); box-shadow: inset 3px 0 var(--primary); }
+.document-list-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 4px 10px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+/* The whole row opens the document; actions stay independent above it. */
+.document-list-open::after { content: ""; position: absolute; inset: 0; }
+.document-list-check { position: relative; z-index: 1; display: grid; place-items: center; flex-shrink: 0; width: 44px; min-height: 44px; margin-inline-end: -8px; cursor: pointer; }
+.document-list-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+.document-list-actions { position: relative; z-index: 1; flex-shrink: 0; padding-inline-end: 4px; }
+.document-list-actions .table-action-trigger { min-width: 44px; min-height: 44px; }
+.document-list-main { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.document-list-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.document-list-title svg { flex-shrink: 0; color: var(--muted); }
+.document-list-subtitle { min-width: 0; color: var(--foreground); font-size: 13px; overflow-wrap: anywhere; }
+.document-list-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; color: var(--muted); font-size: 12px; }
+.document-list-meta .status-badge { padding: 1px 8px; font-size: 11px; }
+.document-list-amount { flex-shrink: 0; align-self: flex-start; padding-top: 1px; font-size: 14px; font-weight: 600; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.document-list-open:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 6px; }
+.document-list-summary { display: grid; gap: 6px; margin-top: 12px; padding: 12px; background: var(--surface); border-radius: var(--radius); font-size: 13px; }
+.document-list-summary dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0; }
+.document-list-summary dt { color: var(--muted); }
+.document-list-summary dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.document-list-summary dd:last-of-type { font-weight: 700; }
+.document-list-summary p { margin: 0; color: var(--muted); font-size: 12px; }
+@media (max-width: 360px) {
+  .document-list-open { gap: 8px; padding-inline-start: 6px; }
+  .document-list-amount { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .document-list-row { transition: none; } }

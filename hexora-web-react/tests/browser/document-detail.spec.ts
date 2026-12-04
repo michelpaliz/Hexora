@@ -115,7 +115,12 @@ async function setup(
     return route.fulfill({ json: data });
   });
   await page.goto(`./${module.path}`);
-  await page.getByRole("button", { name: module.path === "receipts" ? "439-26 Sueño de Denia IV" : "439-26", exact: true }).click();
+  // Wide registers open from the number link; narrow invoice lists from the row.
+  await page
+    .getByRole("button", { name: module.path === "receipts" ? "439-26 Sueño de Denia IV" : "439-26", exact: true })
+    .or(page.locator(".document-list-open").filter({ hasText: "439-26" }))
+    .first()
+    .click();
   return requests;
 }
 for (const module of modules)
@@ -324,7 +329,11 @@ for (const count of [2,40]) test(`primary table fills workspace with ${count} ro
   const scroller = page.locator(".invoice-results > .table-scroll");
   const footer = scroller.locator("tfoot");
   if (isMobile) {
-    await expect(scroller).toHaveCSS("max-height", "none");
+    // Phones use the document list with natural page scrolling, not a nested scroller.
+    const list = page.locator(".invoice-results > .document-list");
+    await expect(list).toBeVisible();
+    await expect(list).toHaveCSS("max-height", "none");
+    await expect(list).not.toHaveCSS("overflow-y", "auto");
     return;
   }
   const height = async () => (await scroller.boundingBox())!.height;

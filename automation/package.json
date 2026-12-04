@@ -1,0 +1,31 @@
+{
+  "name": "@hexora/automation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "automation:setup": "playwright install chromium",
+    "automation:audit": "tsx scripts/cli.ts audit",
+    "automation:audit:invoices": "tsx scripts/cli.ts audit --flow invoices",
+    "automation:audit:mobile": "tsx scripts/cli.ts audit --devices mobile",
+    "automation:audit:desktop": "tsx scripts/cli.ts audit --devices desktop",
+    "automation:audit:headed": "tsx scripts/cli.ts audit --headed",
+    "automation:report": "tsx scripts/cli.ts report",
+    "automation:cleanup": "tsx scripts/cli.ts cleanup",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

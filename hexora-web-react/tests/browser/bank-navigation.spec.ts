@@ -1,5 +1,6 @@
 import { answerConfirmation, autoConfirm } from './confirmation-test';
 import { test, expect, type Page } from "@playwright/test";
+import { openAnalyticsFilters, applyAnalyticsFilters, closeAnalyticsFilters } from "./bank-analytics-helpers";
 async function setup(page: Page, denied = false) {
   const calls: string[] = [];
   const uploads: string[] = [];
@@ -115,7 +116,9 @@ test("all bank destinations render and advanced reports use scoped server data",
     page.getByRole("cell", { name: "Fresh", exact: true }),
   ).toBeVisible();
   await page.goto("./bankComparison");
+  await openAnalyticsFilters(page);
   await page.getByLabel("Year", { exact: true }).fill("2026");
+  await applyAnalyticsFilters(page);
   await expect(page.locator(".bank-analytics tbody tr")).toHaveCount(12);
   expect(
     calls.some(
@@ -209,15 +212,22 @@ test("failed import retains file and blocks an uncertain duplicate", async ({
 
 test('tree leaves activate report tabs and retain filter state',async({page},info)=>{
  await setup(page);await page.goto('./bankOverview');
- await page.locator('.sidebar > .sidebar-header').click();
+ // Phones open the navigation drawer from the top bar; desktop expands the rail.
+ if(info.project.name==='mobile') await page.locator('.global-bottom-bar').getByRole('button',{name:'Menu',exact:true}).click();
+ else await page.locator('.sidebar > .sidebar-header').click();
  const tree=page.getByRole('navigation',{name:'Menu',exact:true});
  await tree.getByRole('button',{name:'Performance',exact:true}).click();
  await tree.getByRole('button',{name:'Volume',exact:true}).click();
  await expect(page).toHaveURL(/bankVolume/);
- if(info.project.name==='mobile' && await page.locator('.sidebar > .sidebar-header').getAttribute('aria-expanded')==='true')await page.locator('.sidebar > .sidebar-header').click();
+ if(info.project.name==='mobile' && await tree.isVisible()) await page.keyboard.press('Escape');
+ await openAnalyticsFilters(page);
  await page.getByLabel('Year',{exact:true}).fill('2026');
+ await applyAnalyticsFilters(page);
  await page.locator('.bank-analytics').getByLabel('Report',{exact:true}).selectOption('ticket');
- await page.getByRole('tab',{name:'Volume',exact:true}).click();
+ if(info.project.name==='mobile'){await page.locator('.tab-history summary').click();await page.locator('.workspace-switcher-row').getByRole('button',{name:'Volume',exact:true}).first().click();}
+ else await page.getByRole('tab',{name:'Volume',exact:true}).click();
  await expect(page.locator('.bank-analytics').getByLabel('Report',{exact:true})).toHaveValue('volume');
+ await openAnalyticsFilters(page);
  await expect(page.getByLabel('Year',{exact:true})).toHaveValue('2026');
+ await closeAnalyticsFilters(page);
 });

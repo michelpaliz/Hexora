@@ -81,6 +81,7 @@ Migrated and covered by browser tests:
 | Business profile (`use-business-profile.ts`) | Business image, billing logo (loading → success/error, safe retry or reload), profile/fiscal save, reload |
 | Client creation (`client-creator.tsx`) | Create client, client photo, service location |
 | Document editor (`income/document-editor.tsx`) | Draft save and issue, including the invoice save-before-Review flow |
+| Email (`emails/use-mail.ts` `run`) | Send/reply/forward (loading → accepted for sending; failed and uncertain outcomes keep the draft and the existing duplicate-send lock), attachment upload, message actions, account and signature/template saves. Inline status is kept for recovery guidance. Success means the backend accepted the send, not delivery. |
 
 Not yet migrated. These modules write data and currently report outcomes inline
 or through their own status text; each needs an owner review of its success
@@ -89,7 +90,7 @@ points and retry safety before adopting toasts:
 `bank/bank-actions`, `bank/bank-import`, `bank/bank-matches` (link transaction),
 `calendar/*` (events, tasks, evidence, business hours, planning),
 `dashboard/business-documents`, `dashboard/business-members` (invitations,
-permissions), `emails/*` (send, account, stationery), `expenses/expense-editor`,
+permissions), `expenses/expense-editor`,
 `groups/create-group`, `income/income-workflows`, `income/invoice-payment`,
 `income/invoice-sending`, `invoices/client-contracts`,
 `premium/premium-view`, `presupuestos/*`, `providers/provider-editor`,

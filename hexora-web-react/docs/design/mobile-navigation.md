@@ -4,10 +4,19 @@ At 700px and below the shared React shell uses its full width. Desktop keeps the
 existing sidebar preference, Chrome-style tabs and utility-bar placement. Mobile
 presentation does not overwrite those preferences.
 
-- The utility bar is a 52px primary row, excluding safe areas, at the top. It holds
-  Menu, the existing company selector and More actions. Secondary controls and
-  weather remain available in the expanded area; their permissions and callbacks
-  are unchanged. Popovers measure the actual bar and visible viewport.
+- The utility bar is a 56px primary row, excluding safe areas, at the top. It holds
+  Menu, the existing company selector (32px logo, semibold name, business type),
+  Notifications and More actions. More (three dots → upward chevron) expands one
+  evenly distributed row of icon + short-label actions: weather, downloads, team
+  (permission-filtered), quick preferences, profile and businesses. Items that do
+  not fit move to a measured overflow menu instead of wrapping. Collapsed, the row
+  uses `grid-template-rows: 0fr`, is inert and hidden after the 200ms motion token,
+  so it takes no space. The state is component state: it survives module changes
+  (the bar is not remounted on navigation) and resets to collapsed on reload or
+  business change. Escape closes an open panel before collapsing the row. Desktop
+  and tablet keep the inline row; the brand logo is the single return-to-businesses
+  control there. Styles: `components/global-bar.css`. Popovers measure the actual
+  bar and visible viewport; bar tooltips never intercept pointer events.
 - Menu opens `MobileNavigationDrawer`, a native modal dialog containing the same
   recursive NavigationTree. Native modality traps focus and makes the background
   inert. Close control, outside backdrop and Escape dismiss it; selecting a leaf

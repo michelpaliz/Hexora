@@ -41,7 +41,8 @@ and password. No credentials are embedded or copied from Flutter storage.
 
 ### VS Code debugger
 
-Open either `calendar_app_frontend` or `hexora-web-react` in VS Code, select
+Open the root `Hexora` directory, `calendar_app_frontend`, or `hexora-web-react`
+in VS Code, select
 **Hexora React (Chrome debug)** in Run and Debug, then press **F5**. The pre-launch
 task runs Vite and opens Chrome when the server is ready. Set breakpoints in
 `hexora-web-react/src` (TypeScript/TSX source maps work in development).

@@ -1,0 +1,9 @@
+.attachment-list { min-width: 0; }
+.attachment-list ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.attachment-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; padding: 2px 2px 2px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; min-width: 0; }
+.attachment-chip > svg { flex-shrink: 0; color: var(--primary); }
+.attachment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.attachment-meta { flex-shrink: 0; color: var(--muted); font-size: 12px; }
+.attachment-chip button { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.attachment-chip button:hover { background: var(--hover); color: var(--foreground); }
+@media (pointer: coarse) { .attachment-chip button { width: 40px; height: 40px; } }

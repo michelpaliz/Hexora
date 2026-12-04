@@ -10,7 +10,7 @@ import { useSession } from "@/app/session";
 import { useWorkspace } from "@/stores/workspace";
 import { api } from "@/services/api";
 import { entityId, permissionsSchema } from "@/services/contracts";
-import { parseAgenda, parseTasks, parseEvent } from "./contracts";
+import { parseAgenda, parseTasks, parseEvent, type CalendarEvent } from "./contracts";
 import { useRef } from "react";
 
 export function useCalendarAccess() {
@@ -54,9 +54,13 @@ export function useCalendarEvents(
   enabled: boolean,
 ) {
   const { groupId, scope, accessReady } = useCalendarAccess();
-  return useQuery({
+  return useQuery<CalendarEvent[]>({
     queryKey: ["business", scope, "calendar", range],
     enabled: enabled && accessReady && !!groupId,
+    // Keep the previous range on screen while navigating (no loading flash);
+    // never across businesses or users.
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === scope ? previous : undefined,
     queryFn: async ({ signal }) => {
       const items: ReturnType<typeof parseAgenda>["items"] = [];
       for (let page = 0; page < 100; page++) {

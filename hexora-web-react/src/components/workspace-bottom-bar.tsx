@@ -29,6 +29,8 @@ import { NavigationIcon } from "./navigation-icon";
 import { IdentityAvatar } from "./identity-avatar";
 import { useDownloadJobs } from "@/features/downloads/use-download-jobs";
 import { DownloadsPanel } from "@/features/downloads/downloads-panel";
+import { useMobileNavigation } from "./mobile-navigation";
+import "./global-bar.css";
 
 export const weatherSchema = z.object({
   location: z.string(),
@@ -76,7 +78,12 @@ export function WorkspaceBottomBar({
   positionDisabled: boolean;
 }) {
   const { t, locale } = useLocale();
+  // Phones: secondary actions start collapsed. The bar is not remounted on
+  // navigation (only on business change), so the choice survives module changes.
   const [mobileActions, setMobileActions] = useState(false);
+  const mobile = useMobileNavigation();
+  const secondaryRef = useRef<HTMLDivElement>(null);
+  const [slots, setSlots] = useState(Infinity);
   const { user } = useSession();
   const moveLabel =
     locale === "es"
@@ -89,8 +96,21 @@ export function WorkspaceBottomBar({
   const barRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const [panel, setPanel] = useState<
-    "preferences" | "profile" | "downloads" | "members" | null
+    "preferences" | "profile" | "downloads" | "members" | "overflow" | null
   >(null);
+  // How many evenly distributed secondary actions fit in one row on phones.
+  useLayoutEffect(() => {
+    const node = secondaryRef.current;
+    if (!mobile || !node) {
+      setSlots(Infinity);
+      return;
+    }
+    const measure = () => setSlots(Math.max(2, Math.floor(node.clientWidth / 58)));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [mobile]);
   useLayoutEffect(() => {
     if (!panel) return;
     const bar = barRef.current;
@@ -193,39 +213,88 @@ export function WorkspaceBottomBar({
   const downloadsLabel = downloadsState
     ? `${t("barDownloads")}: ${downloadsState}`
     : t("barDownloads");
-  const action = (
-    label: string,
-    icon: ReactNode,
-    onClick: () => void,
-    expanded?: boolean,
-  ) => (
-    <Help label={label}>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={label}
-        aria-expanded={expanded}
-        onClick={onClick}
-      >
-        {icon}
-      </Button>
-    </Help>
+  const label = (key: string, text: string) => (
+    <span className="bar-label" aria-hidden="true" data-bar-label={key}>
+      {text}
+    </span>
   );
+  type BarItem = "weather" | "downloads" | "members" | "preferences" | "profile" | "businesses";
+  const short: Record<BarItem, string> = {
+    weather: tr("Tiempo", "Weather"),
+    downloads: t("barDownloads"),
+    members: tr("Equipo", "Team"),
+    preferences: tr("Ajustes", "Settings"),
+    profile: t("barProfile"),
+    businesses: t("chooseBusiness"),
+  };
+  // Phone secondary row, in display order; unauthorised actions are never listed.
+  const mobileItems: BarItem[] = [
+    "weather",
+    "downloads",
+    ...(canMembers ? (["members"] as const) : []),
+    "preferences",
+    "profile",
+    "businesses",
+  ];
+  const overflowing = mobile && mobileItems.length > slots;
+  const overflowKeys = overflowing ? mobileItems.slice(slots - 1) : [];
+  const hidden = (key: BarItem) =>
+    overflowKeys.includes(key) || undefined;
+  const runItem = (key: BarItem) => {
+    if (key === "weather") window.open(`${flutterUrl}#/profile-details`, "_blank", "noopener,noreferrer");
+    else if (key === "businesses") onBusinesses();
+    else if (key === "members" && onMembers) {
+      setPanel(null);
+      onMembers();
+    } else toggle(key as "downloads" | "members" | "preferences" | "profile");
+  };
+  const weatherLabel = !location
+    ? t("weatherNoLocation")
+    : day
+      ? `${weather.data?.location} · ${day.skyDescription}`
+      : weather.isPending
+        ? t("loading")
+        : t("weatherUnavailable");
+  const businessType = business.businessType?.trim();
+  const notifications = (className: string) =>
+    canNotify && (
+      <Help className="bar-tooltip" label={t("notifications")}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={className}
+          aria-label={t("notifications")}
+          onClick={() => {
+            setPanel(null);
+            onNotifications();
+          }}
+        >
+          <NavigationIcon destination="notifications" size={20} />
+        </Button>
+      </Help>
+    );
+  const moreLabel = locale === "es" ? "Más acciones" : "More actions";
   return (
     <footer
       ref={barRef}
       className={`global-bottom-bar ${mobileActions ? "mobile-actions-open" : ""} ${collapsed ? "bar-collapsed" : ""} ${panel ? "bar-panel-open" : ""}`}
       aria-label={t("workspaceBar")}
       onKeyDown={(event) => {
-        if (event.key === "Escape") setMobileActions(false);
-        if (event.key === "Escape" && panel) {
+        if (event.key !== "Escape") return;
+        // Close the innermost layer first: an open panel, then the secondary row.
+        if (panel) {
           document.getElementById(`bottom-${panel}`)?.focus();
           setPanel(null);
+        } else if (mobileActions) {
+          setMobileActions(false);
+          barRef.current?.querySelector<HTMLButtonElement>(".bar-more-toggle")?.focus();
         }
       }}
     >
-      <Button className="mobile-chrome-control" variant="ghost" size="icon" aria-label={t("menu")} onClick={onMenu}><Menu size={20}/></Button>
-      <Help label={t("chooseBusiness")}>
+      <Help className="bar-tooltip" label={t("menu")}>
+        <Button className="mobile-chrome-control" variant="ghost" size="icon" aria-label={t("menu")} onClick={onMenu}><Menu size={20}/></Button>
+      </Help>
+      <Help className="bar-tooltip" label={t("chooseBusiness")}>
         <Button
           variant="ghost"
           className="bottom-brand"
@@ -240,10 +309,10 @@ export function WorkspaceBottomBar({
         <IdentityAvatar kind="business" name={business.name} photoUrl={business.photoUrl} className="bottom-business-photo" fallback={<Building2 size={18} />} />
         <span className="bottom-business-copy" aria-hidden="true">
           <span className="bottom-business-name">{business.name}</span>
-          <span className="bottom-business-label">{t("business")}</span>
+          <span className="bottom-business-label">{businessType || t("business")}</span>
         </span>
         <ChevronDown className="bottom-business-chevron utility-context-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
-        <Help label={`${t("chooseBusiness")} · ${business.name}`}>
+        <Help className="bar-tooltip" label={`${t("chooseBusiness")} · ${business.name}`}>
           <select aria-label={t("business")} value={entityId(business)} onChange={(e) => {
             setPanel(null);
             onBusiness(e.target.value);
@@ -252,19 +321,46 @@ export function WorkspaceBottomBar({
           </select>
         </Help>
       </div>
-      <Help label={!location ? t("weatherNoLocation") : day ? `${weather.data?.location} · ${day.skyDescription}` : weather.isPending ? t("loading") : t("weatherUnavailable")}>
-        <a className="bottom-weather" href={`${flutterUrl}#/profile-details`} target="_blank" rel="noopener noreferrer" aria-label={`${!location ? t("weatherNoLocation") : weather.data?.location || location} · ${t("welcomeProfile")}`}>
+      {notifications("mobile-chrome-control bar-mobile-notifications")}
+      <Help className="bar-tooltip" label={moreLabel}>
+        <Button
+          className="mobile-chrome-control bar-more-toggle"
+          variant="ghost"
+          size="icon"
+          aria-label={moreLabel}
+          aria-expanded={mobileActions}
+          aria-controls="workspace-bar-secondary"
+          onClick={() => {
+            if (mobileActions && panel) setPanel(null);
+            setMobileActions(!mobileActions);
+          }}
+        >
+          <MoreHorizontal className="bar-more-icon" size={20} aria-hidden="true" />
+          <ChevronUp className="bar-less-icon" size={20} aria-hidden="true" />
+        </Button>
+      </Help>
+      {/* Desktop: `display: contents`, so weather and actions stay inline.
+          Phones: one collapsible row that takes no space while closed. */}
+      <div
+        ref={secondaryRef}
+        id="workspace-bar-secondary"
+        className="bar-secondary"
+        data-open={mobileActions || undefined}
+        inert={mobile && !mobileActions ? true : undefined}
+      >
+        <div className="bar-secondary-content">
+      <Help className="bar-tooltip" label={weatherLabel}>
+        <a className="bottom-weather" data-bar-hidden={hidden("weather")} href={`${flutterUrl}#/profile-details`} target="_blank" rel="noopener noreferrer" aria-label={`${!location ? t("weatherNoLocation") : weather.data?.location || location} · ${t("welcomeProfile")}`}>
           <CloudSun size={20} aria-hidden="true" />
-          {day && <strong>{`${new Intl.NumberFormat(locale).format(day.minTemp)}–${new Intl.NumberFormat(locale).format(day.maxTemp)} °C`}</strong>}
+          {day ? <strong>{`${new Intl.NumberFormat(locale).format(day.minTemp)}–${new Intl.NumberFormat(locale).format(day.maxTemp)} °C`}</strong> : label("weather", short.weather)}
         </a>
       </Help>
-      <Button className="mobile-chrome-control" variant="ghost" size="icon" aria-label={locale === "es" ? "Más acciones" : "More actions"} aria-expanded={mobileActions} onClick={() => setMobileActions(!mobileActions)}><MoreHorizontal size={20}/></Button>
       <div className="bottom-actions">
-      <Help label={moveLabel}>
+      <Help className="bar-tooltip" label={moveLabel}>
         <Button
           variant="ghost"
           size="icon"
-          className="bottom-position"
+          className="bottom-position bar-desktop-only"
           aria-label={moveLabel}
           disabled={positionDisabled}
           onClick={onTogglePosition}
@@ -280,11 +376,11 @@ export function WorkspaceBottomBar({
         {(
           [
             "downloads",
-            ...(canMembers ? ["members"] : []),
+            ...(canMembers ? (["members"] as const) : []),
             "preferences",
           ] as const
         ).map((item) => (
-          <Help
+          <Help className="bar-tooltip"
             key={item}
             label={t(
               item === "downloads"
@@ -298,6 +394,7 @@ export function WorkspaceBottomBar({
               id={`bottom-${item}`}
               variant="ghost"
               size="icon"
+              data-bar-hidden={hidden(item)}
               aria-expanded={panel === item}
               aria-controls={panel === item ? "workspace-bar-panel" : undefined}
               aria-haspopup={item === "members" && onMembers ? undefined : "dialog"}
@@ -327,31 +424,58 @@ export function WorkspaceBottomBar({
               ) : (
                 <SlidersHorizontal size={20} />
               )}
+              {label(item, short[item])}
             </Button>
           </Help>
         ))}
-        {canNotify &&
-          action(
-            t("notifications"),
-            <NavigationIcon destination="notifications" size={20} />,
-            () => {
-              setPanel(null);
-              onNotifications();
-            },
-          )}
-        <Help label={`${t("barProfile")}: ${name}`}>
+        {notifications("bar-desktop-only")}
+        <Help className="bar-tooltip" label={`${t("barProfile")}: ${name}`}>
           <Button
             id="bottom-profile"
             variant="ghost"
             className="bottom-avatar"
+            data-bar-hidden={hidden("profile")}
             aria-label={`${t("barProfile")}: ${name}`}
             aria-expanded={panel === "profile"}
             onClick={() => toggle("profile")}
           >
             <IdentityAvatar kind="person" name={name} photoUrl={user.photoUrl} />
+            {label("profile", short.profile)}
           </Button>
         </Help>
-        {action(t("backToBusinesses"), <ArrowLeft size={20} />, onBusinesses)}
+        {/* Desktop already returns to businesses from the brand logo; phones hide that logo. */}
+        <Help className="bar-tooltip" label={t("backToBusinesses")}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="bar-mobile-only"
+            data-bar-hidden={hidden("businesses")}
+            aria-label={t("backToBusinesses")}
+            onClick={onBusinesses}
+          >
+            <ArrowLeft size={20} />
+            {label("businesses", short.businesses)}
+          </Button>
+        </Help>
+        {overflowing && (
+          <Help className="bar-tooltip" label={moreLabel}>
+            <Button
+              id="bottom-overflow"
+              variant="ghost"
+              size="icon"
+              className="bar-mobile-only bar-overflow-button"
+              aria-label={`${moreLabel}: ${overflowKeys.map((key) => short[key]).join(", ")}`}
+              aria-expanded={panel === "overflow"}
+              aria-haspopup="menu"
+              onClick={() => setPanel(panel === "overflow" ? null : "overflow")}
+            >
+              <MoreHorizontal size={20} />
+              {label("overflow", tr("Más", "More"))}
+            </Button>
+          </Help>
+        )}
+      </div>
+        </div>
       </div>
       {panel && (
         <section
@@ -359,27 +483,33 @@ export function WorkspaceBottomBar({
           id="workspace-bar-panel"
           role="dialog"
           className={`bottom-popover ${panel === "preferences" ? "quick-popover" : ""}`}
-          aria-label={t(
-            panel === "preferences"
-              ? "barPreferences"
-              : panel === "profile"
-                ? "barProfile"
-                : panel === "members"
-                  ? "barMembers"
-                  : "barDownloads",
-          )}
+          aria-label={
+            panel === "overflow"
+              ? moreLabel
+              : t(
+                  panel === "preferences"
+                    ? "barPreferences"
+                    : panel === "profile"
+                      ? "barProfile"
+                      : panel === "members"
+                        ? "barMembers"
+                        : "barDownloads",
+                )
+          }
         >
           <div className="bottom-popover-heading">
             <strong>
-              {t(
-                panel === "preferences"
-                  ? "barPreferences"
-                  : panel === "profile"
-                    ? "barProfile"
-                    : panel === "members"
-                      ? "barMembers"
-                      : "barDownloads",
-              )}
+              {panel === "overflow"
+                ? moreLabel
+                : t(
+                    panel === "preferences"
+                      ? "barPreferences"
+                      : panel === "profile"
+                        ? "barProfile"
+                        : panel === "members"
+                          ? "barMembers"
+                          : "barDownloads",
+                  )}
             </strong>
             <Button
               variant="ghost"
@@ -391,7 +521,29 @@ export function WorkspaceBottomBar({
               {t("close")}
             </Button>
           </div>
-          {panel === "preferences" ? (
+          {panel === "overflow" ? (
+            <div className="bar-overflow-menu" role="menu">
+              {overflowKeys.map((key) => (
+                <Button
+                  key={key}
+                  role="menuitem"
+                  variant="ghost"
+                  onClick={() => {
+                    if (["weather", "businesses", "members"].includes(key)) setPanel(null);
+                    runItem(key);
+                  }}
+                >
+                  {key === "weather" ? <CloudSun size={20} aria-hidden="true" />
+                    : key === "downloads" ? <Download size={20} aria-hidden="true" />
+                    : key === "members" ? <Users size={20} aria-hidden="true" />
+                    : key === "preferences" ? <SlidersHorizontal size={20} aria-hidden="true" />
+                    : key === "profile" ? <IdentityAvatar kind="person" name={name} photoUrl={user.photoUrl} />
+                    : <ArrowLeft size={20} aria-hidden="true" />}
+                  {key === "weather" ? weatherLabel : key === "businesses" ? t("backToBusinesses") : key === "members" ? t("barMembers") : key === "preferences" ? t("barPreferences") : short[key]}
+                </Button>
+              ))}
+            </div>
+          ) : panel === "preferences" ? (
             <div
               onClick={(event) => {
                 if ((event.target as Element).closest(".quick-all"))

@@ -92,7 +92,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         }
         if (width === 320 || info.project.name === "mobile") {
           if (node.id === "home") {
-            const smallControls = await page.locator(".global-bottom-bar > .bottom-actions button").evaluateAll(elements => elements.filter(el => el.getClientRects().length && (el.getBoundingClientRect().height < 44 || el.getBoundingClientRect().width < 44)).map(el => el.getAttribute("aria-label") || el.textContent));
+            const smallControls = await page.locator(".global-bottom-bar .bottom-actions button").evaluateAll(elements => elements.filter(el => el.getClientRects().length && (el.getBoundingClientRect().height < 44 || el.getBoundingClientRect().width < 44)).map(el => el.getAttribute("aria-label") || el.textContent));
             expect.soft(smallControls, "Global navigation touch targets").toEqual([]);
           }
           const undersized = await workspace

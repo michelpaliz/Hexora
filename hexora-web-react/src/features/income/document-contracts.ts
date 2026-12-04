@@ -584,6 +584,25 @@ export function documentRevision(doc: DocumentRecord) {
     doc.lines,
   ]);
 }
+/** Reads may persist normalized totals and advance updatedAt without an edit.
+ * Issuance compares reviewed business content, including money, not that timestamp.
+ * Object key ordering is not a document change; line ordering remains significant.
+ */
+export function invoiceIssuanceRevision(doc: DocumentRecord) {
+  const fields = [
+    "currentVersion", "status", "clientId", "clientName", "clientSnapshot",
+    "issuerSnapshot", "issueDate", "dueDate", "currency", "notes", "internalNotes",
+    "grouping", "blocks", "lines", "totals", "subtotal", "taxTotal", "total",
+    "discountAmount", "discountPercent", "invoiceNumber", "invoiceType",
+    "documentLanguage", "appearance", "documentAppearance", "paymentTerms",
+    "paymentMethod", "paymentStatus", "paidAmount", "finalSettlement", "advanceInvoiceId",
+  ];
+  return JSON.stringify({ id: documentId(doc), groupId: doc.groupId,
+    ...Object.fromEntries(fields.map(field => [field, doc[field]])),
+  }, (_key, value) => value && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+    : value);
+}
 export function validDate(value: string) {
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&

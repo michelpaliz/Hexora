@@ -1,0 +1,118 @@
+/* ---------------------------------------------------------------------------
+   Global utility bar (shared by every screen, top or bottom placement).
+   Desktop/tablet: one inline row. Phones (≤700px): a 56px primary row —
+   menu, company selector, notifications, more — plus an optional secondary
+   row that occupies no space while collapsed.
+   --------------------------------------------------------------------------- */
+
+/* Icons: one family, one size, one stroke, neutral by default, accent when active. */
+:root .global-bottom-bar :is(.button, .bottom-weather) > svg { width: 20px; height: 20px; stroke-width: 1.75; flex-shrink: 0; }
+:root .global-bottom-bar :is(.button, .bottom-weather) { color: inherit; }
+:root .global-bottom-bar .button[aria-expanded="true"],
+:root .global-bottom-bar .button[aria-expanded="true"] .bar-label { color: var(--primary); }
+:root .global-bottom-bar .button:active:not(:disabled) { background: var(--selected-tab); }
+:root[data-theme="lightBlue"] .global-bottom-bar .button[aria-expanded="true"] { color: var(--chrome-text); background: var(--chrome-hover); }
+
+/* Company selector: no frame, compact indicator, semibold name, secondary type. */
+:root .global-bottom-bar .bottom-business { border: 0; }
+:root .global-bottom-bar .bottom-business .bottom-business-chevron { padding: 0; background: transparent; color: var(--muted); }
+:root[data-theme="lightBlue"] .global-bottom-bar .bottom-business .bottom-business-chevron { background: transparent; color: var(--chrome-muted); }
+:root .global-bottom-bar .bottom-business-name { font-weight: 600; }
+:root .global-bottom-bar .bottom-business-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Profile: circular, no thick ring; the button keeps the full hit area. */
+:root .global-bottom-bar .bottom-avatar { border: 0; background: transparent; }
+:root .global-bottom-bar .bottom-avatar .identity-avatar { background: var(--selected-tab); color: var(--primary); }
+/* The image stays 28–32px even where the button grows to a 44px touch target. */
+:root .global-bottom-bar .bottom-avatar > .identity-avatar { flex: 0 0 auto; width: min(100%, var(--chrome-person-avatar, 32px)); height: auto; aspect-ratio: 1; margin: auto; border-radius: 50%; }
+
+/* Desktop/tablet: secondary wrapper is transparent to layout; labels stay visual-only on phones. */
+.bar-secondary, .bar-secondary-content { display: contents; }
+:root .global-bottom-bar .bar-label, :root .global-bottom-bar .bar-mobile-only { display: none; }
+
+@media (max-width: 700px) {
+  :root .app-shell > .global-bottom-bar,
+  :root .app-shell[data-bar-position] > .global-bottom-bar {
+    flex-wrap: wrap;
+    column-gap: 2px;
+    row-gap: 0;
+    height: auto;
+    min-height: calc(56px + env(safe-area-inset-top));
+    padding: max(6px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) 6px max(4px, env(safe-area-inset-left));
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  :root[data-theme="lightBlue"] .app-shell > .global-bottom-bar { border-bottom-color: var(--chrome-border); }
+  :root .global-bottom-bar .mobile-chrome-control { display: inline-grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; min-height: 44px; padding: 0; }
+  :root .global-bottom-bar .bar-desktop-only { display: none; }
+  :root .global-bottom-bar .bar-mobile-only { display: inline-flex; }
+
+  /* The company selector takes every spare pixel; text truncates only when it must. */
+  :root .global-bottom-bar .bottom-business { display: flex; flex: 1 1 0; width: auto; min-width: 0; max-width: none; height: 44px; min-height: 44px; padding: 0 6px; gap: 10px; border-radius: 8px; }
+  :root .global-bottom-bar .bottom-business-photo { flex: 0 0 32px; width: 32px; height: 32px; }
+  :root .global-bottom-bar .bottom-business-copy { gap: 0; }
+  :root .global-bottom-bar .bottom-business-name { font-size: 15px; line-height: 19px; }
+  :root .global-bottom-bar .bottom-business-label { font-size: 12px; line-height: 15px; }
+
+  /* More ⇄ collapse: the dots turn into an upward chevron. */
+  .bar-more-toggle > svg { grid-area: 1 / 1; transition: opacity var(--motion-normal) var(--motion-easing), transform var(--motion-normal) var(--motion-easing); }
+  .bar-more-toggle .bar-less-icon { opacity: 0; transform: rotate(-90deg); }
+  .bar-more-toggle[aria-expanded="true"] .bar-more-icon { opacity: 0; transform: rotate(90deg); }
+  .bar-more-toggle[aria-expanded="true"] .bar-less-icon { opacity: 1; transform: none; }
+
+  /* Secondary row: height, opacity and a short slide; zero space when closed. */
+  :root .global-bottom-bar .bar-secondary {
+    display: grid;
+    flex: 0 0 100%;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: grid-template-rows var(--motion-normal) var(--motion-easing), opacity var(--motion-normal) var(--motion-easing), transform var(--motion-normal) var(--motion-easing);
+  }
+  :root .global-bottom-bar .bar-secondary[data-open] { grid-template-rows: 1fr; opacity: 1; transform: none; }
+  /* Once collapsed, hide the clipped actions from pointer and assistive technology too. */
+  :root .global-bottom-bar .bar-secondary:not([data-open]) .bar-secondary-content { visibility: hidden; transition: visibility 0s linear var(--motion-normal); }
+  :root .global-bottom-bar .bar-secondary-content { display: flex; align-items: stretch; min-height: 0; min-width: 0; overflow: hidden; box-shadow: inset 0 1px var(--border); }
+  :root[data-theme="lightBlue"] .global-bottom-bar .bar-secondary-content { box-shadow: inset 0 1px var(--chrome-border); }
+  :root .global-bottom-bar .bar-secondary .bottom-actions { display: contents; }
+
+
+  /* Evenly distributed icon + short label actions. */
+  :root .global-bottom-bar .bar-secondary :is(.bottom-weather, .bottom-actions > .button) {
+    display: inline-flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: auto;
+    min-width: 44px;
+    height: 56px;
+    min-height: 56px;
+    margin: 0;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 11px;
+    text-decoration: none;
+  }
+  :root .global-bottom-bar .bar-secondary .bottom-actions > .bar-desktop-only { display: none; }
+  /* Actions that do not fit move to the overflow menu instead of wrapping. */
+  :root .global-bottom-bar .bar-secondary :is(.bottom-weather, .bottom-actions > .button)[data-bar-hidden] { display: none; }
+  :root .global-bottom-bar .bar-secondary .bottom-weather strong { font-size: 11px; font-weight: 500; color: inherit; }
+  :root .global-bottom-bar .bar-label { display: block; max-width: 100%; overflow: hidden; font-size: 11px; font-weight: 500; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; }
+  :root .global-bottom-bar .bar-secondary .bottom-avatar > .identity-avatar { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; }
+  :root .global-bottom-bar .bottom-downloads-button { position: relative; }
+
+  :root .global-bottom-bar .bottom-popover { top: calc(100% + 4px); bottom: auto; right: 8px; }
+  .bar-overflow-menu { display: grid; gap: 2px; }
+  .bar-overflow-menu > .button { justify-content: flex-start; gap: 12px; min-height: 44px; }
+  .bar-overflow-menu .identity-avatar { width: 24px; height: 24px; border-radius: 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .global-bottom-bar .bar-secondary, .bar-more-toggle > svg { transition: none; }
+}
+
+/* Bar tooltips describe controls but never sit between the user and the next action. */
+[data-radix-popper-content-wrapper]:has(> .bar-tooltip), .tooltip.bar-tooltip { pointer-events: none; }

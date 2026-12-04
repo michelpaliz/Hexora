@@ -479,3 +479,9 @@
 .bank-import-panel label { display: grid; gap: 6px; margin-bottom: 12px; }
 .bank-import-panel input { max-width: 100%; }
 .bank-workspace > details.bank-help { margin-block: 8px; }
+/* Banco sections stay on one row at every width; scroll rather than wrap. */
+.bank-workspace .compact-toolbar-tabs .section-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}

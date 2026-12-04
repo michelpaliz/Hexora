@@ -209,7 +209,7 @@ test("shared column filters work across directory and financial tables", async (
       .click();
     await expect(rows).toHaveCount(2);
   }
-  await page.getByRole("button", {name:"Statement history",exact:true}).click();
+  await page.getByRole("button", {name:"Statements",exact:true}).click();
   await page.getByRole("button", {name:"Filter and sort: File",exact:true}).click();
   await page.getByRole("dialog").getByLabel("Contains",{exact:true}).fill("Alpha");
   await page.getByRole("dialog").getByRole("button",{name:"Apply",exact:true}).click();

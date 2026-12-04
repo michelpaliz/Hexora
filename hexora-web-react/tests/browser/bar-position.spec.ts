@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { expandBarActions } from "./workspace-switch";
 
 test("main bar moves between viewport edges and retains the saved placement", async ({
   page,
@@ -228,6 +229,7 @@ for (const loadFailure of [false, true])
     });
     await page.goto("./settings");
     const bar = page.locator(".global-bottom-bar");
+    await expandBarActions(page);
     // The failed-load fixture uses the default Spanish locale.
     await bar
       .getByRole("button", {
@@ -256,6 +258,7 @@ for (const loadFailure of [false, true])
       "data-bar-position",
       "top",
     );
+    await expandBarActions(page);
     await bar
       .getByRole("button", {
         name: /Quick preferences|Preferencias rápidas/,

@@ -2,6 +2,14 @@
 
 These instructions apply to the entire Flutter repository. Preserve narrower `AGENTS.md` instructions if they are added later.
 
+## UX/UI rules
+
+For new or modified interfaces, follow [UX_UI_RULES.md](UX_UI_RULES.md) and its
+linked component-specific design documents. It consolidates Hexora's established
+layout, selection, navigation, editing, feedback and responsive patterns. Preserve
+narrower instructions and documented exceptions; this guide does not authorize a
+blanket redesign or imply completed React/Flutter parity.
+
 ## Changelog and product announcements
 
 Whenever implementing a feature, improvement, or bug fix:

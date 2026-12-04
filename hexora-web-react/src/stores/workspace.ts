@@ -207,6 +207,8 @@ type Workspace = Navigation & {
   serviceFilters: { search: string; status: string; page: number };
   workerFilters: {
     month?: string; partners?: boolean; descending?: boolean; grid?: boolean; selected?: string; panel?: "edit" | "create" | "hours";
+    /** Narrow layouts: the detail/editor replaces the list until Back. */
+    detail?: boolean;
     search: string;
     status: "active" | "archived" | "all";
     page: number;
