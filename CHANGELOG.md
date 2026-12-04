@@ -6,7 +6,7 @@ Development changes are recorded here. Customer facing copy is prepared separate
 
 ### Bug Fix
 
-- Invoice sending reviews now display HTTPS logos and icons in business footers and templates while preserving sandbox protections, explicit send confirmation and incoming-mail image blocking. Pending deployment. (`sending-preview-images`)
+- Invoice sending reviews now display HTTPS logos and icons in business footers and templates while preserving sandbox protections, explicit send confirmation and incoming-mail image blocking. Deployed to the React web app on 2026-12-04. (`sending-preview-images`)
 
 - React invoice date and note edits can save after unrelated server corrections, preserving the latest CIF and untouched fields. Competing edits still require review. (`invoice-save-conflict-recovery`)
 
